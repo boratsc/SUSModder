@@ -28,7 +28,7 @@ namespace SUSModder.Core.Data
         // v19 – user_settings.chat_read_watermark_unix_ms.
         // v20 – user_settings.environment_check_prompt_version.
         // v23 – user_settings.chat_anchored.
-        private const int LatestSchemaVersion = 23;
+        private const int LatestSchemaVersion = 24;
 
         public DatabaseService()
         {
@@ -974,6 +974,27 @@ namespace SUSModder.Core.Data
                     throw;
                 }
             }
+
+            if (currentVersion < 24)
+            {
+                BackupDatabase();
+                using var tx = conn.BeginTransaction();
+                try
+                {
+                    using var cmd = conn.CreateCommand();
+                    cmd.Transaction = tx;
+                    // Oryginalne źródło zestawu zachowane podczas wstrzymanej naprawy (origin trzyma wtedy stan naprawy).
+                    EnsureColumn(cmd, "mod_instances", "repair_paused_origin",
+                        "ALTER TABLE mod_instances ADD COLUMN repair_paused_origin TEXT;");
+                    tx.Commit();
+                    SetUserVersion(conn, 24);
+                }
+                catch
+                {
+                    try { tx.Rollback(); } catch { }
+                    throw;
+                }
+            }
         }
 
         /// <summary>
@@ -1091,7 +1112,8 @@ namespace SUSModder.Core.Data
                     notes TEXT NOT NULL DEFAULT '',
                     created_at TEXT NOT NULL DEFAULT (datetime('now')),
                     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-                    last_launched_at TEXT
+                    last_launched_at TEXT,
+                    repair_paused_origin TEXT
                 );";
             cmd.ExecuteNonQuery();
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Caching.Memory;
 using SUSModder.Core.Api;
@@ -28,7 +29,12 @@ namespace SUSModder.Core.Services
                 ?? throw new InvalidOperationException("ISUSModderApiClient nie jest dostępny.");
         }
 
-        public async Task<List<ModVersionHistory>> GetVersionHistoryAsync(int modId)
+        public Task<List<ModVersionHistory>> GetVersionHistoryAsync(int modId) =>
+            GetVersionHistoryAsync(modId, CancellationToken.None);
+
+        public async Task<List<ModVersionHistory>> GetVersionHistoryAsync(
+            int modId,
+            CancellationToken cancellationToken)
         {
             string cacheKey = $"version_history_{modId}";
 
@@ -42,7 +48,9 @@ namespace SUSModder.Core.Services
             {
                 _log.Write($"[ModVersionService] Pobieranie historii dla moda {modId}");
 
-                var response = await _apiClient.GetCatalogVersionsAsync(modId);
+                var response = await _apiClient.GetCatalogVersionsAsync(
+                    modId,
+                    cancellationToken: cancellationToken);
                 if (!response.IsSuccess || response.Data?.Versions is null)
                 {
                     _log.Write($"[ModVersionService] Brak wersji dla moda {modId} (HTTP {response.StatusCode})");
@@ -56,6 +64,10 @@ namespace SUSModder.Core.Services
                 _log.Write($"[ModVersionService] Pobrano {versions.Count} wersji dla moda {modId}");
                 _cache.Set(cacheKey, versions, TimeSpan.FromMinutes(CacheMinutes));
                 return versions;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {

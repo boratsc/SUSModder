@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
 
@@ -88,5 +89,82 @@ public class ModPackInstallerCustomFullAmongVersionTests
             JsonSerializer.SerializeToElement(new { amongVersion = "2024-8-4" }),
             out var camel));
         Assert.Equal("2024-8-4", camel);
+    }
+
+    /// <summary>
+    /// Prawdziwie sparsowana paczka API (nie złożony ręcznie obiekt): parse uzupełnia artefakt wersją gry z metadata
+    /// (podgląd/instalacja ją pokazują), a naprawa nadal czyta surowe metadata i odrzuca odstającą spację.
+    /// </summary>
+    [Fact]
+    public void StrictRaw_ApiParsedMetadataPlainExactValue_Succeeds()
+    {
+        var pack = ParseApiPack("2026-8-18");
+
+        Assert.NotNull(pack.CustomFullMod);
+        Assert.Equal("2026-8-18", pack.CustomFullMod!.AmongVersion);
+        Assert.True(ModPackInstaller.TryBuildCustomFullModConfigStrictRaw(
+            pack, pack.CustomFullMod, out var config, out var error));
+        Assert.Null(error);
+        Assert.Equal("2026-8-18", config!.AmongVersion);
+    }
+
+    [Theory]
+    [InlineData(" 2026-8-18")]
+    [InlineData("2026-8-18 ")]
+    public void StrictRaw_ApiParsedMetadataWhitespace_Fails(string metadataAmongVersion)
+    {
+        var pack = ParseApiPack(metadataAmongVersion);
+
+        // Kopia tylko dla podglądu/instalacji jest przycięta; naprawa i tak czyta surowe Metadata i odrzuca spację.
+        Assert.Equal("2026-8-18", pack.CustomFullMod!.AmongVersion);
+        Assert.False(ModPackInstaller.TryBuildCustomFullModConfigStrictRaw(
+            pack, pack.CustomFullMod, out var config, out _));
+        Assert.Null(config);
+    }
+
+    [Fact]
+    public void StrictRaw_ApiParsedArtifactWhitespace_DoesNotFallBackToValidMetadata()
+    {
+        // Artefakt ma odstającą spację, metadata poprawną datę: metadata nie może ukryć wadliwego źródła.
+        var pack = ParseApiPack("2026-8-18", artifactAmongVersion: " 2026-8-18");
+
+        Assert.Equal(" 2026-8-18", pack.CustomFullMod!.AmongVersion);
+        Assert.False(ModPackInstaller.TryBuildCustomFullModConfigStrictRaw(
+            pack, pack.CustomFullMod, out var config, out _));
+        Assert.Null(config);
+    }
+
+    private static ModPack ParseApiPack(string metadataAmongVersion, string? artifactAmongVersion = null)
+    {
+        var artifact = new JsonObject
+        {
+            ["artifactId"] = "full-1",
+            ["sourceKind"] = "uploaded_full",
+            ["modType"] = "full",
+            ["fileName"] = "overlay.zip",
+            ["displayName"] = "Custom ToU",
+            ["version"] = "1.7.3",
+            ["downloadUrl"] = "https://cdn.example/overlay.zip",
+            ["status"] = "clean"
+        };
+        if (artifactAmongVersion != null)
+            artifact["amongVersion"] = artifactAmongVersion;
+
+        var root = new JsonObject
+        {
+            ["data"] = new JsonObject
+            {
+                ["pack"] = new JsonObject
+                {
+                    ["packCode"] = "TEST-CODE-1234",
+                    ["customArtifacts"] = new JsonArray(artifact),
+                    ["metadata"] = new JsonObject { ["amongVersion"] = metadataAmongVersion }
+                }
+            }
+        };
+
+        var pack = ModPackService.ParsePackFromJsonForTests(root.ToJsonString());
+        Assert.NotNull(pack);
+        return pack!;
     }
 }

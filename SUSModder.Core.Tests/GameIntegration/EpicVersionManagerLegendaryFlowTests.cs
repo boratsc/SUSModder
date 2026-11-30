@@ -1,10 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.GameIntegration;
+using SUSModder.Core.Tests.Support;
+using SUSModder.Core.Utilities;
 using Xunit;
 
 namespace SUSModder.Core.Tests.GameIntegration;
@@ -12,7 +16,7 @@ namespace SUSModder.Core.Tests.GameIntegration;
 /// <summary>
 /// Zewnętrzny przepływ legendary: odświeżanie base_urls (import do pustego katalogu),
 /// instalacja z przypiętym manifestem, ponawianie po błędzie i przerwanie po timeoutcie.
-/// Testy używają symulowanego runnera - bez prawdziwego legendary i Epic Games.
+/// Testy używają symulowanego runnera i podstawionego pobrania manifestu - bez prawdziwego legendary, Epic Games i sieci.
 /// </summary>
 public class EpicVersionManagerLegendaryFlowTests
 {
@@ -177,6 +181,91 @@ public class EpicVersionManagerLegendaryFlowTests
     }
 
     [Fact]
+    public async Task IsolatedPinnedInstall_WithoutInteractiveSession_FailsClosedBeforeLegendary()
+    {
+        using var sandbox = new LegendaryConfigSandbox();
+        using var manifestDirectory = new TempDirectory();
+        using var isolated = new TempDirectory();
+        using var stage = new TempDirectory();
+        sandbox.WriteMetadata(AppId, MetadataWithBaseUrls);
+        sandbox.WriteInstalledRegistered(AppId, @"C:\Games\AmongUs");
+        var userInstalledBefore = File.ReadAllText(Path.Combine(sandbox.Directory, "installed.json"));
+        Directory.CreateDirectory(Path.Combine(isolated.Path, "metadata"));
+        isolated.WriteFile(Path.Combine("metadata", AppId + ".json"), MetadataWithBaseUrls);
+
+        string? configPathSeen = null;
+        var runner = new FakeLegendaryRunnerWithConfig((arguments, configPath) =>
+        {
+            configPathSeen = configPath;
+            return LegendaryRunResult.Success();
+        });
+        // Manifest przygotowany z góry, a menedżer nie ma sesji, więc zatrzymuje się przed wywołaniem runnera.
+        var manager = new IsolatedEpicVersionManager(
+            new NullDiagnosticsOutput(), manifestDirectory.Path,
+            (arguments, timeout, onOutput) => runner.RunAsync(arguments, timeout, onOutput, null),
+            isolated.Path);
+        manifestDirectory.WriteFile($"{AppId}_{AmongVersion}.manifest", "manifest");
+        Directory.CreateDirectory(stage.Path);
+
+        bool? result = await manager.InstallIsolatedPinnedGameAsync(
+            AmongVersion,
+            stage.Path,
+            isolated.Path,
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result);
+        Assert.Equal(DownloadVerificationCodes.IsolatedSessionMissing, manager.LastFailureCode);
+        Assert.Empty(runner.Commands);
+        Assert.Null(configPathSeen);
+        Assert.False(Directory.Exists(Path.Combine(stage.Path, "AmongUs")));
+        // Rejestracja użytkownika (instalacja zarejestrowana) nie jest ruszana ani odczytywana decyzyjnie.
+        Assert.Equal(userInstalledBefore, File.ReadAllText(Path.Combine(sandbox.Directory, "installed.json")));
+    }
+
+    [Fact]
+    public async Task IsolatedPinnedInstall_MetadataAlone_DoesNotImplyEpicSession()
+    {
+        using var sandbox = new LegendaryConfigSandbox();
+        using var manifestDirectory = new TempDirectory();
+        using var isolated = new TempDirectory();
+        var runner = new FakeLegendaryRunner(_ => LegendaryRunResult.Success());
+        var manager = new IsolatedEpicVersionManager(
+            new NullDiagnosticsOutput(), manifestDirectory.Path, runner.RunAsync, sandbox.Directory);
+
+        bool? result = await manager.InstallIsolatedPinnedGameAsync(
+            AmongVersion,
+            Path.Combine(manifestDirectory.Path, "stage"),
+            isolated.Path,
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result);
+        Assert.Equal(DownloadVerificationCodes.IsolatedSessionMissing, manager.LastFailureCode);
+        Assert.Empty(runner.Commands);
+    }
+
+    [Fact]
+    public async Task IsolatedPinnedInstall_IsolatedDirectoryWithUserConfigIsRejected()
+    {
+        using var sandbox = new LegendaryConfigSandbox();
+        using var manifestDirectory = new TempDirectory();
+        sandbox.WriteMetadata(AppId, MetadataWithBaseUrls);
+        var runner = new FakeLegendaryRunner(_ => LegendaryRunResult.Success());
+        var manager = new IsolatedEpicVersionManager(
+            new NullDiagnosticsOutput(), manifestDirectory.Path, runner.RunAsync, sandbox.Directory);
+
+        // Izolacja nie może wskazywać konfiguracji użytkownika — inaczej przejęłaby jego wpis.
+        bool? result = await manager.InstallIsolatedPinnedGameAsync(
+            AmongVersion,
+            Path.Combine(manifestDirectory.Path, "stage"),
+            sandbox.Directory,
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result);
+        Assert.Equal(DownloadVerificationCodes.IsolatedSessionMissing, manager.LastFailureCode);
+        Assert.Empty(runner.Commands);
+    }
+
+    [Fact]
     public async Task InstallGameAsync_WhenManifestMissing_FailsWithoutRunningLegendary()
     {
         using var sandbox = new LegendaryConfigSandbox();
@@ -276,6 +365,7 @@ public class EpicVersionManagerLegendaryFlowTests
         var runner = new FakeLegendaryRunner(_ => LegendaryRunResult.Success());
         var manager = CreateManager(runner, sandbox);
 
+        // Brak uruchamialnego pliku: proces nie wystartuje (bez symulacji procesu i bez realnego startu).
         LegendaryProcessGuard.Reset();
         try
         {
@@ -306,6 +396,8 @@ public class EpicVersionManagerLegendaryFlowTests
         var runner = new FakeLegendaryRunner(_ => LegendaryRunResult.Success());
         var manager = CreateManager(runner, sandbox);
 
+        // Prawdziwy lokalny proces cmd.exe (zakończenie niepewne po timeoutcie) jest tematem testu; prawdziwego
+        // legendary ten test nie uruchamia.
         LegendaryProcessGuard.Reset();
         try
         {
@@ -362,13 +454,15 @@ public class EpicVersionManagerLegendaryFlowTests
         sandbox.WriteMetadata(AppId, MetadataWithBaseUrls);
 
         var runner = new FakeLegendaryRunner(_ => LegendaryRunResult.Success());
-        var manager = new ManifestStubEpicVersionManager(runner, sandbox, manifestDirectory.Path, manifestAvailable: false);
+        using var downloads = PrepareManifestDownload(available: false);
+        var manager = CreateManager(runner, sandbox, manifestDirectory.Path);
         var modConfig = CreateModConfig(manifestDirectory.Path);
 
         bool result = await manager.PerformReinstallationSequence(modConfig);
 
         // Manifest nieudany => reinstalacja przerwana, pliki gry nietknięte.
         Assert.False(result);
+        Assert.Single(downloads.DownloadedUrls);
         Assert.DoesNotContain(runner.Commands, c => c.Contains("uninstall"));
     }
 
@@ -381,7 +475,8 @@ public class EpicVersionManagerLegendaryFlowTests
         sandbox.WriteInstalledRegistered(AppId, @"C:\Games\ObcaInstalacja");
 
         var runner = new FakeLegendaryRunner(_ => LegendaryRunResult.Success());
-        var manager = new ManifestStubEpicVersionManager(runner, sandbox, manifestDirectory.Path, manifestAvailable: true);
+        using var downloads = PrepareManifestDownload(available: true);
+        var manager = CreateManager(runner, sandbox, manifestDirectory.Path);
         var modConfig = CreateModConfig(manifestDirectory.Path);
 
         bool result = await manager.PerformReinstallationSequence(modConfig);
@@ -401,7 +496,8 @@ public class EpicVersionManagerLegendaryFlowTests
         manifestDirectory.WriteFile($"{AppId}_{AmongVersion}.manifest", "manifest");
 
         var runner = new FakeLegendaryRunner(_ => LegendaryRunResult.Success());
-        var manager = new ManifestStubEpicVersionManager(runner, sandbox, manifestDirectory.Path, manifestAvailable: true);
+        using var downloads = PrepareManifestDownload(available: true);
+        var manager = CreateManager(runner, sandbox, manifestDirectory.Path);
         var modConfig = CreateModConfig(manifestDirectory.Path);
 
         await manager.PerformReinstallationSequence(modConfig);
@@ -419,7 +515,8 @@ public class EpicVersionManagerLegendaryFlowTests
             "{\"" + AppId + "\":{\"base_urls\":[\"" + BaseUrl + "\"]}}");
         manifestDirectory.WriteFile($"{AppId}_{AmongVersion}.manifest", "manifest");
         var runner = CreateSimulatedRunner(sandbox, new SimulatedLegendaryState { PathOnInstall = manifestDirectory.Path });
-        var manager = new ManifestStubEpicVersionManager(runner, sandbox, manifestDirectory.Path, manifestAvailable: true);
+        using var downloads = PrepareManifestDownload(available: true);
+        var manager = CreateManager(runner, sandbox, manifestDirectory.Path);
 
         Assert.True(await manager.PerformEpicInstallFlowAsync(CreateModConfig(manifestDirectory.Path)));
         Assert.True(LegendaryBaseUrlState.HasBaseUrlsInMetadata(sandbox.Directory, AppId));
@@ -435,7 +532,8 @@ public class EpicVersionManagerLegendaryFlowTests
         File.WriteAllText(Path.Combine(sandbox.Directory, "installed.json"),
             "{\"" + AppId + "\":{\"base_urls\":[\"" + BaseUrl + "\"]}}");
         var runner = CreateSimulatedRunner(sandbox, new SimulatedLegendaryState());
-        var manager = new ManifestStubEpicVersionManager(runner, sandbox, manifestDirectory.Path, manifestAvailable: true);
+        using var downloads = PrepareManifestDownload(available: true);
+        var manager = CreateManager(runner, sandbox, manifestDirectory.Path);
 
         Assert.False(await manager.PerformEpicInstallFlowAsync(CreateModConfig(manifestDirectory.Path)));
         Assert.Empty(runner.Commands);
@@ -458,7 +556,8 @@ public class EpicVersionManagerLegendaryFlowTests
         };
 
         var runner = CreateSimulatedRunner(sandbox, state);
-        var manager = new ManifestStubEpicVersionManager(runner, sandbox, manifestDirectory.Path, manifestAvailable: true);
+        using var downloads = PrepareManifestDownload(available: true);
+        var manager = CreateManager(runner, sandbox, manifestDirectory.Path);
         var modConfig = CreateModConfig(manifestDirectory.Path);
 
         bool result = await manager.PerformEpicInstallFlowAsync(modConfig);
@@ -484,7 +583,8 @@ public class EpicVersionManagerLegendaryFlowTests
         };
 
         var runner = CreateSimulatedRunner(sandbox, state);
-        var manager = new ManifestStubEpicVersionManager(runner, sandbox, manifestDirectory.Path, manifestAvailable: true);
+        using var downloads = PrepareManifestDownload(available: true);
+        var manager = CreateManager(runner, sandbox, manifestDirectory.Path);
         var modConfig = CreateModConfig(manifestDirectory.Path);
 
         string? reported = null;
@@ -513,7 +613,8 @@ public class EpicVersionManagerLegendaryFlowTests
         };
 
         var runner = CreateSimulatedRunner(sandbox, state);
-        var manager = new ManifestStubEpicVersionManager(runner, sandbox, manifestDirectory.Path, manifestAvailable: true);
+        using var downloads = PrepareManifestDownload(available: true);
+        var manager = CreateManager(runner, sandbox, manifestDirectory.Path);
         var modConfig = CreateModConfig(manifestDirectory.Path);
 
         bool? reported = null;
@@ -543,7 +644,8 @@ public class EpicVersionManagerLegendaryFlowTests
         };
 
         var runner = CreateSimulatedRunner(sandbox, state);
-        var manager = new ManifestStubEpicVersionManager(runner, sandbox, manifestDirectory.Path, manifestAvailable: true);
+        using var downloads = PrepareManifestDownload(available: true);
+        var manager = CreateManager(runner, sandbox, manifestDirectory.Path);
         var modConfig = CreateModConfig(manifestDirectory.Path);
 
         bool? reported = null;
@@ -571,7 +673,8 @@ public class EpicVersionManagerLegendaryFlowTests
 
         // Brak wpisu w legendary (świeża instalacja) - nie ma czego kasować.
         var runner = new FakeLegendaryRunner(_ => LegendaryRunResult.Success());
-        var manager = new ManifestStubEpicVersionManager(runner, sandbox, manifestDirectory.Path, manifestAvailable: true);
+        using var downloads = PrepareManifestDownload(available: true);
+        var manager = CreateManager(runner, sandbox, manifestDirectory.Path);
         var modConfig = CreateModConfig(manifestDirectory.Path);
 
         bool result = await manager.PerformReinstallationSequence(modConfig);
@@ -590,7 +693,8 @@ public class EpicVersionManagerLegendaryFlowTests
         sandbox.WriteInstalledBroken();
 
         var runner = new FakeLegendaryRunner(_ => LegendaryRunResult.Success());
-        var manager = new ManifestStubEpicVersionManager(runner, sandbox, manifestDirectory.Path, manifestAvailable: true);
+        using var downloads = PrepareManifestDownload(available: true);
+        var manager = CreateManager(runner, sandbox, manifestDirectory.Path);
         var modConfig = CreateModConfig(manifestDirectory.Path);
 
         bool result = await manager.PerformReinstallationSequence(modConfig);
@@ -638,12 +742,21 @@ public class EpicVersionManagerLegendaryFlowTests
         FakeLegendaryRunner runner,
         LegendaryConfigSandbox sandbox,
         string? manifestDirectory = null)
-        => new(
+    {
+        var manager = new EpicVersionManager(
             new NullDiagnosticsOutput(),
             new NullEpicUserInteraction(),
             runner.RunAsync,
             sandbox.Directory,
             manifestDirectory);
+        if (PendingManifestContentFetcher != null)
+        {
+            manager.ContentFetcher = PendingManifestContentFetcher!;
+            PendingManifestContentFetcher = null;
+        }
+
+        return manager;
+    }
 
     private static ModConfiguration CreateModConfig(string installPath)
         => new()
@@ -752,6 +865,35 @@ public class EpicVersionManagerLegendaryFlowTests
         }
     }
 
+    /// <summary>Runner z dostępem do LEGENDARY_CONFIG_PATH procesu (izolowana konfiguracja instancji narzędzia).</summary>
+    private sealed class FakeLegendaryRunnerWithConfig
+    {
+        private readonly Func<string, string?, LegendaryRunResult> _handler;
+
+        public FakeLegendaryRunnerWithConfig(Func<string, string?, LegendaryRunResult> handler)
+        {
+            _handler = handler;
+        }
+
+        public List<string> Commands { get; } = new();
+
+        public Task<LegendaryRunResult> RunAsync(
+            string arguments,
+            TimeSpan? timeout,
+            Action<string, bool>? onOutput,
+            string? legendaryConfigPath)
+        {
+            Commands.Add(arguments);
+            return Task.FromResult(_handler(arguments, legendaryConfigPath));
+        }
+
+        public Task<LegendaryRunResult> RunAsync(
+            string arguments,
+            TimeSpan? timeout,
+            Action<string, bool>? onOutput)
+            => RunAsync(arguments, timeout, onOutput, null);
+    }
+
     private sealed class NullDiagnosticsOutput : IDiagnosticsOutput
     {
         public void Write(string line) { }
@@ -794,30 +936,27 @@ public class EpicVersionManagerLegendaryFlowTests
     }
 
     /// <summary>
-    /// Manager z podstawionym wynikiem pobierania manifestu - testy nie uderzają w sieć.
+    /// Manager z podstawionym pobraniem zawartości manifestu (transport instancji managera) — testy nie uderzają w sieć,
+    /// a zapis pliku i odrzucenie pustego pobrania zostają produkcyjne. Katalog zwrotny zbiera adresy żądań.
     /// </summary>
-    private sealed class ManifestStubEpicVersionManager : EpicVersionManager
+    private static TempDirectory PrepareManifestDownload(bool available)
     {
-        private readonly bool _manifestAvailable;
-
-        public ManifestStubEpicVersionManager(
-            FakeLegendaryRunner runner,
-            LegendaryConfigSandbox sandbox,
-            string manifestDirectory,
-            bool manifestAvailable)
-            : base(
-                new NullDiagnosticsOutput(),
-                new NullEpicUserInteraction(),
-                runner.RunAsync,
-                sandbox.Directory,
-                manifestDirectory)
+        var downloads = new TempDirectory();
+        PendingManifestContentFetcher = url =>
         {
-            _manifestAvailable = manifestAvailable;
-        }
-
-        protected internal override Task<bool> DownloadManifestAsync(string amongVersionFormatted)
-            => Task.FromResult(_manifestAvailable);
+            downloads.DownloadedUrls.Add(url);
+            return Task.FromResult(available
+                ? new MemoryStream(Encoding.UTF8.GetBytes("manifest"))
+                : Stream.Null);
+        };
+        return downloads;
     }
+
+    /// <summary>
+    /// Transport podstawiany w menedżerze utworzonym po <see cref="PrepareManifestDownload"/> (menedżer izolowany
+    /// dostaje go dopiero wtedy, więc hak jest konsumowany przy tworzeniu).
+    /// </summary>
+    private static Func<string, Task<Stream>>? PendingManifestContentFetcher;
 
     private sealed class LegendaryConfigSandbox : IDisposable
     {
@@ -826,10 +965,24 @@ public class EpicVersionManagerLegendaryFlowTests
         public LegendaryConfigSandbox()
         {
             Directory = Path.Combine(Path.GetTempPath(), "susmodder-legendary-flow-" + Guid.NewGuid().ToString("N"));
+            if (IsUserConfigPath(Directory))
+                Directory += "-sandbox";
             System.IO.Directory.CreateDirectory(Path.Combine(Directory, "metadata"));
         }
 
         public string Directory { get; }
+
+        /// <summary>
+        /// Ścieżka rzeczywistej konfiguracji użytkownika w tym środowisku: manager czyta ją do porównań granic,
+        /// więc sandbox musi leżeć poza nią, żeby izolowana konfiguracja testowa przechodziła walidację.
+        /// </summary>
+        public static string UserConfigDirectory => LegendaryBaseUrlState.ResolveConfigDirectory();
+
+        // Sandbox odtwarza konfigurację użytkownika, ale nie może trafić dokładnie w jej ścieżkę.
+        public static bool IsUserConfigPath(string directory) => string.Equals(
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)),
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(UserConfigDirectory)),
+            StringComparison.OrdinalIgnoreCase);
 
         public void WriteMetadata(string appId, string json)
             => File.WriteAllText(Path.Combine(Directory, "metadata", appId + ".json"), json);
@@ -886,6 +1039,9 @@ public class EpicVersionManagerLegendaryFlowTests
         }
 
         public string Path { get; }
+
+        /// <summary>Adresy, o które poprosiło pobranie manifestu (dowód, że sieć poszłaby właśnie tam).</summary>
+        public List<string> DownloadedUrls { get; } = new();
 
         public void WriteFile(string name, string content)
             => File.WriteAllText(System.IO.Path.Combine(Path, name), content);

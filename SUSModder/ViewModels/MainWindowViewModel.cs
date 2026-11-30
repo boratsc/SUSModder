@@ -849,6 +849,7 @@ public ReactiveCommand<Unit, Unit> CreateLocalPackCommand { get; } = null!;
 
             CancelStatusBarBackgroundTask();
             _packUpdateCheckSemaphore.Dispose();
+            _packRepairCheckSemaphore.Dispose();
             DisposeVelopackService();
             _chatSubscriptions.Dispose();
             _dllTargetItemSubscriptions.Dispose();

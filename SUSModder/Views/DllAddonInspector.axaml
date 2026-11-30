@@ -159,6 +159,13 @@
                                        FontSize="12" FontWeight="SemiBold"
                                        Foreground="{DynamicResource StatusInstalledTextBrush}"
                                        IsVisible="{Binding DllCompatIsReady}"/>
+                            <Ellipse Width="6" Height="6"
+                                     Fill="{DynamicResource StatusInstalledTextBrush}" VerticalAlignment="Center"
+                                     IsVisible="{Binding DllCompatHasPartial}"/>
+                            <TextBlock Text="{loc:Localize UI.Inspector.CompatPartial}"
+                                       FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource StatusInstalledTextBrush}"
+                                       IsVisible="{Binding DllCompatHasPartial}"/>
                             <TextBlock Text="—"
                                        FontSize="12"
                                        Foreground="{DynamicResource TextMutedBrush}">

@@ -23,5 +23,10 @@ namespace SUSModder.Core.Models
         public string CreatedAt { get; set; } = string.Empty;
         public string UpdatedAt { get; set; } = string.Empty;
         public string? LastLaunchedAt { get; set; }
+
+        /// <summary>
+        /// Oryginalne źródło zestawu, gdy <see cref="Origin"/> to stan naprawy (<c>repair_in_progress</c>).
+        /// </summary>
+        public string? RepairPausedOrigin { get; set; }
     }
 }

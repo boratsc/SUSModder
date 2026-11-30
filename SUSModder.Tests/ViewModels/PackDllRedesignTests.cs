@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -11,11 +12,20 @@ namespace SUSModder.Tests.ViewModels;
 
 /// <summary>
 /// E4 (zestawy i DLL jako listy): badge, podtytuł i liczniki wiersza zestawu
-/// na istniejących stanach ModInstanceItem. Bez inicjalizacji lokalizacji —
-/// testujemy polski fallback (zgodnie z zasadą PL fallback).
+/// na istniejących stanach ModInstanceItem. Każdy test jawnie ustawia polskie etykiety
+/// (polski fallback), więc wynik nie zależy od języka ustawionego przez inny test.
 /// </summary>
-public class PackDllRedesignTests
+public class PackDllRedesignTests : IDisposable
 {
+    public PackDllRedesignTests()
+    {
+        // Globalny statyczny serwis ModInstanceItem może zostać przestawiony na EN przez inny test równoległy.
+        SUSModder.Tests.Support.ItemLabels.Initialize(new LocalizationService(), "pl");
+    }
+
+    /// <summary>Przywraca domyślne polskie etykiety po teście (tak jak inne testy lokalizacji wiersza).</summary>
+    public void Dispose() => SUSModder.Tests.Support.ItemLabels.Initialize(new LocalizationService(), "pl");
+
     private static ModInstanceItem Pack(int dllCount = 2, bool tou = false, string updated = "2026-09-29T10:00:00Z") =>
         new(new ModInstance
         {
@@ -59,18 +69,270 @@ public class PackDllRedesignTests
     public void LastUpdatedTextFallsBackForInvalidDate() =>
         Assert.Equal("—", Pack(updated: "").LastUpdatedText);
 
-    [Fact]
-    public void CompatReadyReflectsBusyAndUpdateStates()
+    private static ModConfiguration Catalog(string stableAmong = "2026-8-18") => new()
     {
-        var pack = Pack();
-        Assert.True(pack.PackCompatIsReady);
+        Id = 12,
+        ModType = "full",
+        ModVersion = "1.7.9",
+        AmongVersion = "2026-9-29",
+        LatestStableVersion = "1.7.3",
+        LatestBetaVersion = "1.7.9",
+        AvailableReleases = new List<ModRelease>
+        {
+            new() { Version = "1.7.3", AmongVersion = stableAmong },
+            new() { Version = "1.7.9", AmongVersion = "2026-9-29", IsBeta = true }
+        }
+    };
 
+    private static ModInstanceItem CatalogPack(
+        string version = "1.7.3",
+        string among = "2026-8-18",
+        string? pinned = null,
+        bool autoUpdate = false,
+        string requiredAmong = "2026-8-18") =>
+        new(new ModInstance
+        {
+            DisplayName = "Escobarlandia",
+            BaseModName = "Mira",
+            BaseModId = 12,
+            FullModVersion = version,
+            AmongVersion = among,
+            PinnedVersion = pinned,
+            AutoUpdateEnabled = autoUpdate
+        }, "mira.png", 2, false, Catalog(requiredAmong));
+
+    [Fact]
+    public void MatchingKnownReleaseCanBeReady()
+    {
+        var pack = CatalogPack();
+        Assert.True(pack.PackCompatIsReady);
+        Assert.Equal("2026-8-18", pack.DisplayAmongVersion);
+        Assert.Equal("2026-8-18", pack.InstalledAmongVersion);
+        Assert.Equal("2026-8-18", pack.RequiredAmongVersion);
+        Assert.False(pack.HasGameVersionMismatch);
+        Assert.False(pack.PackCompatHasMismatch);
+        Assert.False(pack.ShowPackCompatNotChecked);
+    }
+
+    [Fact]
+    public void SavedBetaGameVersionDoesNotMakeStablePackReady()
+    {
+        var pack = CatalogPack(among: "2026-9-29");
+        Assert.False(pack.PackCompatIsReady);
+        Assert.True(pack.PackCompatHasMismatch);
+        Assert.True(pack.HasGameVersionMismatch);
+        Assert.Equal("2026-9-29", pack.InstalledAmongVersion);
+        Assert.Equal("2026-8-18", pack.RequiredAmongVersion);
+        Assert.Null(pack.DisplayAmongVersion);
+        Assert.False(pack.ShowGameVersionDetails);
+        Assert.True(pack.ShowInstalledGameVersionDetails);
+        Assert.True(pack.ShowRequiredGameVersionDetails);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("unknown")]
+    [InlineData("Nieznana")]
+    [InlineData("latest")]
+    [InlineData("not-a-version")]
+    [InlineData("2026.13.40")]
+    [InlineData("2026.2.31")]
+    [InlineData("0000.1.1")]
+    public void MatchingUnknownOrInvalidValuesNeverCountAsCompatible(string version)
+    {
+        var pack = CatalogPack(among: version, requiredAmong: version);
+
+        Assert.False(pack.PackCompatIsReady);
+        Assert.False(pack.PackCompatHasMismatch);
+        Assert.True(pack.ShowPackCompatNotChecked);
+        Assert.Null(pack.InstalledAmongVersion);
+        Assert.Null(pack.RequiredAmongVersion);
+        Assert.Null(pack.DisplayAmongVersion);
+        Assert.False(pack.HasGameVersionMismatch);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("unknown")]
+    [InlineData("Nieznana")]
+    [InlineData("latest")]
+    [InlineData("not-a-version")]
+    [InlineData("2026.13.40")]
+    [InlineData("2026.2.31")]
+    [InlineData("0000.1.1")]
+    public void InvalidRequiredGameVersionIsNotCheckedRatherThanMismatch(string version)
+    {
+        var pack = CatalogPack(requiredAmong: version);
+
+        Assert.False(pack.PackCompatIsReady);
+        Assert.False(pack.PackCompatHasMismatch);
+        Assert.True(pack.ShowPackCompatNotChecked);
+        Assert.Equal("2026-8-18", pack.InstalledAmongVersion);
+        Assert.Null(pack.RequiredAmongVersion);
+        Assert.Null(pack.DisplayAmongVersion);
+        Assert.False(pack.HasGameVersionMismatch);
+    }
+
+    [Fact]
+    public void EquivalentGameVersionFormattingCanBeReady()
+    {
+        var pack = CatalogPack(among: "2026.08.18");
+
+        Assert.True(pack.PackCompatIsReady);
+        Assert.Equal("2026-8-18", pack.DisplayAmongVersion);
+        Assert.Equal("2026.08.18", pack.InstalledAmongVersion);
+        Assert.False(pack.PackCompatHasMismatch);
+    }
+
+    [Fact]
+    public void MissingGameVersionIsNotCheckedRatherThanMismatch()
+    {
+        var pack = CatalogPack(among: "");
+        Assert.False(pack.PackCompatIsReady);
+        Assert.False(pack.PackCompatHasMismatch);
+        Assert.True(pack.ShowPackCompatNotChecked);
+        Assert.Null(pack.InstalledAmongVersion);
+        Assert.Equal("2026-8-18", pack.RequiredAmongVersion);
+        Assert.Null(pack.DisplayAmongVersion);
+        Assert.False(pack.HasGameVersionMismatch);
+    }
+
+    [Fact]
+    public void ManifestUpdateUsesUpdateStatusInsteadOfNotChecked()
+    {
+        var pack = CatalogPack();
+        pack.PackUpdateInfo = new ModPackUpdateInfo { HasUpdate = true };
+        Assert.True(pack.ShowStatusUpdate);
+        Assert.False(pack.PackCompatIsReady);
+        Assert.False(pack.ShowPackCompatNotChecked);
+    }
+
+    [Fact]
+    public void UnknownReleaseIsNotPresentedAsCompatible()
+    {
+        var pack = CatalogPack(version: "9.9.9", among: "2026-9-29");
+        Assert.False(pack.PackCompatIsReady);
+        Assert.False(pack.PackCompatHasMismatch);
+        Assert.True(pack.ShowPackCompatNotChecked);
+        Assert.Equal("2026-9-29", pack.InstalledAmongVersion);
+        Assert.Null(pack.RequiredAmongVersion);
+        Assert.Null(pack.DisplayAmongVersion);
+        Assert.False(pack.HasGameVersionMismatch);
+    }
+
+    [Fact]
+    public void SameStableAndBetaNumberIsNotGuessedForPackCompatibility()
+    {
+        var catalog = Catalog();
+        catalog.AvailableReleases =
+        [
+            new() { Version = "1.7.3", AmongVersion = "2026-8-18" },
+            new() { Version = "1.7.3", AmongVersion = "2026-9-29", IsBeta = true }
+        ];
+        var pack = new ModInstanceItem(new ModInstance
+        {
+            FullModVersion = "1.7.3",
+            AmongVersion = "2026-8-18"
+        }, "mira.png", 2, false, catalog);
+
+        Assert.False(pack.PackCompatIsReady);
+        Assert.False(pack.PackCompatHasMismatch);
+        Assert.True(pack.ShowPackCompatNotChecked);
+        Assert.Equal("2026-8-18", pack.InstalledAmongVersion);
+        Assert.Null(pack.RequiredAmongVersion);
+        Assert.False(pack.ShowBetaBadge);
+    }
+
+    [Fact]
+    public void PinnedStableUsesPinnedVersionInsteadOfCurrentBeta()
+    {
+        var pack = CatalogPack(pinned: "1.7.3");
+        Assert.True(pack.ShowPinnedVersionInfo);
+        Assert.Equal("1.7.3", pack.DisplayVersion);
+        Assert.Equal("2026-8-18", pack.DisplayAmongVersion);
+        Assert.True(pack.PackCompatIsReady);
+    }
+
+    [Fact]
+    public void ConflictingPinnedVersionIsHiddenAndNotChecked()
+    {
+        var pack = CatalogPack(version: "1.7.9", among: "2026-9-29", pinned: "1.7.3");
+        Assert.Null(pack.DisplayVersion);
+        Assert.False(pack.HasDisplayVersion);
+        Assert.False(pack.PackCompatIsReady);
+        Assert.True(pack.ShowPackCompatNotChecked);
+        Assert.Equal("Mira", pack.Subtitle);
+    }
+
+    [Fact]
+    public void BusyAndUpdateStatesNeverClaimCompatibility()
+    {
+        var pack = CatalogPack();
         pack.IsBusy = true;
         Assert.False(pack.PackCompatIsReady);
+        Assert.False(pack.ShowPackCompatNotChecked);
 
         pack.IsBusy = false;
         pack.HasUpdateAvailable = true;
         Assert.False(pack.PackCompatIsReady);
+        Assert.False(pack.ShowPackCompatNotChecked);
+    }
+
+    [Fact]
+    public void BadInstalledGameVersionStaysVisibleDuringBusyAndUpdateStates()
+    {
+        var pack = CatalogPack(among: "2026-9-29");
+
+        pack.IsBusy = true;
+        Assert.True(pack.HasGameVersionMismatch);
+        Assert.True(pack.ShowInstalledGameVersionDetails);
+        Assert.True(pack.ShowRequiredGameVersionDetails);
+        Assert.False(pack.PackCompatHasMismatch);
+
+        pack.IsBusy = false;
+        pack.HasUpdateAvailable = true;
+        Assert.True(pack.HasGameVersionMismatch);
+        Assert.True(pack.ShowInstalledGameVersionDetails);
+        Assert.True(pack.ShowRequiredGameVersionDetails);
+        Assert.False(pack.PackCompatHasMismatch);
+    }
+
+    [Fact]
+    public void FailedPackCheckNeverClaimsCompatibility()
+    {
+        var pack = CatalogPack();
+        pack.PackUpdateInfo = new ModPackUpdateInfo { CheckSucceeded = false };
+        Assert.False(pack.PackCompatIsReady);
+        Assert.True(pack.ShowPackCompatNotChecked);
+        Assert.True(pack.ShowPackCompatCheckFailed);
+        Assert.False(pack.ShowPackCompatUnknown);
+    }
+
+    [Fact]
+    public void UncheckedPackIsNotReportedAsFailedCheck()
+    {
+        var pack = CatalogPack(pinned: "1.7.3");
+        Assert.False(pack.PackCompatCheckFailed);
+        Assert.True(pack.PackCompatIsReady);
+        Assert.False(pack.ShowPackCompatCheckFailed);
+        Assert.False(pack.ShowPackCompatUnknown);
+    }
+
+    [Fact]
+    public void FailedCheckIsDistinguishedFromNotChecked()
+    {
+        var pack = CatalogPack();
+        Assert.False(pack.PackCompatCheckFailed);
+
+        var notifications = new List<string?>();
+        pack.PropertyChanged += (_, e) => notifications.Add(e.PropertyName);
+        pack.PackUpdateInfo = new ModPackUpdateInfo { CheckSucceeded = false };
+
+        Assert.True(pack.PackCompatCheckFailed);
+        Assert.True(pack.ShowPackCompatCheckFailed);
+        Assert.False(pack.ShowPackCompatUnknown);
+        Assert.Contains(nameof(ModInstanceItem.ShowPackCompatCheckFailed), notifications);
+        Assert.Contains(nameof(ModInstanceItem.ShowPackCompatUnknown), notifications);
     }
 
     [Fact]
@@ -96,7 +358,9 @@ public class PackDllRedesignLocalizationTests
         "UI.Browser.NoDllsTitle",
         "UI.Browser.NoDllsHint",
         "UI.Inspector.CompatErrorTargets",
-        "UI.Inspector.CompatWarningTargets"
+        "UI.Inspector.CompatWarningTargets",
+        "UI.Inspector.CompatCheckFailed",
+        "UI.Inspector.CompatPartial"
     ];
 
     [Fact]

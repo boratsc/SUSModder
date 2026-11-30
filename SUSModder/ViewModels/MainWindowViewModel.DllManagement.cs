@@ -86,6 +86,9 @@ namespace SUSModder.ViewModels
             !IsDllCompatibilityLoading && _dllCompatSummaryKnown &&
             _dllCompatNotWorkCount == 0 && _dllCompatNotTestedCount == 0;
 
+        /// <summary>Braki/„nieprzetestowane" nie są pełną zgodnością — osobna etykieta.</summary>
+        public bool DllCompatHasPartial => DllCompatHasError || DllCompatHasWarning;
+
         public ReactiveCommand<Unit, Unit> ToggleDllTargetsSectionCommand { get; private set; } = null!;
         public ReactiveCommand<Unit, Unit> ToggleDllCompatSectionCommand { get; private set; } = null!;
 
@@ -478,6 +481,7 @@ namespace SUSModder.ViewModels
             this.RaisePropertyChanged(nameof(DllCompatHasError));
             this.RaisePropertyChanged(nameof(DllCompatHasWarning));
             this.RaisePropertyChanged(nameof(DllCompatIsReady));
+            this.RaisePropertyChanged(nameof(DllCompatHasPartial));
         }
 
         private async Task ApplyDllTargetChangesAsync()

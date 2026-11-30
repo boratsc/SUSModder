@@ -42,13 +42,13 @@ public class CatalogRedesignTests
     }
 
     [Fact]
-    public void NewerBetaShowsBetaBadge()
+    public void NewerBetaDoesNotRelabelStableVersionAsBeta()
     {
         var item = Item("full");
         item.LatestStableVersion = "1.7.3";
         item.LatestBetaVersion = "1.7.9";
         Assert.True(item.ShowNewerBetaOnCard);
-        Assert.Equal("BETA", item.CatalogTypeBadge);
+        Assert.Equal("Pełny mod", item.CatalogTypeBadge);
     }
 
     [Fact]
@@ -81,8 +81,13 @@ public class CatalogRedesignLocalizationTests
         "UI.Browser.ClearFilters",
         "UI.Inspector.CompatCheck",
         "UI.Inspector.CompatReady",
+        "UI.Inspector.CompatNotChecked",
+        "UI.Inspector.CompatMismatch",
+        "UI.Inspector.GameVersionMismatch",
         "UI.Labels.Type",
         "UI.Labels.GameCompatibility",
+        "UI.Labels.InstalledGameVersion",
+        "UI.Labels.RequiredGameVersion",
         "UI.Labels.LastUpdated",
         "UI.Labels.Repository",
         "ModTypes.Game",

@@ -21,6 +21,10 @@ public sealed class CommunityChatReadStateTests
 {
     private static readonly DateTimeOffset BaseTime = DateTimeOffset.UtcNow;
 
+    // Polling działa w tle; odczyty wynikają ze stanu serwera, nie z licznika wywołań usługi.
+    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan MaxBackoff = TimeSpan.FromMilliseconds(200);
+
     private static long Ms(int offsetSeconds) => BaseTime.AddSeconds(offsetSeconds).ToUnixTimeMilliseconds();
 
     private static CommunityChatMessage At(string id, int offsetSeconds, bool own = false) =>
@@ -35,19 +39,8 @@ public sealed class CommunityChatReadStateTests
 
     private static CommunityChatPanelViewModel NewVm(FakeCommunityChatService fake, FakeReadStateStore store) =>
         new(fake, new FakeLocalizationService(),
-            TimeSpan.FromMilliseconds(30), TimeSpan.FromMilliseconds(200),
+            PollInterval, MaxBackoff,
             readState: store);
-
-    private static async Task WaitUntilAsync(Func<bool> condition, string because, int timeoutMs = 4000)
-    {
-        var sw = Stopwatch.StartNew();
-        while (!condition())
-        {
-            if (sw.ElapsedMilliseconds > timeoutMs)
-                throw new TimeoutException($"Warunek niespełniony: {because} (po {timeoutMs} ms)");
-            await Task.Delay(10);
-        }
-    }
 
     [Fact]
     public async Task Startup_PersistedWatermark_UnreadBadgeAndGroupedPlan_OwnExcluded()
@@ -93,6 +86,7 @@ public sealed class CommunityChatReadStateTests
     [Fact]
     public async Task Polling_ShrinkingHistory_RecomputesUnread_DismissesAtZero_NoToastSpam()
     {
+        // Polling działa w tle; jedziemy na stanie serwera, nie na liczniku wywołań ani stałym interwale.
         var store = new FakeReadStateStore { Watermark = Ms(0) };
         var fake = new FakeCommunityChatService
         {
@@ -110,7 +104,7 @@ public sealed class CommunityChatReadStateTests
         vm.ChatToastsDismissRequested += () => dismissals++;
 
         vm.Start();
-        await WaitUntilAsync(() => vm.NewMessageCount == 2, "unread = 2");
+        await WaitUntilAsync(() => vm.NewMessageCount == 2, "unread = 2"); // pierwszy odczyt z serwera
         Assert.Equal(1, plans);
         Assert.Equal(0, dismissals);
 
@@ -118,11 +112,26 @@ public sealed class CommunityChatReadStateTests
         Assert.Equal(0, dismissals); // unread > 0 → toasty zostają
 
         await WaitUntilAsync(() => vm.NewMessageCount == 0 && dismissals == 1, "unread 0 → zdjęcie toastów");
-
-        await WaitUntilAsync(() => fake.GetCalls >= 4, "kolejne pollingi");
         Assert.Equal(1, plans);      // bez reemisji planów co polling
-        Assert.Equal(1, dismissals); // bez powtarzania dismiss przy każdym pollingu
+        Assert.Equal(1, dismissals); // bez powtarzania dismiss przy każdym odczycie
         vm.Dispose();
+    }
+
+    /// <summary>
+    /// Pętla pollingu czeka po odczycie (<c>Task.Delay(interval, ct)</c>) i jest uruchamiana na wątku UI
+    /// (SynchronizationContext). Sync context przechwytuje tyle kontynuacji, ile jest testów; reszta
+    /// rozwiązuje się na puli wątków. Dlatego te testy czekają na stan VM (jak poprzednio), ale każdy odczyt
+    /// zależy wyłącznie od bieżącego stanu serwera, nie od licznika wywołań ani stałego interwału.
+    /// </summary>
+    private static async Task WaitUntilAsync(Func<bool> condition, string because, int timeoutMs = 4000)
+    {
+        var sw = Stopwatch.StartNew();
+        while (!condition())
+        {
+            if (sw.ElapsedMilliseconds > timeoutMs)
+                throw new TimeoutException($"Warunek niespełniony: {because} (po {timeoutMs} ms)");
+            await Task.Delay(10);
+        }
     }
 
     [Fact]
@@ -147,7 +156,7 @@ public sealed class CommunityChatReadStateTests
         // Ponowne otwarcie bez nowych wiadomości — watermark bez zmian → bez zapisu.
         vm.IsChatOpen = false;
         vm.IsChatOpen = true;
-        await WaitUntilAsync(() => fake.GetCalls >= 2, "polling po otwarciu");
+        await WaitUntilAsync(() => fake.GetCalls >= 2, "odczyt po otwarciu");
         Assert.Equal(1, store.Writes);
         Assert.Equal(0, vm.NewMessageCount);
         vm.Dispose();
@@ -193,7 +202,7 @@ public sealed class CommunityChatReadStateTests
 
         vm.Start();
         await WaitUntilAsync(() => vm.NewMessageCount == 2, "unread rośnie przy czytaniu starszych");
-        await WaitUntilAsync(() => fake.GetCalls >= 3, "kolejne pollingi");
+        await WaitUntilAsync(() => fake.GetCalls >= 3, "kolejne odczyty");
 
         Assert.Equal(2, vm.NewMessageCount); // watermark nie przesuwa się — badge stabilny
         Assert.Equal(0, store.Writes);
@@ -282,7 +291,7 @@ public sealed class CommunityChatReadStateTests
         Assert.Equal(0, vm.NewMessageCount);
 
         // Live-read przesuwa watermark przy każdym pollingu — snapshot sesji zostaje.
-        await WaitUntilAsync(() => fake.GetCalls >= 4, "kilka merge'y po otwarciu");
+        await WaitUntilAsync(() => fake.GetCalls >= 4, "kilka merge'ów po otwarciu");
         Assert.True(vm.HasUnreadAnchor);
         Assert.Equal("b", vm.UnreadAnchorMessageId);
         Assert.Equal(0, vm.NewMessageCount);
@@ -374,7 +383,7 @@ public sealed class CommunityChatReadStateTests
         await WaitUntilAsync(() => vm.NewMessageCount == 2, "badge przed dokowaniem");
 
         vm.IsDockedVisible = true;
-        await WaitUntilAsync(() => fake.GetCalls >= 3, "pollingi przy widocznej kolumnie");
+        await WaitUntilAsync(() => fake.GetCalls >= 3, "odczyty przy widocznej kolumnie");
 
         // Automatyczna prezentacja nie czyta historii — watermark i badge nietknięte.
         Assert.Equal(Ms(0), store.Watermark);

@@ -476,6 +476,8 @@ public sealed class LegendaryVersionSafetyTests : IDisposable
             sandbox.Directory,
             new UntrustedProvider());
 
+        // Runner jest symulacją: żaden proces nie startuje. Walidacja zaufania narzędzia poprzedza runner
+            // (nietrustowany plik nie może być uruchomiony), więc wynik jest twardo -1.
         var result = await manager.ExecuteLegendaryProcessAsync(
             manager.LegendaryToolPath,
             "--version",

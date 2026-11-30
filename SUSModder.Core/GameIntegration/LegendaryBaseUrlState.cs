@@ -119,6 +119,17 @@ namespace SUSModder.Core.GameIntegration
         /// (<c>metadata/&lt;appId&gt;.json</c>) lub w <c>installed.json</c>.
         /// </summary>
         public static bool HasBaseUrls(string configDirectory, string appId)
+            => HasBaseUrlsIn(configDirectory, appId);
+
+        /// <summary>
+        /// Odpowiednik <see cref="HasBaseUrls"/> dla procesu legendary uruchamianego z tą konfiguracją.
+        /// legendary honoruje <c>LEGENDARY_CONFIG_PATH</c> z otoczenia procesu, więc odczyt idzie z tego samego
+        /// katalogu, który zobaczy proces (bez ustawiania zmiennej w procesie rodzica).
+        /// </summary>
+        public static bool HasBaseUrlsForProcess(string configDirectory, string appId)
+            => HasBaseUrlsIn(configDirectory, appId);
+
+        private static bool HasBaseUrlsIn(string configDirectory, string appId)
         {
             if (string.IsNullOrWhiteSpace(configDirectory) || string.IsNullOrWhiteSpace(appId))
                 return false;
@@ -146,6 +157,13 @@ namespace SUSModder.Core.GameIntegration
 
             return false;
         }
+
+        /// <summary>
+        /// Sprawdza, czy rejestracja gry istnieje w konfiguracji, którą zobaczy proces legendary
+        /// (<c>LEGENDARY_CONFIG_PATH</c> w otoczeniu procesu). Fail-closed jak <see cref="IsRegistered"/>.
+        /// </summary>
+        public static bool IsRegisteredForProcess(string configDirectory, string appId)
+            => IsRegistered(configDirectory, appId);
 
         /// <summary>
         /// Sprawdza, czy adresy CDN dla aplikacji istnieją wyłącznie w <c>installed.json</c>

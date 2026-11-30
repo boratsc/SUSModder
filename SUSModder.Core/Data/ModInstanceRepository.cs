@@ -10,6 +10,9 @@ namespace SUSModder.Core.Data
     /// </summary>
     public class ModInstanceRepository : IModInstanceRepository
     {
+        /// <summary>Origin zestawów użytkownika; literały w SQL muszą zgadzać się z <see cref="ModInstanceOrigins"/>.</summary>
+        private const string UserPackOriginsSql = "'manual', 'shared_pack', 'shared_pack_custom_full', 'clone'";
+
         private readonly DatabaseService _db;
 
         public ModInstanceRepository(DatabaseService db)
@@ -19,13 +22,21 @@ namespace SUSModder.Core.Data
 
         public List<ModInstance> GetAllInstances()
         {
+            var instances = LoadInstances(includeRepairing: false);
+            return instances;
+        }
+
+        public List<ModInstance> GetAllInstancesIncludingRepairing() => LoadInstances(includeRepairing: true);
+
+        private List<ModInstance> LoadInstances(bool includeRepairing)
+        {
             var conn = _db.GetConnection();
             using var cmd = conn.CreateCommand();
             cmd.CommandText = @"
                 SELECT instance_id, display_name, base_mod_id, base_mod_name, full_mod_version,
                        among_version, platform, install_path, origin, source_pack_code,
                        pinned_version, auto_update_enabled, notes, created_at, updated_at,
-                       last_launched_at
+                       last_launched_at, repair_paused_origin
                 FROM mod_instances
                 ORDER BY last_launched_at IS NULL, last_launched_at DESC, updated_at DESC;";
 
@@ -33,7 +44,9 @@ namespace SUSModder.Core.Data
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
-                instances.Add(MapInstance(reader));
+                var instance = MapInstance(reader);
+                if (includeRepairing || !ModInstanceOrigins.IsRepairInProgress(instance.Origin))
+                    instances.Add(instance);
             }
 
             return instances;
@@ -47,16 +60,18 @@ namespace SUSModder.Core.Data
                 SELECT instance_id, display_name, base_mod_id, base_mod_name, full_mod_version,
                        among_version, platform, install_path, origin, source_pack_code,
                        pinned_version, auto_update_enabled, notes, created_at, updated_at,
-                       last_launched_at
+                       last_launched_at, repair_paused_origin
                 FROM mod_instances
-                WHERE origin IN ('manual', 'shared_pack', 'clone')
+                WHERE origin IN (" + UserPackOriginsSql + @")
                 ORDER BY last_launched_at IS NULL, last_launched_at DESC, updated_at DESC;";
 
             var instances = new List<ModInstance>();
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
-                instances.Add(MapInstance(reader));
+                var instance = MapInstance(reader);
+                if (!ModInstanceOrigins.IsRepairInProgress(instance.Origin))
+                    instances.Add(instance);
             }
 
             return instances;
@@ -70,7 +85,7 @@ namespace SUSModder.Core.Data
                 SELECT instance_id, display_name, base_mod_id, base_mod_name, full_mod_version,
                        among_version, platform, install_path, origin, source_pack_code,
                        pinned_version, auto_update_enabled, notes, created_at, updated_at,
-                       last_launched_at
+                       last_launched_at, repair_paused_origin
                 FROM mod_instances
                 WHERE instance_id = @instance_id;";
             cmd.Parameters.AddWithValue("@instance_id", instanceId);
@@ -87,10 +102,10 @@ namespace SUSModder.Core.Data
                 SELECT instance_id, display_name, base_mod_id, base_mod_name, full_mod_version,
                        among_version, platform, install_path, origin, source_pack_code,
                        pinned_version, auto_update_enabled, notes, created_at, updated_at,
-                       last_launched_at
+                       last_launched_at, repair_paused_origin
                 FROM mod_instances
                 WHERE base_mod_id = @base_mod_id
-                  AND origin IN ('manual', 'shared_pack', 'clone')
+                  AND origin IN (" + UserPackOriginsSql + @")
                 ORDER BY display_name COLLATE NOCASE;";
             cmd.Parameters.AddWithValue("@base_mod_id", baseModId);
 
@@ -120,11 +135,11 @@ namespace SUSModder.Core.Data
                 INSERT INTO mod_instances (
                     instance_id, display_name, base_mod_id, base_mod_name, full_mod_version,
                     among_version, platform, install_path, origin, source_pack_code, pinned_version,
-                    auto_update_enabled, notes, created_at, updated_at, last_launched_at
+                    auto_update_enabled, notes, created_at, updated_at, last_launched_at, repair_paused_origin
                 ) VALUES (
                     @instance_id, @display_name, @base_mod_id, @base_mod_name, @full_mod_version,
                     @among_version, @platform, @install_path, @origin, @source_pack_code, @pinned_version,
-                    @auto_update_enabled, @notes, @created_at, @updated_at, @last_launched_at
+                    @auto_update_enabled, @notes, @created_at, @updated_at, @last_launched_at, @repair_paused_origin
                 );";
             AddInstanceParameters(cmd, instance);
             cmd.ExecuteNonQuery();
@@ -152,7 +167,8 @@ namespace SUSModder.Core.Data
                     auto_update_enabled = @auto_update_enabled,
                     notes = @notes,
                     updated_at = @updated_at,
-                    last_launched_at = @last_launched_at
+                    last_launched_at = @last_launched_at,
+                    repair_paused_origin = @repair_paused_origin
                 WHERE instance_id = @instance_id;";
             AddInstanceParameters(cmd, instance);
             cmd.ExecuteNonQuery();
@@ -337,6 +353,34 @@ namespace SUSModder.Core.Data
             cmd.ExecuteNonQuery();
         }
 
+        public bool RunInTransaction(Func<bool> action)
+        {
+            ArgumentNullException.ThrowIfNull(action);
+            var conn = _db.GetConnection();
+            if (conn.State != System.Data.ConnectionState.Open)
+                conn.Open();
+
+            using var transaction = conn.BeginTransaction();
+            try
+            {
+                var result = action();
+                if (result)
+                    transaction.Commit();
+                else
+                    transaction.Rollback();
+                return result;
+            }
+            catch
+            {
+                try { transaction.Rollback(); } catch { /* conn może być już unieważnione */ }
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Instancja wstrzymana naprawą: pliki starej instalacji są usuwane lub już skasowane, a wpis trzyma kod paczki,
+        /// żeby ponowna naprawa mogła dokończyć sprzątanie i odbudować zestaw. Listy nie pokazują jej jako gotowej.
+        /// </summary>
         private static void AddInstanceParameters(SqliteCommand cmd, ModInstance instance)
         {
             cmd.Parameters.AddWithValue("@instance_id", instance.InstanceId);
@@ -355,6 +399,7 @@ namespace SUSModder.Core.Data
             cmd.Parameters.AddWithValue("@created_at", instance.CreatedAt);
             cmd.Parameters.AddWithValue("@updated_at", instance.UpdatedAt);
             cmd.Parameters.AddWithValue("@last_launched_at", (object?)instance.LastLaunchedAt ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@repair_paused_origin", (object?)instance.RepairPausedOrigin ?? DBNull.Value);
         }
 
         private static ModInstance MapInstance(SqliteDataReader reader)
@@ -376,7 +421,8 @@ namespace SUSModder.Core.Data
                 Notes = reader.GetString(12),
                 CreatedAt = reader.GetString(13),
                 UpdatedAt = reader.GetString(14),
-                LastLaunchedAt = reader.IsDBNull(15) ? null : reader.GetString(15)
+                LastLaunchedAt = reader.IsDBNull(15) ? null : reader.GetString(15),
+                RepairPausedOrigin = reader.FieldCount > 16 && !reader.IsDBNull(16) ? reader.GetString(16) : null
             };
         }
 

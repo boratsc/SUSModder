@@ -976,6 +976,8 @@ namespace SUSModder.Core.Services
             text.Contains("creatorHash", StringComparison.OrdinalIgnoreCase) &&
             text.Contains("64 hex", StringComparison.OrdinalIgnoreCase);
 
+        internal static ModPack? ParsePackFromJsonForTests(string json) => ParsePackFromJson(json);
+
         private static ModPack? ParsePackFromJson(string json)
         {
             try
@@ -1081,12 +1083,14 @@ namespace SUSModder.Core.Services
             if (TryGetProperty(el, "touConfig", "tou_config", out var tou))
                 pack.TouConfig = tou.Clone();
 
-            // Fallback: amongVersion z metadata paczki, gdy artefakt nie zwraca pola (stary backend).
+            // Podgląd i instalacja pokazują wersję gry z metadata, gdy artefakt ją pomija. Naprawa NIE polega na tej
+            // kopii: czyta surowe Metadata (bez Trim), więc odstająca spacja w metadata nie zostanie tu ukryta.
             if (pack.CustomFullMod != null &&
                 string.IsNullOrWhiteSpace(pack.CustomFullMod.AmongVersion) &&
-                TryReadAmongVersionFromMetadata(pack.Metadata, out var metaAmong))
+                TryReadAmongVersionFromMetadata(pack.Metadata, out var amongFromMeta))
             {
-                pack.CustomFullMod.AmongVersion = metaAmong;
+                pack.CustomFullMod.AmongVersion = amongFromMeta;
+                pack.CustomFullMod.AmongVersionFromMetadata = true;
             }
 
             return pack;
@@ -1101,7 +1105,8 @@ namespace SUSModder.Core.Services
             VtStatus = GetString(item, "vtStatus", "vt_status", "status") ?? "unknown",
             VtPermalink = GetString(item, "vtPermalink", "vt_permalink"),
             DownloadUrl = GetString(item, "downloadUrl", "download_url"),
-            DllInstallPath = GetString(item, "dllInstallPath", "dll_install_path")
+            DllInstallPath = GetString(item, "dllInstallPath", "dll_install_path"),
+            Version = GetString(item, "version")
         };
 
         private static ModPackCustomArtifact ParseCustomArtifact(JsonElement item)

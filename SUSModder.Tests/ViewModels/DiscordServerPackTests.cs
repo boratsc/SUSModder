@@ -597,6 +597,7 @@ public class DiscordServerPackTests
         public FakeInstanceRepository(List<ModInstance> instances) => _instances = instances;
 
         public List<ModInstance> GetAllInstances() => _instances;
+        public List<ModInstance> GetAllInstancesIncludingRepairing() => _instances;
         public List<ModInstance> GetPackInstances() => _instances;
         public ModInstance? GetInstance(string instanceId) => _instances.FirstOrDefault(i => i.InstanceId == instanceId);
 
@@ -613,5 +614,7 @@ public class DiscordServerPackTests
         public long AddConfig(ModInstanceConfig config) => throw new NotSupportedException();
         public void UpdateConfig(ModInstanceConfig config) => throw new NotSupportedException();
         public void DeleteConfig(long id) => throw new NotSupportedException();
+        public void DeleteConfigs(string instanceId) => throw new NotSupportedException();
+        public bool RunInTransaction(Func<bool> action) => throw new NotSupportedException();
     }
 }

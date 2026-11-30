@@ -88,7 +88,10 @@ public class ModPresentationTests
     {
         var item = new ModItem { ModType = "full", ModVersion = "1.7.3", LatestStableVersion = stable, LatestBetaVersion = beta };
         Assert.Equal(expected, item.ShowNewerBetaOnCard);
-        Assert.Equal($"v{(stable ?? "1.7.3").TrimStart('v', 'V')}", item.BrowserSubtitle);
+        var expectedSubtitle = string.Equals(stable, "unknown", StringComparison.OrdinalIgnoreCase)
+            ? string.Empty
+            : $"v{(stable ?? "1.7.3").TrimStart('v', 'V')}";
+        Assert.Equal(expectedSubtitle, item.BrowserSubtitle);
     }
 
     [Fact]

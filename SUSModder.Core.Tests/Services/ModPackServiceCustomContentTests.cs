@@ -317,6 +317,33 @@ public class ModPackServiceCustomContentTests
         Assert.Contains("\"amongVersion\":\"2024-6-18\"", postedBody);
     }
 
+    [Fact]
+    public async Task GetPackAsync_ParsesExternalDllVersion_FromJson()
+    {
+        var api = CreateApi(new List<SusModderApiRequest>(), _ => JsonResponse(HttpStatusCode.OK, """
+        {
+          "data": {
+            "packCode": "ABCD-EFGH-JKLM",
+            "status": "ready",
+            "installable": true,
+            "fullMod": { "id": 10, "version": "1.0.0" },
+            "externalDlls": [
+              { "id": 1, "fileName": "ext.dll", "sha256": "abc", "version": "4.5.6", "vtStatus": "clean" },
+              { "id": 2, "fileName": "no-version.dll", "sha256": "def", "vtStatus": "clean" }
+            ]
+          }
+        }
+        """));
+        var service = CreateService(api.Object);
+
+        var pack = await service.GetPackAsync(PackCode, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(pack);
+        Assert.Equal(2, pack!.ExternalDlls.Count);
+        Assert.Equal("4.5.6", pack.ExternalDlls[0].Version);
+        Assert.Null(pack.ExternalDlls[1].Version);
+    }
+
     private static ModPackService CreateService(ISUSModderApiClient apiClient)
     {
         var config = new ConfigurationBuilder().Build();

@@ -8,6 +8,10 @@ namespace SUSModder.Core.Data
     /// </summary>
     public interface IModInstanceRepository
     {
+        /// <summary>
+        /// Wszystkie instancje, także wstrzymane naprawą (do wyszukania wpisu po InstanceId).
+        /// </summary>
+        List<ModInstance> GetAllInstancesIncludingRepairing();
         List<ModInstance> GetAllInstances();
 
         /// <summary>
@@ -31,5 +35,10 @@ namespace SUSModder.Core.Data
         long AddConfig(ModInstanceConfig config);
         void UpdateConfig(ModInstanceConfig config);
         void DeleteConfig(long id);
+
+        /// <summary>
+        /// Wykonuje operacje w jednej transakcji SQLite (commit albo rollback). Zwraca false, gdy operacja zwróciła false.
+        /// </summary>
+        bool RunInTransaction(Func<bool> action);
     }
 }

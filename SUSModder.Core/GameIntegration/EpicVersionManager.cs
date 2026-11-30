@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -88,6 +88,14 @@ namespace SUSModder.Core.GameIntegration
         TimeSpan? timeout,
         Action<string, bool>? onOutput);
 
+    /// <summary>Jak <see cref="LegendaryCommandRunner"/>, ale z jawną ścieżką binarki i konfiguracją procesu.</summary>
+    internal delegate Task<LegendaryRunResult> LegendaryConfigCommandRunner(
+        string executablePath,
+        string arguments,
+        TimeSpan? timeout,
+        Action<string, bool>? onOutput,
+        string? configDirectory);
+
     public class EpicVersionManager
     {
         private readonly string legendaryPath;
@@ -115,7 +123,7 @@ namespace SUSModder.Core.GameIntegration
         /// <summary>
         /// Last stable failure code from install/download flows (e.g. download_hash_mismatch).
         /// </summary>
-        public string? LastFailureCode { get; private set; }
+        public string? LastFailureCode { get; protected set; }
 
         /// <summary>
         /// Wywoływane tuż przed <c>legendary launch</c> — sygnał do startu obserwacji procesu gry.
@@ -146,8 +154,18 @@ namespace SUSModder.Core.GameIntegration
         private readonly IDiagnosticsOutput _output;
         private readonly IEpicUserInteraction _userInteraction;
         private readonly LegendaryCommandRunner _commandRunner;
+        private readonly LegendaryConfigCommandRunner? _configCommandRunner;
         private readonly string legendaryConfigDirectory;
         private ILegendaryVersionProvider? _versionProvider;
+
+        /// <summary>Katalog konfiguracji, na której ten manager prowadzi operacje (dla managera naprawy — katalog operacji).</summary>
+        internal string LegendaryConfigDirectory => legendaryConfigDirectory;
+
+        /// <summary>
+        /// Pobranie treści zasobu (transport aplikacji). Testy podstawiają lokalny serwer w miejsce sieci;
+        /// produkcja używa domyślnego transportu HTTP.
+        /// </summary>
+        private Func<string, Task<Stream>>? _downloadContent;
 
         public EpicVersionManager(
             IDiagnosticsOutput output,
@@ -156,6 +174,22 @@ namespace SUSModder.Core.GameIntegration
             string? legendaryConfigDirectory = null,
             string? manifestDirectory = null,
             ILegendaryVersionProvider? versionProvider = null)
+            : this(output, userInteraction, commandRunner, legendaryConfigDirectory, manifestDirectory, versionProvider, null)
+        {
+        }
+
+        /// <summary>
+        /// Wariant aplikacji: polecenia na innej konfiguracji (izolowana instalacja gry w naprawie) przechodzą
+        /// przez runner aplikacji z jawną konfiguracją procesu — bez własnego klienta i bez globalnego routingu.
+        /// </summary>
+        internal EpicVersionManager(
+            IDiagnosticsOutput output,
+            IEpicUserInteraction userInteraction,
+            LegendaryCommandRunner? commandRunner,
+            string? legendaryConfigDirectory,
+            string? manifestDirectory,
+            ILegendaryVersionProvider? versionProvider,
+            LegendaryConfigCommandRunner? configCommandRunner)
         {
             // BaseDirectory = katalog aplikacji (modów/tooli). ProcessPath przy `dotnet run`
             // wskazuje na dotnet.exe → C:\Program Files\dotnet\ (brak zapisu).
@@ -163,7 +197,7 @@ namespace SUSModder.Core.GameIntegration
             var logsDir = ResolveWritableLogsDirectory(appDir);
 
             legendaryPath = LegendaryToolPaths.ExecutablePath;
-            this.manifestDirectory = manifestDirectory ?? AppDomain.CurrentDomain.BaseDirectory;
+            this.manifestDirectory = ResolveManifestDirectory(manifestDirectory);
             installDirectory = PathSettings.ModsInstallPath;
             appSettingsFilePath = Path.Combine(appDir, "appsettings.json");
 
@@ -173,6 +207,7 @@ namespace SUSModder.Core.GameIntegration
             _output = output;
             _userInteraction = userInteraction;
             _commandRunner = commandRunner ?? RunLegendaryProcessAsync;
+            _configCommandRunner = configCommandRunner;
             this.legendaryConfigDirectory = legendaryConfigDirectory ?? LegendaryBaseUrlState.ResolveConfigDirectory();
             _versionProvider = versionProvider;
         }
@@ -546,7 +581,7 @@ namespace SUSModder.Core.GameIntegration
             ProgressChanged?.Invoke(10, "Rozpoczynam pobieranie moda...");
 
             Write($"Rozpoczynam pobieranie moda '{modConfig.ModName}' z: {downloadUrl}");
-            if (!await DownloadFileAsync(downloadUrl, modFile))
+            if (!await DownloadFileAsync(downloadUrl, modFile, _downloadContent))
             {
                 Write($"ERROR: Nie udało się pobrać moda z {downloadUrl}");
                 ShowError($"Nie udało się pobrać moda z {downloadUrl}.");
@@ -1826,7 +1861,7 @@ namespace SUSModder.Core.GameIntegration
             bool saved = false;
             try
             {
-                if (!await DownloadFileAsync(manifestUrl, tempPath))
+                if (!await DownloadFileAsync(manifestUrl, tempPath, _downloadContent))
                 {
                     Write($"Nie udało się pobrać manifestu: {manifestUrl}");
                     return false;
@@ -1856,7 +1891,11 @@ namespace SUSModder.Core.GameIntegration
                 {
                     // Stary manifest może pochodzić z innej wersji gry - nie wolno go użyć
                     // przy instalacji, bo doprowadziłoby do błędnej wersji plików.
-                    TryDeleteFile(manifestPath);
+                    // Nie kasujemy go bez sprawdzenia: przy uszkodzonym dowiązaniu (reparse point) File.Delete
+                    // usuwa cel poza katalogiem manifestów — taki wpis tylko pomijamy (instalacja i tak padnie,
+                    // bo plik pozostaje lub jest dowiązaniem).
+                    if (!RepairSessionCopyGuard.IsReparsePoint(manifestPath))
+                        TryDeleteFile(manifestPath);
                 }
             }
         }
@@ -2133,6 +2172,243 @@ namespace SUSModder.Core.GameIntegration
             return installed;
         }
 
+        /// <summary>Katalog przypiętych manifestów gry — wspólny dla managerów zależnych (np. naprawa).</summary>
+        internal string ManifestDirectory => manifestDirectory;
+
+        /// <summary>
+        /// Manager naprawy Epica: izolowana instalacja przypiętej gry na <paramref name="legendaryConfigDirectory"/>.
+        /// Sesja Epic jest tylko czytana z konfiguracji użytkownika i kopiowana do konfiguracji operacji (bez zapisu
+        /// w miejscu użytkownika); bez sesji manager zatrzyma operację przed uruchomieniem legendary.
+        /// </summary>
+        /// <remarks>
+        /// Kopiowanie idzie przez <see cref="RepairSessionCopyGuard"/>: katalog bez prywatnego ACL dostaje zero plików,
+        /// a nieudana kopia (link, błąd) zatrzymuje operację — manager nie startuje legendary na niepełnej sesji.
+        /// Błędy nie logują ścieżek ani treści sesji.
+        /// </remarks>
+        internal virtual IIsolatedEpicGameInstaller CreateIsolatedGameInstaller(
+            string legendaryConfigDirectory,
+            LegendaryCommandRunner commandRunner)
+        {
+            // Sesja użytkownika jest tylko czytana; niezapewniona kopia = manager bez zdolności instalacji gry.
+            // Nieskopiowane pliki sesji same w sobie nie łamią instalacji (manager sprawdza pliki sesji przed startem),
+            // więc decyduje wynik kopii: brak sesji/metadanych albo jakikolwiek błąd zatrzymuje operację wcześniej.
+            var sessionCopied = CopyUserSessionReadOnly(legendaryConfigDirectory);
+            return new IsolatedEpicVersionManager(
+                _output, manifestDirectory,
+                (executablePath, arguments, timeout, onOutput, configDirectory) =>
+                    commandRunner(arguments, timeout, onOutput),
+                legendaryConfigDirectory,
+                sessionCopied ? null : DownloadVerificationCodes.IsolatedSessionMissing);
+        }
+
+        /// <summary>
+        /// Manager izolowanej instalacji, którego polecenia legendary przechodzą przez runner APLIKACJI
+        /// (ten sam, który obsługuje zwykłą instalację Epic): test podstawia w nim symulację, produkcja —
+        /// prawdziwy proces aplikacji. Dodatkowo manager korzysta z transportu pobierania aplikacji, więc
+        /// instalacja gry nie tworzy własnego klienta HTTP.
+        /// </summary>
+        internal IIsolatedEpicGameInstaller CreateIsolatedGameInstallerWithRunner(
+            string legendaryConfigDirectory,
+            LegendaryConfigCommandRunner configCommandRunner)
+        {
+            var sessionCopied = CopyUserSessionReadOnly(legendaryConfigDirectory);
+            var isolated = new IsolatedEpicVersionManager(
+                _output, manifestDirectory, configCommandRunner, legendaryConfigDirectory,
+                sessionCopied ? null : DownloadVerificationCodes.IsolatedSessionMissing);
+            isolated._downloadContent = _downloadContent;
+            return isolated;
+        }
+
+        /// <summary>
+        /// Faktyczny katalog przypiętych manifestów: gdy przekazana ścieżka jest względna (`"manifest.manifest"`), plik
+        /// leży w katalogu narzędzia — tak liczy go instalacja i naprawa; pusty wpis to katalog aplikacji.
+        /// </summary>
+        private static string ResolveManifestDirectory(string? configured)
+            => string.IsNullOrEmpty(configured)
+                ? AppDomain.CurrentDomain.BaseDirectory
+                : Path.IsPathRooted(configured)
+                    ? configured!
+                    : Path.GetFullPath(configured, AppDomain.CurrentDomain.BaseDirectory);
+
+        /// <summary>
+        /// Kopiuje do konfiguracji operacji dane użytkownika, które są tylko czytane: pliki sesji Epic oraz metadane gry
+        /// z adresami CDN. Źródło pozostaje nietknięte; brak danych = brak zdolności instalacji gry (fail closed).
+        /// Katalog docelowy jest już przygotowany, ale jego własny ACL jest tu ponownie potwierdzany przez guard: każde
+        /// kopiowanie idzie przez <see cref="RepairSessionCopyGuard"/>, które odmawia linków i katalogów bez prywatnego ACL.
+        /// </summary>
+        /// <returns>true gdy każda wymagana kopia się powiodła.</returns>
+        private bool CopyUserSessionReadOnly(string targetConfigDirectory)
+        {
+            var source = LegendaryBaseUrlState.ResolveConfigDirectory();
+            if (PathsEqual(source, targetConfigDirectory))
+                return true;
+
+            if (!RepairSessionCopyGuard.IsPrivateDirectory(targetConfigDirectory))
+            {
+                _output.Write("[IsolatedEpic] Katalog operacji naprawy bez prywatnego ACL — sesja nie zostanie skopiowana.");
+                return false;
+            }
+
+            var target = new DirectoryInfo(targetConfigDirectory);
+            var copied = true;
+
+            // Co najmniej jeden plik sesji jest wymagany: bez sesji legendary nie pobierze buildów.
+            var anySession = false;
+            foreach (var name in RepairSessionCopyGuard.SessionFiles)
+            {
+                var sourceFile = Path.Combine(source, name);
+                if (!File.Exists(sourceFile))
+                    continue;
+                anySession = true;
+                if (!RepairSessionCopyGuard.TryCopyRegularFile(
+                        sourceFile, Path.Combine(target.FullName, name), target))
+                {
+                    copied = false;
+                }
+            }
+
+            if (!anySession)
+            {
+                _output.Write("[IsolatedEpic] Brak sesji Epic do skopiowania — operacja zatrzymana.");
+                return false;
+            }
+
+            // Metadane gry z base_urls (bez nich przypięty install nie pobierze buildów na świeżej konfiguracji).
+            var metadataSource = Path.Combine(source, "metadata", $"{EpicAppId}.json");
+            if (!File.Exists(metadataSource) || RepairSessionCopyGuard.IsReparsePoint(Path.Combine(source, "metadata")))
+            {
+                _output.Write("[IsolatedEpic] Brak metadanych gry do skopiowania — operacja zatrzymana.");
+                return false;
+            }
+
+            var metadataTarget = RepairSessionCopyGuard.CreatePrivateDirectory(target.FullName, "metadata");
+            if (metadataTarget == null ||
+                !RepairSessionCopyGuard.TryCopyRegularFile(
+                    metadataSource, Path.Combine(metadataTarget.FullName, $"{EpicAppId}.json"), metadataTarget))
+            {
+                copied = false;
+            }
+
+            if (!copied)
+                _output.Write("[IsolatedEpic] Kopiowanie konfiguracji operacji nie powiodło się — operacja zatrzymana.");
+            return copied;
+        }
+
+        private static bool PathsEqual(string left, string right)
+        {
+            try
+            {
+                return string.Equals(
+                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(left)),
+                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(right)),
+                    StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Instaluje wyłącznie grę z przypiętego manifestu do wskazanego katalogu.
+        /// Nie importuje, nie odinstalowuje i nie uruchamia istniejącej instalacji.
+        /// </summary>
+        /// <remarks>
+        /// Zarejestrowana instalacja Among Us blokuje operację: legendary 0.21.1 może zignorować
+        /// <c>--base-path</c> dla znanego app i zmodyfikować pliki gry użytkownika. Odwołanie cudzej
+        /// instalacji należy do użytkownika, nie do naprawy.
+        /// </remarks>
+        internal async Task<bool> InstallPinnedGameAsync(
+            string amongVersion,
+            string targetInstallPath,
+            CancellationToken ct = default)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (string.IsNullOrWhiteSpace(targetInstallPath) || !Path.IsPathRooted(targetInstallPath))
+                return false;
+
+            var amongVersionFormatted = AmongUsVersionHelper.NormalizeAmongVersion(amongVersion).Replace('-', '.');
+            var versionParts = amongVersionFormatted.Split('.');
+            if (versionParts.Length != 3 || versionParts.Any(part => part.Length == 0 || !part.All(c => c is >= '0' and <= '9')))
+                return false;
+
+            // Między tym sprawdzeniem a startem procesu może się zmienić stan legendary — to minimalizacja okna,
+            // nie gwarancja. Twardą granicą jest izolowana konfiguracja w InstallIsolatedPinnedGameAsync.
+            if (IsRegisteredInConfig(legendaryConfigDirectory))
+                return false;
+
+            if (!await DownloadManifestAsync(amongVersionFormatted))
+                return false;
+
+            return await RunPinnedGameInstallAsync(
+                amongVersionFormatted, targetInstallPath, ct, () => IsRegisteredInConfig(legendaryConfigDirectory));
+        }
+
+        /// <summary>
+        /// Instaluje przypiętą wersję gry do wskazanego katalogu na osobnej konfiguracji legendary
+        /// (LEGENDARY_CONFIG_PATH procesu), więc operacja nie może zmienić ani odwołać instalacji
+        /// zarejestrowanej w konfiguracji użytkownika. Manifest nadal trafia do wspólnego katalogu.
+        /// </summary>
+        /// <returns>null w bazowym <see cref="EpicVersionManager"/> — izolację zapewnia override narzędzia.</returns>
+        internal virtual Task<bool?> InstallIsolatedPinnedGameAsync(
+            string amongVersion,
+            string targetInstallPath,
+            string isolatedConfigDirectory,
+            CancellationToken ct = default)
+            => Task.FromResult<bool?>(null);
+
+        /// <summary>
+        /// Pobranie treści zasobu (transport aplikacji). Test podstawia lokalny serwer zamiast sieci; wynik jest
+        /// dziedziczony przez manager naprawy, więc cała ścieżka korzysta z jednego transportu.
+        /// </summary>
+        internal Func<string, Task<Stream>>? ContentFetcher
+        {
+            set => _downloadContent = value;
+        }
+
+        internal bool IsRegisteredInConfig(string configDirectory)
+            => LegendaryBaseUrlState.IsRegistered(configDirectory, EpicAppId);
+
+        /// <summary>
+        /// Wspólny koniec instalacji przypiętej gry: ponowne sprawdzenie zarejestrowania bezpośrednio przed
+        /// uruchomieniem, instalacja z manifestem i weryfikacja pliku gry.
+        /// </summary>
+        internal async Task<bool> RunPinnedGameInstallAsync(
+            string amongVersionFormatted,
+            string targetInstallPath,
+            CancellationToken ct,
+            Func<bool> isRegistered)
+        {
+            var manifestFilePath = Path.Combine(manifestDirectory, $"{EpicAppId}_{amongVersionFormatted}.manifest");
+            if (!File.Exists(manifestFilePath))
+                return false;
+
+            Directory.CreateDirectory(targetInstallPath);
+            var commandArguments = $"install {EpicAppId} -y --manifest \"{manifestFilePath}\" --base-path \"{targetInstallPath}\"";
+
+            // Anulowanie w trakcie pobierania: procesu nie ubijamy (drzewo procesów legendary może dalej
+            // pisać po anulowaniu), więc po jego starcie zgłaszamy anulowanie dopiero po zakończeniu procesu.
+            // Anulowanie przed startem procesu jest bezpieczne i od razu przerywa operację.
+            ct.ThrowIfCancellationRequested();
+            if (isRegistered())
+            {
+                Write("[PinnedInstall] Among Us jest zarejestrowany w legendary - przerywam izolowaną instalację, " +
+                      "żeby nie zmodyfikować istniejącej instalacji użytkownika.");
+                LastFailureCode = DownloadVerificationCodes.GameRegistered;
+                return false;
+            }
+
+            if (!await RunPinnedManifestInstallAsync(commandArguments))
+            {
+                ct.ThrowIfCancellationRequested();
+                return false;
+            }
+
+            ct.ThrowIfCancellationRequested();
+            var gameExePath = EpicInstallPathResolver.GetExpectedGameExePath(targetInstallPath);
+            return File.Exists(gameExePath) && new FileInfo(gameExePath).Length > 0;
+        }
+
         public async Task LaunchGameAsync()
         {
             GameLaunchStarting?.Invoke();
@@ -2207,7 +2483,8 @@ namespace SUSModder.Core.GameIntegration
             string executablePath,
             string commandArguments,
             TimeSpan? timeout,
-            Action<string, bool>? onOutput)
+            Action<string, bool>? onOutput,
+            string? legendaryConfigPath = null)
         {
             // Synchroniczna kontrola zaufania do pliku — obcego EXE nie uruchamiamy.
             // Kontrola dotyczy wyłącznie właściwego narzędzia; inne ścieżki (np. testy) są nietknięte.
@@ -2236,6 +2513,17 @@ namespace SUSModder.Core.GameIntegration
                 RedirectStandardError = true,
                 CreateNoWindow = true
             };
+
+            // Legendary honoruje LEGENDARY_CONFIG_PATH z otoczenia procesu; ustawiamy je tylko procesowi
+            // potomnemu. Wartość z otoczenia aplikacji ma pierwszeństwo (ustawiana świadomie przez użytkownika).
+            if (!string.IsNullOrWhiteSpace(legendaryConfigPath))
+                psi.Environment["LEGENDARY_CONFIG_PATH"] = legendaryConfigPath;
+
+            // Ten sam wariant, co proces produkcyjny: runner aplikacji dostaje konfigurację, na której legendary operuje.
+            if (!isTool && _configCommandRunner != null)
+            {
+                return await _configCommandRunner!(executablePath, commandArguments, timeout, onOutput, legendaryConfigPath);
+            }
 
             using var process = new Process
             {
@@ -2782,27 +3070,40 @@ namespace SUSModder.Core.GameIntegration
         /// na ścieżce docelowej nigdy nie zostaje plik częściowy.
         /// </summary>
         /// <returns>true gdy plik został pobrany, false przy 404 lub błędzie pobierania.</returns>
-        private async Task<bool> DownloadFileAsync(string url, string filePath)
+        private async Task<bool> DownloadFileAsync(string url, string filePath, Func<string, Task<Stream>>? contentFetcher = null)
         {
-            using var client = new HttpClient();
+            using var client = contentFetcher == null ? new HttpClient() : null;
             string tempPath = filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
 
             try
             {
                 ProgressChanged?.Invoke(15, "Łączenie z serwerem...");
 
-                var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
-                if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                long totalBytes = -1L;
+                Stream? contentStream = null;
+                if (contentFetcher == null)
                 {
-                    Write($"Nie znaleziono zasobu dla URL: {url}.");
-                    return false;
-                }
-                response.EnsureSuccessStatusCode();
+                    var response = await client!.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
+                    if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                    {
+                        Write($"Nie znaleziono zasobu dla URL: {url}.");
+                        return false;
+                    }
+                    response.EnsureSuccessStatusCode();
 
-                var totalBytes = response.Content.Headers.ContentLength ?? -1L;
+                    totalBytes = response.Content.Headers.ContentLength ?? -1L;
+                    contentStream = await response.Content.ReadAsStreamAsync();
+                }
+                else
+                {
+                    contentStream = await contentFetcher(url);
+                }
+                if (contentStream == null)
+                    return false;
+
                 var canReportProgress = totalBytes != -1L;
 
-                using var contentStream = await response.Content.ReadAsStreamAsync();
+                using (contentStream)
                 using (var fs = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 8192, true))
                 {
                     var buffer = new byte[8192];

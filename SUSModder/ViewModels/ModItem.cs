@@ -69,8 +69,7 @@ namespace SUSModder.ViewModels
             set
             {
                 this.RaiseAndSetIfChanged(ref _availableReleases, value);
-                this.RaisePropertyChanged(nameof(BrowserSubtitle));
-                this.RaisePropertyChanged(nameof(CatalogRowSubtitle));
+                RaiseVersionPresentationChanged();
                 this.RaisePropertyChanged(nameof(ShowBetaInstall));
                 this.RaisePropertyChanged(nameof(ShowNormalInstall));
             }
@@ -82,8 +81,9 @@ namespace SUSModder.ViewModels
             set
             {
                 this.RaiseAndSetIfChanged(ref _cardInstallation, value);
-                this.RaisePropertyChanged(nameof(BrowserSubtitle));
-                this.RaisePropertyChanged(nameof(CatalogRowSubtitle));
+                RaiseVersionPresentationChanged();
+                this.RaisePropertyChanged(nameof(IsPinnedVersionInstall));
+                this.RaisePropertyChanged(nameof(ShowBetaInstalledBadge));
             }
         }
 
@@ -94,10 +94,8 @@ namespace SUSModder.ViewModels
             set
             {
                 this.RaiseAndSetIfChanged(ref _latestStableVersion, value);
+                RaiseVersionPresentationChanged();
                 this.RaisePropertyChanged(nameof(ShowNewerBetaOnCard));
-                this.RaisePropertyChanged(nameof(CatalogTypeBadge));
-                this.RaisePropertyChanged(nameof(BrowserSubtitle));
-                this.RaisePropertyChanged(nameof(CatalogRowSubtitle));
                 this.RaisePropertyChanged(nameof(ShowInstallationSubtitle));
                 this.RaisePropertyChanged(nameof(ShowBetaInstall));
                 this.RaisePropertyChanged(nameof(ShowNormalInstall));
@@ -111,11 +109,10 @@ namespace SUSModder.ViewModels
             set
             {
                 this.RaiseAndSetIfChanged(ref _latestBetaVersion, value);
+                RaiseVersionPresentationChanged();
                 this.RaisePropertyChanged(nameof(HasAvailableBeta));
                 this.RaisePropertyChanged(nameof(AvailableBetaText));
                 this.RaisePropertyChanged(nameof(ShowNewerBetaOnCard));
-                this.RaisePropertyChanged(nameof(CatalogTypeBadge));
-                this.RaisePropertyChanged(nameof(CatalogRowSubtitle));
                 this.RaisePropertyChanged(nameof(ShowInstallationSubtitle));
                 this.RaisePropertyChanged(nameof(ShowBetaInstall));
                 this.RaisePropertyChanged(nameof(ShowNormalInstall));
@@ -129,10 +126,8 @@ namespace SUSModder.ViewModels
             set
             {
                 this.RaiseAndSetIfChanged(ref _isInstalledBeta, value);
+                RaiseVersionPresentationChanged();
                 this.RaisePropertyChanged(nameof(ShowBetaInstalledBadge));
-                this.RaisePropertyChanged(nameof(CatalogTypeBadge));
-                this.RaisePropertyChanged(nameof(BrowserSubtitle));
-                this.RaisePropertyChanged(nameof(CatalogRowSubtitle));
             }
         }
 
@@ -164,7 +159,7 @@ namespace SUSModder.ViewModels
                   ?? $"Beta available: {LatestBetaVersion}";
 
         /// <summary>Plakietka BETA przy zainstalowanej wersji beta.</summary>
-        public bool ShowBetaInstalledBadge => IsInstalled && IsInstalledBeta;
+        public bool ShowBetaInstalledBadge => IsInstalled && (IsInstalledBeta || CardInstallation?.IsBeta == true);
 
         public string BetaBadgeText => Loc?.Get("UI.Beta.Badge") ?? "BETA";
 
@@ -345,11 +340,10 @@ namespace SUSModder.ViewModels
             set
             {
                 this.RaiseAndSetIfChanged(ref _modVersion, value);
+                RaiseVersionPresentationChanged();
                 this.RaisePropertyChanged(nameof(IsPinnedVersionInstall));
                 this.RaisePropertyChanged(nameof(IsAutoUpdateToggleVisible));
                 this.RaisePropertyChanged(nameof(HasAvailableBeta));
-                this.RaisePropertyChanged(nameof(BrowserSubtitle));
-                this.RaisePropertyChanged(nameof(CatalogRowSubtitle));
             }
         }
 
@@ -359,8 +353,7 @@ namespace SUSModder.ViewModels
             set
             {
                 this.RaiseAndSetIfChanged(ref _amongVersion, value);
-                this.RaisePropertyChanged(nameof(BrowserSubtitle));
-                this.RaisePropertyChanged(nameof(CatalogRowSubtitle));
+                RaiseVersionPresentationChanged();
             }
         }
 
@@ -373,8 +366,7 @@ namespace SUSModder.ViewModels
                     CardInstallation = null;
                 this.RaiseAndSetIfChanged(ref _installPath, value);
                 this.RaisePropertyChanged(nameof(IsInstalled));
-                this.RaisePropertyChanged(nameof(BrowserSubtitle));
-                this.RaisePropertyChanged(nameof(CatalogRowSubtitle));
+                RaiseVersionPresentationChanged();
                 this.RaisePropertyChanged(nameof(ShowInstallationSubtitle));
                 this.RaisePropertyChanged(nameof(ShowBetaInstall));
                 this.RaisePropertyChanged(nameof(ShowNormalInstall));
@@ -394,6 +386,7 @@ namespace SUSModder.ViewModels
             set
             {
                 this.RaiseAndSetIfChanged(ref _pinnedInstallVersion, value);
+                RaiseVersionPresentationChanged();
                 this.RaisePropertyChanged(nameof(IsPinnedVersionInstall));
                 this.RaisePropertyChanged(nameof(IsAutoUpdateToggleVisible));
             }
@@ -405,6 +398,7 @@ namespace SUSModder.ViewModels
             set
             {
                 this.RaiseAndSetIfChanged(ref _disableAutoUpdatePrompt, value);
+                RaiseVersionPresentationChanged();
                 this.RaisePropertyChanged(nameof(IsPinnedVersionInstall));
                 this.RaisePropertyChanged(nameof(IsAutoUpdateToggleVisible));
             }
@@ -433,7 +427,12 @@ namespace SUSModder.ViewModels
         public string GitHubRepoOrLink
         {
             get => _gitHubRepoOrLink;
-            set => this.RaiseAndSetIfChanged(ref _gitHubRepoOrLink, value);
+            set
+            {
+                this.RaiseAndSetIfChanged(ref _gitHubRepoOrLink, value);
+                this.RaisePropertyChanged(nameof(RepositoryDetails));
+                this.RaisePropertyChanged(nameof(ShowRepositoryDetails));
+            }
         }
 
         public string? EpicGitHubRepoOrLink
@@ -449,7 +448,7 @@ namespace SUSModder.ViewModels
             {
                 this.RaiseAndSetIfChanged(ref _modType, value);
                 this.RaisePropertyChanged(nameof(IsVanilla));
-                this.RaisePropertyChanged(nameof(CatalogTypeBadge));
+                RaiseVersionPresentationChanged();
                 this.RaisePropertyChanged(nameof(IsAutoUpdateToggleVisible));
                 this.RaisePropertyChanged(nameof(HasAvailableBeta));
                 this.RaisePropertyChanged(nameof(ShowNewerBetaOnCard));
@@ -468,7 +467,12 @@ namespace SUSModder.ViewModels
         public DateTime? LastUpdated
         {
             get => _lastUpdated;
-            set => this.RaiseAndSetIfChanged(ref _lastUpdated, value);
+            set
+            {
+                this.RaiseAndSetIfChanged(ref _lastUpdated, value);
+                this.RaisePropertyChanged(nameof(DetailLastUpdated));
+                this.RaisePropertyChanged(nameof(ShowLastUpdatedDetails));
+            }
         }
 
         public bool? HasRoles
@@ -532,28 +536,282 @@ namespace SUSModder.ViewModels
             set => this.RaiseAndSetIfChanged(ref _installedInSummary, value);
         }
 
+        private static string? NormalizeVersion(string? version)
+        {
+            if (string.IsNullOrWhiteSpace(version))
+                return null;
+
+            var value = version.Trim();
+            return value.Equals("unknown", StringComparison.OrdinalIgnoreCase) ||
+                   value.Equals("nieznana", StringComparison.OrdinalIgnoreCase) ||
+                   value.Equals("latest", StringComparison.OrdinalIgnoreCase)
+                ? null
+                : value;
+        }
+
+        private static bool SameVersion(string? left, string? right)
+        {
+            var normalizedLeft = NormalizeVersion(left)?.TrimStart('v', 'V');
+            var normalizedRight = NormalizeVersion(right)?.TrimStart('v', 'V');
+            return normalizedLeft != null && normalizedRight != null &&
+                   string.Equals(normalizedLeft, normalizedRight, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string? NormalizeGameVersion(string? version)
+        {
+            var value = NormalizeVersion(version);
+            if (value == null || value.Length > 50 ||
+                value.IndexOfAny(['/', '\\', '?', '#']) >= 0 ||
+                value.Any(char.IsControl))
+                return null;
+
+            var separator = value.Contains('.') ? '.' : '-';
+            if ((separator == '.' && value.Contains('-')) || (separator == '-' && value.Contains('.')))
+                return null;
+
+            var parts = value.Split(separator, StringSplitOptions.None);
+            if (parts.Length is < 2 or > 4 ||
+                parts[0].Length != 4 ||
+                parts.Any(part => part.Length == 0 || part.Any(character => !char.IsAsciiDigit(character))) ||
+                !int.TryParse(parts[0], out var year) || year is < 1 or > 9999 ||
+                !int.TryParse(parts[1], out var month) || month is < 1 or > 12)
+                return null;
+
+            if (parts.Length >= 3 &&
+                (!int.TryParse(parts[2], out var day) || day is < 1 || day > DateTime.DaysInMonth(year, month)))
+                return null;
+
+            return value;
+        }
+
+        private static bool SameGameVersion(string? left, string? right)
+        {
+            var normalizedLeft = NormalizeGameVersion(left);
+            var normalizedRight = NormalizeGameVersion(right);
+            if (normalizedLeft == null || normalizedRight == null)
+                return false;
+
+            static string Canonical(string value)
+            {
+                var parts = value.Split(['.', '-'], StringSplitOptions.None).Select(part =>
+                {
+                    var normalized = part.TrimStart('0');
+                    return normalized.Length == 0 ? "0" : normalized;
+                });
+                return string.Join('.', parts);
+            }
+
+            return string.Equals(Canonical(normalizedLeft), Canonical(normalizedRight), StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Wersja prezentowana w UI. Nie zmienia ModVersion, który jest źródłem instalacji/katalogu.
+        /// Dla niezainstalowanego moda wybieramy stabilne wydanie katalogowe; dla zainstalowanego
+        /// źródłem jest mapa instalacji albo świadomie przypięta wersja.
+        /// </summary>
+        public string? DisplayVersion
+        {
+            get
+            {
+                if (!IsFullMod)
+                    return NormalizeVersion(ModVersion);
+
+                if (IsInstalled)
+                {
+                    if (CardInstallation != null)
+                        return NormalizeVersion(CardInstallation.ModVersion);
+
+                    if (DisableAutoUpdatePrompt && !string.IsNullOrWhiteSpace(PinnedInstallVersion))
+                        return SameVersion(ModVersion, PinnedInstallVersion)
+                            ? NormalizeVersion(PinnedInstallVersion)
+                            : null;
+
+                    // Bez mapy instalacji surowe ModVersion może wskazywać bieżącą betę katalogu.
+                    if (SameVersion(ModVersion, LatestBetaVersion))
+                        return null;
+                }
+
+                return NormalizeVersion(IsInstalled || string.IsNullOrWhiteSpace(LatestStableVersion)
+                    ? ModVersion
+                    : LatestStableVersion);
+            }
+        }
+
+        public bool HasDisplayVersion => DisplayVersion != null;
+
+        private ModRelease? DisplayRelease
+        {
+            get
+            {
+                var version = DisplayVersion;
+                if (!IsFullMod || version == null)
+                    return null;
+
+                var matches = AvailableReleases
+                    .Where(r => SameVersion(r.Version, version))
+                    .ToList();
+
+                if (IsInstalled)
+                {
+                    var installedIsBeta = CardInstallation?.IsBeta ?? IsInstalledBeta;
+                    var channelMatches = matches.Where(r => r.IsBeta == installedIsBeta).ToList();
+                    return channelMatches.Count == 1 ? channelMatches[0] : null;
+                }
+
+                // Numer stabilny znany, ale katalog ma tylko betę o tym numerze: nie zgadujemy
+                // numeru gry bety dla wersji stabilnej (brak danych = null).
+                if (SameVersion(version, LatestStableVersion))
+                {
+                    var stableMatches = matches.Where(r => !r.IsBeta).ToList();
+                    return stableMatches.Count == 1 ? stableMatches[0] : null;
+                }
+
+                var currentMatches = matches.Where(r => r.IsCurrent).ToList();
+                if (currentMatches.Count == 1)
+                    return currentMatches[0];
+
+                return matches.Count == 1 ? matches[0] : null;
+            }
+        }
+
+        public string? InstalledAmongVersion =>
+            IsInstalled ? NormalizeGameVersion(CardInstallation?.AmongVersion) : null;
+
+        public string? RequiredAmongVersion =>
+            IsFullMod ? NormalizeGameVersion(DisplayRelease?.AmongVersion) : null;
+
+        public bool HasGameVersionMismatch =>
+            IsInstalled &&
+            IsFullMod &&
+            InstalledAmongVersion != null &&
+            RequiredAmongVersion != null &&
+            !SameGameVersion(InstalledAmongVersion, RequiredAmongVersion);
+
+        public bool ShowInstalledGameVersionDetails => HasGameVersionMismatch;
+        public bool ShowRequiredGameVersionDetails => HasGameVersionMismatch;
+
+        /// <summary>Wersja gry powiązana z prezentowanym wydaniem; brak danych = null.</summary>
+        public string? DisplayAmongVersion
+        {
+            get
+            {
+                var version = DisplayVersion;
+                if (version == null)
+                    return null;
+
+                if (!IsFullMod)
+                    return NormalizeGameVersion(AmongVersion);
+
+                if (IsInstalled && CardInstallation != null)
+                {
+                    var required = RequiredAmongVersion;
+                    return required != null && SameGameVersion(CardInstallation.AmongVersion, required)
+                        ? required
+                        : null;
+                }
+
+                var release = DisplayRelease;
+                if (release != null)
+                    return NormalizeGameVersion(release.AmongVersion);
+
+                var hasCatalogVersionData = AvailableReleases.Count > 0 ||
+                                            !string.IsNullOrWhiteSpace(LatestStableVersion) ||
+                                            !string.IsNullOrWhiteSpace(LatestBetaVersion);
+                return !hasCatalogVersionData && SameVersion(version, ModVersion)
+                    ? NormalizeGameVersion(AmongVersion)
+                    : null;
+            }
+        }
+
+        public bool ShowGameVersionDetails => !string.IsNullOrWhiteSpace(DisplayAmongVersion);
+
+        private static bool UrlMatchesVersion(string? url, string? version)
+        {
+            if (version == null || !Uri.TryCreate(url, UriKind.Absolute, out var uri))
+                return false;
+
+            return uri.AbsolutePath
+                .Split('/', StringSplitOptions.RemoveEmptyEntries)
+                .Any(segment => SameVersion(Uri.UnescapeDataString(segment), version));
+        }
+
+        /// <summary>
+        /// Źródło pobrania powiązane z prezentowaną wersją. Niepokazujemy bieżącego adresu bety
+        /// obok starszej wersji stabilnej; przy braku pewności wiersz jest ukryty.
+        /// </summary>
+        public string? RepositoryDetails
+        {
+            get
+            {
+                if (!IsFullMod)
+                    return string.IsNullOrWhiteSpace(GitHubRepoOrLink) ? null : GitHubRepoOrLink;
+
+                var version = DisplayVersion;
+                if (version == null)
+                    return null;
+
+                if (IsInstalled)
+                    return CardInstallation != null && UrlMatchesVersion(CardInstallation.InstalledFrom, version)
+                        ? CardInstallation.InstalledFrom
+                        : null;
+
+                return UrlMatchesVersion(GitHubRepoOrLink, version) ? GitHubRepoOrLink : null;
+            }
+        }
+
+        public bool ShowRepositoryDetails => !string.IsNullOrWhiteSpace(RepositoryDetails);
+
+        /// <summary>Data powiązana z prezentowaną wersją lub mapą instalacji.</summary>
+        public DateTime? DetailLastUpdated
+        {
+            get
+            {
+                if (IsInstalled && CardInstallation != null)
+                    return CardInstallation.LastUpdated == default ? null : CardInstallation.LastUpdated;
+
+                if (!IsFullMod)
+                    return LastUpdated;
+
+                var version = DisplayVersion;
+                if (version == null || !SameVersion(version, ModVersion) || SameVersion(ModVersion, LatestBetaVersion))
+                    return null;
+
+                return LastUpdated;
+            }
+        }
+
+        public bool ShowLastUpdatedDetails => DetailLastUpdated.HasValue;
+
+        private void RaiseVersionPresentationChanged()
+        {
+            this.RaisePropertyChanged(nameof(DisplayVersion));
+            this.RaisePropertyChanged(nameof(HasDisplayVersion));
+            this.RaisePropertyChanged(nameof(InstalledAmongVersion));
+            this.RaisePropertyChanged(nameof(RequiredAmongVersion));
+            this.RaisePropertyChanged(nameof(HasGameVersionMismatch));
+            this.RaisePropertyChanged(nameof(ShowInstalledGameVersionDetails));
+            this.RaisePropertyChanged(nameof(ShowRequiredGameVersionDetails));
+            this.RaisePropertyChanged(nameof(DisplayAmongVersion));
+            this.RaisePropertyChanged(nameof(ShowGameVersionDetails));
+            this.RaisePropertyChanged(nameof(RepositoryDetails));
+            this.RaisePropertyChanged(nameof(ShowRepositoryDetails));
+            this.RaisePropertyChanged(nameof(DetailLastUpdated));
+            this.RaisePropertyChanged(nameof(ShowLastUpdatedDetails));
+            this.RaisePropertyChanged(nameof(CatalogTypeBadge));
+            this.RaisePropertyChanged(nameof(BrowserSubtitle));
+            this.RaisePropertyChanged(nameof(CatalogRowSubtitle));
+        }
+
         public string BrowserSubtitle
         {
             get
             {
-                var version = IsInstalled
-                    ? (string.IsNullOrWhiteSpace(CardInstallation?.ModVersion) ? ModVersion : CardInstallation.ModVersion)
-                    : (string.IsNullOrWhiteSpace(LatestStableVersion) ? ModVersion : LatestStableVersion);
-                var release = AvailableReleases.FirstOrDefault(r =>
-                    string.Equals(r.Version, version, StringComparison.OrdinalIgnoreCase) &&
-                    (IsInstalled ? r.IsBeta == IsInstalledBeta : !r.IsBeta));
-                var among = IsInstalled && !string.IsNullOrWhiteSpace(CardInstallation?.AmongVersion)
-                    ? CardInstallation.AmongVersion
-                    : !string.IsNullOrWhiteSpace(release?.AmongVersion) ? release.AmongVersion
-                    : string.Equals(version, ModVersion, StringComparison.OrdinalIgnoreCase) &&
-                      (string.IsNullOrWhiteSpace(LatestStableVersion) || (!IsInstalled &&
-                       string.Equals(LatestStableVersion, ModVersion, StringComparison.OrdinalIgnoreCase))
-                       ) ? AmongVersion : string.Empty;
-                return string.IsNullOrWhiteSpace(version)
-                    ? (string.IsNullOrWhiteSpace(among) ? string.Empty : among)
-                    : string.IsNullOrWhiteSpace(among)
-                        ? $"v{version.TrimStart('v', 'V')}"
-                        : $"v{version.TrimStart('v', 'V')} · {among}";
+                var version = DisplayVersion;
+                var among = DisplayAmongVersion;
+                return version == null
+                    ? among ?? string.Empty
+                    : $"v{version.TrimStart('v', 'V')}" +
+                      (string.IsNullOrWhiteSpace(among) ? string.Empty : $" · {among}");
             }
         }
 
@@ -566,7 +824,9 @@ namespace SUSModder.ViewModels
         public string CatalogTypeBadge =>
             IsVanilla ? Loc?.Get("ModTypes.Game") ?? "Gra"
             : IsDllMod ? "DLL"
-            : IsInstalledBeta || ShowNewerBetaOnCard ? Loc?.Get("UI.Beta.Badge") ?? "BETA"
+            : DisplayRelease?.IsBeta == true ||
+              (DisplayRelease == null && (IsInstalledBeta || CardInstallation?.IsBeta == true))
+                ? Loc?.Get("UI.Beta.Badge") ?? "BETA"
             : IsFullMod ? Loc?.Get("ModTypes.Full") ?? "Pełny mod"
             : TypeBadge;
 
@@ -659,7 +919,7 @@ namespace SUSModder.ViewModels
             IsInstalled &&
             DisableAutoUpdatePrompt &&
             !string.IsNullOrWhiteSpace(PinnedInstallVersion) &&
-            string.Equals(ModVersion, PinnedInstallVersion, StringComparison.OrdinalIgnoreCase);
+            SameVersion(CardInstallation?.ModVersion ?? ModVersion, PinnedInstallVersion);
 
         // Nowe właściwości dla kontroli przycisków
         public bool CanInstall => !IsInstalled && !IsInstalling;

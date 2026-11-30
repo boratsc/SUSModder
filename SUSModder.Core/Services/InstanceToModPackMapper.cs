@@ -13,6 +13,11 @@ namespace SUSModder.Core.Services
     /// <summary>
     /// Mapuje lokalną instancję modpacka na żądanie utworzenia udostępnionej paczki (API #16).
     /// </summary>
+    /// <remarks>
+    /// Kontrakt <c>ModInstanceDll.InstalledPath</c>: ścieżka względna stawiana NA katalogu gry instancji
+    /// (Epic: <c>InstallPath\AmongUs</c>, Steam: <c>InstallPath</c>). Tak zapisują wiersze naprawa
+    /// i instalator instancji; starsze wiersze mogły zostać zapisane bez prefiksu AmongUs.
+    /// </remarks>
     public sealed class InstanceToModPackMapper
     {
         private readonly IModInstanceRepository _instances;
@@ -68,17 +73,33 @@ namespace SUSModder.Core.Services
             };
         }
 
+        private static string ResolveInstanceBase(string installPath)
+            => Directory.Exists(Path.Combine(installPath, "AmongUs")) ? Path.Combine(installPath, "AmongUs") : installPath;
+
         private (ModPackExternalDllDeclaration Declaration, string FilePath)? MapExternalDll(ModInstanceDll row)
         {
             if (string.IsNullOrWhiteSpace(row.InstalledPath))
                 return null;
 
-            var fullPath = Path.IsPathRooted(row.InstalledPath)
-                ? row.InstalledPath
-                : Path.Combine(
-                    PathSettings.GetActualModPath(
-                        _instances.GetInstance(row.InstanceId)?.InstallPath ?? string.Empty),
-                    row.InstalledPath);
+            var installPath = _instances.GetInstance(row.InstanceId)?.InstallPath ?? string.Empty;
+            string fullPath;
+            if (Path.IsPathRooted(row.InstalledPath))
+            {
+                fullPath = row.InstalledPath;
+            }
+            else
+            {
+                fullPath = Path.Combine(ResolveInstanceBase(installPath), row.InstalledPath);
+
+                // Historyczne wiersze pisane przez DllModificationService mają prefiks AmongUs (dlatego
+                // PathSettings.GetActualModPath zwraca katalog gry). Gdy plik jest tylko tam, użyj niego.
+                if (!File.Exists(fullPath))
+                {
+                    var withPrefix = Path.Combine(installPath, row.InstalledPath);
+                    if (File.Exists(withPrefix))
+                        fullPath = withPrefix;
+                }
+            }
 
             if (!File.Exists(fullPath))
                 return null;

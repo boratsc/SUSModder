@@ -77,6 +77,7 @@ namespace SUSModder.Core.Models
         public string? VtPermalink { get; set; }
         public string? DownloadUrl { get; set; }
         public string? DllInstallPath { get; set; }
+        public string? Version { get; set; }
     }
 
     public sealed class ModPackCustomArtifact
@@ -88,6 +89,9 @@ namespace SUSModder.Core.Models
         public string? Version { get; set; }
         /// <summary>Wersja Among Us wymagana do instalacji custom full moda (overlay na vanillę).</summary>
         public string? AmongVersion { get; set; }
+        /// <summary>True, gdy <see cref="AmongVersion"/> pochodzi z metadata paczki, nie z samego artefaktu API.</summary>
+        [JsonIgnore]
+        public bool AmongVersionFromMetadata { get; set; }
         public string? OriginalSourceUrl { get; set; }
         public string FileName { get; set; } = string.Empty;
         public string Sha256 { get; set; } = string.Empty;

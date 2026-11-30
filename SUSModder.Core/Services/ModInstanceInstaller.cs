@@ -21,6 +21,7 @@ namespace SUSModder.Core.Services
         private readonly IModInstanceRepository _instances;
         private readonly IFullModInstanceInstaller _fullModInstaller;
         private readonly IDllModInstanceInstaller? _dllInstaller;
+        private readonly Func<string, InstallationMap, Task> _saveInstallationMap;
 
         public ModInstanceInstaller(
             IConfiguration configuration,
@@ -37,10 +38,20 @@ namespace SUSModder.Core.Services
             IModInstanceRepository instances,
             IFullModInstanceInstaller fullModInstaller,
             IDllModInstanceInstaller? dllInstaller = null)
+            : this(instances, fullModInstaller, dllInstaller, InstallationMapManager.SaveInstallationMapAsync)
+        {
+        }
+
+        internal ModInstanceInstaller(
+            IModInstanceRepository instances,
+            IFullModInstanceInstaller fullModInstaller,
+            IDllModInstanceInstaller? dllInstaller,
+            Func<string, InstallationMap, Task> saveInstallationMap)
         {
             _instances = instances ?? throw new ArgumentNullException(nameof(instances));
             _fullModInstaller = fullModInstaller ?? throw new ArgumentNullException(nameof(fullModInstaller));
             _dllInstaller = dllInstaller;
+            _saveInstallationMap = saveInstallationMap ?? throw new ArgumentNullException(nameof(saveInstallationMap));
         }
 
         public async Task<ModInstance> InstallFullModInstanceAsync(
@@ -108,10 +119,127 @@ namespace SUSModder.Core.Services
             };
 
             _instances.AddInstance(instance);
-            await SaveInstallationMapV2Async(instance, fullMod, log);
+            try
+            {
+                await SaveInstallationMapV2Async(instance, fullMod, log);
+            }
+            catch (Exception ex)
+            {
+                // Naprawa tworzy tymczasowy nowy wpis; bez mapy nie może być gotowym zestawem ani osieroconym duplikatem.
+                if (ModInstanceOrigins.IsRepairInProgress(instance.Origin))
+                {
+                    try
+                    {
+                        _instances.DeleteInstance(instance.InstanceId);
+                    }
+                    catch (Exception rollbackEx)
+                    {
+                        log.Write($"[ModInstanceInstaller] Nie udało się cofnąć wpisu naprawy {instance.InstanceId}: {rollbackEx.Message}");
+                    }
+                    throw new RepairInstallationMapSaveException(instance, ex);
+                }
+                throw;
+            }
 
             log.Write($"[ModInstanceInstaller] Utworzono instancję {instance.InstanceId} ({instance.DisplayName}).");
             return instance;
+        }
+
+        /// <summary>
+        /// Naprawa wstrzymanego wpisu: mod główny wchodzi do istniejącego folderu tego samego wpisu, a pliki mapy
+        /// dostają z powrotem prawdziwe origin z <paramref name="pending"/>. InstanceId i decyzje o wersji zostają.
+        /// </summary>
+        public async Task<ModInstance> InstallFullModIntoExistingAsync(
+            ModConfiguration fullMod,
+            ModInstance pending,
+            string installPath,
+            IProgressReporter? progress = null,
+            IDiagnosticsOutput? log = null,
+            ModManagerUserCallbacks? userCallbacks = null,
+            Action<string>? onSpeedUpdate = null)
+        {
+            if (fullMod == null) throw new ArgumentNullException(nameof(fullMod));
+            if (pending == null) throw new ArgumentNullException(nameof(pending));
+            if (!string.Equals(fullMod.ModType, "full", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("mod_instance_requires_full_mod");
+
+            progress ??= NoOpProgressReporter.Instance;
+            log ??= NoOpDiagnosticsOutput.Instance;
+            userCallbacks ??= new ModManagerUserCallbacks();
+
+            // Wyłącznie folder tego samego wpisu: cudzy (mapa innego InstanceId) nie jest dotykany.
+            EnsureRepairFolderBelongsToInstance(installPath, pending.InstanceId);
+
+            log.Write($"[ModInstanceInstaller] Wznawiam instalację '{pending.DisplayName}' w: {installPath}");
+            var installResult = await _fullModInstaller.InstallAsync(
+                fullMod,
+                installPath,
+                pending.Platform,
+                progress,
+                log,
+                userCallbacks,
+                onSpeedUpdate);
+            if (!installResult.Success)
+                throw new InvalidOperationException(installResult.ErrorMessage ?? "mod_instance_install_failed");
+
+            pending.InstallPath = installPath;
+            pending.BaseModId = fullMod.Id;
+            pending.BaseModName = fullMod.ModName ?? pending.BaseModName;
+            pending.FullModVersion = fullMod.ModVersion ?? pending.FullModVersion;
+            pending.AmongVersion = fullMod.AmongVersion ?? pending.AmongVersion;
+            pending.UpdatedAt = DateTime.UtcNow.ToString("O");
+            _instances.UpdateInstance(pending);
+
+            try
+            {
+                await SaveInstallationMapV2Async(pending, fullMod, log);
+            }
+            catch (Exception ex)
+            {
+                throw new RepairInstallationMapSaveException(pending, ex);
+            }
+            return pending;
+        }
+
+        /// <summary>
+        /// Zapis mapy padł dopiero po utworzeniu/aktualizacji wpisu naprawy. Wyjątek niesie ID i katalog tej próby,
+        /// dzięki czemu wywołujący może usunąć także częściowy plik mapy, ale tylko we wcześniej pustym celu.
+        /// </summary>
+        internal sealed class RepairInstallationMapSaveException(ModInstance instance, Exception innerException)
+            : Exception(innerException.Message, innerException)
+        {
+            public ModInstance Instance { get; } = instance;
+        }
+
+        private static void EnsureRepairFolderBelongsToInstance(string path, string instanceId)
+        {
+            if (!Directory.Exists(path))
+                return;
+
+            if (File.Exists(Path.Combine(path, ".susmodder-install.json")))
+            {
+                var (map, _) = LoadInstallationMapForInstanceAsync(path).GetAwaiter().GetResult();
+                if (map != null &&
+                    !string.IsNullOrWhiteSpace(map.InstanceId) &&
+                    !string.Equals(map.InstanceId, instanceId, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException("mod_instance_delete_map_mismatch");
+                }
+            }
+
+            var pending = new Stack<string>();
+            pending.Push(path);
+            while (pending.Count > 0)
+            {
+                foreach (var entry in Directory.EnumerateFileSystemEntries(pending.Pop()))
+                {
+                    var attributes = File.GetAttributes(entry);
+                    if (attributes.HasFlag(FileAttributes.ReparsePoint))
+                        throw new InvalidOperationException("mod_pack_repair_path_is_link");
+                    if (attributes.HasFlag(FileAttributes.Directory))
+                        pending.Push(entry);
+                }
+            }
         }
 
         public async Task<ModInstanceDll> InstallDllToInstanceAsync(
@@ -182,7 +310,11 @@ namespace SUSModder.Core.Services
             await UpdateInstallationMapMetadataAsync(instance, log);
         }
 
-        public async Task DeleteInstanceAsync(string instanceId, bool deleteFiles, IDiagnosticsOutput? log = null)
+        public async Task DeleteInstanceAsync(
+            string instanceId,
+            bool deleteFiles,
+            IDiagnosticsOutput? log = null,
+            bool deleteRow = true)
         {
             log ??= NoOpDiagnosticsOutput.Instance;
             var instance = _instances.GetInstance(instanceId)
@@ -195,7 +327,9 @@ namespace SUSModder.Core.Services
                 log.Write($"[ModInstanceInstaller] Usunięto folder instancji: {instance.InstallPath}");
             }
 
-            _instances.DeleteInstance(instanceId);
+            // Naprawa najpierw kasuje tylko pliki (deleteRow: false) i dopiero potem oznacza wpis jako wstrzymany.
+            if (deleteRow)
+                _instances.DeleteInstance(instanceId);
         }
 
         /// <summary>
@@ -564,12 +698,42 @@ namespace SUSModder.Core.Services
             if (string.IsNullOrWhiteSpace(relativePath))
                 return;
 
-            var fullPath = Path.IsPathRooted(relativePath)
-                ? relativePath
-                : Path.Combine(PathSettings.GetActualModPath(installPath), relativePath);
+            try
+            {
+                var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(installPath));
+                var normalized = relativePath.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
+                string fullPath;
+                if (Path.IsPathRooted(normalized))
+                {
+                    fullPath = Path.GetFullPath(normalized);
+                }
+                else
+                {
+                    // Canonical rows are relative to the instance root (Epic: AmongUs/BepInEx/...).
+                    fullPath = Path.GetFullPath(Path.Combine(root, normalized));
+                    var firstPart = normalized.Split(Path.DirectorySeparatorChar, 2)[0];
+                    if (!File.Exists(fullPath) &&
+                        !string.Equals(firstPart, "AmongUs", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // Legacy Epic rows were relative to the game directory and have no AmongUs prefix.
+                        fullPath = Path.GetFullPath(Path.Combine(PathSettings.GetActualModPath(root), normalized));
+                    }
+                }
 
-            if (File.Exists(fullPath))
-                File.Delete(fullPath);
+                if (IsSameOrChildPath(fullPath, root) && File.Exists(fullPath))
+                    File.Delete(fullPath);
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or IOException or UnauthorizedAccessException)
+            {
+                // A malformed or inaccessible row must never redirect deletion outside the cloned instance.
+            }
+        }
+
+        private static bool IsSameOrChildPath(string candidate, string root)
+        {
+            var relative = Path.GetRelativePath(root, candidate);
+            return !Path.IsPathRooted(relative) && relative != ".." &&
+                   !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
         }
 
         private static string ResolveInstallPath(string displayName, string? requestedInstallPath)
@@ -618,7 +782,7 @@ namespace SUSModder.Core.Services
                 Directory.CreateDirectory(parent);
         }
 
-        private static async Task SaveInstallationMapV2Async(
+        private async Task SaveInstallationMapV2Async(
             ModInstance instance,
             ModConfiguration fullMod,
             IDiagnosticsOutput log)
@@ -647,7 +811,7 @@ namespace SUSModder.Core.Services
             map.Metadata ??= new InstallationMetadata();
             map.Metadata.Notes = instance.Notes;
 
-            await InstallationMapManager.SaveInstallationMapAsync(instance.InstallPath, map);
+            await _saveInstallationMap(instance.InstallPath, map);
             log.Write($"[ModInstanceInstaller] Zapisano Installation Map v2: {instance.InstallPath}");
         }
 

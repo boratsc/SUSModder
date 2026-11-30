@@ -101,6 +101,128 @@ public class ModInstanceRepositoryTests : IDisposable
         Assert.Empty(repo.GetAllInstances());
     }
 
+    [Fact]
+    public async Task MigrationV24_AddsRepairPausedOrigin_AndKeepsExistingInstances()
+    {
+        var dbPath = Path.Combine(_tempDir, "legacy-v23.db");
+        CreateLegacyV23DatabaseWithInstance(dbPath);
+
+        await using var db = new DatabaseService(dbPath);
+        await db.InitializeAsync();
+
+        Assert.Equal(24, GetUserVersion(db));
+        Assert.True(ColumnExists(db, "mod_instances", "repair_paused_origin"));
+
+        var repo = new ModInstanceRepository(db);
+        var existing = repo.GetInstance("legacy-v23-pack");
+        Assert.NotNull(existing);
+        // Stary wpis zachowany bez zmian; nowa kolumna pusta (brak wstrzymanej naprawy).
+        Assert.Equal("ToU - v23", existing!.DisplayName);
+        Assert.Null(existing.RepairPausedOrigin);
+
+        // Wpis wstrzymany naprawą nie pojawia się jako gotowy, ale daje się znaleźć (ponowienie po restarcie).
+        repo.AddInstance(new ModInstance
+        {
+            InstanceId = "paused-pack",
+            DisplayName = "Paused pack",
+            BaseModId = 10,
+            BaseModName = "Town of Us",
+            Platform = "steam",
+            InstallPath = Path.Combine(_tempDir, "paused"),
+            Origin = ModInstanceOrigins.RepairInProgress,
+            RepairPausedOrigin = ModInstanceOrigins.SharedPack,
+            SourcePackCode = "PACK"
+        });
+        Assert.DoesNotContain(repo.GetAllInstances(), i => i.InstanceId == "paused-pack");
+        var paused = repo.GetInstance("paused-pack");
+        Assert.Equal(ModInstanceOrigins.RepairInProgress, paused!.Origin);
+        Assert.Equal(ModInstanceOrigins.SharedPack, paused.RepairPausedOrigin);
+    }
+
+    [Fact]
+    public async Task RunInTransaction_RollsBackInstanceSwitchAndConfigMove_OnFailure()
+    {
+        await using var db = await CreateInitializedDatabaseAsync();
+        var repo = new ModInstanceRepository(db);
+        repo.AddInstance(CreateInstance("old-pack", "ToU - stary", Path.Combine(_tempDir, "old")));
+        repo.AddConfig(new ModInstanceConfig
+        {
+            InstanceId = "old-pack", ConfigType = "tou", ConfigName = "saved", ConfigJson = "{\"roles\":1}"
+        });
+        repo.AddInstance(CreateInstance("new-pack", "ToU - nowy", Path.Combine(_tempDir, "new")));
+        var newEntry = repo.GetInstance("new-pack")!;
+        newEntry.Origin = ModInstanceOrigins.RepairInProgress;
+        repo.UpdateInstance(newEntry);
+
+        // Przeniesienie configu i przełączenie wpisu jednym zapisem: zapis configu pada w środku.
+        Assert.Throws<InvalidOperationException>(() => repo.RunInTransaction(() =>
+        {
+            newEntry.Origin = ModInstanceOrigins.SharedPack;
+            repo.UpdateInstance(newEntry);
+            repo.AddConfig(new ModInstanceConfig
+            {
+                InstanceId = "new-pack", ConfigType = "tou", ConfigName = "saved", ConfigJson = "{\"roles\":1}"
+            });
+            throw new InvalidOperationException("database is locked");
+        }));
+
+        // Rollback: wpis wciąż wstrzymany, config wciąż przy starym wpisie, żadnej kopii w połowie.
+        Assert.Equal(ModInstanceOrigins.RepairInProgress, repo.GetInstance("new-pack")!.Origin);
+        Assert.Empty(repo.GetConfigs("new-pack"));
+        Assert.Single(repo.GetConfigs("old-pack"), c => c.ConfigName == "saved");
+    }
+
+    [Fact]
+    public async Task RunInTransaction_CommitsAllWrites_WhenActionReturnsTrue()
+    {
+        // Sukces: CreateCommand() w środku transakcji dziedziczy ja z polaczenia (SqliteConnection.CreateCommand
+        // ustawia Transaction), więc zapisy nie rzucaja TransactionRequired, a commit utrwala oba zmiany.
+        await using var db = await CreateInitializedDatabaseAsync();
+        var repo = new ModInstanceRepository(db);
+        repo.AddInstance(CreateInstance("pack-a", "ToU - piątek", Path.Combine(_tempDir, "a")));
+
+        var committed = repo.RunInTransaction(() =>
+        {
+            var instance = repo.GetInstance("pack-a")!;
+            instance.DisplayName = "ToU - zmieniona";
+            repo.UpdateInstance(instance);
+            repo.AddConfig(new ModInstanceConfig
+            {
+                InstanceId = "pack-a", ConfigType = "tou", ConfigName = "saved", ConfigJson = "{\"roles\":1}"
+            });
+            return true;
+        });
+
+        Assert.True(committed);
+        Assert.Equal("ToU - zmieniona", repo.GetInstance("pack-a")!.DisplayName);
+        Assert.Single(repo.GetConfigs("pack-a"), c => c.ConfigName == "saved");
+    }
+
+    [Fact]
+    public async Task RunInTransaction_RollsBackAllWrites_WhenActionReturnsFalse()
+    {
+        // Jawne "false" (nie wyjątek): wszystko w transakcji wraca, żaden zapis nie zostaje.
+        await using var db = await CreateInitializedDatabaseAsync();
+        var repo = new ModInstanceRepository(db);
+        repo.AddInstance(CreateInstance("pack-a", "ToU - piątek", Path.Combine(_tempDir, "a")));
+
+        var committed = repo.RunInTransaction(() =>
+        {
+            var instance = repo.GetInstance("pack-a")!;
+            instance.DisplayName = "ToU - zmieniona";
+            repo.UpdateInstance(instance);
+            repo.AddConfig(new ModInstanceConfig
+            {
+                InstanceId = "pack-a", ConfigType = "tou", ConfigName = "saved", ConfigJson = "{}"
+            });
+            return false;
+        });
+
+        Assert.False(committed);
+        Assert.Equal("ToU - piątek", repo.GetInstance("pack-a")!.DisplayName);
+        Assert.Empty(repo.GetConfigs("pack-a"));
+    }
+
     public void Dispose()
     {
         try
@@ -173,6 +295,64 @@ public class ModInstanceRepositoryTests : IDisposable
 
             PRAGMA user_version = 5;";
         cmd.ExecuteNonQuery();
+    }
+
+    /// <summary>Schemat v23: pełna baza bez kolumny naprawy (tworzona aktualną bazą, po czym kolumna znika).</summary>
+    private static void CreateLegacyV23DatabaseWithInstance(string dbPath)
+    {
+        using (var seed = new DatabaseService(dbPath))
+        {
+            seed.InitializeAsync().GetAwaiter().GetResult();
+        }
+
+        using var conn = new SqliteConnection($"Data Source={dbPath}");
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            DROP TABLE mod_instances;
+            CREATE TABLE mod_instances (
+                instance_id TEXT PRIMARY KEY,
+                display_name TEXT NOT NULL,
+                base_mod_id INTEGER NOT NULL,
+                base_mod_name TEXT NOT NULL,
+                full_mod_version TEXT NOT NULL DEFAULT '',
+                among_version TEXT NOT NULL DEFAULT '',
+                platform TEXT NOT NULL DEFAULT '',
+                install_path TEXT NOT NULL,
+                origin TEXT NOT NULL DEFAULT 'manual',
+                source_pack_code TEXT,
+                pinned_version TEXT,
+                auto_update_enabled INTEGER NOT NULL DEFAULT 0,
+                notes TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                last_launched_at TEXT
+            );
+            INSERT INTO mod_instances (
+                instance_id, display_name, base_mod_id, base_mod_name, platform,
+                install_path, origin, created_at, updated_at)
+            VALUES (
+                'legacy-v23-pack', 'ToU - v23', 10, 'Town of Us', 'steam',
+                'C:/v23', 'shared_pack', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+            PRAGMA user_version = 23;";
+        cmd.ExecuteNonQuery();
+    }
+
+    private static int GetUserVersion(DatabaseService db)
+    {
+        var conn = db.GetConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "PRAGMA user_version;";
+        return Convert.ToInt32(cmd.ExecuteScalar() ?? 0);
+    }
+
+    private static bool ColumnExists(DatabaseService db, string table, string column)
+    {
+        var conn = db.GetConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = $"SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name = @column;";
+        cmd.Parameters.AddWithValue("@column", column);
+        return Convert.ToInt32(cmd.ExecuteScalar() ?? 0) > 0;
     }
 
     private static void CreateLegacyVersion4Database(string dbPath, string installPath)

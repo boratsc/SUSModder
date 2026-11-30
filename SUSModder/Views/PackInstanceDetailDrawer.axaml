@@ -48,11 +48,21 @@
                             <TextBlock Classes="catalog-detail-chip-text"
                                        Text="{Binding PackStatusBadge}"/>
                         </Border>
-                        <Border Classes="catalog-detail-chip">
+                        <Border Classes="catalog-detail-chip"
+                                IsVisible="{Binding ShowBetaBadge}">
+                            <TextBlock Classes="catalog-detail-chip-text"
+                                       Text="{Binding BetaBadgeText}"/>
+                        </Border>
+                        <Border Classes="catalog-detail-chip"
+                                IsVisible="{Binding IsRepairPaused, Converter={x:Static BoolConverters.Not}}">
                             <TextBlock Classes="catalog-detail-chip-text"
                                        Text="{Binding $parent[local:PackInstanceDetailDrawer].DataContext.SelectedPackOriginLabel}"/>
                         </Border>
                     </StackPanel>
+                    <TextBlock FontSize="11"
+                               Foreground="{DynamicResource WarningTextBrush}"
+                               IsVisible="{Binding ShowPinnedVersionInfo}"
+                               Text="{loc:Localize UI.Labels.PinnedVersionInfo}"/>
                 </StackPanel>
                 <Button Grid.Column="2"
                         Content="✕"
@@ -66,15 +76,17 @@
             <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,20,0,16">
                 <Button Content="{loc:Localize UI.Packs.LaunchPack}"
                         Classes="catalog-detail-cta"
-                        IsVisible="{Binding HasUpdateAvailable, Converter={x:Static BoolConverters.Not}}"
+                        IsVisible="{Binding ShowLaunchPack}"
+                        IsEnabled="{Binding IsLaunchAvailable}"
                         Command="{Binding $parent[local:PackInstanceDetailDrawer].DataContext.LaunchPackInstanceCommand}"/>
                 <Button Content="{loc:Localize UI.Packs.Update}"
                         Classes="catalog-detail-cta"
-                        IsVisible="{Binding HasUpdateAvailable}"
+                        IsVisible="{Binding ShowUpdatePack}"
                         Command="{Binding $parent[local:PackInstanceDetailDrawer].DataContext.UpdatePackInstanceCommand}"/>
 
                 <Button Classes="catalog-detail-secondary"
                         Command="{Binding $parent[local:PackInstanceDetailDrawer].DataContext.RenamePackInstanceCommand}"
+                        IsVisible="{Binding IsRepairPaused, Converter={x:Static BoolConverters.Not}}"
                         AutomationProperties.Name="{loc:Localize UI.Packs.Rename}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <ic:SymbolIcon Symbol="{x:Static fic:Symbol.Edit}" FontSize="16" VerticalAlignment="Center"/>
@@ -100,7 +112,7 @@
                     <Button.Flyout>
                         <MenuFlyout Placement="Bottom">
                             <MenuItem Header="{loc:Localize UI.Packs.LaunchPack}"
-                                      IsVisible="{Binding HasUpdateAvailable}"
+                                      IsVisible="{Binding IsLaunchAvailable}"
                                       Command="{Binding $parent[local:PackInstanceDetailDrawer].DataContext.LaunchPackInstanceCommand}">
                                 <MenuItem.Icon>
                                     <ic:SymbolIcon Symbol="{x:Static fic:Symbol.Play}" FontSize="16"/>
@@ -120,6 +132,7 @@
                                 </MenuItem.Icon>
                             </MenuItem>
                             <MenuItem Header="{loc:Localize UI.Packs.SaveTouConfig}"
+                                      IsVisible="{Binding CanSaveTouConfig}"
                                       Command="{Binding $parent[local:PackInstanceDetailDrawer].DataContext.CapturePackTouConfigCommand}">
                                 <MenuItem.Icon>
                                     <ic:SymbolIcon Symbol="{x:Static fic:Symbol.Save}" FontSize="16"/>
@@ -148,7 +161,7 @@
             <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
                 <StackPanel Spacing="16">
 
-                    <StackPanel Spacing="6" IsVisible="{Binding HasUpdateAvailable}">
+                    <StackPanel Spacing="6" IsVisible="{Binding ShowStatusUpdate}">
                         <TextBlock Classes="inspector-section-title"
                                    Margin="0"
                                    Text="{loc:Localize ModPacks.WhatChanged}"/>
@@ -188,8 +201,119 @@
                                        FontSize="12" FontWeight="SemiBold"
                                        Foreground="{DynamicResource StatusInstalledTextBrush}"
                                        IsVisible="{Binding PackCompatIsReady}"/>
+                            <Ellipse Width="6" Height="6"
+                                     Fill="{DynamicResource WarningTextBrush}" VerticalAlignment="Center"
+                                     IsVisible="{Binding PackCompatHasMismatch}"/>
+                            <TextBlock Text="{loc:Localize UI.Inspector.CompatMismatch}"
+                                        FontSize="12"
+                                        FontWeight="SemiBold"
+                                        Foreground="{DynamicResource WarningTextBrush}"
+                                        IsVisible="{Binding PackCompatHasMismatch}"/>
+                            <Ellipse Width="6" Height="6"
+                                     Fill="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"
+                                     IsVisible="{Binding ShowPackCompatUnknown}"/>
+                            <TextBlock Text="{loc:Localize UI.Inspector.CompatNotChecked}"
+                                        FontSize="12"
+                                        Foreground="{DynamicResource TextMutedBrush}"
+                                        IsVisible="{Binding ShowPackCompatUnknown}"/>
+                            <Ellipse Width="6" Height="6"
+                                     Fill="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"
+                                     IsVisible="{Binding ShowPackCompatCheckFailed}"/>
+                            <TextBlock Text="{loc:Localize UI.Inspector.CompatCheckFailed}"
+                                        FontSize="12"
+                                        Foreground="{DynamicResource TextMutedBrush}"
+                                        IsVisible="{Binding ShowPackCompatCheckFailed}"/>
                         </StackPanel>
                     </Grid>
+                    <TextBlock Text="{loc:Localize UI.Inspector.GameVersionMismatch}"
+                               FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource WarningTextBrush}"
+                               IsVisible="{Binding HasGameVersionMismatch}"/>
+
+                    <Border Background="{DynamicResource SecondaryBackgroundBrush}"
+                            BorderBrush="{DynamicResource ModCardBorderBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="14"
+                            IsVisible="{Binding ShowRepairChecking}">
+                        <TextBlock Text="{loc:Localize UI.Packs.Repair.Checking}"
+                                   FontSize="13" TextWrapping="Wrap"
+                                   AutomationProperties.LiveSetting="Polite"/>
+                    </Border>
+
+                    <Border Background="{DynamicResource SecondaryBackgroundBrush}"
+                            BorderBrush="{DynamicResource WarningTextBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="14"
+                            IsVisible="{Binding ShowRepairRequired}">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="{loc:Localize UI.Packs.Repair.RequiredTitle}"
+                                       FontSize="15" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource WarningTextBrush}"
+                                       IsVisible="{Binding IsRepairPaused, Converter={x:Static BoolConverters.Not}}"/>
+                            <TextBlock Text="{loc:Localize UI.Packs.Repair.PausedTitle}"
+                                       FontSize="15" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource WarningTextBrush}"
+                                       IsVisible="{Binding IsRepairPaused}"/>
+                            <TextBlock Text="{Binding RepairSummary}"
+                                       FontSize="13" TextWrapping="Wrap"
+                                       AutomationProperties.LiveSetting="Polite"/>
+                            <TextBlock Text="{Binding RepairReason}"
+                                       FontSize="13" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource WarningTextBrush}"
+                                       IsVisible="{Binding ShowRepairUnavailable}"
+                                       AutomationProperties.LiveSetting="Polite"/>
+                            <TextBlock Text="{Binding RepairEpicOnlyReason}"
+                                       FontSize="13" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource WarningTextBrush}"
+                                       IsVisible="{Binding ShowRepairEpicOnlyReason}"
+                                       AutomationProperties.LiveSetting="Polite"/>
+                            <!-- Wstrzymany zestaw: jedna prosta instrukcja, co zrobić dalej. -->
+                            <TextBlock Text="{Binding RepairPausedMessage}"
+                                       FontSize="13" TextWrapping="Wrap"
+                                       IsVisible="{Binding IsRepairPaused}"/>
+                            <Button Content="{Binding RepairActionLabel}"
+                                    Classes="catalog-detail-cta"
+                                    HorizontalAlignment="Left"
+                                    IsVisible="{Binding CanStartRepair}"
+                                    IsEnabled="{Binding IsRepairActionAllowed}"
+                                    Command="{Binding $parent[local:PackInstanceDetailDrawer].DataContext.RepairPackInstanceCommand}"
+                                    AutomationProperties.Name="{Binding RepairActionLabel}"/>
+                            <StackPanel Spacing="6" IsVisible="{Binding ShowRepairProgress}">
+                                <TextBlock Text="{loc:Localize UI.Packs.Repair.Progress}"
+                                           FontSize="13"
+                                           AutomationProperties.LiveSetting="Polite"/>
+                                <ProgressBar Minimum="0" Maximum="100"
+                                             Value="{Binding Progress}"
+                                             IsVisible="{Binding ShowRepairProgress}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="{DynamicResource SecondaryBackgroundBrush}"
+                            BorderBrush="{DynamicResource ModCardBorderBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="14"
+                            IsVisible="{Binding ShowRepairCheckError}">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{loc:Localize UI.Packs.Repair.NotCheckedTitle}"
+                                       FontSize="14" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding RepairReason}"
+                                       FontSize="13" TextWrapping="Wrap"
+                                       AutomationProperties.LiveSetting="Polite"/>
+                            <!-- Naprawa tylko przez konto Epic: powód musi być widoczny także tu, nie w ciszy. -->
+                            <TextBlock Text="{Binding RepairEpicOnlyReason}"
+                                       FontSize="13" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource WarningTextBrush}"
+                                       IsVisible="{Binding ShowRepairEpicOnlyReason}"
+                                       AutomationProperties.LiveSetting="Polite"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Jedna akcja ponowienia dla karty naprawy i karty błędu sprawdzenia. -->
+                    <Button Content="{loc:Localize UI.Packs.Repair.RecheckAction}"
+                            Classes="catalog-detail-secondary"
+                            HorizontalAlignment="Left"
+                            IsVisible="{Binding CanRecheckRepair}"
+                            IsEnabled="{Binding IsRepairActionAllowed}"
+                            Command="{Binding $parent[local:PackInstanceDetailDrawer].DataContext.RecheckPackInstanceCommand}"
+                            AutomationProperties.Name="{loc:Localize UI.Packs.Repair.RecheckAction}"/>
 
                     <!-- Zawartość zestawu: rozwijany wiersz z licznikiem -->
                     <StackPanel Spacing="8">
@@ -226,30 +350,54 @@
                     <!-- Informacje techniczne na dole (makieta 05) -->
                     <StackPanel Spacing="0">
                         <Border Classes="catalog-detail-hairline"/>
-                        <Grid ColumnDefinitions="180,*" Margin="0,10">
-                            <TextBlock Classes="catalog-detail-techlabel" Text="{loc:Localize UI.Labels.Version}"/>
-                            <TextBlock Grid.Column="1" Classes="catalog-detail-techvalue"
-                                       Text="{Binding PackContentsCount}"/>
-                        </Grid>
-                        <Border Classes="catalog-detail-hairline"/>
-                        <Grid ColumnDefinitions="180,*" Margin="0,10">
-                            <TextBlock Classes="catalog-detail-techlabel" Text="{loc:Localize UI.Labels.Type}"/>
-                            <TextBlock Grid.Column="1" Classes="catalog-detail-techvalue"
-                                       Text="{loc:Localize UI.Packs.SavedBadge}"/>
-                        </Grid>
-                        <Border Classes="catalog-detail-hairline"/>
-                        <Grid ColumnDefinitions="180,*" Margin="0,10">
-                            <TextBlock Classes="catalog-detail-techlabel" Text="{loc:Localize UI.Labels.GameCompatibility}"/>
-                            <TextBlock Grid.Column="1" Classes="catalog-detail-techvalue"
-                                       Text="{Binding AmongVersion, StringFormat='Among Us {0}', TargetNullValue=—}"/>
-                        </Grid>
-                        <Border Classes="catalog-detail-hairline"/>
-                        <Grid ColumnDefinitions="180,*" Margin="0,10">
-                            <TextBlock Classes="catalog-detail-techlabel" Text="{loc:Localize UI.Labels.LastUpdated}"/>
-                            <TextBlock Grid.Column="1" Classes="catalog-detail-techvalue"
-                                       Text="{Binding LastUpdatedText}"/>
-                        </Grid>
-                        <Border Classes="catalog-detail-hairline"/>
+                        <StackPanel IsVisible="{Binding HasDisplayVersion}">
+                            <Grid ColumnDefinitions="180,*" Margin="0,10">
+                                <TextBlock Classes="catalog-detail-techlabel" Text="{loc:Localize UI.Labels.Version}"/>
+                                <TextBlock Grid.Column="1" Classes="catalog-detail-techvalue"
+                                           Text="{Binding DisplayVersion}"/>
+                            </Grid>
+                            <Border Classes="catalog-detail-hairline"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <Grid ColumnDefinitions="180,*" Margin="0,10">
+                                <TextBlock Classes="catalog-detail-techlabel" Text="{loc:Localize UI.Labels.Type}"/>
+                                <TextBlock Grid.Column="1" Classes="catalog-detail-techvalue"
+                                           Text="{loc:Localize UI.Packs.SavedBadge}"/>
+                            </Grid>
+                            <Border Classes="catalog-detail-hairline"/>
+                        </StackPanel>
+                        <StackPanel IsVisible="{Binding ShowGameVersionDetails}">
+                            <Grid ColumnDefinitions="180,*" Margin="0,10">
+                                <TextBlock Classes="catalog-detail-techlabel" Text="{loc:Localize UI.Labels.GameVersion}"/>
+                                <TextBlock Grid.Column="1" Classes="catalog-detail-techvalue"
+                                           Text="{Binding DisplayAmongVersion, StringFormat='Among Us {0}'}"/>
+                            </Grid>
+                            <Border Classes="catalog-detail-hairline"/>
+                        </StackPanel>
+                        <StackPanel IsVisible="{Binding ShowInstalledGameVersionDetails}">
+                            <Grid ColumnDefinitions="180,*" Margin="0,10">
+                                <TextBlock Classes="catalog-detail-techlabel" Text="{loc:Localize UI.Labels.InstalledGameVersion}"/>
+                                <TextBlock Grid.Column="1" Classes="catalog-detail-techvalue"
+                                           Text="{Binding InstalledAmongVersion, StringFormat='Among Us {0}'}"/>
+                            </Grid>
+                            <Border Classes="catalog-detail-hairline"/>
+                        </StackPanel>
+                        <StackPanel IsVisible="{Binding ShowRequiredGameVersionDetails}">
+                            <Grid ColumnDefinitions="180,*" Margin="0,10">
+                                <TextBlock Classes="catalog-detail-techlabel" Text="{loc:Localize UI.Labels.RequiredGameVersion}"/>
+                                <TextBlock Grid.Column="1" Classes="catalog-detail-techvalue"
+                                           Text="{Binding RequiredAmongVersion, StringFormat='Among Us {0}'}"/>
+                            </Grid>
+                            <Border Classes="catalog-detail-hairline"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <Grid ColumnDefinitions="180,*" Margin="0,10">
+                                <TextBlock Classes="catalog-detail-techlabel" Text="{loc:Localize UI.Labels.LastUpdated}"/>
+                                <TextBlock Grid.Column="1" Classes="catalog-detail-techvalue"
+                                           Text="{Binding LastUpdatedText}"/>
+                            </Grid>
+                            <Border Classes="catalog-detail-hairline"/>
+                        </StackPanel>
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>

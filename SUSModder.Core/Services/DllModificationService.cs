@@ -16,6 +16,7 @@ namespace SUSModder.Core.Services
         private readonly ConfigService _configService;
         // Statyczny HttpClient współdzielony przez wszystkie instancje (best practice)
         private static readonly HttpClient _httpClient = new HttpClient();
+        private readonly HttpClient _instanceHttpClient = _httpClient;
         private readonly IDiagnosticsOutput _diagnosticsOutput;
 
 
@@ -25,6 +26,11 @@ namespace SUSModder.Core.Services
             _configService = configService;
             _diagnosticsOutput = diagnosticsOutput;
         }
+
+        /// <summary>Wyłącznie dla testów: transport pobrania DLL tej instancji (nie zmienia transportu współdzielonego).</summary>
+        internal DllModificationService(ConfigService configService, IDiagnosticsOutput diagnosticsOutput, HttpClient httpClient)
+            : this(configService, diagnosticsOutput)
+            => _instanceHttpClient = httpClient;
 
         /// <summary>
         /// Pobiera listę ID modów DLL zainstalowanych w danym modzie FULL
@@ -197,7 +203,7 @@ namespace SUSModder.Core.Services
 
                 // Pobierz i zapisz plik (safe replace: temp → atomic overwrite)
                 _diagnosticsOutput.Write($"Downloading from: {downloadUrl}");
-                var response = await _httpClient.GetAsync(downloadUrl);
+                var response = await _instanceHttpClient.GetAsync(downloadUrl);
                 response.EnsureSuccessStatusCode();
 
                 var content = await response.Content.ReadAsByteArrayAsync();
@@ -442,7 +448,8 @@ namespace SUSModder.Core.Services
 
         public void Dispose()
         {
-            _httpClient?.Dispose();
+            if (!ReferenceEquals(_instanceHttpClient, _httpClient))
+                _instanceHttpClient.Dispose();
         }
     }
 }

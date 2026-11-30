@@ -685,8 +685,10 @@ public class StorageSizeMeasurementServiceTests
     {
         try
         {
-            if (Directory.Exists(junctionPath))
-                Directory.Delete(junctionPath);
+            // Musi usuwać sam reparse point (DeleteFile), a nie zawartość celu: Directory.Delete
+            // na junctioncie potrafi skasować pliki w katalogu docelowym.
+            if (File.GetAttributes(junctionPath).HasFlag(FileAttributes.ReparsePoint))
+                Directory.Delete(junctionPath, recursive: false);
         }
         catch
         {

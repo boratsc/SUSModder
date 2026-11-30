@@ -45,9 +45,10 @@
 								   MaxLines="1"
 								   IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 						<StackPanel Orientation="Horizontal" Spacing="6" Margin="0,4,0,0">
-							<Border Classes="catalog-detail-chip">
+							<Border Classes="catalog-detail-chip"
+									IsVisible="{Binding HasDisplayVersion}">
 								<TextBlock Classes="catalog-detail-chip-text"
-										   Text="{Binding ModVersion, TargetNullValue=—}"/>
+										   Text="{Binding DisplayVersion}"/>
 							</Border>
 							<Border Classes="catalog-detail-chip">
 								<TextBlock Classes="catalog-detail-chip-text"
@@ -77,6 +78,15 @@
 								   Foreground="{DynamicResource WarningTextBrush}"
 								   IsVisible="{Binding IsPinnedVersionInstall}"
 								   Text="{loc:Localize UI.Labels.PinnedVersionInfo}"/>
+						<StackPanel Spacing="2" Margin="0,6,0,0"
+									IsVisible="{Binding HasGameVersionMismatch}">
+							<TextBlock Text="{loc:Localize UI.Inspector.CompatMismatch}"
+									   FontSize="12" FontWeight="SemiBold"
+									   Foreground="{DynamicResource WarningTextBrush}"/>
+							<TextBlock Text="{loc:Localize UI.Inspector.GameVersionMismatch}"
+									   FontSize="12" TextWrapping="Wrap"
+									   Foreground="{DynamicResource WarningTextBrush}"/>
+						</StackPanel>
 					</StackPanel>
 					<StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">
 						<Button x:Name="ModDeveloperMenuButton"
@@ -516,37 +526,69 @@
 						<!-- Informacje techniczne na dole (makieta 01) -->
 						<StackPanel Spacing="0">
 							<Border Classes="catalog-detail-hairline"/>
+							<StackPanel IsVisible="{Binding HasDisplayVersion}">
 							<Grid ColumnDefinitions="180,*" Margin="0,10">
-								<TextBlock Classes="catalog-detail-techlabel" Text="{loc:Localize UI.Labels.Version}"/>
+								<TextBlock Classes="catalog-detail-techlabel" Text="{loc:Localize UI.Labels.Version}"
+										   IsVisible="{Binding HasDisplayVersion}"/>
 								<TextBlock Grid.Column="1" Classes="catalog-detail-techvalue"
-										   Text="{Binding ModVersion, TargetNullValue=—}"/>
+										   Text="{Binding DisplayVersion}"
+									   IsVisible="{Binding HasDisplayVersion}"/>
 							</Grid>
 							<Border Classes="catalog-detail-hairline"/>
+							</StackPanel>
 							<Grid ColumnDefinitions="180,*" Margin="0,10">
 								<TextBlock Classes="catalog-detail-techlabel" Text="{loc:Localize UI.Labels.Type}"/>
 								<TextBlock Grid.Column="1" Classes="catalog-detail-techvalue"
 										   Text="{Binding CatalogTypeBadge}"/>
 							</Grid>
 							<Border Classes="catalog-detail-hairline"/>
+							<StackPanel IsVisible="{Binding ShowGameVersionDetails}">
 							<Grid ColumnDefinitions="180,*" Margin="0,10">
-								<TextBlock Classes="catalog-detail-techlabel" Text="{loc:Localize UI.Labels.GameCompatibility}"/>
+								<TextBlock Classes="catalog-detail-techlabel" Text="{loc:Localize UI.Labels.GameVersion}"
+										   IsVisible="{Binding ShowGameVersionDetails}"/>
 								<TextBlock Grid.Column="1" Classes="catalog-detail-techvalue"
-										   Text="{Binding AmongVersion, StringFormat='Among Us {0}', TargetNullValue=—}"/>
+										   Text="{Binding DisplayAmongVersion, StringFormat='Among Us {0}'}"
+									   IsVisible="{Binding ShowGameVersionDetails}"/>
 							</Grid>
 							<Border Classes="catalog-detail-hairline"/>
+							</StackPanel>
+							<StackPanel IsVisible="{Binding ShowInstalledGameVersionDetails}">
+								<Grid ColumnDefinitions="180,*" Margin="0,10">
+									<TextBlock Classes="catalog-detail-techlabel" Text="{loc:Localize UI.Labels.InstalledGameVersion}"/>
+									<TextBlock Grid.Column="1" Classes="catalog-detail-techvalue"
+											   Text="{Binding InstalledAmongVersion, StringFormat='Among Us {0}'}"/>
+								</Grid>
+								<Border Classes="catalog-detail-hairline"/>
+							</StackPanel>
+							<StackPanel IsVisible="{Binding ShowRequiredGameVersionDetails}">
+								<Grid ColumnDefinitions="180,*" Margin="0,10">
+									<TextBlock Classes="catalog-detail-techlabel" Text="{loc:Localize UI.Labels.RequiredGameVersion}"/>
+									<TextBlock Grid.Column="1" Classes="catalog-detail-techvalue"
+											   Text="{Binding RequiredAmongVersion, StringFormat='Among Us {0}'}"/>
+								</Grid>
+								<Border Classes="catalog-detail-hairline"/>
+							</StackPanel>
+							<StackPanel IsVisible="{Binding ShowLastUpdatedDetails}">
 							<Grid ColumnDefinitions="180,*" Margin="0,10">
-								<TextBlock Classes="catalog-detail-techlabel" Text="{loc:Localize UI.Labels.LastUpdated}"/>
+								<TextBlock Classes="catalog-detail-techlabel" Text="{loc:Localize UI.Labels.LastUpdated}"
+										   IsVisible="{Binding ShowLastUpdatedDetails}"/>
 								<TextBlock Grid.Column="1" Classes="catalog-detail-techvalue"
-										   Text="{Binding LastUpdated, StringFormat='{}{0:dd.MM.yyyy}', TargetNullValue=—}"/>
+										   Text="{Binding DetailLastUpdated, StringFormat='{}{0:dd.MM.yyyy}'}"
+									   IsVisible="{Binding ShowLastUpdatedDetails}"/>
 							</Grid>
 							<Border Classes="catalog-detail-hairline"/>
+							</StackPanel>
+							<StackPanel IsVisible="{Binding ShowRepositoryDetails}">
 							<Grid ColumnDefinitions="180,*" Margin="0,10">
-								<TextBlock Classes="catalog-detail-techlabel" Text="{loc:Localize UI.Labels.Repository}"/>
+								<TextBlock Classes="catalog-detail-techlabel" Text="{loc:Localize UI.Labels.Repository}"
+										   IsVisible="{Binding ShowRepositoryDetails}"/>
 								<TextBlock Grid.Column="1" Classes="catalog-detail-techvalue"
-										   Text="{Binding GitHubRepoOrLink, TargetNullValue=—}"
-										   ToolTip.Tip="{Binding GitHubRepoOrLink}"/>
+										   Text="{Binding RepositoryDetails}"
+									   IsVisible="{Binding ShowRepositoryDetails}"
+									   ToolTip.Tip="{Binding RepositoryDetails}"/>
 							</Grid>
 							<Border Classes="catalog-detail-hairline"/>
+							</StackPanel>
 						</StackPanel>
 					</StackPanel>
 				</ScrollViewer>

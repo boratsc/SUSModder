@@ -20,17 +20,30 @@ namespace SUSModder.Core.Services
     /// Instalacja paczki modów: full mod, DLL katalogowe, external DLL i config ToU.
     /// Domyślnie tworzy nową lokalną instancję (InstallAsNewInstance).
     /// </summary>
-    public sealed class ModPackInstaller
+    public sealed partial class ModPackInstaller
     {
         private static readonly HttpClient HttpClient = new() { Timeout = TimeSpan.FromMinutes(5) };
 
+        private readonly HttpClient _httpClient;
         private readonly IConfiguration _configuration;
         private readonly ConfigService _configService;
         private readonly DllModificationService _dllService;
         private readonly ModInstanceInstaller? _instanceInstaller;
         private readonly IModInstanceRepository? _instanceRepository;
         private readonly IDiagnosticsOutput _log;
+        private readonly EpicVersionManager? _epicVersionManager;
+        private readonly LegendaryCommandRunner? _legendaryRunner;
+        private ModVersionService? _versionService;
         private readonly string _apiV2BaseUrl;
+
+        /// <summary>
+        /// Fabryka managera do izolowanej instalacji gry w naprawie Epic. Aplikacja przekazuje własny
+        /// <see cref="EpicVersionManager"/> (manager tworzy menedżera na osobnej konfiguracji legendary); bez managera
+        /// naprawa Epic jest fail-closed — jedyny wyjątek to DI, gdy menedżer jest leniwie wstrzykiwany przez fabrykę
+        /// (<see cref="ModPackInstaller(IConfiguration, ConfigService, DllModificationService, IDiagnosticsOutput,
+        /// ModInstanceInstaller?, IModInstanceRepository?, Func{EpicVersionManager})"/>).
+        /// </summary>
+        private Func<IDiagnosticsOutput, string, string, IIsolatedEpicGameInstaller>? _repairEpicManagerFactory;
 
         public ModPackInstaller(
             IConfiguration configuration,
@@ -39,14 +52,117 @@ namespace SUSModder.Core.Services
             IDiagnosticsOutput log,
             ModInstanceInstaller? instanceInstaller = null,
             IModInstanceRepository? instanceRepository = null)
+            : this(configuration, configService, dllService, log, instanceInstaller, instanceRepository, (ModVersionService?)null)
         {
+        }
+
+        /// <summary>
+        /// Instalator paczek z menedżerem Epic. Gdy manager jest podany, naprawa Epic potrafi odtworzyć przypiętą grę
+        /// na osobnej konfiguracji legendary (sesja użytkownika jest tylko czytana); bez managera naprawa Epic jest
+        /// fail-closed. Overlay zestawu instaluje zwykły instalator instancji.
+        /// </summary>
+        public ModPackInstaller(
+            IConfiguration configuration,
+            ConfigService configService,
+            DllModificationService dllService,
+            IDiagnosticsOutput log,
+            ModInstanceInstaller? instanceInstaller,
+            IModInstanceRepository? instanceRepository,
+            EpicVersionManager epicVersionManager)
+            : this(configuration, configService, dllService, log, instanceInstaller, instanceRepository, null, epicVersionManager)
+        {
+            EnableEpicRepair(epicVersionManager);
+        }
+
+        /// <summary>Spina zdolność naprawy Epic: instalacja gry na konfiguracji operacji (poza konfiguracją użytkownika).</summary>
+        private void EnableEpicRepair(EpicVersionManager manager)
+            => EnableEpicRepairWithRunner(manager, useConfigRunner: true);
+
+        /// <summary>
+        /// Spina naprawę Epic na managerze aplikacji. Oba warianty kopiują sesję przez guard; testy mogą jawnie
+        /// wstrzyknąć runner instancji, a produkcja używa procesu legendary z konfiguracją operacji.
+        /// </summary>
+        private void EnableEpicRepairWithRunner(
+            EpicVersionManager manager,
+            bool useConfigRunner,
+            LegendaryConfigCommandRunner? commandRunner = null)
+            => _repairEpicManagerFactory = (log, configDirectory, _) => useConfigRunner
+                ? manager.CreateIsolatedGameInstallerWithRunner(
+                    configDirectory,
+                    commandRunner ?? ((executablePath, arguments, timeout, onOutput, config) =>
+                        manager.ExecuteLegendaryProcessAsync(executablePath, arguments, timeout, onOutput, config)))
+                : manager.CreateIsolatedGameInstaller(
+                    configDirectory,
+                    (arguments, timeout, onOutput) => manager.ExecuteLegendaryProcessAsync(
+                        manager.LegendaryToolPath, arguments, timeout, onOutput, configDirectory));
+
+        /// <summary>
+        /// Instalator paczek z menedżerem Epic wstrzykiwanym leniwie (DI): menedżer powstaje dopiero przy naprawie,
+        /// więc tworzenie instalatora w UI nie wymaga go z góry. Bez menedżera naprawa Epic jest fail-closed.
+        /// </summary>
+        public ModPackInstaller(
+            IConfiguration configuration,
+            ConfigService configService,
+            DllModificationService dllService,
+            IDiagnosticsOutput log,
+            ModInstanceInstaller? instanceInstaller,
+            IModInstanceRepository? instanceRepository,
+            Func<EpicVersionManager> epicVersionManagerFactory)
+            : this(configuration, configService, dllService, log, instanceInstaller, instanceRepository, (ModVersionService?)null, null, null, null, epicVersionManagerFactory)
+        {
+        }
+
+        /// <summary>Instalator naprawy z jawnie instancyjnym transportem i runnerem izolowanego managera (testy).</summary>
+        internal ModPackInstaller(
+            IConfiguration configuration,
+            ConfigService configService,
+            DllModificationService dllService,
+            IDiagnosticsOutput log,
+            ModInstanceInstaller? instanceInstaller,
+            IModInstanceRepository? instanceRepository,
+            EpicVersionManager epicVersionManager,
+            HttpClient httpClient,
+            LegendaryConfigCommandRunner repairLegendaryRunner,
+            Func<string, Task<Stream>> repairContentFetcher)
+            : this(configuration, configService, dllService, log, instanceInstaller, instanceRepository,
+                (ModVersionService?)null, epicVersionManager, httpClient)
+        {
+            epicVersionManager.ContentFetcher = repairContentFetcher;
+            EnableEpicRepairWithRunner(epicVersionManager, useConfigRunner: true, commandRunner: repairLegendaryRunner);
+        }
+
+        internal ModPackInstaller(
+            IConfiguration configuration,
+            ConfigService configService,
+            DllModificationService dllService,
+            IDiagnosticsOutput log,
+            ModInstanceInstaller? instanceInstaller,
+            IModInstanceRepository? instanceRepository,
+            ModVersionService? versionService,
+            EpicVersionManager? epicVersionManager = null,
+            HttpClient? httpClient = null,
+            LegendaryCommandRunner? legendaryRunner = null,
+            Func<EpicVersionManager>? epicVersionManagerFactory = null)
+        {
+            _httpClient = httpClient ?? HttpClient;
             _configuration = configuration;
             _configService = configService;
             _dllService = dllService;
             _log = log;
             _instanceInstaller = instanceInstaller;
             _instanceRepository = instanceRepository;
+            _epicVersionManager = epicVersionManager;
+            _versionService = versionService;
+            _legendaryRunner = legendaryRunner;
             _apiV2BaseUrl = (_configuration["Configuration:ApiV2BaseUrl"] ?? "https://susmodder.app/api/v2").TrimEnd('/');
+
+            if (epicVersionManagerFactory != null)
+            {
+                // Ten sam manager, który używa aplikacja dla zwykłej instalacji Epic: menedżer naprawy dostaje
+                // jego runner (fake w testach, prawdziwy proces w produkcji), a fabryka może powstać leniwie.
+                var lazyManager = epicVersionManagerFactory();
+                EnableEpicRepairWithRunner(lazyManager, useConfigRunner: false);
+            }
         }
 
         public async Task<ModPackInstallResult> InstallPackAsync(
@@ -258,6 +374,230 @@ namespace SUSModder.Core.Services
             return true;
         }
 
+        private async Task<(ModConfiguration? Config, string? Error)> TryResolveFullModConfigAsync(
+            ModPack pack,
+            CancellationToken ct,
+            AmongVersionSourceMode amongVersionMode = AmongVersionSourceMode.NormalizeForInstall)
+        {
+
+            var usingCustomFull = pack.HasCustomFullMod;
+            var customFull = pack.CustomFullMod;
+
+            if (!usingCustomFull && pack.FullMod == null)
+                return (null, "mod_pack_missing_full_mod");
+
+            var allConfigs = _configService.LoadConfig();
+            if (usingCustomFull)
+            {
+                if (string.IsNullOrWhiteSpace(customFull!.DownloadUrl))
+                    return (null, "custom_full_download_missing");
+
+                if (!TryBuildCustomFullModConfig(pack, customFull, out var customConfig, out var customError))
+                    return (null, customError);
+
+                if (amongVersionMode == AmongVersionSourceMode.StrictRawForRepair)
+                {
+                    // Artefakt ma wartość, ale nieścisłą: metadata (przycinana) nie może jej po cichu zastąpić —
+                    // to wciąż ta sama wadliwa paczka, tylko ukryta w drugim źródle.
+                    if (!string.IsNullOrWhiteSpace(customFull.AmongVersion) &&
+                        !IsExactGameVersion(customFull.AmongVersion))
+                        return (null, "mod_pack_full_mod_among_version_unresolved");
+
+                    customConfig!.AmongVersion = WithExactGameVersion(
+                        customConfig!, pack, bypassTrimmedMetadata: true)?.AmongVersion ?? string.Empty;
+                }
+
+                return (customConfig, null);
+            }
+
+            var fullMod = pack.FullMod!;
+            var match = allConfigs.FirstOrDefault(c => c.Id == fullMod.Id);
+            if (match == null)
+                return (null, "mod_pack_full_mod_not_in_catalog");
+
+            var fullModConfig = CloneForInstall(match, fullMod.Version);
+            if (IsLatestVersion(fullMod.Version))
+                return (fullModConfig, null);
+
+            var requestedVersion = fullModConfig.ModVersion;
+            // Domyślny tryb (NormalizeForInstall) zachowuje dotychczasowe zachowanie instalacji/aktualizacji.
+            var (resolved, error) = await ResolveAmongVersionAsync(
+                match, requestedVersion, amongVersionMode, ct);
+
+            if (error != null)
+                return (null, error);
+
+            fullModConfig.AmongVersion = resolved;
+            return (fullModConfig, null);
+        }
+
+        /// <summary>Tryb rozstrzygania wersji gry moda: instalacja normalizuje, naprawa wymaga surowej dokładnej daty.</summary>
+        internal enum AmongVersionSourceMode
+        {
+            NormalizeForInstall,
+            StrictRawForRepair
+        }
+
+        /// <summary>
+        /// Wersja gry dla pinu: katalog (current + releases), potem historia. Zwykła instalacja/aktualizacja bez zmian
+        /// (kandydaci normalizowani i porównywani po znormalizowanej wartości). Naprawa porównuje surowo — odstające
+        /// spacje albo nierozróżnialne warianty to błąd przed jakimkolwiek zgadywaniem.
+        /// </summary>
+        private async Task<(string? AmongVersion, string? Error)> ResolveAmongVersionAsync(
+            ModConfiguration match,
+            string requestedVersion,
+            AmongVersionSourceMode mode,
+            CancellationToken ct)
+            => mode == AmongVersionSourceMode.NormalizeForInstall
+                ? await ResolveAmongVersionNormalizedAsync(match, requestedVersion, ct)
+                : await ResolveAmongVersionStrictRawAsync(match, requestedVersion, ct);
+
+        private async Task<(string? AmongVersion, string? Error)> ResolveAmongVersionNormalizedAsync(
+            ModConfiguration match,
+            string requestedVersion,
+            CancellationToken ct)
+        {
+            var catalogCandidates = DistinctAmongVersions((match.AvailableReleases?
+                .Where(r => string.Equals(r.Version, requestedVersion, StringComparison.OrdinalIgnoreCase))
+                .Select(r => r.AmongVersion) ?? Enumerable.Empty<string>())
+                .Append(string.Equals(match.ModVersion, requestedVersion, StringComparison.OrdinalIgnoreCase)
+                    ? match.AmongVersion
+                    : null));
+
+            if (catalogCandidates.Count == 1)
+                return (catalogCandidates[0], null);
+
+            if (catalogCandidates.Count > 1)
+                return (null, "mod_pack_full_mod_among_version_unresolved");
+
+            try
+            {
+                var versionService = _versionService ??= new ModVersionService(_log);
+                var history = await versionService.GetVersionHistoryAsync(match.Id, ct);
+                var historyCandidates = DistinctAmongVersions(history
+                    .Where(v => string.Equals(v.ModVersion, requestedVersion, StringComparison.OrdinalIgnoreCase))
+                    .Select(v => v.AmongVersion));
+
+                if (historyCandidates.Count == 1)
+                    return (historyCandidates[0], null);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _log.Write($"[ModPackInstaller] Nie udało się pobrać historii wersji moda {match.Id}: {ex.Message}");
+            }
+
+            _log.Write($"[ModPackInstaller] Brak jednoznacznego AmongVersion dla moda {match.Id} w wersji '{requestedVersion}'.");
+            return (null, "mod_pack_full_mod_among_version_unresolved");
+        }
+
+        /// <summary>
+        /// Naprawa: źródłem jest SUROWA wartość katalogu/historii dla pinu (bez normalizacji kandydatów), więc odstające
+        /// spacje i warianty, które normalizacja by skleiła, są rozstrzygane jawnie. Brak / kilkuwariantowość / wariant
+        /// nie będący dokładną datą = fail-closed.
+        /// </summary>
+        private async Task<(string? AmongVersion, string? Error)> ResolveAmongVersionStrictRawAsync(
+            ModConfiguration match,
+            string requestedVersion,
+            CancellationToken ct)
+        {
+            // Surowe źródła katalogu (current + releases): bez Trim, bez scalania wariantów zapisu.
+            var catalogRaw = (match.AvailableReleases?
+                    .Where(r => MatchesPinnedVersion(r.Version, requestedVersion))
+                    .Select(r => r.AmongVersion) ?? Enumerable.Empty<string?>())
+                .Append(MatchesPinnedVersion(match.ModVersion, requestedVersion) ? match.AmongVersion : null)
+                .Where(v => v != null)
+                .Select(v => v!)
+                .ToList();
+
+            // Wyłącznie BRAK kandydata pozwala pytać historię: obecny, ale nierozstrzygnięty katalog to błąd — wtedy
+            // historia z poprawną datą nie może przykryć wadliwego źródła, które naprawa miałaby zainstalować.
+            var catalog = SelectStrictRawCandidate(catalogRaw, $"katalogu moda {match.Id} w wersji '{requestedVersion}'");
+            if (catalog.AmongVersion != null)
+                return catalog;
+
+            if (catalogRaw.Count > 0)
+                return catalog;
+
+            List<ModVersionHistory> history;
+            try
+            {
+                var versionService = _versionService ??= new ModVersionService(_log);
+                history = await versionService.GetVersionHistoryAsync(match.Id, ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _log.Write($"[ModPackInstaller] Nie udało się pobrać historii wersji moda {match.Id}: {ex.Message}");
+                return (null, "mod_pack_full_mod_among_version_unresolved");
+            }
+
+            var historyRaw = history
+                .Where(v => MatchesPinnedVersion(v.ModVersion, requestedVersion))
+                .Select(v => v.AmongVersion)
+                .ToList();
+
+            return SelectStrictRawCandidate(historyRaw, $"historii moda {match.Id} w wersji '{requestedVersion}'");
+        }
+
+        /// <summary>
+        /// Wersja pinu dla HISTORII: porównywana po trimie i bez wielkości liter. Wystarcza w obu trybach, bo samą
+        /// odstającą wartość AmongVersion (spacje/warianty) rozstrzyga dopiero <see cref="SelectStrictRawCandidate"/>
+        /// w trybie naprawy — a pin z odstającymi spacjami po trimie i tak nie zgadza się z wersją wpisu.
+        /// </summary>
+        private static bool MatchesPinnedVersion(string? candidate, string requestedVersion)
+            => string.Equals(candidate?.Trim(), requestedVersion, StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Jeden surowy kandydat: obecny, dokładna data, bez odstających spacji i bez dwóch różnych wartości. Wszystko
+        /// inne = błąd (fail-closed). Zwraca surowy string — bez normalizacji.
+        /// </summary>
+        private (string? AmongVersion, string? Error) SelectStrictRawCandidate(
+            IEnumerable<string?> rawCandidates,
+            string where)
+        {
+            var candidates = rawCandidates.ToList();
+
+            // Odstająca spacja (np. " 2026-8-18") przechodziłaby normalizację; naprawa musi ją odrzucić, nie przyciąć.
+            var spaced = candidates.FirstOrDefault(
+                c => !string.IsNullOrWhiteSpace(c) && c != c!.Trim());
+            if (spaced != null)
+            {
+                _log.Write($"[ModPackInstaller] Naprawa: odstające spacje w AmongVersion ({where}): '{spaced}'.");
+                return (null, "mod_pack_full_mod_among_version_unresolved");
+            }
+
+            var valid = candidates
+                .Where(c => !string.IsNullOrEmpty(c) && IsExactGameVersion(c))
+                .Select(c => c!)
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+
+            if (valid.Count == 1)
+                return (valid[0], null);
+
+            _log.Write(
+                $"[ModPackInstaller] Naprawa: brak jednoznacznej dokładnej daty AmongVersion ({where}); " +
+                $"kandydaci=[{string.Join(", ", candidates.Select(c => c ?? "<null>"))}].");
+            return (null, "mod_pack_full_mod_among_version_unresolved");
+        }
+
+        private static List<string> DistinctAmongVersions(IEnumerable<string?> candidates) => candidates
+            .Select(AmongUsVersionHelper.NormalizeAmongVersion)
+            .Where(v => !string.IsNullOrWhiteSpace(v))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        private static bool IsLatestVersion(string? version) =>
+            string.IsNullOrWhiteSpace(version) ||
+            string.Equals(version.Trim(), "latest", StringComparison.OrdinalIgnoreCase);
+
         private async Task<ModPackInstallResult> InstallPackAsNewInstanceAsync(
             ModPack pack,
             string platform,
@@ -297,16 +637,15 @@ namespace SUSModder.Core.Services
             }
             else
             {
-                var fullMod = pack.FullMod!;
-                var match = allConfigs.FirstOrDefault(c => c.Id == fullMod.Id);
-                if (match == null)
+                var resolved = await TryResolveFullModConfigAsync(pack, ct);
+                if (resolved.Config == null)
                 {
-                    result.ErrorMessage = "mod_pack_full_mod_not_in_catalog";
-                    result.FailedMods.Add(pack.ModName ?? $"mod#{fullMod.Id}");
+                    result.ErrorMessage = resolved.Error ?? "mod_pack_missing_full_mod";
+                    result.FailedMods.Add(pack.ModName ?? $"mod#{pack.FullMod!.Id}");
                     return result;
                 }
 
-                fullModConfig = CloneForInstall(match, fullMod.Version);
+                fullModConfig = resolved.Config;
             }
 
             var modToInstall = fullModConfig;
@@ -321,7 +660,7 @@ namespace SUSModder.Core.Services
                 var diag = new SimpleDiagnostics(_log);
                 var callbacks = modManagerCallbacks ?? new ModManagerUserCallbacks();
 
-                var origin = usingCustomFull ? "shared_pack_custom_full" : "shared_pack";
+                var origin = usingCustomFull ? ModInstanceOrigins.SharedPackCustomFull : ModInstanceOrigins.SharedPack;
                 var instance = await _instanceInstaller!.InstallFullModInstanceAsync(
                     modToInstall,
                     instanceName,
@@ -449,15 +788,14 @@ namespace SUSModder.Core.Services
             }
             else
             {
-                var fullMod = pack.FullMod!;
-                var match = allConfigs.FirstOrDefault(c => c.Id == fullMod.Id);
-                if (match == null)
+                var resolved = await TryResolveFullModConfigAsync(pack, ct);
+                if (resolved.Config == null)
                 {
-                    result.ErrorMessage = "Mod główny nie znaleziony w katalogu.";
-                    result.FailedMods.Add(pack.ModName ?? $"mod#{fullMod.Id}");
+                    result.ErrorMessage = resolved.Error ?? "mod_pack_full_mod_not_in_catalog";
+                    result.FailedMods.Add(pack.ModName ?? $"mod#{pack.FullMod!.Id}");
                     return result;
                 }
-                fullModConfig = match;
+                fullModConfig = resolved.Config;
             }
 
             try
@@ -587,10 +925,10 @@ namespace SUSModder.Core.Services
                 InstallPath = source.InstallPath
             };
 
-            if (!string.IsNullOrWhiteSpace(version) &&
-                !string.Equals(version, "latest", StringComparison.OrdinalIgnoreCase))
+            var requestedVersion = version?.Trim();
+            if (!IsLatestVersion(requestedVersion))
             {
-                clone.ModVersion = version;
+                clone.ModVersion = requestedVersion!;
             }
 
             return clone;
@@ -627,6 +965,13 @@ namespace SUSModder.Core.Services
             };
             return true;
         }
+
+        /// <summary>
+        /// Wersja gry zestawu musi być dokładną, prawdziwą datą <c>R-M-D</c>: normalizacja zostawia dowolny string,
+        /// a instalator Epic wpisuje tę wartość do nazwy manifestu.
+        /// </summary>
+        internal static bool IsExactGameVersion(string? amongVersion) =>
+            GameIntegration.IsolatedEpicVersionManager.TryFormatExactManifestVersion(amongVersion, out _);
 
         /// <summary>
         /// AmongVersion z artefaktu, potem z metadata paczki (kompatybilność ze starym API).
@@ -677,7 +1022,8 @@ namespace SUSModder.Core.Services
                     VtStatus = artifact.Status,
                     VtPermalink = artifact.VtPermalink,
                     DownloadUrl = artifact.DownloadUrl,
-                    DllInstallPath = artifact.DllInstallPath
+                    DllInstallPath = artifact.DllInstallPath,
+                    Version = artifact.Version
                 };
             }
         }
@@ -698,7 +1044,7 @@ namespace SUSModder.Core.Services
                     downloadUrl = $"{_apiV2BaseUrl}/modpacks/{packCode}/dlls/{ext.Sha256}";
                 }
 
-                var response = await HttpClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
+                var response = await _httpClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
                 if (!response.IsSuccessStatusCode)
                 {
                     _log.Write($"[ModPackInstaller] External DLL download failed: {response.StatusCode}");

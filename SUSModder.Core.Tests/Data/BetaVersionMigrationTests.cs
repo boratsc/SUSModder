@@ -14,7 +14,7 @@ namespace SUSModder.Core.Tests.Data;
 /// </summary>
 public class BetaVersionMigrationTests : IDisposable
 {
-    private const int ExpectedSchemaVersion = 23;
+    private const int ExpectedSchemaVersion = 24;
 
     private readonly string _tempDir;
 

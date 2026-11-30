@@ -3,7 +3,9 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using Microsoft.Extensions.Configuration;
+using Moq;
 using SUSModder.Core.Api;
+using SUSModder.Core.Api.Models;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Data;
 using SUSModder.Core.Diagnostics;
@@ -14,10 +16,12 @@ using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.Tests.Services;
 
+[Collection("Mod pack installation")]
 public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
 {
     private readonly string _tempDir;
     private readonly string _previousModsInstallPath;
+    private readonly string? _previousTouSettingsPathOverride;
 
     public ModPackInstallerInstallAsNewInstanceTests()
     {
@@ -25,6 +29,14 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
         _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_tempDir);
         PathSettings.SetCustomPath(_tempDir);
+
+        // Instalacja zapisuje globalny config ToU: ścieżka jest wstrzykiwana na unikalny sandbox tej klasy, więc test
+        // nigdy nie dotyka realnego `AppData\LocalLow`. Poprzednia wartość wraca dokładnie w Dispose.
+        _previousTouSettingsPathOverride = ModInstanceTouConfigService.SettingsPathOverride;
+        var touPath = Path.Combine(
+            _tempDir, "LocalLow", "Innersloth", "Among Us", ModInstanceTouConfigService.DefaultConfigName);
+        AssertSandboxed(touPath);
+        ModInstanceTouConfigService.SettingsPathOverride = touPath;
     }
 
     [Fact]
@@ -272,6 +284,8 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
 
         var bytes = Encoding.UTF8.GetBytes("clean custom dll bytes");
         using var server = new SingleResponseHttpServer(bytes);
+        // Produkcyjna ścieżka artefaktu woła transport DLL; test podstawia go instancji (bez przekierowania sieci).
+        using var artifactHttp = new HttpClient();
         var instanceRepo = new ModInstanceRepository(db);
         var fakeFull = new ModInstanceInstallerTestsHelpers.FakeFullModInstaller();
         var instanceInstaller = new ModInstanceInstaller(
@@ -284,7 +298,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
         var installer = new ModPackInstaller(
             configuration,
             configService,
-            new DllModificationService(configService, log),
+            new DllModificationService(configService, log, artifactHttp),
             log,
             instanceInstaller,
             instanceRepo);
@@ -322,8 +336,465 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
         Assert.Equal(bytes, File.ReadAllBytes(installedPath));
     }
 
+    [Fact]
+    public async Task InstallPack_AsNewInstance_PinnedVersion_UsesMatchingReleaseAmongVersion()
+    {
+        var catalogMod = new ModConfiguration
+        {
+            Id = 13,
+            ModName = "Town of Us Mira",
+            ModType = "full",
+            ModVersion = "1.7.9-beta2",
+            AmongVersion = "2026-9-29",
+            AvailableReleases =
+            [
+                new ModRelease { Version = "1.7.3", AmongVersion = "2026-8-18" }
+            ]
+        };
+        var context = await CreateVersionResolutionInstallerAsync(catalogMod);
+        await using var db = context.Database;
+        var pack = new ModPack
+        {
+            PackCode = "TEST-MIRA-001",
+            FullMod = new ModPackFullMod { Id = 13, Version = "1.7.3" }
+        };
+
+        var result = await context.Installer.InstallPackAsync(
+            pack, "steam", ct: TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.NotNull(context.FullInstaller.LastModConfig);
+        Assert.Equal("1.7.3", context.FullInstaller.LastModConfig!.ModVersion);
+        Assert.Equal("2026-8-18", context.FullInstaller.LastModConfig.AmongVersion);
+        var stored = context.Instances.GetInstance(result.InstanceId!);
+        Assert.NotNull(stored);
+        Assert.Equal("1.7.3", stored.FullModVersion);
+        Assert.Equal("2026-8-18", stored.AmongVersion);
+        var map = await InstallationMapManager.LoadInstallationMapAsync(stored.InstallPath);
+        Assert.Equal("2026-8-18", map?.FullMod?.AmongVersion);
+        context.Api.Verify(x => x.GetCatalogVersionsAsync(
+            It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task InstallPack_Legacy_UnresolvedAmongVersion_StopsBeforeUsingExistingInstallation()
+    {
+        var installPath = Path.Combine(_tempDir, "legacy-mira");
+        Directory.CreateDirectory(installPath);
+        var sentinelPath = Path.Combine(installPath, "keep.txt");
+        await File.WriteAllTextAsync(sentinelPath, "keep", TestContext.Current.CancellationToken);
+        var catalogMod = new ModConfiguration
+        {
+            Id = 13,
+            ModName = "Town of Us Mira",
+            ModType = "full",
+            ModVersion = "1.7.9-beta2",
+            AmongVersion = "2026-9-29",
+            InstallPath = installPath
+        };
+        var context = await CreateVersionResolutionInstallerAsync(catalogMod, installAsNewInstance: false);
+        await using var db = context.Database;
+        var pack = new ModPack
+        {
+            PackCode = "TEST-MIRA-LEGACY",
+            FullMod = new ModPackFullMod { Id = 13, Version = "1.7.3" }
+        };
+
+        var result = await context.Installer.InstallPackAsync(
+            pack, "steam", ct: TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.Equal("mod_pack_full_mod_among_version_unresolved", result.ErrorMessage);
+        Assert.Null(result.InstanceId);
+        Assert.Empty(result.SkippedMods);
+        Assert.True(File.Exists(sentinelPath));
+        context.Api.Verify(x => x.GetCatalogVersionsAsync(
+            13, It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task UpdateExistingInstance_PinnedVersionMissingFromReleases_UsesCatalogPairWithoutHistoryLookup()
+    {
+        var catalogMod = new ModConfiguration
+        {
+            Id = 13,
+            ModName = "Town of Us Mira",
+            ModType = "full",
+            ModVersion = "1.7.9-beta2",
+            AmongVersion = "2026-9-29"
+        };
+        var context = await CreateVersionResolutionInstallerAsync(catalogMod);
+        await using var db = context.Database;
+        context.Api.Setup(x => x.GetCatalogVersionsAsync(
+                13, It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SusModderApiResult<CatalogVersionsDto>
+            {
+                StatusCode = 200,
+                Data = new CatalogVersionsDto
+                {
+                    Versions =
+                    [
+                        new CatalogVersionEntryDto { Version = "1.5.1", AmongVersion = "2025.11.18" }
+                    ]
+                }
+            });
+        var installPath = Path.Combine(_tempDir, "existing-mira");
+        var instance = await AddExistingInstanceAsync(
+            context.Instances, installPath, "1.5.0", "2025-11-18");
+        var pack = new ModPack
+        {
+            PackCode = "TEST-MIRA-002",
+            FullMod = new ModPackFullMod { Id = 13, Version = "1.5.1" }
+        };
+
+        var result = await context.Installer.UpdateExistingInstanceAsync(
+            instance.InstanceId, pack, "steam", ct: TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.NotNull(context.FullInstaller.LastModConfig);
+        Assert.Equal("1.5.1", context.FullInstaller.LastModConfig!.ModVersion);
+        Assert.Equal("2026-9-29", context.FullInstaller.LastModConfig.AmongVersion);
+        var stored = context.Instances.GetInstance(instance.InstanceId);
+        Assert.NotNull(stored);
+        Assert.Equal("1.5.1", stored.FullModVersion);
+        Assert.Equal("2026-9-29", stored.AmongVersion);
+        context.Api.Verify(x => x.GetCatalogVersionsAsync(
+            13, It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData("latest")]
+    [InlineData("LATEST")]
+    [InlineData("")]
+    [InlineData(" ")]
+    public async Task InstallPack_AsNewInstance_LatestOrLegacyVersion_UsesCatalogPair(string version)
+    {
+        var catalogMod = new ModConfiguration
+        {
+            Id = 13,
+            ModName = "Town of Us Mira",
+            ModType = "full",
+            ModVersion = "1.7.9-beta2",
+            AmongVersion = "2026-9-29"
+        };
+        var context = await CreateVersionResolutionInstallerAsync(catalogMod);
+        await using var db = context.Database;
+        var pack = new ModPack
+        {
+            PackCode = "TEST-MIRA-LATEST",
+            FullMod = new ModPackFullMod { Id = 13, Version = version }
+        };
+
+        var result = await context.Installer.InstallPackAsync(
+            pack, "steam", ct: TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.NotNull(context.FullInstaller.LastModConfig);
+        Assert.Equal("1.7.9-beta2", context.FullInstaller.LastModConfig!.ModVersion);
+        Assert.Equal("2026-9-29", context.FullInstaller.LastModConfig.AmongVersion);
+        context.Api.Verify(x => x.GetCatalogVersionsAsync(
+            It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task InstallPack_AsNewInstance_PinnedCurrentVersionWithoutReleases_UsesCatalogAmongVersion()
+    {
+        var catalogMod = new ModConfiguration
+        {
+            Id = 13,
+            ModName = "Town of Us Mira",
+            ModType = "full",
+            ModVersion = "1.7.9-beta2",
+            AmongVersion = "2026.9.29"
+        };
+        var context = await CreateVersionResolutionInstallerAsync(catalogMod);
+        await using var db = context.Database;
+        var pack = new ModPack
+        {
+            PackCode = "TEST-MIRA-CURRENT",
+            FullMod = new ModPackFullMod { Id = 13, Version = "1.7.9-beta2" }
+        };
+
+        var result = await context.Installer.InstallPackAsync(
+            pack, "steam", ct: TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.NotNull(context.FullInstaller.LastModConfig);
+        Assert.Equal("1.7.9-beta2", context.FullInstaller.LastModConfig!.ModVersion);
+        Assert.Equal("2026-9-29", context.FullInstaller.LastModConfig.AmongVersion);
+        var stored = context.Instances.GetInstance(result.InstanceId!);
+        Assert.NotNull(stored);
+        Assert.Equal("2026-9-29", stored.AmongVersion);
+        context.Api.Verify(x => x.GetCatalogVersionsAsync(
+            It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task InstallPack_AsNewInstance_MissingAmongVersion_StopsBeforeInstallation()
+    {
+        var catalogMod = new ModConfiguration
+        {
+            Id = 13,
+            ModName = "Town of Us Mira",
+            ModType = "full",
+            ModVersion = "1.7.9-beta2",
+            AmongVersion = "2026-9-29"
+        };
+        var context = await CreateVersionResolutionInstallerAsync(catalogMod);
+        await using var db = context.Database;
+        var pack = new ModPack
+        {
+            PackCode = "TEST-MIRA-MISSING",
+            FullMod = new ModPackFullMod { Id = 13, Version = "1.7.3" }
+        };
+
+        var result = await context.Installer.InstallPackAsync(
+            pack, "steam", ct: TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.Equal("mod_pack_full_mod_among_version_unresolved", result.ErrorMessage);
+        Assert.Equal(0, context.FullInstaller.InstallCallCount);
+        Assert.Empty(context.Instances.GetAllInstances());
+
+    }
+
+    [Fact]
+    public async Task InstallPack_AsNewInstance_AmbiguousAmongVersion_StopsBeforeInstallation()
+    {
+        var catalogMod = new ModConfiguration
+        {
+            Id = 13,
+            ModName = "Town of Us Mira",
+            ModType = "full",
+            ModVersion = "1.7.9-beta2",
+            AmongVersion = "2026-9-29",
+            AvailableReleases =
+            [
+                new ModRelease { Version = "1.7.3", AmongVersion = "2026-8-18" },
+                new ModRelease { Version = "1.7.3", AmongVersion = "2026-6-5", IsBeta = true }
+            ]
+        };
+        var context = await CreateVersionResolutionInstallerAsync(catalogMod);
+        await using var db = context.Database;
+        context.Api.Setup(x => x.GetCatalogVersionsAsync(
+                13, It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SusModderApiResult<CatalogVersionsDto>
+            {
+                StatusCode = 200,
+                Data = new CatalogVersionsDto
+                {
+                    Versions =
+                    [
+                        new CatalogVersionEntryDto { Version = "1.7.3", AmongVersion = "2026-8-18" }
+                    ]
+                }
+            });
+        var pack = new ModPack
+        {
+            PackCode = "TEST-MIRA-AMBIGUOUS",
+            FullMod = new ModPackFullMod { Id = 13, Version = "1.7.3" }
+        };
+
+        var result = await context.Installer.InstallPackAsync(
+            pack, "steam", ct: TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.Equal("mod_pack_full_mod_among_version_unresolved", result.ErrorMessage);
+        Assert.Equal(0, context.FullInstaller.InstallCallCount);
+        Assert.Empty(context.Instances.GetAllInstances());
+        context.Api.Verify(x => x.GetCatalogVersionsAsync(
+            It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task InstallPack_AsNewInstance_CustomFull_DoesNotResolveCatalogHistory()
+    {
+        var catalogMod = new ModConfiguration
+        {
+            Id = 13,
+            ModName = "Town of Us Mira",
+            ModType = "full",
+            ModVersion = "1.7.9-beta2",
+            AmongVersion = "2026-9-29"
+        };
+        var context = await CreateVersionResolutionInstallerAsync(catalogMod);
+        await using var db = context.Database;
+        var pack = new ModPack
+        {
+            PackCode = "TEST-MIRA-CUSTOM",
+            CustomFullMod = new ModPackCustomArtifact
+            {
+                FileName = "custom.zip",
+                DisplayName = "Custom Mira",
+                Version = "custom-1",
+                AmongVersion = "2025.3.25",
+                DownloadUrl = "https://example.test/custom.zip",
+                ModType = "full",
+                SourceKind = "github_full",
+                Status = "clean"
+            }
+        };
+
+        var result = await context.Installer.InstallPackAsync(
+            pack, "steam", ct: TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.NotNull(context.FullInstaller.LastModConfig);
+        Assert.Equal("custom-1", context.FullInstaller.LastModConfig!.ModVersion);
+        Assert.Equal("2025-3-25", context.FullInstaller.LastModConfig.AmongVersion);
+        context.Api.Verify(x => x.GetCatalogVersionsAsync(
+            It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task UpdateExistingInstance_SameVersionWithWrongAmongVersion_DoesNotReinstall()
+    {
+        var catalogMod = new ModConfiguration
+        {
+            Id = 13,
+            ModName = "Town of Us Mira",
+            ModType = "full",
+            ModVersion = "1.7.9-beta2",
+            AmongVersion = "2026-9-29",
+            AvailableReleases =
+            [
+                new ModRelease { Version = "1.7.3", AmongVersion = "2026-8-18" }
+            ]
+        };
+        var context = await CreateVersionResolutionInstallerAsync(catalogMod);
+        await using var db = context.Database;
+        var installPath = Path.Combine(_tempDir, "existing-wrong-pair");
+        var instance = await AddExistingInstanceAsync(
+            context.Instances, installPath, "1.7.3", "2026-9-29");
+        var pack = new ModPack
+        {
+            PackCode = "TEST-MIRA-REPAIR",
+            FullMod = new ModPackFullMod { Id = 13, Version = "1.7.3" }
+        };
+
+        var result = await context.Installer.UpdateExistingInstanceAsync(
+            instance.InstanceId, pack, "steam", ct: TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.Equal(0, context.FullInstaller.InstallCallCount);
+        Assert.True(File.Exists(Path.Combine(installPath, "keep.txt")));
+        var stored = context.Instances.GetInstance(instance.InstanceId);
+        Assert.NotNull(stored);
+        Assert.Equal("2026-9-29", stored.AmongVersion);
+    }
+
+    [Fact]
+    public async Task UpdateExistingInstance_LatestManifest_ReinstallsUsingCatalogPair()
+    {
+        var catalogMod = new ModConfiguration
+        {
+            Id = 13,
+            ModName = "Town of Us Mira",
+            ModType = "full",
+            ModVersion = "1.7.9-beta2",
+            AmongVersion = "2026-9-29"
+        };
+        var context = await CreateVersionResolutionInstallerAsync(catalogMod);
+        await using var db = context.Database;
+        var installPath = Path.Combine(_tempDir, "existing-latest");
+        var instance = await AddExistingInstanceAsync(
+            context.Instances, installPath, "1.7.9-beta2", "2026-9-29");
+        var pack = new ModPack
+        {
+            PackCode = "TEST-MIRA-LATEST-UPDATE",
+            FullMod = new ModPackFullMod { Id = 13, Version = "latest" }
+        };
+
+        var result = await context.Installer.UpdateExistingInstanceAsync(
+            instance.InstanceId, pack, "steam", ct: TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.Equal(1, context.FullInstaller.InstallCallCount);
+        Assert.Equal("1.7.9-beta2", context.FullInstaller.LastModConfig?.ModVersion);
+        Assert.Equal("2026-9-29", context.FullInstaller.LastModConfig?.AmongVersion);
+        Assert.False(File.Exists(Path.Combine(installPath, "keep.txt")));
+    }
+
+    private async Task<ModInstance> AddExistingInstanceAsync(
+        ModInstanceRepository instances,
+        string installPath,
+        string fullModVersion,
+        string amongVersion)
+    {
+        Directory.CreateDirectory(installPath);
+        await File.WriteAllTextAsync(
+            Path.Combine(installPath, "keep.txt"), "keep", TestContext.Current.CancellationToken);
+        var instance = new ModInstance
+        {
+            InstanceId = Guid.NewGuid().ToString("D"),
+            DisplayName = "Existing Mira",
+            BaseModId = 13,
+            BaseModName = "Town of Us Mira",
+            FullModVersion = fullModVersion,
+            AmongVersion = amongVersion,
+            Platform = "steam",
+            InstallPath = installPath,
+            Origin = "shared_pack",
+            SourcePackCode = "TEST-MIRA-EXISTING"
+        };
+        instances.AddInstance(instance);
+        return instance;
+    }
+
+    private async Task<(
+        DatabaseService Database,
+        ModInstanceRepository Instances,
+        ModInstanceInstallerTestsHelpers.FakeFullModInstaller FullInstaller,
+        ModPackInstaller Installer,
+        Mock<ISUSModderApiClient> Api)> CreateVersionResolutionInstallerAsync(
+            ModConfiguration catalogMod,
+            bool installAsNewInstance = true)
+    {
+        var db = await CreateInitializedDatabaseAsync();
+        var api = new Mock<ISUSModderApiClient>();
+        api.Setup(x => x.GetCatalogVersionsAsync(
+                It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SusModderApiResult<CatalogVersionsDto>
+            {
+                StatusCode = 200,
+                Data = new CatalogVersionsDto { Versions = [] }
+            });
+        var modRepo = new ModRepository(db, api.Object);
+        ConfigManager.SetRepository(modRepo);
+        modRepo.SaveAllMods([catalogMod]);
+
+        var instanceRepo = new ModInstanceRepository(db);
+        var fakeFull = new ModInstanceInstallerTestsHelpers.FakeFullModInstaller();
+        var instanceInstaller = installAsNewInstance
+            ? new ModInstanceInstaller(
+                instanceRepo, fakeFull, new ModInstanceInstallerTestsHelpers.FakeDllInstaller())
+            : null;
+        var configuration = new ConfigurationBuilder().Build();
+        var configService = new ConfigService();
+        var log = new TestDiagnosticsOutput();
+        var versionService = new ModVersionService(log, api.Object);
+        versionService.ClearCache(catalogMod.Id);
+        var installer = new ModPackInstaller(
+            configuration,
+            configService,
+            new DllModificationService(configService, log),
+            log,
+            instanceInstaller,
+            instanceRepo,
+            versionService);
+        return (db, instanceRepo, fakeFull, installer, api);
+    }
+
+    // Każdy zapis/odczyt ToU testu musi trafić w unikalny sandbox — nigdy w realną ścieżkę profilu.
+    private void AssertSandboxed(string path) =>
+        Assert.StartsWith(
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(_tempDir)) + Path.DirectorySeparatorChar,
+            Path.GetFullPath(path),
+            StringComparison.OrdinalIgnoreCase);
+
     public void Dispose()
     {
+        ModInstanceTouConfigService.SettingsPathOverride = _previousTouSettingsPathOverride;
         PathSettings.SetCustomPath(_previousModsInstallPath);
         try
         {
@@ -357,11 +828,16 @@ internal sealed class SingleResponseHttpServer : IDisposable
         _listener = new TcpListener(IPAddress.Loopback, 0);
         _listener.Start();
         var port = ((IPEndPoint)_listener.LocalEndpoint).Port;
+        Port = port;
         Url = $"http://127.0.0.1:{port}/artifact.dll";
         _serverTask = Task.Run(ServeOnceAsync);
     }
 
     public string Url { get; }
+
+    public int Port { get; }
+
+    public byte[] Body => _body;
 
     private async Task ServeOnceAsync()
     {
@@ -427,6 +903,8 @@ internal static class ModInstanceInstallerTestsHelpers
     {
         public string? LastTargetPath { get; private set; }
         public string? LastPlatform { get; private set; }
+        public ModConfiguration? LastModConfig { get; private set; }
+        public int InstallCallCount { get; private set; }
 
         public Task<ModInstallResult> InstallAsync(
             ModConfiguration modConfig,
@@ -439,6 +917,8 @@ internal static class ModInstanceInstallerTestsHelpers
         {
             LastTargetPath = targetInstallPath;
             LastPlatform = platform;
+            LastModConfig = modConfig;
+            InstallCallCount++;
             Directory.CreateDirectory(targetInstallPath);
             File.WriteAllText(Path.Combine(targetInstallPath, "Among Us.exe"), string.Empty);
             return Task.FromResult(ModInstallResult.Succeeded());

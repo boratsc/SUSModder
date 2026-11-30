@@ -524,6 +524,14 @@ private async Task ShowModPackCreatorDialogAsync(ModPackCreatorMode mode)
 
                 platform),
 
+            "mod_pack_full_mod_among_version_unresolved" => _localizationService.GetFormatted(
+
+                "ModPacks.FullModAmongVersionUnresolved",
+
+                fullModName,
+
+                fullModVersion),
+
             "mod_pack_full_mod_download_failed" => _localizationService.Get("ModPacks.FullModDownloadFailed"),
 
             "mod_pack_full_mod_sha256_mismatch" => _localizationService.Get("ModPacks.FullModSha256Mismatch"),

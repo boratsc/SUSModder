@@ -1,3 +1,4 @@
+using System.Text;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Data;
 using SUSModder.Core.Diagnostics;
@@ -389,6 +390,168 @@ public class ModInstanceInstallerTests : IDisposable
         {
             // best-effort cleanup
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CloneInstance_EpicInstance_RemovesDllFromActualGamePath(bool rowIncludesAmongUsPrefix)
+    {
+        await using var db = await CreateInitializedDatabaseAsync();
+        var repo = new ModInstanceRepository(db);
+        var installPath = Path.Combine(_tempDir, "epic-source");
+        var gamePath = Path.Combine(installPath, "AmongUs");
+        Directory.CreateDirectory(Path.Combine(gamePath, "BepInEx", "plugins"));
+        await File.WriteAllTextAsync(Path.Combine(gamePath, "Among Us.exe"), "vanilla", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(
+            Path.Combine(gamePath, "BepInEx", "plugins", "Alpha.dll"), "alpha", TestContext.Current.CancellationToken);
+        // Canonical rows are relative to InstallPath; legacy Epic rows were relative to the game directory.
+        var dllRelative = rowIncludesAmongUsPrefix
+            ? Path.Combine("AmongUs", "BepInEx", "plugins", "Alpha.dll")
+            : Path.Combine("BepInEx", "plugins", "Alpha.dll");
+
+        var source = CreateInstance("epic-source", installPath);
+        source.Platform = "epic";
+        repo.AddInstance(source);
+        repo.AddDll(new ModInstanceDll
+        {
+            InstanceId = source.InstanceId,
+            DllModId = 20,
+            DllName = "Alpha",
+            InstalledPath = dllRelative
+        });
+        await InstallationMapManager.SaveInstallationMapAsync(gamePath, new InstallationMap
+        {
+            Version = "2.0",
+            InstanceId = source.InstanceId,
+            DisplayName = source.DisplayName,
+            Platform = "epic",
+            InstalledDlls =
+            {
+                new DllModInstallation { ModId = 20, ModName = "Alpha", InstallPath = dllRelative }
+            }
+        });
+
+        var service = new ModInstanceInstaller(repo, new FakeFullModInstaller());
+        var clone = await service.CloneInstanceAsync(
+            source.InstanceId,
+            new ModInstanceCloneOptions { NewDisplayName = "Epic copy", CopyDlls = false },
+            log: new TestDiagnosticsOutput());
+
+        var cloneGamePath = Path.Combine(clone.InstallPath, "AmongUs");
+        Assert.True(File.Exists(Path.Combine(cloneGamePath, "Among Us.exe")));
+        Assert.False(Directory.Exists(Path.Combine(clone.InstallPath, "AmongUs", "AmongUs")));
+        Assert.False(File.Exists(Path.Combine(cloneGamePath, "BepInEx", "plugins", "Alpha.dll")));
+        Assert.Empty(repo.GetDlls(clone.InstanceId));
+        Assert.True(File.Exists(Path.Combine(installPath, "AmongUs", "BepInEx", "plugins", "Alpha.dll")));
+    }
+
+    [Fact]
+    public async Task CloneInstance_EpicDllRowOutsideClone_DoesNotDeleteSourceFile()
+    {
+        await using var db = await CreateInitializedDatabaseAsync();
+        var repo = new ModInstanceRepository(db);
+        var installPath = Path.Combine(_tempDir, "epic-source-absolute-row");
+        var gamePath = Path.Combine(installPath, "AmongUs");
+        var plugins = Path.Combine(gamePath, "BepInEx", "plugins");
+        Directory.CreateDirectory(plugins);
+        var sourceDll = Path.Combine(plugins, "Alpha.dll");
+        await File.WriteAllTextAsync(sourceDll, "alpha", TestContext.Current.CancellationToken);
+
+        var source = CreateInstance("epic-source-absolute-row", installPath);
+        source.Platform = "epic";
+        repo.AddInstance(source);
+        repo.AddDll(new ModInstanceDll
+        {
+            InstanceId = source.InstanceId,
+            DllModId = 20,
+            DllName = "Alpha",
+            InstalledPath = sourceDll
+        });
+
+        var service = new ModInstanceInstaller(repo, new FakeFullModInstaller());
+        var clone = await service.CloneInstanceAsync(
+            source.InstanceId,
+            new ModInstanceCloneOptions { NewDisplayName = "Epic absolute-row copy", CopyDlls = false });
+
+        Assert.True(File.Exists(sourceDll));
+        Assert.True(File.Exists(Path.Combine(clone.InstallPath, "AmongUs", "BepInEx", "plugins", "Alpha.dll")));
+    }
+
+    [Fact]
+    public async Task Mapper_ExternalDllRow_ResolvesInsideEpicInstallPath()
+    {
+        await using var db = await CreateInitializedDatabaseAsync();
+        var repo = new ModInstanceRepository(db);
+        var installPath = Path.Combine(_tempDir, "epic-export");
+        var gamePath = Path.Combine(installPath, "AmongUs");
+        Directory.CreateDirectory(Path.Combine(gamePath, "BepInEx", "plugins", "External"));
+        var modBytes = Encoding.UTF8.GetBytes("external dll");
+        await File.WriteAllBytesAsync(
+            Path.Combine(gamePath, "BepInEx", "plugins", "External", "external.dll"),
+            modBytes,
+            TestContext.Current.CancellationToken);
+
+        var instance = CreateInstance("epic-export", installPath);
+        instance.Platform = "epic";
+        repo.AddInstance(instance);
+        repo.AddDll(new ModInstanceDll
+        {
+            InstanceId = instance.InstanceId,
+            DllName = "external.dll",
+            Source = "external",
+            Sha256 = Sha256Verifier.ComputeHex(modBytes),
+            VtStatus = "clean",
+            InstalledPath = Path.Combine("BepInEx", "plugins", "External", "external.dll")
+        });
+
+        var request = new InstanceToModPackMapper(repo).Map(instance.InstanceId);
+
+        var external = Assert.Single(request.ExternalDlls);
+        Assert.Equal(Sha256Verifier.ComputeHex(modBytes), external.FileSha256);
+        Assert.Equal(modBytes.Length, external.FileSize);
+        Assert.Single(request.ExternalDllFilePaths);
+        Assert.Equal(
+            Path.GetFullPath(Path.Combine(gamePath, "BepInEx", "plugins", "External", "external.dll")),
+            Path.GetFullPath(request.ExternalDllFilePaths[0]));
+    }
+
+    [Fact]
+    public async Task Mapper_ExternalDllRowWithoutAmongUsPrefix_ResolvesInsideEpicGameDirectory()
+    {
+        await using var db = await CreateInitializedDatabaseAsync();
+        var repo = new ModInstanceRepository(db);
+        var installPath = Path.Combine(_tempDir, "epic-export-canonical");
+        var gamePath = Path.Combine(installPath, "AmongUs");
+        Directory.CreateDirectory(Path.Combine(gamePath, "BepInEx", "plugins", "External"));
+        var modBytes = Encoding.UTF8.GetBytes("canonical row dll");
+        await File.WriteAllBytesAsync(
+            Path.Combine(gamePath, "BepInEx", "plugins", "External", "external.dll"),
+            modBytes,
+            TestContext.Current.CancellationToken);
+
+        var instance = CreateInstance("epic-export-canonical", installPath);
+        instance.Platform = "epic";
+        repo.AddInstance(instance);
+        repo.AddDll(new ModInstanceDll
+        {
+            InstanceId = instance.InstanceId,
+            DllName = "external.dll",
+            Source = "external",
+            Sha256 = Sha256Verifier.ComputeHex(modBytes),
+            VtStatus = "clean",
+            InstalledPath = Path.Combine("BepInEx", "plugins", "External", "external.dll")
+        });
+
+        var request = new InstanceToModPackMapper(repo).Map(instance.InstanceId);
+
+        var external = Assert.Single(request.ExternalDlls);
+        Assert.Equal(Sha256Verifier.ComputeHex(modBytes), external.FileSha256);
+        // Plik leży w katalogu gry instancji Epic; wcześniejszy odczyt dokładał drugie "AmongUs".
+        Assert.DoesNotContain("AmongUs" + Path.DirectorySeparatorChar + "AmongUs", request.ExternalDllFilePaths[0]);
+        Assert.Equal(
+            Path.GetFullPath(Path.Combine(gamePath, "BepInEx", "plugins", "External", "external.dll")),
+            Path.GetFullPath(request.ExternalDllFilePaths[0]));
     }
 
     private async Task<DatabaseService> CreateInitializedDatabaseAsync()

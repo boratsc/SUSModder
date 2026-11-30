@@ -227,7 +227,7 @@ namespace SUSModder.Core.GameIntegration
                    string.Equals(config.ModType, "Vanilla", StringComparison.OrdinalIgnoreCase);
         }
 
-        private static string GetGameVersion(string path)
+        internal static string GetGameVersion(string path)
         {
             try
             {

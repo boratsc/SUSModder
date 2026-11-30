@@ -874,18 +874,22 @@
 													   Opacity="0.5"/>
 											<StackPanel Orientation="Horizontal" Spacing="6">
 												<TextBlock Text="{loc:Localize UI.Labels.ModVersion}"
+													   IsVisible="{Binding HasDisplayVersion}"
 														   FontWeight="SemiBold"
 														   FontSize="11"
 														   Opacity="0.7"/>
-												<TextBlock Text="{Binding ModVersion, TargetNullValue=—}"
+												<TextBlock Text="{Binding DisplayVersion}"
+												   IsVisible="{Binding HasDisplayVersion}"
 														   FontSize="11"/>
 											</StackPanel>
 											<StackPanel Orientation="Horizontal" Spacing="6">
 												<TextBlock Text="{loc:Localize UI.Labels.GameVersion}"
+													   IsVisible="{Binding ShowGameVersionDetails}"
 														   FontWeight="SemiBold"
 														   FontSize="11"
 														   Opacity="0.7"/>
-												<TextBlock Text="{Binding AmongVersion, TargetNullValue=—}"
+												<TextBlock Text="{Binding DisplayAmongVersion}"
+												   IsVisible="{Binding ShowGameVersionDetails}"
 														   FontSize="11"/>
 											</StackPanel>
 											<StackPanel Orientation="Horizontal" Spacing="6">

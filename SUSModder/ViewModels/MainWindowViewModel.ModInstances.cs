@@ -202,21 +202,10 @@ namespace SUSModder.ViewModels
                 if (ReferenceEquals(_selectedPackInstance, value))
                     return;
 
-                if (value != null && _selectedMod != null)
-                {
-                    _selectedMod = null;
-                    this.RaisePropertyChanged(nameof(SelectedMod));
-                    this.RaisePropertyChanged(nameof(IsModSelected));
-                    this.RaisePropertyChanged(nameof(IsModPanelVisible));
-                }
-
-                if (value != null && _selectedDllMod != null)
-                {
-                    CloseDllDetail();
-                }
+                if (value != null)
+                    ClearOtherSelectionsForPack(value);
 
                 this.RaiseAndSetIfChanged(ref _selectedPackInstance, value);
-                IsPackContentsSectionExpanded = false;
                 this.RaisePropertyChanged(nameof(IsPackInstanceSelected));
                 this.RaisePropertyChanged(nameof(BreadcrumbSelection));
                 this.RaisePropertyChanged(nameof(IsModPanelVisible));
@@ -224,6 +213,27 @@ namespace SUSModder.ViewModels
                 this.RaisePropertyChanged(nameof(IsBrowserDetailPanelVisible));
                 this.RaisePropertyChanged(nameof(SelectedPackOriginLabel));
                 this.RaisePropertyChanged(nameof(SelectedPackContentsText));
+                IsPackContentsSectionExpanded = false;
+            }
+        }
+
+        /// <summary>
+        /// Zaznaczenie zestawu odznacza mod z katalogu i DLL — inaczej dwa panele naraz. Wydzielone, bo setter
+        /// czyta te stany; może być sprawdzone bez DI i dispatchera.
+        /// </summary>
+        private void ClearOtherSelectionsForPack(ModInstanceItem value)
+        {
+            if (_selectedMod != null)
+            {
+                _selectedMod = null;
+                this.RaisePropertyChanged(nameof(SelectedMod));
+                this.RaisePropertyChanged(nameof(IsModSelected));
+                this.RaisePropertyChanged(nameof(IsModPanelVisible));
+            }
+
+            if (_selectedDllMod != null)
+            {
+                CloseDllDetail();
             }
         }
 
@@ -256,6 +266,8 @@ namespace SUSModder.ViewModels
         public ReactiveCommand<ModInstanceItem, Unit> SelectPackQuickAccessCommand { get; private set; } = null!;
         public ReactiveCommand<Unit, Unit> LaunchPackInstanceCommand { get; private set; } = null!;
         public ReactiveCommand<Unit, Unit> UpdatePackInstanceCommand { get; private set; } = null!;
+        public ReactiveCommand<Unit, Unit> RepairPackInstanceCommand { get; private set; } = null!;
+        public ReactiveCommand<Unit, Unit> RecheckPackInstanceCommand { get; private set; } = null!;
         public ReactiveCommand<Unit, Unit> RenamePackInstanceCommand { get; private set; } = null!;
         public ReactiveCommand<Unit, Unit> ClonePackInstanceCommand { get; private set; } = null!;
         public ReactiveCommand<Unit, Unit> ApplyPackTouConfigCommand { get; private set; } = null!;
@@ -282,6 +294,8 @@ namespace SUSModder.ViewModels
                 UpdateSelectedPackInstanceAsync,
                 this.WhenAnyValue(x => x.SelectedPackInstance)
                     .Select(p => p != null && p.HasUpdateAvailable));
+            RepairPackInstanceCommand = ReactiveCommand.CreateFromTask(RepairSelectedPackInstanceAsync);
+            RecheckPackInstanceCommand = ReactiveCommand.CreateFromTask(RecheckSelectedPackInstanceAsync);
             RenamePackInstanceCommand = ReactiveCommand.CreateFromTask(RenameSelectedPackInstanceAsync);
             ClonePackInstanceCommand = ReactiveCommand.CreateFromTask(CloneSelectedPackInstanceAsync);
             ApplyPackTouConfigCommand = ReactiveCommand.CreateFromTask(ApplySelectedPackTouConfigAsync);
@@ -309,8 +323,10 @@ namespace SUSModder.ViewModels
             try
             {
                 var repo = App.GetService<IModInstanceRepository>();
+                // Wstrzymane naprawą wpisy nie mają plików — nie proponujemy ich w zasobniku.
                 var instances = repo.GetPackInstances()
-                    .Where(i => !string.IsNullOrWhiteSpace(i.InstallPath) && Directory.Exists(i.InstallPath))
+                    .Where(i => !string.Equals(i.Origin, ModInstanceOrigins.RepairInProgress, StringComparison.Ordinal) &&
+                                !string.IsNullOrWhiteSpace(i.InstallPath) && Directory.Exists(i.InstallPath))
                     .OrderByDescending(i => ParseTraySortDate(i.LastLaunchedAt) ?? ParseTraySortDate(i.UpdatedAt))
                     .Take(3)
                     .Select(i => new TrayModInfo
@@ -355,6 +371,15 @@ namespace SUSModder.ViewModels
             if (instance == null)
                 return;
 
+            // Wpis wstrzymany naprawą (np. ze skrótu w zasobniku) nie ma plików, więc nie próbujemy go uruchomić.
+            if (string.Equals(instance.Origin, ModInstanceOrigins.RepairInProgress, StringComparison.Ordinal))
+            {
+                await ShowMessageAsync(
+                    _localizationService.Get("UI.Packs.Repair.PausedTitle"),
+                    _localizationService.Get("UI.Packs.Repair.PausedMessage"));
+                return;
+            }
+
             var catalog = new ConfigService().LoadConfig();
             var catalogMod = catalog.FirstOrDefault(c => c.Id == instance.BaseModId);
             if (catalogMod == null)
@@ -389,6 +414,11 @@ namespace SUSModder.ViewModels
 
         public async Task RefreshPackInstancesAsync()
         {
+            // Guard tylko na własne kroki naprawy (kolejna naprawa), nie na WorkIsBusy: zwykła aktualizacja
+            // innego zestawu i jej odświeżenie muszą działać także wtedy, gdy jeden wiersz jest naprawiany.
+            if (PackInstances.Any(item => item.IsRepairActionRunning))
+                return;
+
             var generation = System.Threading.Interlocked.Increment(ref _packRefreshGeneration);
             var navigationVersion = _browserNavigationVersion;
             if (IsMyPacksTab && SelectedPackInstance != null)
@@ -397,17 +427,7 @@ namespace SUSModder.ViewModels
             var configService = new ConfigService();
             var catalog = configService.LoadConfig();
 
-            var items = new List<ModInstanceItem>();
-            foreach (var instance in repo.GetPackInstances().OrderByDescending(i => i.UpdatedAt))
-            {
-                var catalogMod = catalog.FirstOrDefault(c => c.Id == instance.BaseModId);
-                var dllCount = repo.GetDlls(instance.InstanceId).Count;
-                var hasTou = repo.GetConfigs(instance.InstanceId)
-                    .Any(c => string.Equals(c.ConfigType, "tou", StringComparison.OrdinalIgnoreCase));
-                var item = new ModInstanceItem(instance, catalogMod?.PngFileName, dllCount, hasTou);
-                item.HasUpdateAvailable = ModInstanceUpdateChecker.HasCatalogUpdate(instance, catalogMod);
-                items.Add(item);
-            }
+            var items = BuildPackInstanceRows(repo, catalog);
 
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
@@ -432,6 +452,46 @@ namespace SUSModder.ViewModels
                         _browserSession.For(ModBrowserTab.MyPacks).ScrollOffset);
                 }
             });
+
+            _ = CheckPackRepairStatesAsync();
+        }
+
+        /// <summary>
+        /// Lista „Moje zestawy" = zestawy użytkownika z GetPackInstances() (bez legacy i wpisów katalogowych)
+        /// + wpisy wstrzymane naprawą z GetAllInstancesIncludingRepairing(), bez duplikatów po InstanceId
+        /// (GetPackInstances() jest podzbiorem tego drugiego). Wstrzymane wracają też po restarcie aplikacji,
+        /// żeby użytkownik mógł ponowić naprawę. Czysta funkcja listy — testowalna bez DI.
+        /// </summary>
+        internal static List<ModInstanceItem> BuildPackInstanceRows(
+            IModInstanceRepository repo,
+            IReadOnlyList<ModConfiguration> catalog)
+        {
+            var instancesById = repo.GetPackInstances()
+                .ToDictionary(i => i.InstanceId, StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                foreach (var paused in repo.GetAllInstancesIncludingRepairing().Where(i =>
+                             string.Equals(i.Origin, ModInstanceOrigins.RepairInProgress, StringComparison.Ordinal)))
+                    instancesById.TryAdd(paused.InstanceId, paused);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[Packs] Wstrzymane naprawy: {ex.Message}");
+            }
+
+            var items = new List<ModInstanceItem>();
+            foreach (var instance in instancesById.Values.OrderByDescending(i => i.UpdatedAt))
+            {
+                var catalogMod = catalog.FirstOrDefault(c => c.Id == instance.BaseModId);
+                var dllCount = repo.GetDlls(instance.InstanceId).Count;
+                var hasTou = repo.GetConfigs(instance.InstanceId)
+                    .Any(c => string.Equals(c.ConfigType, "tou", StringComparison.OrdinalIgnoreCase));
+                var item = new ModInstanceItem(instance, catalogMod?.PngFileName, dllCount, hasTou, catalogMod);
+                item.HasUpdateAvailable = ModInstanceUpdateChecker.HasCatalogUpdate(instance, catalogMod);
+                items.Add(item);
+            }
+
+            return items;
         }
 
         private static DateTime? ParseTraySortDate(string? iso) =>
@@ -452,7 +512,7 @@ namespace SUSModder.ViewModels
         private async Task UpdateSelectedPackInstanceAsync()
         {
             var pack = SelectedPackInstance;
-            if (pack == null || !pack.HasUpdateAvailable)
+            if (pack == null || !pack.HasUpdateAvailable || pack.IsBusy || pack.IsRepairPaused || pack.IsRepairing)
                 return;
 
             var repo = App.GetService<IModInstanceRepository>();
@@ -648,8 +708,17 @@ namespace SUSModder.ViewModels
         private async Task LaunchSelectedPackInstanceAsync()
         {
             var pack = SelectedPackInstance;
-            if (pack == null)
+            if (pack == null || pack.IsBusy || pack.IsRepairing || pack.IsRepairActionRunning)
                 return;
+
+            // Wstrzymanego zestawu nie ma na dysku — jasna informacja zamiast próby uruchomienia.
+            if (pack.IsRepairPaused)
+            {
+                await ShowMessageAsync(
+                    _localizationService.Get("UI.Packs.Repair.PausedTitle"),
+                    _localizationService.Get("UI.Packs.Repair.PausedMessage"));
+                return;
+            }
 
             var configService = new ConfigService();
             var catalog = configService.LoadConfig();
@@ -807,6 +876,21 @@ namespace SUSModder.ViewModels
             if (pack == null)
                 return;
 
+            // Zapis w trakcie naprawy podmieniłby snapshot, który naprawa przenosi na nowy wpis.
+            // Drugie kliknięcie (menu mogło zostać otwarte) trafia tu samo — odmawiamy neutralnie.
+            if (!pack.IsRepairPaused && !pack.IsRepairing && !pack.IsRepairActionRunning)
+            {
+                await CapturePackTouConfigAsync(pack);
+                return;
+            }
+
+            await ShowMessageAsync(
+                _localizationService.Get("UI.Packs.Repair.PausedMessage"),
+                _localizationService.Get("UI.Packs.Repair.PausedTitle"));
+        }
+
+        private async Task CapturePackTouConfigAsync(ModInstanceItem pack)
+        {
             try
             {
                 var captured = ModInstanceTouConfigService.TryCaptureGlobalToInstance(
