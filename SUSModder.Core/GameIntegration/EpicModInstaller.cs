@@ -113,7 +113,8 @@ namespace SUSModder.Core.GameIntegration
                         InstallPathWriteHelper.FormatExtractionAccessDeniedMessage(blockedPath, modsInstallPath));
                 }
 
-                var sourcePath = ResolveSourcePath(tempExtractPath);
+                // Dawne reguły tej ścieżki: układ wieloznaczny to błąd, nie pierwszy katalog.
+                var sourcePath = ModOverlayLayout.ResolveSourcePathStrict(tempExtractPath);
                 if (string.IsNullOrWhiteSpace(sourcePath))
                     return ModInstallResult.Failed("mod_pack_full_mod_no_files");
 
@@ -211,28 +212,6 @@ namespace SUSModder.Core.GameIntegration
                 log.Write($"[EpicModInstaller] Download error: {ex.Message}");
                 return false;
             }
-        }
-
-        private static string? ResolveSourcePath(string tempExtractPath)
-        {
-            if (Directory.Exists(Path.Combine(tempExtractPath, "BepInEx")))
-                return tempExtractPath;
-
-            var subDirs = Directory.GetDirectories(tempExtractPath);
-            if (subDirs.Length == 1)
-                return subDirs[0];
-
-            // If the archive extracts its files directly into the root (no single
-            // wrapper folder), use the root as the source.
-            if (subDirs.Length == 0 && Directory.EnumerateFiles(tempExtractPath).Any())
-                return tempExtractPath;
-
-            // More than one subfolder is ambiguous; treat it as a direct-root layout
-            // only if there are also files at the root, otherwise fail.
-            if (subDirs.Length > 1 && Directory.EnumerateFiles(tempExtractPath).Any())
-                return tempExtractPath;
-
-            return null;
         }
 
         private static string ResolveTargetGamePath(string targetInstallPath)

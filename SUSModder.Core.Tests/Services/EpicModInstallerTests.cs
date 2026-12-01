@@ -159,6 +159,53 @@ public class EpicModInstallerTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task InstallAsync_LoaderNestedUnderBepInExX64_CopiesLoaderNextToGameExecutable()
+    {
+        // Archiwum CDN ToU Mira: overlay leży w "BepInEx/x64/", a nie w korzeniu kopii gry.
+        var targetPath = Path.Combine(_tempDir, "TownOfUsMira");
+        var gamePath = Path.Combine(targetPath, "AmongUs");
+        Directory.CreateDirectory(gamePath);
+        File.WriteAllText(Path.Combine(gamePath, "Among Us.exe"), "among-us");
+
+        var zipBytes = CreateZip(
+            ("BepInEx/x64/doorstop_config.ini", "doorstop"),
+            ("BepInEx/x64/winhttp.dll", "winhttp"),
+            ("BepInEx/x64/dotnet/hostfxr.dll", "hostfxr"),
+            ("BepInEx/x64/BepInEx/core/BepInEx.dll", "bepinex-core"),
+            ("BepInEx/x64/BepInEx/plugins/TownOfUsMira.dll", "mod"));
+        using var server = new SingleResponseHttpServer(zipBytes);
+
+        var mockApi = CreateMockApi(server.Url, zipBytes);
+        var previousDefault = SUSModderApiClientProvider.TryGetDefault();
+        SUSModderApiClientProvider.SetDefault(mockApi.Object);
+        try
+        {
+            var installer = new EpicModInstaller();
+            var progress = new TestProgressReporter();
+            var log = new TestDiagnosticsOutput();
+            var mod = new ModConfiguration { Id = 13, ModName = "Town of Us Mira", ModVersion = "1.7.9-beta2" };
+
+            var result = await installer.InstallAsync(mod, targetPath, progress, log, TestContext.Current.CancellationToken);
+
+            Assert.True(result.Success, $"{result.ErrorMessage}{Environment.NewLine}{string.Join(Environment.NewLine, log.Messages)}");
+            Assert.Equal("winhttp", await File.ReadAllTextAsync(Path.Combine(gamePath, "winhttp.dll"), TestContext.Current.CancellationToken));
+            Assert.Equal("doorstop", await File.ReadAllTextAsync(Path.Combine(gamePath, "doorstop_config.ini"), TestContext.Current.CancellationToken));
+            Assert.True(File.Exists(Path.Combine(gamePath, "BepInEx", "core", "BepInEx.dll")));
+            Assert.True(File.Exists(Path.Combine(gamePath, "BepInEx", "plugins", "TownOfUsMira.dll")));
+            Assert.True(File.Exists(Path.Combine(gamePath, "dotnet", "hostfxr.dll")));
+            Assert.False(Directory.Exists(Path.Combine(gamePath, "BepInEx", "x64")));
+            Assert.True(File.Exists(Path.Combine(gamePath, "Among Us.exe")));
+        }
+        finally
+        {
+            if (previousDefault is null)
+                SUSModderApiClientProvider.ResetForTests();
+            else
+                SUSModderApiClientProvider.SetDefault(previousDefault);
+        }
+    }
+
     private static Mock<ISUSModderApiClient> CreateMockApi(string downloadUrl, byte[] body, string? expectedSha256 = null)
     {
         var mockApi = new Mock<ISUSModderApiClient>();
@@ -197,15 +244,20 @@ public class EpicModInstallerTests : IDisposable
         return Convert.ToHexString(hash).ToLowerInvariant();
     }
 
-    private static byte[] CreateZipWithFile(string fileName, string content)
+    private static byte[] CreateZipWithFile(string fileName, string content) => CreateZip((fileName, content));
+
+    private static byte[] CreateZip(params (string Path, string Content)[] entries)
     {
         using var ms = new MemoryStream();
         using (var archive = new ZipArchive(ms, ZipArchiveMode.Create, true))
         {
-            var entry = archive.CreateEntry(fileName);
-            using var entryStream = entry.Open();
-            using var writer = new StreamWriter(entryStream);
-            writer.Write(content);
+            foreach (var (path, content) in entries)
+            {
+                var entry = archive.CreateEntry(path);
+                using var entryStream = entry.Open();
+                using var writer = new StreamWriter(entryStream);
+                writer.Write(content);
+            }
         }
         return ms.ToArray();
     }

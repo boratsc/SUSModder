@@ -115,8 +115,25 @@ namespace SUSModder.ViewModels
                 return;
             }
 
+            // Stary błąd instalatora: pliki moda leżą za głęboko, więc gra ich nie zobaczy.
+            // Decyzja użytkownika zapada PRZED jakimikolwiek zapisami i startem gry.
+            await OldOverlayLayoutCheck.GuardLaunchAsync(
+                modConfig.InstallPath,
+                modItem.Name,
+                _localizationService,
+                File.Exists,
+                Directory.Exists,
+                ConfirmLaunchWithOldModLayoutAsync,
+                () => ContinueLaunchAsync(modItem, modConfig, mode));
+        }
+
+        /// <summary>
+        /// Dalsza część uruchamiania: UI „busy", zapisy SUStats i start gry.
+        /// Wołana tylko gdy wolno startować (sprawny układ plików albo zgoda użytkownika).
+        /// </summary>
+        private async Task ContinueLaunchAsync(ModItem currentSelectedMod, ModConfiguration modConfig, string mode)
+        {
             // 2) Włączamy UI „busy"
-            var currentSelectedMod = modItem;
             currentSelectedMod.ShowProgress = true;
             currentSelectedMod.IsInstalling = true; // Używamy tej flagi do wyłączenia przycisków
 
@@ -172,6 +189,18 @@ namespace SUSModder.ViewModels
                 currentSelectedMod.IsInstalling = false;
             }
         }
+
+        /// <summary>
+        /// Pytanie wyświetlane przed startem, gdy mod ma stary, błędny układ plików.
+        /// Przycisk główny = uruchom grę tak czy inaczej (bez tego moda).
+        /// Anulowanie, „Najpierw przeinstaluję" i zamknięcie okna = nic nie startuje.
+        /// </summary>
+        private Task<bool> ConfirmLaunchWithOldModLayoutAsync(OldOverlayLayoutWarning warning) =>
+            ShowConfirmDialogAsync(
+                warning.Message,
+                warning.Title,
+                warning.LaunchWithoutMod,
+                warning.ReinstallFirst);
 
         private async Task LaunchEpicGameAsync(ModItem currentSelectedMod, ModConfiguration modConfig)
         {

@@ -837,6 +837,12 @@
     "HiddenIncompatibleTargets": "zestawów ukryto (niekompatybilne)"
   },
   "Dialogs": {
+    "OldModLayout": {
+      "Title": "Ten mod trzeba przeinstalować",
+      "Summary": "Mod „{0}” jest źle wypakowany – jego pliki są w złym folderze. Gra go nie zobaczy i włączy się bez niego, więc trzeba ten mod przeinstalować.",
+      "LaunchWithoutMod": "Uruchom bez moda",
+      "ReinstallFirst": "Najpierw przeinstaluję"
+    },
     "BulkUpdate": {
       "Title": "Podsumowanie zbiorczej aktualizacji",
       "Warning": "Część dodatków DLL wymaga uwagi — szczegóły poniżej."

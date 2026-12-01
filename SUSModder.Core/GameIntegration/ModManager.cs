@@ -295,9 +295,7 @@ namespace SUSModder.Core.GameIntegration
 
             // Skopiuj pliki moda do katalogu moda
             progress.Report(90, "Kopiowanie plików moda...");
-            string sourcePath = Directory.Exists(Path.Combine(tempExtractPath, "BepInEx"))
-                ? tempExtractPath
-                : Directory.GetDirectories(tempExtractPath).FirstOrDefault() ?? string.Empty;
+            string? sourcePath = ModOverlayLayout.ResolveSourcePath(tempExtractPath);
 
             if (string.IsNullOrEmpty(sourcePath))
             {

@@ -688,9 +688,7 @@ namespace SUSModder.Core.GameIntegration
 
             ProgressChanged?.Invoke(70, "Kopiowanie plików...");
 
-            string sourcePath = Directory.Exists(Path.Combine(tempExtractPath, "BepInEx"))
-                ? tempExtractPath
-                : Directory.GetDirectories(tempExtractPath).FirstOrDefault() ?? string.Empty;
+            string? sourcePath = ModOverlayLayout.ResolveSourcePath(tempExtractPath);
 
             if (string.IsNullOrEmpty(sourcePath))
             {

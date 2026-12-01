@@ -42,6 +42,12 @@ namespace SUSModder.Core.Services
         }
 
         /// <summary>
+        /// Przywraca stan początkowy (brak domyślnego repozytorium). Przeznaczone wyłącznie
+        /// dla testów jednostkowych, które nie mogą dotykać ustawień użytkownika.
+        /// </summary>
+        internal static void ResetDefaultRepositoryForTests() => _defaultRepository = null;
+
+        /// <summary>
         /// Konstruktor bezparametrowy - używa domyślnego repozytorium (SQLite) jeśli ustawione,
         /// w przeciwnym razie fallback do JSON.
         /// </summary>

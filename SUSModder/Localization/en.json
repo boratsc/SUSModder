@@ -837,6 +837,12 @@
     "HiddenIncompatibleTargets": "packs hidden (incompatible)"
   },
   "Dialogs": {
+    "OldModLayout": {
+      "Title": "This mod needs to be installed again",
+      "Summary": "Mod “{0}” was unpacked incorrectly – its files are in the wrong folder. The game will not see it and will start without the mod, so this mod needs to be installed again.",
+      "LaunchWithoutMod": "Start without the mod",
+      "ReinstallFirst": "Reinstall it first"
+    },
     "BulkUpdate": {
       "Title": "Bulk update summary",
       "Warning": "Some DLL add-ons need attention — details below."
