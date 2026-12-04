@@ -14,6 +14,8 @@ ls .coderabbit.yaml .github/workflows/claude-review.yml 2>/dev/null
 gh pr view --json number,baseRefName,headRefName,headRefOid,url   # z gałęzi PR-a; albo: gh pr list --head <gałąź>
 ```
 
+Deploy z gałęzi po merge (bez otwartego PR-a): PR-y, które wniosły wdrażany commit, znajdziesz przez `gh api repos/boratsc/<repo>/commits/<sha>/pulls --jq '.[] | "\(.number) \(.state) \(.title)"'` albo `gh pr list --state merged --base <gałąź> -L 20`.
+
 **Werdykt musi dotyczyć aktualnego head PR-a** (`headRefOid`). Starszy wynik nie obejmuje późniejszych pushy: uruchom review ponownie przed merge.
 
 | Plik w repo | Reviewer | Repo |
@@ -59,11 +61,11 @@ Działa dla PR-ów do domyślnej gałęzi (`main`) i do gałęzi z `reviews.auto
 Otwarte wątki review:
 
 ```bash
-gh api graphql --paginate -F o=boratsc -F r=<repo> -F n=<PR> -f query='query($o:String!,$r:String!,$n:Int!,$endCursor:String){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100,after:$endCursor){pageInfo{hasNextPage endCursor} nodes{isResolved path line comments(first:1){nodes{author{login} url body}}}}}}}' \
-  --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved|not) | .comments.nodes[0] as $c | "=== \($c.author.login) \(.path):\(.line) \($c.url)\n\($c.body)\n"'
+gh api graphql --paginate -F o=boratsc -F r=<repo> -F n=<PR> -f query='query($o:String!,$r:String!,$n:Int!,$endCursor:String){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100,after:$endCursor){pageInfo{hasNextPage endCursor} nodes{isResolved path line comments(first:50){nodes{author{login} url body}}}}}}}' \
+  --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved|not) | "=== \(.path):\(.line) \(.comments.nodes[0].url)\n" + ([.comments.nodes[] | "--- \(.author.login)\n\(.body)"] | join("\n")) + "\n"'
 ```
 
-Treść jest pełna (CodeRabbit dokleja sekcję "Prompt for AI Agents" z gotową instrukcją poprawki). `--paginate` dociąga wszystkie strony wątków.
+Wypisuje cały wątek z odpowiedziami, w pełnej treści (CodeRabbit dokleja sekcję "Prompt for AI Agents" z gotową instrukcją poprawki). `--paginate` dociąga wszystkie strony wątków.
 
 - Każdą uwagę popraw albo odpowiedz w wątku, dlaczego nie (fałszywy alarm, poza zakresem: wtedy issue).
 - Werdykt "do poprawy" albo actionable > 0 bez rozliczenia: **nie merguj**, pokaż użytkownikowi listę.
