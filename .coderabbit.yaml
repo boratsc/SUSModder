@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: pl-PL
+reviews:
+  auto_review:
+    enabled: true
+    # Domyślnie CodeRabbit przegląda tylko PR-y do gałęzi domyślnej.
+    base_branches: ["beta", "stage"]
