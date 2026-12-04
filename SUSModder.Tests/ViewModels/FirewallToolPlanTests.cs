@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using SUSModder.Core.Services;
 using SUSModder.ViewModels.Helpers;
@@ -196,25 +195,6 @@ public class FirewallToolPlanTests
             Path.Combine(Path.GetTempPath(), "susmodder-test-" + Guid.NewGuid().ToString("N") + ".out")));
 
     [Fact]
-    public void ReadOutputFile_OemBytes_DecodedWithoutMojibake()
-    {
-        // cmd przekierowuje stdout bajtami OEM — polskie znaki w ścieżce muszą przetrwać odczyt.
-        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-        var oem = Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage);
-        const string text = "Program: C:\\Gry\\Żółty Mod\\Among Us.exe";
-        var path = Path.Combine(Path.GetTempPath(), "susmodder-test-" + Guid.NewGuid().ToString("N") + ".out");
-        try
-        {
-            File.WriteAllText(path, text, oem);
-            Assert.Equal(text, FirewallToolPlan.ReadOutputFile(path));
-        }
-        finally
-        {
-            File.Delete(path);
-        }
-    }
-
-    [Fact]
     public void ReadOutputFile_Utf8NoBom_DecodedCorrectly()
     {
         // Acceptance 2026-11-16 (Win11 26300 PL): wyjście netsh to UTF-8 bez BOM.
@@ -235,13 +215,14 @@ public class FirewallToolPlanTests
     public void ReadOutputFile_Oem852Bytes_FallbackDecodedCorrectly()
     {
         // Starsze systemy / locale netsh: bajty OEM (CP852) nie są poprawnym UTF-8 → fallback OEM.
+        // Strona wymuszona: runner CI ma en-US (OEM 437), a ten przypadek dotyczy polskiego Windowsa.
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         const string text = "Program: C:\\Gry\\Żółć\\Among Us.exe";
         var path = Path.Combine(Path.GetTempPath(), "susmodder-test-" + Guid.NewGuid().ToString("N") + ".out");
         try
         {
             File.WriteAllText(path, text, Encoding.GetEncoding(852));
-            Assert.Equal(text, FirewallToolPlan.ReadOutputFile(path));
+            Assert.Equal(text, FirewallToolPlan.ReadOutputFile(path, oemCodePage: 852));
         }
         finally
         {

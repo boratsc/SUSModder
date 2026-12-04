@@ -113,7 +113,9 @@ public static class FirewallToolPlan
     /// więc najpierw strict UTF-8; fallback OEM dla starszych systemów / locale netsh (jak DepotDownloaderRunner).
     /// Brak pliku = pusty wynik (neutralnie).
     /// </summary>
-    public static string ReadOutputFile(string path)
+    /// <param name="oemCodePage">Strona kodowa fallbacku; domyślnie OEM bieżącego systemu (testy wymuszają 852,
+    /// bo runner CI ma en-US = CP437 bez polskich znaków).</param>
+    public static string ReadOutputFile(string path, int? oemCodePage = null)
     {
         if (!File.Exists(path))
             return string.Empty;
@@ -131,9 +133,9 @@ public static class FirewallToolPlan
         try
         {
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-            var oemCodePage = CultureInfo.CurrentCulture.TextInfo.OEMCodePage;
-            if (oemCodePage > 0)
-                return Encoding.GetEncoding(oemCodePage).GetString(bytes);
+            var codePage = oemCodePage ?? CultureInfo.CurrentCulture.TextInfo.OEMCodePage;
+            if (codePage > 0)
+                return Encoding.GetEncoding(codePage).GetString(bytes);
         }
         catch (ArgumentException)
         {
