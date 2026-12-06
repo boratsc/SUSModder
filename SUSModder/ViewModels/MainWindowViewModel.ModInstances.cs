@@ -589,6 +589,15 @@ namespace SUSModder.ViewModels
                     await CheckForModUpdatesForStatusBarAsync(force: true);
                     await CheckModPackUpdatesAsync();
 
+                    // FULL may be updated while some pack DLLs failed (e.g. no compatible release): show it, not success.
+                    if (!installResult.Success || installResult.FailedMods.Count > 0)
+                    {
+                        ToastService.ShowWarning(installResult.FailedMods.Count > 0
+                            ? $"{_localizationService.Get("ModPacks.InstallPartial")}: {string.Join(", ", installResult.FailedMods)}"
+                            : _localizationService.Get("ModPacks.InstallPartial"));
+                        return;
+                    }
+
                     var newVersion = remotePack.HasCustomFullMod
                         ? remotePack.CustomFullMod?.Version
                         : remotePack.FullMod?.Version;
