@@ -372,6 +372,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "deploy-to-server.ps1 failed with exit $LASTEXITCODE" }
 
       - name: Publish GitHub Release before announce
+        id: publish_release
         if: ${{ success() && contains(github.event.inputs.publishTarget, 'server') }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -403,6 +404,12 @@ jobs:
         run: |
           $repo = "${{ github.repository }}"
           $sha = "${{ github.sha }}"
+          $tag = "${{ steps.finalize.outputs.tag }}"
+          # Rerun of an existing tag: the action keeps the old tag, so main must not move to a commit the tag does not point at.
+          $tagSha = gh api "repos/$repo/commits/$tag" --jq .sha
+          if ($LASTEXITCODE -ne 0 -or $tagSha -ne $sha) {
+            throw "Tag $tag points at '$tagSha', not at build commit $sha. Release is published; fix main/tag manually."
+          }
           gh api "repos/$repo/git/refs/heads/main" -X PATCH -f sha=$sha -F force=false | Out-Null
           if ($LASTEXITCODE -ne 0) {
             throw "main could not be fast-forwarded to $sha (diverged history?). Release is published; fix main manually."
@@ -410,7 +417,8 @@ jobs:
           Write-Host "main -> $sha"
 
       - name: Announce on Discord
-        if: ${{ success() && contains(github.event.inputs.publishTarget, 'server') }}
+        # Depends on the publish step only: a failed main fast-forward stays red but does not skip the announcement.
+        if: ${{ !cancelled() && steps.publish_release.outcome == 'success' && contains(github.event.inputs.publishTarget, 'server') }}
         env:
           DC_WEBHOOK: ${{ secrets.DC_WEBHOOK }}
           CHANGELOG_MARKDOWN: ${{ github.event.inputs.changelogMarkdown }}
