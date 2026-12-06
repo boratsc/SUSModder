@@ -125,8 +125,10 @@ namespace SUSModder.Core.Services
                     var localVersion = localDll?.DllVersion ?? "";
                     var remoteVersion = remoteDll.DllModVersion ?? "";
 
-                    // A missing required DLL is outstanding work even when the pack has no version pin.
-                    if (localDll == null || !string.Equals(localVersion, remoteVersion, StringComparison.OrdinalIgnoreCase))
+                    // Missing DLL = outstanding work; an installed unpinned DLL matches the installer (resolve + skip), so no change.
+                    var changed = localDll == null || (!ModPackInstaller.RequiresDllResolution(remoteVersion) &&
+                        !string.Equals(localVersion, remoteVersion, StringComparison.OrdinalIgnoreCase));
+                    if (changed)
                     {
                         var dllName = catalogConfigs?.FirstOrDefault(c => c.Id == remoteDll.DllModId)?.ModName
                             ?? $"DLL #{remoteDll.DllModId}";
