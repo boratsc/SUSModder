@@ -406,7 +406,7 @@ jobs:
           $sha = "${{ github.sha }}"
           $tag = "${{ steps.finalize.outputs.tag }}"
           # Rerun of an existing tag: the action keeps the old tag, so main must not move to a commit the tag does not point at.
-          $tagSha = gh api "repos/$repo/commits/$tag" --jq .sha
+          $tagSha = gh api "repos/$repo/commits/tags/$tag" --jq .sha
           if ($LASTEXITCODE -ne 0 -or $tagSha -ne $sha) {
             throw "Tag $tag points at '$tagSha', not at build commit $sha. Release is published; fix main/tag manually."
           }
