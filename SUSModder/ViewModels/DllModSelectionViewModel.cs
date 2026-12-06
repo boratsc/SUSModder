@@ -257,7 +257,7 @@ namespace SUSModder.ViewModels
                     continue;
                 }
                 var compat = _compatibilityService == null ? null : await _compatibilityService.CheckCompatibilityAsync(
-                    dllMod.Id, resolution.Version, _targetMod.Id, _targetMod.ModVersion);
+                    dllMod.Id, resolution.Version, _targetMod.Id, installationMap?.FullMod?.ModVersion ?? _targetMod.ModVersion);
                 if (compat?.Status == CompatibilityStatus.NotWork)
                 {
                     summaryLines.Add(_localizationService.GetFormatted("UI.DllManager.InstallBlockedIncompatible", dllMod.ModName ?? ""));

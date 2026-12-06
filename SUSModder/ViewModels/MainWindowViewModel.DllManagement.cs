@@ -509,6 +509,7 @@ namespace SUSModder.ViewModels
                 string platform = DeterminePlatform();
 
                 string? amongVersion;
+                string? fullModVersion;
                 if (!string.IsNullOrEmpty(targetMod.TargetInstanceId))
                 {
                     var instance = App.GetService<IModInstanceRepository>().GetInstance(targetMod.TargetInstanceId);
@@ -516,11 +517,14 @@ namespace SUSModder.ViewModels
                         throw new InvalidOperationException("Target instance not found");
                     targetConfig = BuildDllTargetConfig(instance, targetConfig);
                     amongVersion = instance.AmongVersion;
+                    fullModVersion = instance.FullModVersion;
                 }
                 else
                 {
                     var map = await InstallationMapManager.LoadInstallationMapAsync(targetConfig.InstallPath);
                     amongVersion = map?.FullMod?.AmongVersion;
+                    // Game and FULL versions must describe the same installation (catalog may be newer).
+                    fullModVersion = map?.FullMod?.ModVersion;
                 }
                 var resolution = await new DllReleaseResolver(App.GetService<ISUSModderApiClient>())
                     .ResolveAsync(dllConfig, amongVersion, platform, null);
@@ -535,7 +539,7 @@ namespace SUSModder.ViewModels
                 if (!resolution.IsCurrent)
                     ToastService.ShowInfo(_localizationService.GetFormatted("DllResolve.SelectedVersion", dllConfig.ModName ?? "", resolution.Version ?? ""), "");
 
-                if (await IsDllInstallBlockedForTargetAsync(dllConfig.Id, targetConfig, resolution.Version))
+                if (await IsDllInstallBlockedForTargetAsync(dllConfig.Id, targetConfig, resolution.Version, fullModVersion))
                 {
                     await ShowErrorDialogAsync(
                         _localizationService.GetFormatted(
@@ -629,7 +633,7 @@ namespace SUSModder.ViewModels
             finally { NotifyStorageFilesChanged(); }
         }
 
-        private async Task<bool> IsDllInstallBlockedForTargetAsync(int dllModId, ModConfiguration targetConfig, string? resolvedVersion)
+        private async Task<bool> IsDllInstallBlockedForTargetAsync(int dllModId, ModConfiguration targetConfig, string? resolvedVersion, string? fullModVersion)
         {
             if (_dllCompatibilityService == null || targetConfig.Id <= 0)
                 return false;
@@ -638,7 +642,7 @@ namespace SUSModder.ViewModels
                 dllModId,
                 resolvedVersion,
                 targetConfig.Id,
-                targetConfig.ModVersion);
+                string.IsNullOrEmpty(fullModVersion) ? targetConfig.ModVersion : fullModVersion);
 
             return compat?.Status == CompatibilityStatus.NotWork;
         }

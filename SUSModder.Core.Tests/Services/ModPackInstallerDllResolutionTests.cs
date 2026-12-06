@@ -179,6 +179,48 @@ public class ModPackInstallerDllResolutionTests
         finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); Directory.Delete(root, true); }
     }
 
+    [Fact]
+    public async Task UpdateExisting_FullReplacementReinstallsExternalDllWithSameSha()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            await using var db = new DatabaseService(Path.Combine(root, "db.sqlite"));
+            await db.InitializeAsync();
+            var api = new Mock<ISUSModderApiClient>(MockBehavior.Strict);
+            var full = ModInstanceInstallerTestsHelpers.CreateFullMod();
+            full.ModVersion = "new";
+            var modRepo = new ModRepository(db, api.Object);
+            ConfigManager.SetRepository(modRepo);
+            modRepo.SaveAllMods([full]);
+            var repo = new ModInstanceRepository(db);
+            var path = Path.Combine(root, "instance");
+            Directory.CreateDirectory(path);
+            repo.AddInstance(new ModInstance { InstanceId = "test", DisplayName = "Test", BaseModId = 10,
+                BaseModName = "Town of Us", FullModVersion = "old", AmongVersion = "old-game",
+                Platform = "steam", InstallPath = path, Origin = "manual" });
+            repo.AddDll(new ModInstanceDll { InstanceId = "test", DllModId = null, DllName = "ext", Source = "external",
+                Sha256 = "abc", DllVersion = "1", InstalledPath = "ext.dll" });
+            var instanceInstaller = new ModInstanceInstaller(repo, new ModInstanceInstallerTestsHelpers.FakeFullModInstaller(),
+                new ModInstanceInstallerTestsHelpers.FakeDllInstaller());
+            var config = new ConfigService();
+            var log = new TestDiagnosticsOutput();
+            var installer = new ModPackInstaller(new ConfigurationBuilder().Build(), config,
+                new DllModificationService(config, log), log, instanceInstaller, repo, null,
+                dllResolver: new DllReleaseResolver(api.Object));
+            var pack = new ModPack { FullMod = new ModPackFullMod { Id = 10, Version = "new" },
+                ExternalDlls = [new ModPackExternalDll { FileName = "ext.dll", Sha256 = "abc", VtStatus = "clean",
+                    DownloadUrl = "http://127.0.0.1:9/ext.dll" }] };
+
+            var result = await installer.UpdateExistingInstanceAsync("test", pack, "steam", ct: TestContext.Current.CancellationToken);
+
+            // The FULL swap dropped the external row, so the DLL must be reinstalled (here: attempted and reported), not skipped.
+            Assert.Contains("ext.dll", result.FailedMods);
+        }
+        finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); Directory.Delete(root, true); }
+    }
+
     private sealed class CancelOnFullDone(CancellationTokenSource cts) : IProgress<(int percent, string message)>
     {
         public void Report((int percent, string message) value)

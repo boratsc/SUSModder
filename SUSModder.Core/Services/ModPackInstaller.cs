@@ -344,6 +344,8 @@ namespace SUSModder.Core.Services
                 }
 
                 var targetMod = TargetModFromInstance(instance, fullModConfig);
+                // Fresh rows: a FULL swap above may have dropped external DLL rows that localDlls still lists.
+                var currentDlls = _instanceRepository.GetDlls(instanceId).ToList();
                 foreach (var ext in EnumerateExternalDlls(pack))
                 {
                     ct.ThrowIfCancellationRequested();
@@ -353,7 +355,7 @@ namespace SUSModder.Core.Services
                         continue;
                     }
 
-                    var localExtDll = localDlls.FirstOrDefault(d =>
+                    var localExtDll = currentDlls.FirstOrDefault(d =>
                         d.Source == "external" &&
                         string.Equals(
                             d.InstalledPath?.Split('\\', '/').LastOrDefault(),
