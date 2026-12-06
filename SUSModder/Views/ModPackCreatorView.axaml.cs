@@ -1145,6 +1145,13 @@ public partial class ModPackCreatorView : UserControl
             if (_detached || Engine.CurrentStep != step || Engine.UsingCustomFull ||
                 Engine.SelectedCatalogModId != modId || Engine.SelectedVersionValue != version)
                 return;
+
+            // Podczas odswiezania UI jest aktywne: uzytkownik mogl otworzyc formularz wlasnego moda.
+            if (step == ModPackWizardStep.MainMod && _customFullSubOpen)
+            {
+                ShowError(_loc.Get("ModPacks.Wizard.Main.ConfirmRequired"));
+                return;
+            }
         }
 
         switch (Engine.CurrentStep)
