@@ -1954,6 +1954,7 @@
     "PlatformVariantUnavailable": "Wariant moda {modName} ({version}) dla platformy {platform} nie jest dostępny.",
     "FullModAmongVersionUnresolved": "Nie udało się ustalić, z jaką wersją gry działa mod {0} ({1}). 1. Spróbuj zainstalować zestaw ponownie. 2. Jeśli dalej nie działa, napisz do autora zestawu.",
     "EpicInstallFailed": "Nie udało się zainstalować zestawu dla Epic.",
+    "FullModUnavailable": "Nie można znaleźć moda głównego tego zestawu. Sprawdź, czy zestaw jest aktualny, i spróbuj ponownie.",
     "FullModDownloadFailed": "Nie udało się pobrać moda głównego.",
     "FullModSha256Mismatch": "Suma kontrolna pobranego moda głównego nie zgadza się.",
     "FullModNoFiles": "Pobrany mod główny nie zawiera plików.",

@@ -44,6 +44,7 @@ public partial class ModPackCreatorView : UserControl
     private readonly IModInstanceRepository _instances;
     private readonly InstanceToModPackMapper _mapper;
     private readonly ModVersionService _versionService;
+    private readonly ModVersionPinResolver _versionPinResolver;
     private readonly AmongUsManifestService? _amongUsManifestService;
     private readonly ILocalizationService _loc;
     private readonly UserSettingsService _userSettingsService = new();
@@ -84,6 +85,7 @@ public partial class ModPackCreatorView : UserControl
         _instances = null!;
         _mapper = null!;
         _versionService = null!;
+        _versionPinResolver = null!;
         _amongUsManifestService = null;
         _loc = null!;
         _platform = string.Empty;
@@ -113,6 +115,7 @@ public partial class ModPackCreatorView : UserControl
         _instanceInstaller = instanceInstaller;
         _callbacks = callbacks ?? throw new ArgumentNullException(nameof(callbacks));
         _versionService = new ModVersionService(diagnostics);
+        _versionPinResolver = new ModVersionPinResolver(diagnostics, _versionService);
         _amongUsManifestService = new AmongUsManifestService(configuration);
         _loc = loc;
         _platform = platform;
@@ -332,6 +335,17 @@ public partial class ModPackCreatorView : UserControl
                         $"{mod.ModName} v{mod.ModVersion}", mod.ModVersion, mod.AmongVersion));
                 }
             }
+
+            for (var i = 0; i < options.Count; i++)
+            {
+                var option = options[i];
+                var (config, _) = await _versionPinResolver.ResolveAsync(
+                    mod, option.Value, ModVersionPinResolver.AmongVersionSourceMode.NormalizeForInstall);
+                options[i] = option with { AmongVersion = config?.AmongVersion };
+            }
+
+            if (Engine.SelectedCatalogMod?.Id != mod.Id)
+                return;
 
             Engine.SetVersionOptions(options);
             Engine.ApplySuggestedPackName(mod.ModName);
@@ -1683,7 +1697,7 @@ public partial class ModPackCreatorView : UserControl
         }
     }
 
-    private ModConfiguration? ResolveModToInstall()
+    private async Task<ModConfiguration?> ResolveModToInstallAsync(CancellationToken ct)
     {
         if (Engine.UsingCustomFull)
         {
@@ -1720,7 +1734,19 @@ public partial class ModPackCreatorView : UserControl
             return null;
         }
 
-        return CloneModWithVersion(catalogMod, Engine.SelectedVersionValue, Engine.GetInstallAmongVersion());
+        var (config, error) = await _versionPinResolver.ResolveAsync(
+            catalogMod, Engine.SelectedVersionValue, ModVersionPinResolver.AmongVersionSourceMode.NormalizeForInstall, ct);
+        if (error != null)
+        {
+            var message = error == "mod_pack_full_mod_among_version_unresolved"
+                ? _loc.GetFormatted("ModPacks.FullModAmongVersionUnresolved", catalogMod.ModName, Engine.SelectedVersionValue)
+                : _loc.Get("ModPacks.InstallFailed");
+            Engine.SetStageFailed(ModPackWizardStageId.InstallMain, message);
+            ShowError(message);
+            return null;
+        }
+
+        return config;
     }
 
     private async Task<bool> RunInstallMainAsync(CancellationToken ct)
@@ -1732,13 +1758,16 @@ public partial class ModPackCreatorView : UserControl
             return true;
         }
 
-        var modToInstall = ResolveModToInstall();
+        Engine.SetStageRunning(ModPackWizardStageId.InstallMain, cancellable: true);
+        var modToInstall = await ResolveModToInstallAsync(ct);
         if (modToInstall == null)
         {
-            Engine.SetStageFailed(ModPackWizardStageId.InstallMain);
+            if (Engine.Stages.First(s => s.Id == ModPackWizardStageId.InstallMain).State != ModPackWizardStageState.Failed)
+                Engine.SetStageFailed(ModPackWizardStageId.InstallMain);
             return false;
         }
 
+        ct.ThrowIfCancellationRequested();
         Engine.SetStageRunning(ModPackWizardStageId.InstallMain, cancellable: false);
         try
         {
@@ -2405,31 +2434,6 @@ public partial class ModPackCreatorView : UserControl
         Engine.CustomDllRows.Count > 0 ||
         (Engine.UseGithubDllSources && Engine.GithubDllRows.Count > 0) ||
         (Engine.UsingCustomFull && Engine.CreatesLocalInstance);
-
-    private static ModConfiguration CloneModWithVersion(ModConfiguration source, string version, string? amongVersion)
-    {
-        var clone = new ModConfiguration
-        {
-            Id = source.Id,
-            ModName = source.ModName,
-            ModType = source.ModType,
-            ModVersion = source.ModVersion,
-            AmongVersion = amongVersion ?? string.Empty,
-            GitHubRepoOrLink = source.GitHubRepoOrLink,
-            EpicGitHubRepoOrLink = source.EpicGitHubRepoOrLink,
-            Description = source.Description,
-            PngFileName = source.PngFileName,
-            DllInstallPath = source.DllInstallPath
-        };
-
-        if (!string.IsNullOrWhiteSpace(version) &&
-            !string.Equals(version, "latest", StringComparison.OrdinalIgnoreCase))
-        {
-            clone.ModVersion = version;
-        }
-
-        return clone;
-    }
 
     private string GetSelectedFullModVersionFromTarget(ModConfiguration target) =>
         string.IsNullOrWhiteSpace(target.ModVersion) ? "latest" : target.ModVersion;

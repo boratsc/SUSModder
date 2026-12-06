@@ -413,7 +413,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
     }
 
     [Fact]
-    public async Task UpdateExistingInstance_PinnedVersionMissingFromReleases_UsesCatalogPairWithoutHistoryLookup()
+    public async Task UpdateExistingInstance_PinnedVersionMissingFromReleases_UsesHistory()
     {
         var catalogMod = new ModConfiguration
         {
@@ -453,13 +453,13 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
         Assert.True(result.Success);
         Assert.NotNull(context.FullInstaller.LastModConfig);
         Assert.Equal("1.5.1", context.FullInstaller.LastModConfig!.ModVersion);
-        Assert.Equal("2026-9-29", context.FullInstaller.LastModConfig.AmongVersion);
+        Assert.Equal("2025-11-18", context.FullInstaller.LastModConfig.AmongVersion);
         var stored = context.Instances.GetInstance(instance.InstanceId);
         Assert.NotNull(stored);
         Assert.Equal("1.5.1", stored.FullModVersion);
-        Assert.Equal("2026-9-29", stored.AmongVersion);
+        Assert.Equal("2025-11-18", stored.AmongVersion);
         context.Api.Verify(x => x.GetCatalogVersionsAsync(
-            13, It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+            13, It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Theory]

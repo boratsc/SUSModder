@@ -30,25 +30,6 @@ public class ModPackWizardEngineTests
 
     private static ModPackWizardEngine Local() => new(ModPackWizardEntryMode.InstallLocal, "steam");
 
-    [Theory]
-    [InlineData("old", "2022.1", "2022.1")]
-    [InlineData("old", "", "2023.6.13")]
-    [InlineData("missing", "2022.1", "2023.6.13")]
-    [InlineData("latest", "2022.1", "2022.1")]
-    public void InstallAmongVersionUsesSelectedOptionOrCatalogFallback(string selected, string among, string expected)
-    {
-        var engine = Local();
-        engine.SetCatalogFullMods(new[] { Full(1, "Mod") });
-        engine.SetVersionOptions(new[]
-        {
-            new ModPackWizardVersionOption("Latest", "latest", selected == "latest" ? among : ""),
-            new ModPackWizardVersionOption("Old", "old", among)
-        });
-        engine.SetSelectedVersion(selected);
-
-        Assert.Equal(expected, engine.GetInstallAmongVersion());
-    }
-
     [Fact]
     public void KnownServerCodeIsNeverCreatedAgainEvenWithoutCustomContent()
     {

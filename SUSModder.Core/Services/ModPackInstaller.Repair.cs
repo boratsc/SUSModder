@@ -246,7 +246,7 @@ public sealed partial class ModPackInstaller
             if (!string.Equals(pack.FullMod.Version?.Trim(), instance.FullModVersion?.Trim(), StringComparison.OrdinalIgnoreCase))
                 return FailAsPreparation("mod_pack_repair_full_version_changed");
 
-            var resolved = await TryResolveFullModConfigAsync(pack, ct, AmongVersionSourceMode.StrictRawForRepair);
+            var resolved = await TryResolveFullModConfigAsync(pack, ct, ModVersionPinResolver.AmongVersionSourceMode.StrictRawForRepair);
             if (resolved.Config == null)
                 return FailAsPreparation(resolved.Error ?? "mod_pack_full_mod_among_version_unresolved");
             fullConfig = resolved.Config;

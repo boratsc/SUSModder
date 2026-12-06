@@ -532,6 +532,10 @@ private async Task ShowModPackCreatorDialogAsync(ModPackCreatorMode mode)
 
                 fullModVersion),
 
+            "mod_pack_full_mod_not_in_catalog" or "mod_pack_missing_full_mod" =>
+
+                _localizationService.Get("ModPacks.FullModUnavailable"),
+
             "mod_pack_full_mod_download_failed" => _localizationService.Get("ModPacks.FullModDownloadFailed"),
 
             "mod_pack_full_mod_sha256_mismatch" => _localizationService.Get("ModPacks.FullModSha256Mismatch"),
