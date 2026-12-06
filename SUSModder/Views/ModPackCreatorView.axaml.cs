@@ -40,6 +40,7 @@ public partial class ModPackCreatorView : UserControl
     private readonly IModPackService _modPackService;
     private readonly DllModificationService _dllService;
     private readonly ModInstanceInstaller? _instanceInstaller;
+    private readonly ModManagerUserCallbacks _callbacks;
     private readonly IModInstanceRepository _instances;
     private readonly InstanceToModPackMapper _mapper;
     private readonly ModVersionService _versionService;
@@ -79,6 +80,7 @@ public partial class ModPackCreatorView : UserControl
         _modPackService = null!;
         _dllService = null!;
         _instanceInstaller = null;
+        _callbacks = null!;
         _instances = null!;
         _mapper = null!;
         _versionService = null!;
@@ -98,6 +100,7 @@ public partial class ModPackCreatorView : UserControl
         IDiagnosticsOutput diagnostics,
         ILocalizationService loc,
         string platform,
+        ModManagerUserCallbacks callbacks,
         ModInstanceInstaller? instanceInstaller = null,
         string? preselectedInstanceId = null,
         int? preselectedCatalogModId = null)
@@ -108,6 +111,7 @@ public partial class ModPackCreatorView : UserControl
         _instances = instances;
         _mapper = mapper;
         _instanceInstaller = instanceInstaller;
+        _callbacks = callbacks ?? throw new ArgumentNullException(nameof(callbacks));
         _versionService = new ModVersionService(diagnostics);
         _amongUsManifestService = new AmongUsManifestService(configuration);
         _loc = loc;
@@ -1716,7 +1720,7 @@ public partial class ModPackCreatorView : UserControl
             return null;
         }
 
-        return CloneModWithVersion(catalogMod, Engine.SelectedVersionValue);
+        return CloneModWithVersion(catalogMod, Engine.SelectedVersionValue, Engine.GetInstallAmongVersion());
     }
 
     private async Task<bool> RunInstallMainAsync(CancellationToken ct)
@@ -1744,7 +1748,7 @@ public partial class ModPackCreatorView : UserControl
                 _platform,
                 new SimpleProgressReporter(p => UpdateStageDetail(ModPackWizardStageId.InstallMain, $"{p}%")),
                 new SimpleDiagnosticsOutput(),
-                new ModManagerUserCallbacks(),
+                _callbacks,
                 origin: "manual");
 
             Engine.CreatedInstanceId = instance.InstanceId;
@@ -1759,9 +1763,10 @@ public partial class ModPackCreatorView : UserControl
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[ModPackWizard] installation failed: {ex.GetType().Name}");
-            Engine.SetStageFailed(ModPackWizardStageId.InstallMain, _loc.Get("ModPacks.InstallFailed"));
-            ShowError(_loc.Get("ModPacks.InstallFailed"));
+            new SimpleDiagnosticsOutput().Write($"installation failed: {ex}");
+            var message = $"{_loc.Get("ModPacks.InstallFailed")}: {ex.Message}";
+            Engine.SetStageFailed(ModPackWizardStageId.InstallMain, message);
+            ShowError(message);
             return false;
         }
     }
@@ -2401,7 +2406,7 @@ public partial class ModPackCreatorView : UserControl
         (Engine.UseGithubDllSources && Engine.GithubDllRows.Count > 0) ||
         (Engine.UsingCustomFull && Engine.CreatesLocalInstance);
 
-    private static ModConfiguration CloneModWithVersion(ModConfiguration source, string version)
+    private static ModConfiguration CloneModWithVersion(ModConfiguration source, string version, string? amongVersion)
     {
         var clone = new ModConfiguration
         {
@@ -2409,7 +2414,7 @@ public partial class ModPackCreatorView : UserControl
             ModName = source.ModName,
             ModType = source.ModType,
             ModVersion = source.ModVersion,
-            AmongVersion = source.AmongVersion,
+            AmongVersion = amongVersion ?? string.Empty,
             GitHubRepoOrLink = source.GitHubRepoOrLink,
             EpicGitHubRepoOrLink = source.EpicGitHubRepoOrLink,
             Description = source.Description,
@@ -2579,7 +2584,19 @@ public partial class ModPackCreatorView : UserControl
 
     private sealed class SimpleDiagnosticsOutput : IDiagnosticsOutput
     {
-        public void Write(string message) =>
+        public void Write(string message)
+        {
             System.Diagnostics.Debug.WriteLine($"[ModPackWizard] {message}");
+            try
+            {
+                var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SUSModder", "Logs");
+                Directory.CreateDirectory(directory);
+                File.AppendAllText(Path.Combine(directory, "wizard.log.txt"), $"{DateTimeOffset.Now:O} {message}{Environment.NewLine}");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[ModPackWizard] logging failed: {ex}");
+            }
+        }
     }
 }

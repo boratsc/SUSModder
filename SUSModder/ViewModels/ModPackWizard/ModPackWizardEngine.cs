@@ -119,6 +119,13 @@ public sealed class ModPackWizardEngine
 
     public string SelectedVersionValue { get; private set; } = "latest";
 
+    public string? GetInstallAmongVersion() =>
+        VersionOptions.FirstOrDefault(o =>
+            string.Equals(o.Value, SelectedVersionValue, StringComparison.OrdinalIgnoreCase)) is { } option &&
+        !string.IsNullOrWhiteSpace(option.AmongVersion)
+            ? option.AmongVersion
+            : SelectedCatalogMod?.AmongVersion;
+
     public void SetCatalogFullMods(IReadOnlyList<ModConfiguration> mods, int? preselectedModId = null)
     {
         CatalogFullMods = mods ?? Array.Empty<ModConfiguration>();

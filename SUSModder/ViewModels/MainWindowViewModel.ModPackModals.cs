@@ -262,6 +262,7 @@ public partial class MainWindowViewModel
             _diagnosticsOutput ?? throw new InvalidOperationException("Diagnostics output not initialized."),
             _localizationService,
             platform,
+            CreateModManagerCallbacks(),
             App.GetService<ModInstanceInstaller>(),
             preselectedInstance,
             preselectedCatalogMod);
