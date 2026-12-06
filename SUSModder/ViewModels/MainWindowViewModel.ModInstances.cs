@@ -575,7 +575,7 @@ namespace SUSModder.ViewModels
                         }),
                         callbacks);
 
-                    if (!installResult.Success && installResult.InstalledMods.Count == 0)
+                    if (!installResult.Success && installResult.InstalledMods.Count == 0 && installResult.FailedMods.Count == 0)
                     {
                         ToastService.ShowInfo(
                             installResult.ErrorMessage == null

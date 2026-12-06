@@ -58,6 +58,25 @@ public class ModPackUpdateCheckerTests
         Assert.Equal(2, packService.Invocations.Count(i => i.Method.Name == nameof(IModPackService.GetPackAsync)));
     }
 
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task CheckInstance_MissingUnpinnedDllIsAChange(bool installed, bool expectedChange)
+    {
+        var repository = new Mock<IModInstanceRepository>();
+        repository.Setup(r => r.GetDlls("instance")).Returns(installed
+            ? new List<ModInstanceDll> { new() { InstanceId = "instance", DllModId = 20, DllVersion = "" } }
+            : new List<ModInstanceDll>());
+        var packService = new Mock<IModPackService>();
+        packService.Setup(s => s.GetPackAsync("pack", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ModPack { PackCode = "pack", DllMods = [new ModPackDllMod { DllModId = 20, DllModVersion = null }] });
+        var checker = new ModPackUpdateChecker(packService.Object, repository.Object, new TestDiagnosticsOutput(), new ConfigService());
+
+        var result = await checker.CheckInstanceAsync(CreateInstance(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(expectedChange, result.Changes.Any(c => c.ChangeType == "dll"));
+    }
+
     private static ModPackUpdateChecker CreateChecker(Mock<IModInstanceRepository> repository, JsonElement? touConfig)
     {
         var packService = new Mock<IModPackService>();
