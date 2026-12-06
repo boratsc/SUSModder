@@ -41,6 +41,13 @@ Nowy updater nie obsługuje starych delt bsdiff; przed publikacją trzeba sprawd
 przejście ze starego klienta, pełną paczkę, kanały beta/release oraz restart.
 Nie traktuj samego poprawnego builda jako testu rzeczywistej aktualizacji.
 
+### Gałęzie a wydania (CI)
+
+Kod źródłowy ma się zgadzać z wydaniem. `release-candidate.yml` pilnuje tego sam:
+
+- kanał `beta` można wydać tylko z gałęzi `beta`, kanał `release` z `beta` albo `main` (inny `ref` przerywa workflow na starcie);
+- po opublikowaniu wydania `release` (publishTarget z `server`) workflow przewija `main` fast-forwardem na commit wydania. Gdy historia się rozjechała, krok kończy się błędem (wydanie już jest opublikowane), a `main` trzeba poprawić ręcznie.
+
 ### SignPath / Authenticode (CI)
 
 Domyślny `signingMode` w `release-candidate.yml`: **`none`** (beta i release). Tryb `signpath` pozostaje opcjonalny.

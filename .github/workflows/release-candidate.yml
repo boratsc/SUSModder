@@ -60,6 +60,22 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # Kod źródłowy ma się zgadzać z wydaniem: beta wydajemy z gałęzi beta, stable z beta albo main (main jest potem przewijany na commit wydania).
+      - name: Enforce release source branch
+        shell: pwsh
+        env:
+          # przez env, nie interpolacja w skrypcie: nazwa gałęzi nie może wykonać kodu
+          RELEASE_CHANNEL: ${{ github.event.inputs.channel }}
+          RELEASE_REF: ${{ github.ref_name }}
+        run: |
+          $channel = $env:RELEASE_CHANNEL
+          $ref = $env:RELEASE_REF
+          $allowed = if ($channel -ceq 'beta') { @('beta') } else { @('beta', 'main') }
+          if ($allowed -cnotcontains $ref) {
+            throw "Channel '$channel' must be released from: $($allowed -join ', '). Current ref: '$ref'."
+          }
+          Write-Host "Release source branch OK: $ref ($channel)"
+
       - name: Test release text encoding (Windows PowerShell 5.1)
         shell: powershell
         run: .\SKRYPTY\Test\test-release-text-encoding.ps1
@@ -356,6 +372,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "deploy-to-server.ps1 failed with exit $LASTEXITCODE" }
 
       - name: Publish GitHub Release before announce
+        id: publish_release
         if: ${{ success() && contains(github.event.inputs.publishTarget, 'server') }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -379,8 +396,29 @@ jobs:
           }
           Write-Host "Published release: $($release.url)"
 
+      - name: Fast-forward main to stable release
+        if: ${{ success() && github.event.inputs.channel == 'release' && contains(github.event.inputs.publishTarget, 'server') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $repo = "${{ github.repository }}"
+          $sha = "${{ github.sha }}"
+          $tag = "${{ steps.finalize.outputs.tag }}"
+          # Rerun of an existing tag: the action keeps the old tag, so main must not move to a commit the tag does not point at.
+          $tagSha = gh api "repos/$repo/commits/tags/$tag" --jq .sha
+          if ($LASTEXITCODE -ne 0 -or $tagSha -ne $sha) {
+            throw "Tag $tag points at '$tagSha', not at build commit $sha. Release is published; fix main/tag manually."
+          }
+          gh api "repos/$repo/git/refs/heads/main" -X PATCH -f sha=$sha -F force=false | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            throw "main could not be fast-forwarded to $sha (diverged history?). Release is published; fix main manually."
+          }
+          Write-Host "main -> $sha"
+
       - name: Announce on Discord
-        if: ${{ success() && contains(github.event.inputs.publishTarget, 'server') }}
+        # Depends on the publish step only: a failed main fast-forward stays red but does not skip the announcement.
+        if: ${{ !cancelled() && steps.publish_release.outcome == 'success' && contains(github.event.inputs.publishTarget, 'server') }}
         env:
           DC_WEBHOOK: ${{ secrets.DC_WEBHOOK }}
           CHANGELOG_MARKDOWN: ${{ github.event.inputs.changelogMarkdown }}
@@ -404,3 +442,5 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "Send-DiscordReleaseAnnouncement.ps1 failed with exit $LASTEXITCODE"
           }
+
+      # Stable: main wskazuje dokładnie commit wydania. PATCH bez force odrzuca wszystko poza fast-forwardem.
