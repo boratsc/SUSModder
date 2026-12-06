@@ -1,4 +1,6 @@
 using Moq;
+using SUSModder.Core.Api;
+using SUSModder.Core.Api.Models;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Data;
 using SUSModder.Core.Diagnostics;
@@ -55,7 +57,9 @@ public class ModInstanceInstallerUpdateTests : IDisposable
 
         var fakeFull = new ModInstanceInstallerTestsHelpers.FakeFullModInstaller();
         var fakeDll = new ModInstanceInstallerTestsHelpers.FakeDllInstaller();
-        var service = new ModInstanceInstaller(repo, fakeFull, fakeDll);
+        var api = CreateApi(200, "2.1");
+        var service = new ModInstanceInstaller(repo, fakeFull, fakeDll,
+            InstallationMapManager.SaveInstallationMapAsync, new DllReleaseResolver(api.Object));
         var catalog = new List<ModConfiguration>
         {
             ModInstanceInstallerTestsHelpers.CreateFullMod(),
@@ -77,9 +81,96 @@ public class ModInstanceInstallerUpdateTests : IDisposable
         Assert.Equal("2025.1", stored.AmongVersion);
         Assert.Equal(installPath, fakeFull.LastTargetPath);
         Assert.True(File.Exists(Path.Combine(installPath, "Among Us.exe")));
+        api.Verify(x => x.ResolveDllReleaseAsync(20, "2025.1", "steam", "2.0", null, It.IsAny<CancellationToken>()), Times.Once);
         Assert.Equal(1, fakeDll.InstallCallCount);
         Assert.Single(repo.GetDlls(instance.InstanceId));
         Assert.Empty(Directory.GetDirectories(_tempDir, "ToU-updated.backup-*"));
+    }
+
+    [Theory]
+    [InlineData(200, false)]
+    [InlineData(500, false)]
+    [InlineData(0, true)]
+    public async Task UpdateInstance_ResolutionFailureSkipsDllInstallation(int status, bool throws)
+    {
+        await using var db = await CreateInitializedDatabaseAsync();
+        var repo = new ModInstanceRepository(db);
+        var path = Path.Combine(_tempDir, "resolution-failure");
+        Directory.CreateDirectory(path);
+        var instance = new ModInstance
+        {
+            InstanceId = "resolution-failure", DisplayName = "Instance", BaseModId = 10,
+            BaseModName = "Town of Us", FullModVersion = "old", AmongVersion = "old-game",
+            Platform = "steam", InstallPath = path, Origin = "manual",
+            CreatedAt = DateTime.UtcNow.ToString("O"), UpdatedAt = DateTime.UtcNow.ToString("O")
+        };
+        repo.AddInstance(instance);
+        repo.AddDll(new ModInstanceDll
+        {
+            InstanceId = instance.InstanceId, DllModId = 20, DllName = "AleLuduMod",
+            DllVersion = "2.0", InstalledPath = "old.dll", CreatedAt = DateTime.UtcNow.ToString("O")
+        });
+        var api = CreateApi(status, null, throws);
+        var dllInstaller = new ModInstanceInstallerTestsHelpers.FakeDllInstaller();
+        var service = new ModInstanceInstaller(repo, new ModInstanceInstallerTestsHelpers.FakeFullModInstaller(),
+            dllInstaller, InstallationMapManager.SaveInstallationMapAsync, new DllReleaseResolver(api.Object));
+        var updated = ModInstanceInstallerTestsHelpers.CreateFullMod();
+        updated.AmongVersion = "new-game";
+
+        await service.UpdateInstanceAsync(instance.InstanceId, updated,
+            new[] { ModInstanceInstallerTestsHelpers.CreateDllMod() }, "steam");
+
+        api.Verify(x => x.ResolveDllReleaseAsync(20, "new-game", "steam", "2.0", null, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal("new-game", repo.GetInstance(instance.InstanceId)!.AmongVersion);
+        Assert.Equal(0, dllInstaller.InstallCallCount);
+    }
+
+    [Fact]
+    public async Task UpdateInstance_DllHandledByPackIsNotResolvedOrInstalled()
+    {
+        await using var db = await CreateInitializedDatabaseAsync();
+        var repo = new ModInstanceRepository(db);
+        var path = Path.Combine(_tempDir, "pack-handled");
+        Directory.CreateDirectory(path);
+        repo.AddInstance(new ModInstance
+        {
+            InstanceId = "pack-handled", DisplayName = "Instance", BaseModId = 10,
+            BaseModName = "Town of Us", FullModVersion = "old", AmongVersion = "old-game",
+            Platform = "steam", InstallPath = path, Origin = "manual",
+            CreatedAt = DateTime.UtcNow.ToString("O"), UpdatedAt = DateTime.UtcNow.ToString("O")
+        });
+        repo.AddDll(new ModInstanceDll
+        {
+            InstanceId = "pack-handled", DllModId = 20, DllName = "DLL", DllVersion = "1.0",
+            InstalledPath = "old.dll", CreatedAt = DateTime.UtcNow.ToString("O")
+        });
+        var api = CreateApi(200, "2.0");
+        var dll = new ModInstanceInstallerTestsHelpers.FakeDllInstaller();
+        var service = new ModInstanceInstaller(repo, new ModInstanceInstallerTestsHelpers.FakeFullModInstaller(),
+            dll, InstallationMapManager.SaveInstallationMapAsync, new DllReleaseResolver(api.Object));
+
+        await service.UpdateInstanceAsync("pack-handled", ModInstanceInstallerTestsHelpers.CreateFullMod(),
+            new[] { ModInstanceInstallerTestsHelpers.CreateDllMod() }, "steam", dllIdsHandledByCaller: new HashSet<int> { 20 });
+
+        Assert.Empty(repo.GetDlls("pack-handled"));
+        Assert.Equal(0, dll.InstallCallCount);
+        api.Verify(x => x.ResolveDllReleaseAsync(It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<string>(),
+            It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    private static Mock<ISUSModderApiClient> CreateApi(int status, string? version, bool throws = false)
+    {
+        var api = new Mock<ISUSModderApiClient>();
+        var setup = api.Setup(x => x.ResolveDllReleaseAsync(It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<string>(),
+            It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()));
+        if (throws)
+            setup.ThrowsAsync(new HttpRequestException("server unavailable"));
+        else
+            setup.ReturnsAsync(new SusModderApiResult<DllResolveDto>
+            {
+                StatusCode = status, Data = version == null ? null : new DllResolveDto { Version = version }
+            });
+        return api;
     }
 
     [Theory]

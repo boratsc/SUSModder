@@ -25,6 +25,8 @@ namespace SUSModder.Core.Models
         /// </summary>
         public string NewVersion { get; set; } = string.Empty;
 
+        public string Relation { get; set; } = string.Empty;
+
         /// <summary>
         /// Tekst dla UI: "ModName: v1.0.5 → v1.0.6"
         /// </summary>

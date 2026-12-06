@@ -1142,7 +1142,7 @@ namespace SUSModder.ViewModels
                 _diagnosticsOutput?.Write("[CheckDllUpdates] Rozpoczynam sprawdzanie aktualizacji DLL...");
 
                 var configService = new ConfigService();
-                var dllUpdateManager = new DllUpdateManager(_dllModificationService, configService, _diagnosticsOutput ?? new UIDiagnosticsOutput(_ => { }));
+                var dllUpdateManager = new DllUpdateManager(_dllModificationService, configService, _diagnosticsOutput ?? new UIDiagnosticsOutput(_ => { }), new DllReleaseResolver(App.GetService<SUSModder.Core.Api.ISUSModderApiClient>()));
 
                 // Pobierz platform (steam/epic)
                 string platform = DeterminePlatform().ToLower();
@@ -1228,6 +1228,14 @@ namespace SUSModder.ViewModels
                             continue;
                         }
 
+                        var downgrades = updateInfo.LocationUpdates
+                            .Where(l => l.Relation == "downgrade" && updateInfo.SelectedLocations.Contains(l.FullMod))
+                            .Select(l => l.VersionChangeText).ToList();
+                        if (downgrades.Any() && !await ShowConfirmDialogAsync(
+                            _localizationService.GetFormatted("Updates.DllDowngradeMessage", string.Join("\n", downgrades)),
+                            _localizationService.Get("Updates.DllDowngradeTitle")))
+                            continue;
+
                         // Pokaż dialog postępu
                         DllUpdateProgressDialog? progressDialog = null;
                         await Dispatcher.UIThread.InvokeAsync(() =>
@@ -1241,7 +1249,7 @@ namespace SUSModder.ViewModels
                         });
 
                         // Wykonaj aktualizację z progresem
-                        var result = await UpdateDllWithProgressAsync(updateInfo, platform, progressDialog);
+                        var result = await UpdateDllWithProgressAsync(dllUpdateManager, updateInfo, platform, progressDialog);
 
                         // Zamknij dialog postępu
                         if (progressDialog != null && progressDialog.IsVisible)
@@ -1379,61 +1387,13 @@ namespace SUSModder.ViewModels
         /// Aktualizuje DLL z pokazaniem postępu
         /// </summary>
         private async Task<DllUpdateResult> UpdateDllWithProgressAsync(
-            DllUpdateInfo updateInfo,
+            DllUpdateManager manager, DllUpdateInfo updateInfo,
             string platform,
             DllUpdateProgressDialog? progressDialog)
         {
-            var result = new DllUpdateResult
-            {
-                DllName = updateInfo.DllMod.ModName,
-                TotalLocations = updateInfo.SelectedLocations.Count
-            };
-
-            int current = 0;
-            foreach (var fullMod in updateInfo.SelectedLocations)
-            {
-                current++;
-                
-                try
-                {
-                    // Aktualizuj progress
-                    progressDialog?.UpdateProgress(
-                        current, 
-                        result.TotalLocations, 
-                        fullMod.ModName,
-                        "Pobieranie i instalacja...");
-
-                    _diagnosticsOutput?.Write($"[DllUpdate] Aktualizowanie {updateInfo.DllMod.ModName} w {fullMod.ModName}");
-
-                    var installedPath = await _dllModificationService.InstallDllToModAsync(
-                        updateInfo.DllMod,
-                        fullMod,
-                        platform
-                    );
-
-                    if (!string.IsNullOrEmpty(installedPath))
-                    {
-                        result.SuccessfulUpdates++;
-                        result.UpdatedLocations.Add(fullMod.ModName);
-                        _diagnosticsOutput?.Write($"[DllUpdate] ✓ Zaktualizowano w {fullMod.ModName}");
-                    }
-                    else
-                    {
-                        result.FailedUpdates++;
-                        result.FailedLocations.Add(fullMod.ModName);
-                        _diagnosticsOutput?.Write($"[DllUpdate] ✗ Nie udało się zaktualizować w {fullMod.ModName}");
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _diagnosticsOutput?.Write($"[ERROR] Błąd aktualizacji w {fullMod.ModName}: {ex.Message}");
-                    result.FailedUpdates++;
-                    result.FailedLocations.Add(fullMod.ModName);
-                    
-                    progressDialog?.SetError($"Błąd w {fullMod.ModName}");
-                    await Task.Delay(1000);
-                }
-            }
+            progressDialog?.UpdateProgress(0, updateInfo.SelectedLocations.Count,
+                updateInfo.DllMod.ModName, "Pobieranie i instalacja...");
+            var result = await manager.UpdateDllInLocationsAsync(updateInfo, platform);
 
             progressDialog?.SetCompleted();
             return result;

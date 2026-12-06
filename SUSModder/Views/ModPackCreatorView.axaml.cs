@@ -13,6 +13,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Microsoft.Extensions.Configuration;
 using SUSModder.Core.Configuration;
+using SUSModder.Core.Api;
 using SUSModder.Core.Data;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.GameIntegration;
@@ -1886,10 +1887,25 @@ public partial class ModPackCreatorView : UserControl
             UpdateStageDetail(ModPackWizardStageId.InstallAddons, $"{processed}/{total}");
             try
             {
-                await _instanceInstaller!.InstallDllToInstanceAsync(dll, instanceId, _platform);
-                if (!Engine.InstalledDllIds.Contains(dll.Id))
-                    Engine.InstalledDllIds.Add(dll.Id);
+                var instance = _instances.GetInstance(instanceId) ?? throw new InvalidOperationException("Target instance not found");
+                var resolution = await new DllReleaseResolver(App.GetService<ISUSModderApiClient>())
+                    .ResolveAsync(dll, instance.AmongVersion, _platform, null, ct);
+                if (resolution.Kind != DllResolutionKind.Matched || resolution.PinnedConfig == null)
+                {
+                    var message = _loc.GetFormatted(resolution.Kind == DllResolutionKind.NoCompatibleRelease
+                        ? "DllResolve.NoCompatibleRelease" : "DllResolve.ServerUnavailable", dll.ModName);
+                    ShowError(message);
+                    Engine.FailedDllNames.Add(dll.ModName ?? $"DLL#{dll.Id}");
+                    processed++;
+                    continue;
+                }
+                if (!resolution.IsCurrent)
+                    UpdateStageDetail(ModPackWizardStageId.InstallAddons, _loc.GetFormatted("DllResolve.SelectedVersion", dll.ModName ?? "", resolution.Version ?? ""));
+                await _instanceInstaller!.InstallDllToInstanceAsync(resolution.PinnedConfig, instanceId, _platform);
+                Engine.RecordInstalledDll(dll.Id, _instances.GetDlls(instanceId)
+                    .SingleOrDefault(d => d.DllModId == dll.Id)?.DllVersion);
             }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (Exception ex)
             {
                 Engine.FailedDllNames.Add(dll.ModName ?? $"DLL#{dll.Id}");
@@ -2480,14 +2496,7 @@ public partial class ModPackCreatorView : UserControl
         })
         .ToList();
 
-    private List<ModPackDllModRequest> BuildInstalledDllRequests() => Engine.AddonRows
-        .Where(r => r.IsChecked && Engine.InstalledDllIds.Contains(r.Mod.Id))
-        .Select(r => new ModPackDllModRequest
-        {
-            DllModId = r.Mod.Id,
-            DllModVersion = r.Mod.ModVersion ?? "latest"
-        })
-        .ToList();
+    private List<ModPackDllModRequest> BuildInstalledDllRequests() => Engine.BuildInstalledDllRequests();
 
     private bool HasCustomContentToSubmit() =>
         Engine.CustomDllRows.Count > 0 ||

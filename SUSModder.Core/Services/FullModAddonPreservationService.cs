@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using SUSModder.Core.Api;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
@@ -13,6 +14,7 @@ public sealed class FullModAddonPreservationService
     private readonly Func<List<ModConfiguration>> _loadCatalog;
     private readonly Func<ModConfiguration, ModConfiguration, string, Task<string?>> _installDllToModAsync;
     private readonly IDiagnosticsOutput _log;
+    private readonly DllReleaseResolver? _resolver;
 
     public FullModAddonPreservationService(
         ConfigService configService,
@@ -25,8 +27,10 @@ public sealed class FullModAddonPreservationService
     internal FullModAddonPreservationService(
         Func<List<ModConfiguration>> loadCatalog,
         Func<ModConfiguration, ModConfiguration, string, Task<string?>> installDllToModAsync,
-        IDiagnosticsOutput log)
+        IDiagnosticsOutput log,
+        DllReleaseResolver? resolver = null)
     {
+        _resolver = resolver;
         _loadCatalog = loadCatalog ?? throw new ArgumentNullException(nameof(loadCatalog));
         _installDllToModAsync = installDllToModAsync ?? throw new ArgumentNullException(nameof(installDllToModAsync));
         _log = log ?? throw new ArgumentNullException(nameof(log));
@@ -85,6 +89,11 @@ public sealed class FullModAddonPreservationService
         if (snapshot.IsEmpty)
             return new FullModAddonRestoreResult();
 
+        var newMap = await InstallationMapManager.LoadInstallationMapAsync(updatedFullMod.InstallPath);
+        // Without a map, this configuration is the one just installed, not the old catalog installation.
+        var amongVersion = newMap == null ? updatedFullMod.AmongVersion
+            : newMap.FullMod != null && MatchesFullMod(updatedFullMod, newMap.FullMod) ? newMap.FullMod.AmongVersion : null;
+
         var catalogDlls = _loadCatalog()
             .Where(m => string.Equals(m.ModType, "dll", StringComparison.OrdinalIgnoreCase))
             .ToDictionary(m => m.Id, m => m);
@@ -101,7 +110,15 @@ public sealed class FullModAddonPreservationService
 
             try
             {
-                var installedPath = await _installDllToModAsync(dllConfig, updatedFullMod, platform);
+                var resolver = _resolver ?? (SUSModderApiClientProvider.TryGetDefault() is { } api ? new DllReleaseResolver(api) : null);
+                var resolution = resolver == null ? null : await resolver.ResolveAsync(dllConfig, amongVersion, platform, preservedDll.ModVersion);
+                if (resolution?.Kind != DllResolutionKind.Matched || resolution.PinnedConfig == null)
+                {
+                    results.Add(CreateResult(preservedDll, DllRestoreStatus.Failed, "restoreFailed"));
+                    _log.Write($"[DllRestore] Pominięto {preservedDll.ModName}: {resolution?.Kind.ToString() ?? "ServerUnavailable"}");
+                    continue;
+                }
+                var installedPath = await _installDllToModAsync(resolution.PinnedConfig, updatedFullMod, platform);
                 if (string.IsNullOrEmpty(installedPath))
                 {
                     results.Add(CreateResult(preservedDll, DllRestoreStatus.Failed, "restoreFailed"));

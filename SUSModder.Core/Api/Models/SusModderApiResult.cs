@@ -16,6 +16,12 @@ public sealed class SusModderApiResult<T>
 
 public sealed class SusModderApiMeta
 {
+    [JsonPropertyName("reason")]
+    public string? Reason { get; init; }
+
+    [JsonPropertyName("relation")]
+    public string? Relation { get; init; }
+
     [JsonPropertyName("total")]
     public int? Total { get; init; }
 

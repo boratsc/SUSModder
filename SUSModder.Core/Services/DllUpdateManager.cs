@@ -16,15 +16,17 @@ namespace SUSModder.Core.Services
         private readonly DllModificationService _dllModService;
         private readonly ConfigService _configService;
         private readonly IDiagnosticsOutput _log;
+        private readonly DllReleaseResolver _resolver;
 
         public DllUpdateManager(
             DllModificationService dllModService,
             ConfigService configService,
-            IDiagnosticsOutput log)
+            IDiagnosticsOutput log, DllReleaseResolver resolver)
         {
             _dllModService = dllModService;
             _configService = configService;
             _log = log;
+            _resolver = resolver;
         }
 
         /// <summary>
@@ -45,9 +47,6 @@ namespace SUSModder.Core.Services
                     _log.Write("[DllUpdateManager] Nie udało się pobrać danych z API");
                     return new List<DllUpdateInfo>();
                 }
-
-                // 2. Pobierz lokalne konfiguracje
-                var localConfigs = _configService.LoadConfig();
 
                 // 3. Filtruj tylko mody DLL
                 var remoteDlls = remoteConfigs
@@ -95,16 +94,18 @@ namespace SUSModder.Core.Services
                                     }
                                     versionMap[installedVersion].Add(fullMod.ModName);
                                     
-                                    // Jeśli wersja jest różna od najnowszej, dodaj do listy do aktualizacji
-                                    if (!installedVersion.Equals(remoteDll.ModVersion, StringComparison.OrdinalIgnoreCase))
+                                    var resolution = await _resolver.ResolveAsync(remoteDll, installMap.FullMod?.AmongVersion, platform, installedVersion);
+                                    if (IsActionableResolution(resolution))
                                     {
                                         locationUpdates.Add(new DllLocationUpdate
                                         {
                                             FullMod = fullMod,
                                             CurrentVersion = installedVersion,
-                                            NewVersion = remoteDll.ModVersion
+                                            NewVersion = resolution.Version!,
+                                            Relation = resolution.Relation!
                                         });
                                     }
+
                                 }
                             }
                         }
@@ -124,14 +125,14 @@ namespace SUSModder.Core.Services
                         _log.Write($"[DllUpdateManager]   Lokalizacje do zaktualizowania: {locationUpdates.Count}/{locations.Count}");
                         foreach (var loc in locationUpdates)
                         {
-                            _log.Write($"[DllUpdateManager]     - {loc.FullMod.ModName} ({loc.CurrentVersion} → {remoteDll.ModVersion})");
+                            _log.Write($"[DllUpdateManager]     - {loc.FullMod.ModName} ({loc.CurrentVersion} → {loc.NewVersion})");
                         }
 
                         updatesList.Add(new DllUpdateInfo
                         {
                             DllMod = remoteDll,
                             CurrentVersion = mostCommonVersion, // Deprecated, ale zachowujemy
-                            NewVersion = remoteDll.ModVersion,
+                            NewVersion = locationUpdates[0].NewVersion,
                             LocationUpdates = locationUpdates,
                             InstallLocations = locationUpdates.Select(lu => lu.FullMod).ToList(), // Deprecated
                             SelectedLocations = locationUpdates.Select(lu => lu.FullMod).ToList() // Domyślnie wszystkie
@@ -178,8 +179,11 @@ namespace SUSModder.Core.Services
                 {
                     _log.Write($"[DllUpdate] Aktualizowanie {updateInfo.DllMod.ModName} w {fullMod.ModName}");
 
+                    var location = updateInfo.LocationUpdates.FirstOrDefault(l => l.FullMod == fullMod);
+                    if (location == null || string.IsNullOrWhiteSpace(location.NewVersion))
+                        throw new InvalidOperationException("Missing resolved DLL version");
                     var installedPath = await _dllModService.InstallDllToModAsync(
-                        updateInfo.DllMod,
+                        ModVersionPinResolver.CloneForInstall(updateInfo.DllMod, location.NewVersion),
                         fullMod,
                         platform
                     );
@@ -249,17 +253,47 @@ namespace SUSModder.Core.Services
 
             foreach (var update in allUpdates)
             {
-                var state = await InstallationMapManager.GetDllAutoUpdateStateAsync(
-                    update.DllMod.Id, installedFullMods);
-
-                if (state == InstallationMapManager.DllAutoUpdateState.Enabled)
-                    autoUpdates.Add(update);
-                else
-                    manualUpdates.Add(update);
+                var eligible = new HashSet<ModConfiguration>();
+                foreach (var location in update.LocationUpdates)
+                {
+                    var state = await InstallationMapManager.GetDllAutoUpdateStateAsync(
+                        update.DllMod.Id, new List<ModConfiguration> { location.FullMod });
+                    if (state == InstallationMapManager.DllAutoUpdateState.Enabled)
+                        eligible.Add(location.FullMod);
+                }
+                var (automatic, manual) = SplitByAutoEligibility(update, l => eligible.Contains(l.FullMod));
+                if (automatic != null) autoUpdates.Add(automatic);
+                if (manual != null) manualUpdates.Add(manual);
             }
 
             _log.Write($"[DllUpdateManager] Auto-update: {autoUpdates.Count}, Manual: {manualUpdates.Count}");
             return (autoUpdates, manualUpdates);
+        }
+
+        public static bool IsActionableResolution(DllResolution resolution) =>
+            resolution.Kind == DllResolutionKind.Matched && !string.IsNullOrWhiteSpace(resolution.Version) &&
+            (resolution.Relation == "upgrade" || resolution.Relation == "downgrade");
+
+        public static (DllUpdateInfo? Auto, DllUpdateInfo? Manual) SplitByAutoEligibility(DllUpdateInfo update, bool enabled) =>
+            SplitByAutoEligibility(update, _ => enabled);
+
+        private static (DllUpdateInfo? Auto, DllUpdateInfo? Manual) SplitByAutoEligibility(
+            DllUpdateInfo update, Func<DllLocationUpdate, bool> enabled)
+        {
+            DllUpdateInfo? Create(List<DllLocationUpdate> locations)
+            {
+                if (locations.Count == 0) return null;
+                return new DllUpdateInfo {
+                    DllMod = update.DllMod, CurrentVersion = locations[0].CurrentVersion,
+                    NewVersion = locations[0].NewVersion, LocationUpdates = locations,
+                    InstallLocations = locations.Select(l => l.FullMod).ToList(),
+                    SelectedLocations = locations.Select(l => l.FullMod).Where(update.SelectedLocations.Contains).ToList(),
+                    IsSelected = update.IsSelected
+                };
+            }
+            bool Auto(DllLocationUpdate l) => l.Relation == "upgrade" && enabled(l);
+            return (Create(update.LocationUpdates.Where(Auto).ToList()),
+                    Create(update.LocationUpdates.Where(l => !Auto(l)).ToList()));
         }
 
         /// <summary>
@@ -274,7 +308,9 @@ namespace SUSModder.Core.Services
 
             _log.Write($"[DllUpdateManager] Rozpoczynam ciche auto-update {autoUpdates.Count} DLL...");
 
-            var results = await UpdateAllDllsAsync(autoUpdates, platform);
+            var safeUpdates = autoUpdates.Select(u => SplitByAutoEligibility(u, true).Auto)
+                .Where(u => u != null).Select(u => u!).ToList();
+            var results = await UpdateAllDllsAsync(safeUpdates, platform);
 
             foreach (var result in results)
             {
