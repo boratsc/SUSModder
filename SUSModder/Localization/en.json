@@ -1814,7 +1814,8 @@
         "AddFromGithub": "Your mod is not listed? Add it from GitHub",
         "UrlExample": "Paste a direct release file link, e.g. https://github.com/owner/repo/releases/download/v1.0/Mod.zip",
         "AmongVersionWhy": "Enter the Among Us version this mod supports — compatibility is not guessed.",
-        "ConfirmRequired": "Confirm your custom main mod details in the section above first."
+        "ConfirmRequired": "Confirm your custom main mod details in the section above first.",
+        "VersionUnresolved": "Could not determine the game version for {0} ({1}). Try again or choose another mod version."
       },
       "Addons": {
         "Desc": "Select the mods to include, or continue without add-ons.",
@@ -1953,6 +1954,7 @@
     "PlatformVariantUnavailable": "The {modName} ({version}) variant for {platform} is not available.",
     "FullModAmongVersionUnresolved": "Could not determine which game version {0} ({1}) works with. 1. Try installing the pack again. 2. If it still doesn't work, contact the pack author.",
     "EpicInstallFailed": "Failed to install the pack for Epic.",
+    "FullModUnavailable": "The main mod for this pack could not be found. Check that the pack is up to date and try again.",
     "FullModDownloadFailed": "Failed to download the main mod.",
     "FullModSha256Mismatch": "The downloaded main mod checksum does not match.",
     "FullModNoFiles": "The downloaded main mod contains no files.",

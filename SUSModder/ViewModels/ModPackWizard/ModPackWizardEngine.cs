@@ -144,12 +144,14 @@ public sealed class ModPackWizardEngine
     /// <summary>Widok pobrał wersje wybranego moda katalogowego (programowo — bez brudzenia).</summary>
     public void SetVersionOptions(IReadOnlyList<ModPackWizardVersionOption>? options)
     {
+        var oldAmong = GetMainAmongVersion();
         VersionOptions = options ?? Array.Empty<ModPackWizardVersionOption>();
-        if (VersionOptions.Count > 0 &&
-            VersionOptions.All(o => !string.Equals(o.Value, SelectedVersionValue, StringComparison.OrdinalIgnoreCase)))
+        if (VersionOptions.All(o => !string.Equals(o.Value, SelectedVersionValue, StringComparison.OrdinalIgnoreCase)))
         {
-            SelectedVersionValue = VersionOptions[0].Value;
+            VersionOptions = VersionOptions.Append(new ModPackWizardVersionOption($"v{SelectedVersionValue}", SelectedVersionValue)).ToArray();
         }
+        if (!string.Equals(oldAmong, GetMainAmongVersion(), StringComparison.OrdinalIgnoreCase))
+            OnMainModChanged(triggerReview: true);
         RaiseChanged();
     }
 
@@ -484,8 +486,12 @@ public sealed class ModPackWizardEngine
                         : null;
                 }
 
-                return SelectedCatalogModId < 0
-                    ? new ModPackWizardMessage("ModPacks.SelectFullMod")
+                if (SelectedCatalogMod == null)
+                    return new ModPackWizardMessage("ModPacks.SelectFullMod");
+                var selectedOption = VersionOptions.FirstOrDefault(o =>
+                    string.Equals(o.Value, SelectedVersionValue, StringComparison.OrdinalIgnoreCase));
+                return selectedOption == null || string.IsNullOrWhiteSpace(selectedOption.AmongVersion)
+                    ? new ModPackWizardMessage("ModPacks.Wizard.Main.VersionUnresolved", SelectedCatalogMod.ModName, SelectedVersionValue)
                     : null;
 
             case ModPackWizardStep.Addons:
@@ -831,7 +837,7 @@ public sealed class ModPackWizardEngine
 
         var option = VersionOptions.FirstOrDefault(o =>
             string.Equals(o.Value, SelectedVersionValue, StringComparison.OrdinalIgnoreCase));
-        if (option != null && !string.IsNullOrWhiteSpace(option.AmongVersion))
+        if (option != null)
             return NullIfEmpty(option.AmongVersion);
 
         // Wersja katalogowa = „latest” → AmongVersion z katalogu jest aktualna.
@@ -906,7 +912,7 @@ public sealed class ModPackWizardEngine
                 continue;
             }
 
-            if (!string.Equals(NormalizeVersion(mainAmong), NormalizeVersion(addonAmong), StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(CanonicalAmongVersion(mainAmong), CanonicalAmongVersion(addonAmong), StringComparison.OrdinalIgnoreCase))
             {
                 row.ReviewState = ModPackWizardAddonReviewState.NeedsDecision;
                 row.CompatibilityUnverified = false;
@@ -930,6 +936,10 @@ public sealed class ModPackWizardEngine
     /// <summary>Wersje gry w katalogu to m.in. „2023.6.13” i „v2023…”; porównujemy liczbowy rdzeń.</summary>
     private static bool VersionsComparable(string a, string b) =>
         a.Any(char.IsDigit) && b.Any(char.IsDigit);
+
+    // Opcja wersji ma date po NormalizeAmongVersion ("2023-6-13"), dodatek moze miec surowy zapis ("2023.06.13").
+    private static string CanonicalAmongVersion(string version) =>
+        SUSModder.Core.GameIntegration.AmongUsVersionHelper.NormalizeAmongVersion(NormalizeVersion(version));
 
     private static string NormalizeVersion(string version)
     {

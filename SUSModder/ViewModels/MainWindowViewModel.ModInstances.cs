@@ -578,7 +578,9 @@ namespace SUSModder.ViewModels
                     if (!installResult.Success && installResult.InstalledMods.Count == 0)
                     {
                         ToastService.ShowInfo(
-                            installResult.ErrorMessage ?? _localizationService.Get("UI.Packs.NoUpdateAvailable"));
+                            installResult.ErrorMessage == null
+                                ? _localizationService.Get("UI.Packs.NoUpdateAvailable")
+                                : FormatModPackErrorMessage(installResult.ErrorMessage, remotePack));
                         await RefreshPackInstancesAsync();
                         return;
                     }

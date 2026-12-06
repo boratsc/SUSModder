@@ -1815,7 +1815,8 @@
         "AddFromGithub": "Nie ma tutaj Twojego moda? Dodaj z GitHuba",
         "UrlExample": "Wklej bezpośredni link do pliku wydania, np. https://github.com/owner/repo/releases/download/v1.0/Mod.zip",
         "AmongVersionWhy": "Podaj wersję Among Us, na której działa ten mod — nie zgadujemy zgodności.",
-        "ConfirmRequired": "Najpierw potwierdź dane własnego moda głównego w podkroku powyżej."
+        "ConfirmRequired": "Najpierw potwierdź dane własnego moda głównego w podkroku powyżej.",
+        "VersionUnresolved": "Nie udało się ustalić wersji gry dla moda {0} ({1}). Spróbuj ponownie lub wybierz inną wersję moda."
       },
       "Addons": {
         "Desc": "Zaznacz mody, które mają znaleźć się w zestawie, albo przejdź dalej bez dodatków.",
@@ -1954,6 +1955,7 @@
     "PlatformVariantUnavailable": "Wariant moda {modName} ({version}) dla platformy {platform} nie jest dostępny.",
     "FullModAmongVersionUnresolved": "Nie udało się ustalić, z jaką wersją gry działa mod {0} ({1}). 1. Spróbuj zainstalować zestaw ponownie. 2. Jeśli dalej nie działa, napisz do autora zestawu.",
     "EpicInstallFailed": "Nie udało się zainstalować zestawu dla Epic.",
+    "FullModUnavailable": "Nie można znaleźć moda głównego tego zestawu. Sprawdź, czy zestaw jest aktualny, i spróbuj ponownie.",
     "FullModDownloadFailed": "Nie udało się pobrać moda głównego.",
     "FullModSha256Mismatch": "Suma kontrolna pobranego moda głównego nie zgadza się.",
     "FullModNoFiles": "Pobrany mod główny nie zawiera plików.",
