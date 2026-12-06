@@ -440,7 +440,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
             });
         var installPath = Path.Combine(_tempDir, "existing-mira");
         var instance = await AddExistingInstanceAsync(
-            context.Instances, installPath, "1.5.0", "2025-11-18");
+            context.Instances, installPath, "1.5.0", "2026-9-29");
         var pack = new ModPack
         {
             PackCode = "TEST-MIRA-002",
@@ -644,6 +644,39 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
         Assert.Equal("2025-3-25", context.FullInstaller.LastModConfig.AmongVersion);
         context.Api.Verify(x => x.GetCatalogVersionsAsync(
             It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData("1.7.3", true)]
+    [InlineData("1.7.2", false)]
+    public async Task UpdateExistingInstance_UnresolvedPin_OnlyUpdatesAddonsWhenFullVersionUnchanged(string localVersion, bool succeeds)
+    {
+        var catalogMod = new ModConfiguration
+        {
+            Id = 13, ModName = "Town of Us Mira", ModType = "full",
+            ModVersion = "1.7.9", AmongVersion = "2026-9-29"
+        };
+        var context = await CreateVersionResolutionInstallerAsync(catalogMod);
+        await using var db = context.Database;
+        var installPath = Path.Combine(_tempDir, "unresolved-update");
+        var instance = await AddExistingInstanceAsync(context.Instances, installPath, localVersion, "2026-9-29");
+        var pack = new ModPack
+        {
+            FullMod = new ModPackFullMod { Id = 13, Version = "1.7.3" },
+            TouConfig = JsonDocument.Parse("{\"roles\":1}").RootElement
+        };
+
+        var result = await context.Installer.UpdateExistingInstanceAsync(
+            instance.InstanceId, pack, "steam", ct: TestContext.Current.CancellationToken);
+
+        Assert.Equal(succeeds, result.Success);
+        Assert.Equal(succeeds ? null : "mod_pack_full_mod_among_version_unresolved", result.ErrorMessage);
+        Assert.Equal(0, context.FullInstaller.InstallCallCount);
+        Assert.True(File.Exists(Path.Combine(installPath, "keep.txt")));
+        Assert.Equal(succeeds, context.Instances.GetConfigs(instance.InstanceId).Any());
+        Assert.Equal(localVersion, context.Instances.GetInstance(instance.InstanceId)!.FullModVersion);
+        context.Api.Verify(x => x.GetCatalogVersionsAsync(13, It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            succeeds ? Times.Never : Times.Once);
     }
 
     [Fact]

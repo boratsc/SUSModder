@@ -176,8 +176,11 @@ namespace SUSModder.Core.Services
                 return (null, "mod_pack_full_mod_among_version_unresolved");
             }
 
+            if (candidates.Any(c => !string.IsNullOrEmpty(c) && !ModPackInstaller.IsExactGameVersion(c)))
+                return (null, "mod_pack_full_mod_among_version_unresolved");
+
             var valid = candidates
-                .Where(c => !string.IsNullOrEmpty(c) && ModPackInstaller.IsExactGameVersion(c))
+                .Where(c => !string.IsNullOrEmpty(c))
                 .Select(c => c!)
                 .Distinct(StringComparer.Ordinal)
                 .ToList();

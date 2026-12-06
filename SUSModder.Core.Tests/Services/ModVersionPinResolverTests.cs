@@ -56,6 +56,22 @@ public class ModVersionPinResolverTests
         Assert.Equal("mod_pack_full_mod_among_version_unresolved", result.Error);
     }
 
+    [Theory]
+    [InlineData("invalid", false)]
+    [InlineData("2025-11-18", true)]
+    public async Task StrictChecksEveryNonemptyCandidate(string releaseDate, bool succeeds)
+    {
+        var mod = new ModConfiguration
+        {
+            ModVersion = "1", AmongVersion = "2025-11-18",
+            AvailableReleases = [new ModRelease { Version = "1", AmongVersion = releaseDate }]
+        };
+        var result = await new ModVersionPinResolver(new TestDiagnosticsOutput()).ResolveAsync(
+            mod, "1", ModVersionPinResolver.AmongVersionSourceMode.StrictRawForRepair, TestContext.Current.CancellationToken);
+        Assert.Equal(succeeds ? "2025-11-18" : null, result.Config?.AmongVersion);
+        Assert.Equal(succeeds ? null : "mod_pack_full_mod_among_version_unresolved", result.Error);
+    }
+
     [Fact]
     public async Task StrictRejectsWhitespaceInsteadOfNormalizing()
     {

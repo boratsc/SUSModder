@@ -61,6 +61,8 @@ public partial class ModPackCreatorView : UserControl
     private CancellationTokenSource? _runCts;
     private bool _isExecuting;
     private bool _syncing;
+    private int _versionRefreshId;
+    private bool _retryingVersion;
     private bool _detached;
     private ModPackCreateResult? _shareResult;
     private ModInstance? _runInstance;
@@ -314,8 +316,9 @@ public partial class ModPackCreatorView : UserControl
 
     private async Task RefreshVersionsForSelectedMainAsync()
     {
+        var refreshId = ++_versionRefreshId;
         var mod = Engine.SelectedCatalogMod;
-        if (Engine.EntryMode != ModPackWizardEntryMode.ShareExisting && mod != null)
+        if (Engine.EntryMode != ModPackWizardEntryMode.ShareExisting && mod != null && !Engine.UsingCustomFull)
         {
             var options = new List<ModPackWizardVersionOption>
             {
@@ -341,15 +344,31 @@ public partial class ModPackCreatorView : UserControl
                 var option = options[i];
                 var (config, _) = await _versionPinResolver.ResolveAsync(
                     mod, option.Value, ModVersionPinResolver.AmongVersionSourceMode.NormalizeForInstall);
-                options[i] = option with { AmongVersion = config?.AmongVersion };
+                var among = config?.AmongVersion;
+                var label = option.Value == "latest" ? _loc.Get("ModPacks.VersionLatestOption") : $"v{option.Value}";
+                options[i] = option with
+                {
+                    DisplayText = string.IsNullOrWhiteSpace(among) ? label : $"{label} (Among Us {among})",
+                    AmongVersion = among
+                };
             }
 
-            if (Engine.SelectedCatalogMod?.Id != mod.Id)
+            if (_detached || refreshId != _versionRefreshId || Engine.UsingCustomFull || Engine.SelectedCatalogMod?.Id != mod.Id)
                 return;
 
             Engine.SetVersionOptions(options);
             Engine.ApplySuggestedPackName(mod.ModName);
+            ShowUnresolvedVersionError();
         }
+    }
+
+    private void ShowUnresolvedVersionError()
+    {
+        var error = Engine.ValidateCurrentStep();
+        if (error?.Key == "ModPacks.Wizard.Main.VersionUnresolved")
+            ShowError(LocalizeMessage(error));
+        else if (Engine.CurrentStep == ModPackWizardStep.MainMod)
+            ErrorText.IsVisible = false;
     }
 
     private async Task EnsureAmongVersionsLoadedAsync()
@@ -429,6 +448,7 @@ public partial class ModPackCreatorView : UserControl
             {
                 Engine.SetSelectedVersion(options[idx].Value);
                 RenderAll();
+                ShowUnresolvedVersionError();
             }
         };
 
@@ -1087,7 +1107,7 @@ public partial class ModPackCreatorView : UserControl
 
     private async void PrimaryButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (_isExecuting)
+        if (_isExecuting || _retryingVersion)
             return;
 
         ErrorText.IsVisible = false;
@@ -1096,6 +1116,27 @@ public partial class ModPackCreatorView : UserControl
         {
             ShowError(_loc.Get("ModPacks.Wizard.Main.ConfirmRequired"));
             return;
+        }
+
+        if (Engine.CurrentStep is ModPackWizardStep.MainMod or ModPackWizardStep.Summary &&
+            Engine.CreatesLocalInstance && !Engine.UsingCustomFull && Engine.SelectedCatalogMod != null)
+        {
+            var step = Engine.CurrentStep;
+            var modId = Engine.SelectedCatalogModId;
+            var version = Engine.SelectedVersionValue;
+            _retryingVersion = true;
+            try
+            {
+                await RefreshVersionsForSelectedMainAsync();
+            }
+            finally
+            {
+                _retryingVersion = false;
+            }
+            RenderAll();
+            if (_detached || Engine.CurrentStep != step || Engine.UsingCustomFull ||
+                Engine.SelectedCatalogModId != modId || Engine.SelectedVersionValue != version)
+                return;
         }
 
         switch (Engine.CurrentStep)
@@ -1110,6 +1151,9 @@ public partial class ModPackCreatorView : UserControl
                     if (error != null)
                         ShowError(LocalizeMessage(error));
                 }
+
+                if (error == null && Engine.CurrentStep == ModPackWizardStep.MainMod && Engine.VersionOptions.Count > 0)
+                    ShowUnresolvedVersionError();
 
                 if (Engine.CurrentStep == ModPackWizardStep.MainMod &&
                     Engine.EntryMode != ModPackWizardEntryMode.ShareExisting &&
@@ -1739,7 +1783,7 @@ public partial class ModPackCreatorView : UserControl
         if (error != null)
         {
             var message = error == "mod_pack_full_mod_among_version_unresolved"
-                ? _loc.GetFormatted("ModPacks.FullModAmongVersionUnresolved", catalogMod.ModName, Engine.SelectedVersionValue)
+                ? _loc.GetFormatted("ModPacks.Wizard.Main.VersionUnresolved", catalogMod.ModName, Engine.SelectedVersionValue)
                 : _loc.Get("ModPacks.InstallFailed");
             Engine.SetStageFailed(ModPackWizardStageId.InstallMain, message);
             ShowError(message);

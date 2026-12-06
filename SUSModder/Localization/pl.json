@@ -1815,7 +1815,8 @@
         "AddFromGithub": "Nie ma tutaj Twojego moda? Dodaj z GitHuba",
         "UrlExample": "Wklej bezpośredni link do pliku wydania, np. https://github.com/owner/repo/releases/download/v1.0/Mod.zip",
         "AmongVersionWhy": "Podaj wersję Among Us, na której działa ten mod — nie zgadujemy zgodności.",
-        "ConfirmRequired": "Najpierw potwierdź dane własnego moda głównego w podkroku powyżej."
+        "ConfirmRequired": "Najpierw potwierdź dane własnego moda głównego w podkroku powyżej.",
+        "VersionUnresolved": "Nie udało się ustalić wersji gry dla moda {0} ({1}). Spróbuj ponownie lub wybierz inną wersję moda."
       },
       "Addons": {
         "Desc": "Zaznacz mody, które mają znaleźć się w zestawie, albo przejdź dalej bez dodatków.",

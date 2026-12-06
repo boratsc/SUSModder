@@ -206,28 +206,40 @@ namespace SUSModder.Core.Services
                 return result;
             }
 
-            var resolved = await TryResolveFullModConfigAsync(pack, ct);
-            var fullModConfig = resolved.Config;
-            if (fullModConfig == null)
+            var remoteFullVersion = pack.HasCustomFullMod
+                ? pack.CustomFullMod!.Version ?? string.Empty
+                : pack.FullMod?.Version ?? string.Empty;
+            var updateFull = !string.IsNullOrWhiteSpace(remoteFullVersion) &&
+                !string.Equals(remoteFullVersion, instance.FullModVersion ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+            var catalog = _configService.LoadConfig();
+            ModConfiguration? fullModConfig;
+            if (updateFull || pack.HasCustomFullMod || pack.FullMod == null)
             {
-                result.ErrorMessage = resolved.Error ?? "mod_pack_missing_full_mod";
-                return result;
+                var resolved = await TryResolveFullModConfigAsync(pack, ct);
+                fullModConfig = resolved.Config;
+                if (fullModConfig == null)
+                {
+                    result.ErrorMessage = resolved.Error ?? "mod_pack_missing_full_mod";
+                    return result;
+                }
+            }
+            else
+            {
+                fullModConfig = catalog.FirstOrDefault(c => c.Id == pack.FullMod.Id);
+                if (fullModConfig == null)
+                {
+                    result.ErrorMessage = "mod_pack_full_mod_not_in_catalog";
+                    return result;
+                }
             }
 
-            var catalog = _configService.LoadConfig();
             var diag = new SimpleDiagnostics(_log);
             var callbacks = modManagerCallbacks ?? new ModManagerUserCallbacks();
             result.InstanceId = instanceId;
 
             try
             {
-                var remoteFullVersion = pack.HasCustomFullMod
-                    ? pack.CustomFullMod!.Version ?? string.Empty
-                    : pack.FullMod?.Version ?? string.Empty;
-                var localFullVersion = instance.FullModVersion ?? string.Empty;
-
-                if (!string.IsNullOrWhiteSpace(remoteFullVersion) &&
-                    !string.Equals(remoteFullVersion, localFullVersion, StringComparison.OrdinalIgnoreCase))
+                if (updateFull)
                 {
                     progress?.Report((10, "full_mod"));
                     var progressReporter = new TupleProgressReporter(progress, 10, 50);

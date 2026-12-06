@@ -1814,7 +1814,8 @@
         "AddFromGithub": "Your mod is not listed? Add it from GitHub",
         "UrlExample": "Paste a direct release file link, e.g. https://github.com/owner/repo/releases/download/v1.0/Mod.zip",
         "AmongVersionWhy": "Enter the Among Us version this mod supports — compatibility is not guessed.",
-        "ConfirmRequired": "Confirm your custom main mod details in the section above first."
+        "ConfirmRequired": "Confirm your custom main mod details in the section above first.",
+        "VersionUnresolved": "Could not determine the game version for {0} ({1}). Try again or choose another mod version."
       },
       "Addons": {
         "Desc": "Select the mods to include, or continue without add-ons.",

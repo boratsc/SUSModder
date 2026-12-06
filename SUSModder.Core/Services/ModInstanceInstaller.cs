@@ -430,26 +430,75 @@ namespace SUSModder.Core.Services
             log.Write($"[ModInstanceInstaller] Aktualizuję instancję '{instance.DisplayName}' ({instance.FullModVersion} → {updatedFullMod.ModVersion})");
 
             progress.Report(5, "preparing");
+            var backupPath = Path.TrimEndingDirectorySeparator(installPath) + $".backup-{Guid.NewGuid():N}";
+            var hasBackup = false;
+            var oldVersion = instance.FullModVersion;
+            var oldAmongVersion = instance.AmongVersion;
+            var oldUpdatedAt = instance.UpdatedAt;
+            var databaseUpdateAttempted = false;
             if (Directory.Exists(installPath))
-                Directory.Delete(installPath, recursive: true);
-            Directory.CreateDirectory(installPath);
+            {
+                Directory.Move(installPath, backupPath);
+                hasBackup = true;
+            }
+            else if (File.Exists(installPath))
+            {
+                throw new IOException("mod_instance_target_is_file");
+            }
 
-            progress.Report(15, "full_mod");
-            await _fullModInstaller.InstallAsync(
-                updatedFullMod,
-                installPath,
-                platform,
-                progress,
-                log,
-                userCallbacks,
-                onSpeedUpdate);
+            try
+            {
+                Directory.CreateDirectory(installPath);
+                progress.Report(15, "full_mod");
+                var result = await _fullModInstaller.InstallAsync(
+                    updatedFullMod,
+                    installPath,
+                    platform,
+                    progress,
+                    log,
+                    userCallbacks,
+                    onSpeedUpdate);
+                if (!result.Success)
+                    throw new InvalidOperationException(result.ErrorMessage ?? "mod_instance_install_failed");
 
-            instance.FullModVersion = updatedFullMod.ModVersion ?? instance.FullModVersion;
-            instance.AmongVersion = updatedFullMod.AmongVersion ?? instance.AmongVersion;
-            instance.UpdatedAt = DateTime.UtcNow.ToString("O");
-            _instances.UpdateInstance(instance);
-
-            await SaveInstallationMapV2Async(instance, updatedFullMod, log);
+                instance.FullModVersion = updatedFullMod.ModVersion ?? instance.FullModVersion;
+                instance.AmongVersion = updatedFullMod.AmongVersion ?? instance.AmongVersion;
+                instance.UpdatedAt = DateTime.UtcNow.ToString("O");
+                await SaveInstallationMapV2Async(instance, updatedFullMod, log);
+                databaseUpdateAttempted = true;
+                _instances.UpdateInstance(instance);
+            }
+            catch (Exception updateException)
+            {
+                instance.FullModVersion = oldVersion;
+                instance.AmongVersion = oldAmongVersion;
+                instance.UpdatedAt = oldUpdatedAt;
+                var rollbackErrors = new List<Exception>();
+                try
+                {
+                    if (databaseUpdateAttempted)
+                        _instances.UpdateInstance(instance);
+                }
+                catch (Exception ex)
+                {
+                    rollbackErrors.Add(ex);
+                }
+                try
+                {
+                    if (Directory.Exists(installPath))
+                        Directory.Delete(installPath, recursive: true);
+                    if (hasBackup)
+                        Directory.Move(backupPath, installPath);
+                }
+                catch (Exception ex)
+                {
+                    rollbackErrors.Add(ex);
+                }
+                if (rollbackErrors.Count > 0)
+                    throw new IOException($"mod_instance_restore_failed: backup={backupPath}; cause={updateException.Message}; rollback={string.Join("; ", rollbackErrors.Select(e => e.Message))}",
+                        new AggregateException(new[] { updateException }.Concat(rollbackErrors)));
+                throw;
+            }
 
 
             if (_dllInstaller != null && dllRows.Count > 0)
@@ -481,6 +530,17 @@ namespace SUSModder.Core.Services
 
             progress.Report(100, "done");
             log.Write($"[ModInstanceInstaller] Zaktualizowano instancję {instance.InstanceId} do {instance.FullModVersion}.");
+            if (hasBackup)
+            {
+                try
+                {
+                    Directory.Delete(backupPath, recursive: true);
+                }
+                catch (Exception ex)
+                {
+                    log.Write($"[ModInstanceInstaller] Nie udało się usunąć kopii {backupPath}: {ex.Message}");
+                }
+            }
         }
 
         private static async Task<Dictionary<int, bool>> CaptureDllAutoUpdateFlagsAsync(ModInstance instance)

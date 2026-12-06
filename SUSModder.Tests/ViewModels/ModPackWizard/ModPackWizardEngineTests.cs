@@ -108,6 +108,7 @@ public class ModPackWizardEngineTests
     {
         var engine = Local();
         engine.SetCatalogFullMods(new[] { Full(1, "ToU"), Full(2, "HS") });
+        engine.SetVersionOptions(new[] { new ModPackWizardVersionOption("latest", "latest", "2023.6.13") });
         engine.SetAddonCatalog(new[] { Dll(10, "Addon A", "2023.6.13"), Dll(11, "Addon B", "2023.6.13") });
 
         Assert.True(engine.TryNext(out _)); // Goal → MainMod
@@ -133,6 +134,7 @@ public class ModPackWizardEngineTests
     {
         var engine = Local();
         engine.SetCatalogFullMods(new[] { Full(1, "ToU") });
+        engine.SetVersionOptions(new[] { new ModPackWizardVersionOption("latest", "latest", "2023.6.13") });
         Assert.True(engine.TryNext(out _)); // Goal OK (Personal)
 
         // MainMod bez modów katalogowych (brak załadowanych) → wybrany domyślnie pierwszy
@@ -157,6 +159,7 @@ public class ModPackWizardEngineTests
     {
         var engine = Local();
         engine.SetCatalogFullMods(new[] { Full(1, "ToU") });
+        engine.SetVersionOptions(new[] { new ModPackWizardVersionOption("latest", "latest", "2023.6.13") });
         engine.SetPackName("Zestaw", fromUser: true);
         for (var i = 0; i < 4; i++)
             Assert.True(engine.TryNext(out _));
@@ -187,6 +190,7 @@ public class ModPackWizardEngineTests
     {
         var engine = Local();
         engine.SetCatalogFullMods(new[] { Full(1, "ToU") });
+        engine.SetVersionOptions(new[] { new ModPackWizardVersionOption("latest", "latest", "2023.6.13") });
         engine.SetPackName("Zestaw", fromUser: true);
         for (var i = 0; i < 4; i++)
             Assert.True(engine.TryNext(out _));
@@ -284,6 +288,67 @@ public class ModPackWizardEngineTests
         Assert.False(engine.IsDirty); // załadowanie wersji to nie edycja użytkownika
     }
 
+    [Fact]
+    public void MainMod_UnresolvedVersionBlocksUntilAlternativeSelected()
+    {
+        var engine = Local();
+        engine.SetCatalogFullMods(new[] { Full(1, "ToU") });
+        engine.SetVersionOptions(new[]
+        {
+            new ModPackWizardVersionOption("latest", "latest"),
+            new ModPackWizardVersionOption("v1", "1", "2023.6.13")
+        });
+        Assert.True(engine.TryNext(out _));
+        Assert.False(engine.TryNext(out var error));
+        Assert.Equal("ModPacks.Wizard.Main.VersionUnresolved", error!.Key);
+        engine.SetSelectedVersion("1");
+        Assert.True(engine.TryNext(out _));
+    }
+
+    [Fact]
+    public void MainMod_RetryPreservesMissingVersionUntilResolved()
+    {
+        var engine = Local();
+        engine.SetCatalogFullMods(new[] { Full(1, "ToU") });
+        var latest = new ModPackWizardVersionOption("latest", "latest", "2023.6.13");
+        var selected = new ModPackWizardVersionOption("v1", "1", "2022.10.1");
+        engine.SetVersionOptions(new[] { latest, selected });
+        engine.SetSelectedVersion("1");
+        Assert.True(engine.TryNext(out _));
+
+        engine.SetVersionOptions(new[] { latest });
+        Assert.Equal("1", engine.SelectedVersionValue);
+        Assert.Null(Assert.Single(engine.VersionOptions, o => o.Value == "1").AmongVersion);
+        Assert.False(engine.TryNext(out var error));
+        Assert.Equal("ModPacks.Wizard.Main.VersionUnresolved", error!.Key);
+
+        engine.SetVersionOptions(Array.Empty<ModPackWizardVersionOption>());
+        Assert.Equal("1", engine.SelectedVersionValue);
+        Assert.False(engine.TryNext(out _));
+        engine.SetVersionOptions(new[] { latest, selected });
+        Assert.Equal("1", engine.SelectedVersionValue);
+        Assert.True(engine.TryNext(out _));
+    }
+
+    [Fact]
+    public void MainMod_MissingOptionsBlocksAndResolvedLatestPasses()
+    {
+        var engine = Local();
+        engine.SetCatalogFullMods(new[] { Full(1, "ToU") });
+        Assert.True(engine.TryNext(out _));
+        Assert.False(engine.TryNext(out _));
+        engine.SetVersionOptions(new[] { new ModPackWizardVersionOption("latest", "latest", "2023.6.13") });
+        Assert.True(engine.TryNext(out _));
+    }
+
+    [Fact]
+    public void ShareExisting_DoesNotRequireResolvedVersionOption()
+    {
+        var engine = new ModPackWizardEngine(ModPackWizardEntryMode.ShareExisting, "steam");
+        engine.SetShareSources(new[] { new ModPackWizardShareSource { Label = "x", DefaultPackName = "x", TargetMod = Full(1, "x", "") } });
+        Assert.True(engine.TryNext(out _));
+    }
+
     // ── Rewalidacja zgodności po zmianie moda głównego ───────────────────
 
     [Fact]
@@ -310,6 +375,7 @@ public class ModPackWizardEngineTests
         engine.SetAddonCatalog(new[] { Dll(10, "Addon X", "2023.6.13") }, new[] { 10 });
         engine.SetAddonChecked(10, true);
         engine.SetSelectedCatalogMod(2);
+        engine.SetVersionOptions(new[] { new ModPackWizardVersionOption("latest", "latest", "2022.10.1") });
 
         engine.TryNext(out _); // Goal → MainMod
         var can = engine.TryNext(out var error); // MainMod → Addons
@@ -357,6 +423,7 @@ public class ModPackWizardEngineTests
         Assert.Equal(ModPackWizardAddonReviewState.None, row.ReviewState);
         Assert.True(row.CompatibilityUnverified);
         Assert.NotEmpty(engine.RowsUnverified);
+        engine.SetVersionOptions(new[] { new ModPackWizardVersionOption("latest", "latest", "2022.10.1") });
 
         engine.TryNext(out _);
         Assert.True(engine.TryNext(out _)); // nie blokuje
@@ -458,6 +525,7 @@ public class ModPackWizardEngineTests
     {
         var engine = Local();
         engine.SetCatalogFullMods(new[] { Full(1, "ToU") });
+        engine.SetVersionOptions(new[] { new ModPackWizardVersionOption("latest", "latest", "2023.6.13") });
         engine.SetPackName("Zestaw", fromUser: true);
         for (var i = 0; i < 4; i++)
             Assert.True(engine.TryNext(out _));
@@ -496,6 +564,7 @@ public class ModPackWizardEngineTests
     {
         var engine = Local();
         engine.SetCatalogFullMods(new[] { Full(1, "ToU") });
+        engine.SetVersionOptions(new[] { new ModPackWizardVersionOption("latest", "latest", "2023.6.13") });
         engine.SetPackName("Zestaw", fromUser: true);
         engine.SetAddonCatalog(new[] { Dll(10, "A", "2023.6.13") }, new[] { 10 });
         engine.SetAddonChecked(10, true);
@@ -637,6 +706,7 @@ public class ModPackWizardEngineTests
     {
         var engine = Local();
         engine.SetCatalogFullMods(new[] { Full(1, "ToU") });
+        engine.SetVersionOptions(new[] { new ModPackWizardVersionOption("latest", "latest", "2023.6.13") });
         engine.SetPackName("Zestaw", fromUser: true);
         for (var i = 0; i < 4; i++)
             Assert.True(engine.TryNext(out _));
@@ -656,6 +726,7 @@ public class ModPackWizardEngineTests
     {
         var engine = Local();
         engine.SetCatalogFullMods(new[] { Full(1, "ToU") });
+        engine.SetVersionOptions(new[] { new ModPackWizardVersionOption("latest", "latest", "2023.6.13") });
         engine.SetPackName("Zestaw", fromUser: true);
         for (var i = 0; i < 5; i++)
             Assert.True(engine.TryNext(out _));
