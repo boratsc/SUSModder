@@ -508,15 +508,22 @@ namespace SUSModder.ViewModels
                 var targetConfig = ModItemAdapter.ToConfig(targetMod);
                 string platform = DeterminePlatform();
 
+                string? amongVersion;
                 if (!string.IsNullOrEmpty(targetMod.TargetInstanceId))
                 {
                     var instance = App.GetService<IModInstanceRepository>().GetInstance(targetMod.TargetInstanceId);
                     if (instance == null)
                         throw new InvalidOperationException("Target instance not found");
                     targetConfig = BuildDllTargetConfig(instance, targetConfig);
+                    amongVersion = instance.AmongVersion;
+                }
+                else
+                {
+                    var map = await InstallationMapManager.LoadInstallationMapAsync(targetConfig.InstallPath);
+                    amongVersion = map?.FullMod?.AmongVersion;
                 }
                 var resolution = await new DllReleaseResolver(App.GetService<ISUSModderApiClient>())
-                    .ResolveAsync(dllConfig, targetConfig.AmongVersion, platform, null);
+                    .ResolveAsync(dllConfig, amongVersion, platform, null);
                 if (resolution.Kind != DllResolutionKind.Matched || resolution.PinnedConfig == null)
                 {
                     await ShowErrorDialogAsync(_localizationService.GetFormatted(
@@ -528,7 +535,7 @@ namespace SUSModder.ViewModels
                 if (!resolution.IsCurrent)
                     ToastService.ShowInfo(_localizationService.GetFormatted("DllResolve.SelectedVersion", dllConfig.ModName ?? "", resolution.Version ?? ""), "");
 
-                if (await IsDllInstallBlockedForTargetAsync(targetConfig, resolution.Version))
+                if (await IsDllInstallBlockedForTargetAsync(dllConfig.Id, targetConfig, resolution.Version))
                 {
                     await ShowErrorDialogAsync(
                         _localizationService.GetFormatted(
@@ -543,7 +550,7 @@ namespace SUSModder.ViewModels
                     await App.GetService<ModInstanceInstaller>()
                         .InstallDllToInstanceAsync(dllConfig, targetMod.TargetInstanceId, platform);
                     ToastService.ShowSuccess(
-                        _localizationService.GetFormatted("Toast.DllInstalled", SelectedDllMod.Name),
+                        _localizationService.GetFormatted("Toast.DllInstalled", dllConfig.ModName ?? ""),
                         _localizationService.GetFormatted("Toast.DllInstalledIn", targetMod.Name));
                     return;
                 }
@@ -553,7 +560,7 @@ namespace SUSModder.ViewModels
                 if (!string.IsNullOrEmpty(installedPath))
                 {
                     ToastService.ShowSuccess(
-                        _localizationService.GetFormatted("Toast.DllInstalled", SelectedDllMod.Name),
+                        _localizationService.GetFormatted("Toast.DllInstalled", dllConfig.ModName ?? ""),
                         _localizationService.GetFormatted("Toast.DllInstalledIn", targetMod.Name));
                 }
                 else
@@ -622,13 +629,13 @@ namespace SUSModder.ViewModels
             finally { NotifyStorageFilesChanged(); }
         }
 
-        private async Task<bool> IsDllInstallBlockedForTargetAsync(ModConfiguration targetConfig, string? resolvedVersion)
+        private async Task<bool> IsDllInstallBlockedForTargetAsync(int dllModId, ModConfiguration targetConfig, string? resolvedVersion)
         {
-            if (_dllCompatibilityService == null || SelectedDllMod == null || targetConfig.Id <= 0)
+            if (_dllCompatibilityService == null || targetConfig.Id <= 0)
                 return false;
 
             var compat = await _dllCompatibilityService.CheckCompatibilityAsync(
-                SelectedDllMod.Id,
+                dllModId,
                 resolvedVersion,
                 targetConfig.Id,
                 targetConfig.ModVersion);

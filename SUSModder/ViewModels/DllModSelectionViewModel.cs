@@ -240,12 +240,15 @@ namespace SUSModder.ViewModels
             var summaryLines = new List<string>();
             bool allSuccessful = true;
 
+            var installationMap = await InstallationMapManager.LoadInstallationMapAsync(_targetMod.InstallPath);
+            var amongVersion = installationMap?.FullMod?.AmongVersion;
+
             // Instalacja nowych
             foreach (var dllMod in toInstall)
             {
                 System.Diagnostics.Debug.WriteLine($"⬇️ Instalowanie: {dllMod.ModName}...");
                 var resolution = await new DllReleaseResolver(App.GetService<ISUSModderApiClient>())
-                    .ResolveAsync(dllMod, _targetMod.AmongVersion, Platform, null);
+                    .ResolveAsync(dllMod, amongVersion, Platform, null);
                 if (resolution.Kind != DllResolutionKind.Matched || resolution.PinnedConfig == null)
                 {
                     summaryLines.Add(_localizationService.GetFormatted(

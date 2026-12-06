@@ -1902,8 +1902,8 @@ public partial class ModPackCreatorView : UserControl
                 if (!resolution.IsCurrent)
                     UpdateStageDetail(ModPackWizardStageId.InstallAddons, _loc.GetFormatted("DllResolve.SelectedVersion", dll.ModName ?? "", resolution.Version ?? ""));
                 await _instanceInstaller!.InstallDllToInstanceAsync(resolution.PinnedConfig, instanceId, _platform);
-                if (!Engine.InstalledDllIds.Contains(dll.Id))
-                    Engine.InstalledDllIds.Add(dll.Id);
+                Engine.RecordInstalledDll(dll.Id, _instances.GetDlls(instanceId)
+                    .SingleOrDefault(d => d.DllModId == dll.Id)?.DllVersion);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (Exception ex)
@@ -2496,14 +2496,7 @@ public partial class ModPackCreatorView : UserControl
         })
         .ToList();
 
-    private List<ModPackDllModRequest> BuildInstalledDllRequests() => Engine.AddonRows
-        .Where(r => r.IsChecked && Engine.InstalledDllIds.Contains(r.Mod.Id))
-        .Select(r => new ModPackDllModRequest
-        {
-            DllModId = r.Mod.Id,
-            DllModVersion = r.Mod.ModVersion ?? "latest"
-        })
-        .ToList();
+    private List<ModPackDllModRequest> BuildInstalledDllRequests() => Engine.BuildInstalledDllRequests();
 
     private bool HasCustomContentToSubmit() =>
         Engine.CustomDllRows.Count > 0 ||

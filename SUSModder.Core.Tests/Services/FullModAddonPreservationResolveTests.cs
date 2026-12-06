@@ -32,6 +32,32 @@ public class FullModAddonPreservationResolveTests
         Assert.Equal("9.0", dll.ModVersion);
     }
 
+    [Theory]
+    [InlineData(true, "2024.1")]
+    [InlineData(false, "2026.1")]
+    public async Task RestoreUsesNewInstallationMapOrInstallingConfiguration(bool hasMap, string expected)
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        Directory.CreateDirectory(path);
+        try
+        {
+            if (hasMap)
+                await InstallationMapManager.SaveInstallationMapAsync(path, new InstallationMap
+                {
+                    FullMod = new FullModInstallation { ModId = 7, AmongVersion = "2024.1" }
+                });
+            var handler = new Handler(200, "{\"data\":null}");
+            var log = new TestDiagnosticsOutput();
+            var resolver = new DllReleaseResolver(new SUSModderApiClient(new ConfigurationBuilder().Build(), log, new HttpClient(handler)));
+            var service = new FullModAddonPreservationService(() => new List<ModConfiguration> { new() { Id = 5, ModType = "dll" } },
+                (_, _, _) => Task.FromResult<string?>(null), log, resolver);
+            await service.RestoreToFullModAsync(new ModConfiguration { Id = 7, InstallPath = path, AmongVersion = "2026.1" },
+                new FullModAddonSnapshot { DllAddons = new[] { new PreservedDllAddon { ModId = 5 } } }, "steam");
+            Assert.Contains("amongVersion=" + expected, handler.Uri!.Query);
+        }
+        finally { Directory.Delete(path, true); }
+    }
+
     private sealed class Handler(int status, string body) : HttpMessageHandler
     {
         public Uri? Uri { get; private set; }

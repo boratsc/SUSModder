@@ -255,6 +255,10 @@ namespace SUSModder.Core.Services
 
             try
             {
+                var localDlls = _instanceRepository.GetDlls(instanceId).ToList();
+                var dllAutoUpdateFlags = updateFull
+                    ? await ModInstanceInstaller.CaptureDllAutoUpdateFlagsAsync(instance)
+                    : new Dictionary<int, bool>();
                 if (updateFull)
                 {
                     progress?.Report((10, "full_mod"));
@@ -272,7 +276,8 @@ namespace SUSModder.Core.Services
                 }
 
                 instance = _instanceRepository.GetInstance(instanceId)!;
-                var localDlls = _instanceRepository.GetDlls(instanceId).ToList();
+                if (!updateFull)
+                    localDlls = _instanceRepository.GetDlls(instanceId).ToList();
 
                 var dllIndex = 0;
                 var dllCount = pack.DllMods.Count;
@@ -325,6 +330,8 @@ namespace SUSModder.Core.Services
                     try
                     {
                         await _instanceInstaller.InstallDllToInstanceAsync(pinnedDll, instanceId, platform, diag);
+                        if (updateFull && dllAutoUpdateFlags.TryGetValue(dllEntry.DllModId, out var autoUpdateEnabled))
+                            await ModInstanceInstaller.ApplyDllAutoUpdateFlagAsync(instance.InstallPath, dllEntry.DllModId, autoUpdateEnabled);
                         result.InstalledMods.Add(dllMod.ModName ?? $"DLL#{dllEntry.DllModId}");
                     }
                     catch (Exception ex)
@@ -710,7 +717,8 @@ namespace SUSModder.Core.Services
 
                     if (RequiresDllResolution(dllEntry.DllModVersion))
                     {
-                        var resolved = (await ResolveUnpinnedDllAsync(dllMod, fullModConfig.AmongVersion, platform, ct)).PinnedConfig;
+                        var installedMap = await InstallationMapManager.LoadInstallationMapAsync(fullModConfig.InstallPath);
+                        var resolved = (await ResolveUnpinnedDllAsync(dllMod, installedMap?.FullMod?.AmongVersion, platform, ct)).PinnedConfig;
                         if (resolved == null)
                         {
                             result.FailedMods.Add(dllMod.ModName ?? $"DLL#{dllEntry.DllModId}");

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SUSModder.Core.Configuration;
+using SUSModder.Core.Models;
 
 namespace SUSModder.ViewModels.ModPackWizard;
 
@@ -641,6 +642,26 @@ public sealed class ModPackWizardEngine
     public string? CreatedInstanceId { get; set; }
 
     public List<int> InstalledDllIds { get; } = new();
+    private readonly Dictionary<int, string> _installedDllVersions = new();
+
+    public void RecordInstalledDll(int id, string? version)
+    {
+        if (!InstalledDllIds.Contains(id))
+            InstalledDllIds.Add(id);
+        if (string.IsNullOrWhiteSpace(version) || string.Equals(version.Trim(), "latest", StringComparison.OrdinalIgnoreCase))
+            _installedDllVersions.Remove(id);
+        else
+            _installedDllVersions[id] = version.Trim();
+    }
+
+    public List<ModPackDllModRequest> BuildInstalledDllRequests() => AddonRows
+        .Where(r => r.IsChecked && InstalledDllIds.Contains(r.Mod.Id) && _installedDllVersions.ContainsKey(r.Mod.Id))
+        .Select(r => new ModPackDllModRequest
+        {
+            DllModId = r.Mod.Id,
+            DllModVersion = _installedDllVersions[r.Mod.Id]
+        }).ToList();
+
     public List<string> FailedDllNames { get; } = new();
     public List<string> FailedCustomFileNames { get; } = new();
 

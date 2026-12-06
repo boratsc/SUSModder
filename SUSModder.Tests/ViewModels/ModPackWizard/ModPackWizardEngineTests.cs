@@ -31,6 +31,23 @@ public class ModPackWizardEngineTests
     private static ModPackWizardEngine Local() => new(ModPackWizardEntryMode.InstallLocal, "steam");
 
     [Fact]
+    public void InstalledDllRequestsUseOnlyConfirmedVersionsAcrossRetries()
+    {
+        var engine = Local();
+        engine.SetAddonCatalog(new[] { Dll(10, "A", version: "2.0"), Dll(11, "B") }, new[] { 10, 11 });
+        engine.RecordInstalledDll(10, "1.5");
+        engine.RecordInstalledDll(11, " ");
+        engine.StartExecution();
+        var request = Assert.Single(engine.BuildInstalledDllRequests());
+        Assert.Equal(10, request.DllModId);
+        Assert.Equal("1.5", request.DllModVersion);
+        engine.StartExecution();
+        Assert.Equal("1.5", Assert.Single(engine.BuildInstalledDllRequests()).DllModVersion);
+        engine.RecordInstalledDll(10, null);
+        Assert.Empty(engine.BuildInstalledDllRequests());
+    }
+
+    [Fact]
     public void KnownServerCodeIsNeverCreatedAgainEvenWithoutCustomContent()
     {
         var engine = new ModPackWizardEngine(ModPackWizardEntryMode.CreateAndShare, "steam")

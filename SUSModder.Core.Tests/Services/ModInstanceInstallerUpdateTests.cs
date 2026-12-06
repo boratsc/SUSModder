@@ -152,6 +152,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
         await service.UpdateInstanceAsync("pack-handled", ModInstanceInstallerTestsHelpers.CreateFullMod(),
             new[] { ModInstanceInstallerTestsHelpers.CreateDllMod() }, "steam", dllIdsHandledByCaller: new HashSet<int> { 20 });
 
+        Assert.Empty(repo.GetDlls("pack-handled"));
         Assert.Equal(0, dll.InstallCallCount);
         api.Verify(x => x.ResolveDllReleaseAsync(It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<string>(),
             It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);

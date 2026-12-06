@@ -94,7 +94,7 @@ namespace SUSModder.Core.Services
                                     }
                                     versionMap[installedVersion].Add(fullMod.ModName);
                                     
-                                    var resolution = await _resolver.ResolveAsync(remoteDll, fullMod.AmongVersion, platform, installedVersion);
+                                    var resolution = await _resolver.ResolveAsync(remoteDll, installMap.FullMod?.AmongVersion, platform, installedVersion);
                                     if (IsActionableResolution(resolution))
                                     {
                                         locationUpdates.Add(new DllLocationUpdate

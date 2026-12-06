@@ -506,6 +506,11 @@ namespace SUSModder.Core.Services
             }
 
 
+            // The old directory is gone. Caller-owned DLL rows must not claim files exist
+            // while the caller is resolving or reinstalling them (or gets cancelled).
+            foreach (var row in dllRows.Where(row => row.DllModId is int id && dllIdsHandledByCaller?.Contains(id) == true))
+                _instances.RemoveDll(row.Id);
+
             if (_dllInstaller != null && dllRows.Count > 0)
             {
                 var dllIndex = 0;
@@ -560,7 +565,7 @@ namespace SUSModder.Core.Services
             }
         }
 
-        private static async Task<Dictionary<int, bool>> CaptureDllAutoUpdateFlagsAsync(ModInstance instance)
+        internal static async Task<Dictionary<int, bool>> CaptureDllAutoUpdateFlagsAsync(ModInstance instance)
         {
             var map = await InstallationMapManager.LoadInstallationMapAsync(instance.InstallPath);
             if (map == null)
@@ -577,7 +582,7 @@ namespace SUSModder.Core.Services
                 .ToDictionary(group => group.Key, group => group.First().AutoUpdateEnabled);
         }
 
-        private static async Task ApplyDllAutoUpdateFlagAsync(string installPath, int dllModId, bool autoUpdateEnabled)
+        internal static async Task ApplyDllAutoUpdateFlagAsync(string installPath, int dllModId, bool autoUpdateEnabled)
         {
             var map = await InstallationMapManager.LoadInstallationMapAsync(installPath);
             var dll = map?.InstalledDlls.FirstOrDefault(d => d.ModId == dllModId);
