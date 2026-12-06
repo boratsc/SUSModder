@@ -63,11 +63,15 @@ jobs:
       # Kod źródłowy ma się zgadzać z wydaniem: beta wydajemy z gałęzi beta, stable z beta albo main (main jest potem przewijany na commit wydania).
       - name: Enforce release source branch
         shell: pwsh
+        env:
+          # przez env, nie interpolacja w skrypcie: nazwa gałęzi nie może wykonać kodu
+          RELEASE_CHANNEL: ${{ github.event.inputs.channel }}
+          RELEASE_REF: ${{ github.ref_name }}
         run: |
-          $channel = "${{ github.event.inputs.channel }}"
-          $ref = "${{ github.ref_name }}"
-          $allowed = if ($channel -eq 'beta') { @('beta') } else { @('beta', 'main') }
-          if ($allowed -notcontains $ref) {
+          $channel = $env:RELEASE_CHANNEL
+          $ref = $env:RELEASE_REF
+          $allowed = if ($channel -ceq 'beta') { @('beta') } else { @('beta', 'main') }
+          if ($allowed -cnotcontains $ref) {
             throw "Channel '$channel' must be released from: $($allowed -join ', '). Current ref: '$ref'."
           }
           Write-Host "Release source branch OK: $ref ($channel)"
@@ -391,6 +395,20 @@ jobs:
           }
           Write-Host "Published release: $($release.url)"
 
+      - name: Fast-forward main to stable release
+        if: ${{ success() && github.event.inputs.channel == 'release' && contains(github.event.inputs.publishTarget, 'server') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $repo = "${{ github.repository }}"
+          $sha = "${{ github.sha }}"
+          gh api "repos/$repo/git/refs/heads/main" -X PATCH -f sha=$sha -F force=false | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            throw "main could not be fast-forwarded to $sha (diverged history?). Release is published; fix main manually."
+          }
+          Write-Host "main -> $sha"
+
       - name: Announce on Discord
         if: ${{ success() && contains(github.event.inputs.publishTarget, 'server') }}
         env:
@@ -418,16 +436,3 @@ jobs:
           }
 
       # Stable: main wskazuje dokładnie commit wydania. PATCH bez force odrzuca wszystko poza fast-forwardem.
-      - name: Fast-forward main to stable release
-        if: ${{ success() && github.event.inputs.channel == 'release' && contains(github.event.inputs.publishTarget, 'server') }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: pwsh
-        run: |
-          $repo = "${{ github.repository }}"
-          $sha = "${{ github.sha }}"
-          gh api "repos/$repo/git/refs/heads/main" -X PATCH -f sha=$sha -F force=false | Out-Null
-          if ($LASTEXITCODE -ne 0) {
-            throw "main could not be fast-forwarded to $sha (diverged history?). Release is published; fix main manually."
-          }
-          Write-Host "main -> $sha"
