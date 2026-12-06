@@ -1,4 +1,7 @@
 using System.Text;
+using Moq;
+using SUSModder.Core.Api;
+using SUSModder.Core.Api.Models;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Data;
 using SUSModder.Core.Diagnostics;
@@ -365,7 +368,11 @@ public class ModInstanceInstallerTests : IDisposable
                 }
             }
         });
-        var service = new ModInstanceInstaller(repo, new FakeFullModInstaller(), new FakeDllInstaller());
+        var api = new Mock<ISUSModderApiClient>();
+        api.Setup(x => x.ResolveDllReleaseAsync(20, It.IsAny<string?>(), "steam", "1.0", null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SusModderApiResult<DllResolveDto> { StatusCode = 200, Data = new DllResolveDto { Version = "2.0" } });
+        var service = new ModInstanceInstaller(repo, new FakeFullModInstaller(), new FakeDllInstaller(),
+            InstallationMapManager.SaveInstallationMapAsync, new DllReleaseResolver(api.Object));
 
         await service.UpdateInstanceAsync(
             instance.InstanceId,
@@ -376,6 +383,36 @@ public class ModInstanceInstallerTests : IDisposable
         var map = await InstallationMapManager.LoadInstallationMapAsync(installPath);
         Assert.NotNull(map);
         Assert.True(Assert.Single(map!.InstalledDlls).AutoUpdateEnabled);
+    }
+
+    [Fact]
+    public async Task UpdateInstanceAsync_DllInstallerFailureRemovesOrphanAndLogsWarning()
+    {
+        await using var db = await CreateInitializedDatabaseAsync();
+        var repo = new ModInstanceRepository(db);
+        var path = Path.Combine(_tempDir, "failed-restore");
+        Directory.CreateDirectory(path);
+        var instance = CreateInstance("failed-restore", path);
+        repo.AddInstance(instance);
+        repo.AddDll(new ModInstanceDll { InstanceId = instance.InstanceId, DllModId = 20,
+            DllName = "AleLuduMod", DllVersion = "1.0", InstalledPath = "old.dll" });
+        await File.WriteAllTextAsync(Path.Combine(path, "old.dll"), "old", TestContext.Current.CancellationToken);
+        var api = new Mock<ISUSModderApiClient>();
+        api.Setup(x => x.ResolveDllReleaseAsync(20, It.IsAny<string?>(), "steam", "1.0", null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SusModderApiResult<DllResolveDto> { StatusCode = 200, Data = new DllResolveDto { Version = "2.0" } });
+        var dll = new Mock<IDllModInstanceInstaller>();
+        dll.Setup(x => x.InstallAsync(It.IsAny<ModConfiguration>(), It.IsAny<ModConfiguration>(), "steam"))
+            .ThrowsAsync(new IOException("download failed"));
+        var log = new TestDiagnosticsOutput();
+        var service = new ModInstanceInstaller(repo, new FakeFullModInstaller(), dll.Object,
+            InstallationMapManager.SaveInstallationMapAsync, new DllReleaseResolver(api.Object));
+
+        await service.UpdateInstanceAsync(instance.InstanceId, CreateFullMod(), new[] { CreateDllMod() }, "steam", log: log);
+
+        Assert.Empty(repo.GetDlls(instance.InstanceId));
+        Assert.False(File.Exists(Path.Combine(path, "old.dll")));
+        Assert.Contains(log.Messages, message => message.Contains("Ostrzeżenie") && message.Contains("download failed"));
+        dll.Verify(x => x.InstallAsync(It.IsAny<ModConfiguration>(), It.IsAny<ModConfiguration>(), "steam"), Times.Once);
     }
 
     public void Dispose()

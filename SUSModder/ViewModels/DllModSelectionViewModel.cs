@@ -3,6 +3,7 @@ using ReactiveUI;
 using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using SUSModder.Core.Services;
+using SUSModder.Core.Api;
 using SUSModder.Core.Configuration;
 using System.Reactive;
 using System.Linq;
@@ -159,13 +160,6 @@ namespace SUSModder.ViewModels
                     ? _compatibilityCache[mod.Id] 
                     : null;
 
-                // Filtruj niekompatybilne (NW - Not Work)
-                if (compat?.Status == CompatibilityStatus.NotWork)
-                {
-                    _hiddenIncompatibleCount++;
-                    System.Diagnostics.Debug.WriteLine($"⛔ Pomijam niekompatybilny mod: {mod.ModName}");
-                    continue;
-                }
 
                 // Ustaw stan zainstalowania i zaznaczenia
                 mod.IsInstalled = _initiallyInstalledDllIds.Contains(mod.Id);
@@ -250,7 +244,26 @@ namespace SUSModder.ViewModels
             foreach (var dllMod in toInstall)
             {
                 System.Diagnostics.Debug.WriteLine($"⬇️ Instalowanie: {dllMod.ModName}...");
-                string? installedPath = await _dllModificationService.InstallDllToModAsync(dllMod, _targetMod, Platform);
+                var resolution = await new DllReleaseResolver(App.GetService<ISUSModderApiClient>())
+                    .ResolveAsync(dllMod, _targetMod.AmongVersion, Platform, null);
+                if (resolution.Kind != DllResolutionKind.Matched || resolution.PinnedConfig == null)
+                {
+                    summaryLines.Add(_localizationService.GetFormatted(
+                        resolution.Kind == DllResolutionKind.NoCompatibleRelease ? "DllResolve.NoCompatibleRelease" : "DllResolve.ServerUnavailable", dllMod.ModName ?? ""));
+                    allSuccessful = false;
+                    continue;
+                }
+                var compat = _compatibilityService == null ? null : await _compatibilityService.CheckCompatibilityAsync(
+                    dllMod.Id, resolution.Version, _targetMod.Id, _targetMod.ModVersion);
+                if (compat?.Status == CompatibilityStatus.NotWork)
+                {
+                    summaryLines.Add(_localizationService.GetFormatted("UI.DllManager.InstallBlockedIncompatible", dllMod.ModName ?? ""));
+                    allSuccessful = false;
+                    continue;
+                }
+                if (!resolution.IsCurrent)
+                    summaryLines.Add(_localizationService.GetFormatted("DllResolve.SelectedVersion", dllMod.ModName ?? "", resolution.Version ?? ""));
+                string? installedPath = await _dllModificationService.InstallDllToModAsync(resolution.PinnedConfig, _targetMod, Platform);
                 
                 if (!string.IsNullOrEmpty(installedPath) && File.Exists(installedPath))
                 {

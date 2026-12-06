@@ -439,9 +439,18 @@ namespace SUSModder.Core.GameIntegration
 
                     log.Write($"[Aktualizacje] Przywracanie DLL: {dllConfig.ModName} v{dllInfo.ModVersion}");
 
+                    var api = SUSModderApiClientProvider.TryGetDefault() ?? new SUSModderApiClient(configuration, log);
+                    var resolution = await new DllReleaseResolver(api).ResolveAsync(dllConfig, fullMod.AmongVersion, platform, dllInfo.ModVersion);
+                    if (resolution.Kind != DllResolutionKind.Matched || resolution.PinnedConfig == null)
+                    {
+                        failedCount++;
+                        log.Write($"[Aktualizacje] Pominięto DLL {dllInfo.ModName}: {resolution.Kind}");
+                        continue;
+                    }
+
                     // Zainstaluj DLL do zaktualizowanego moda FULL
                     var installedPath = await dllModificationService.InstallDllToModAsync(
-                        dllConfig,
+                        resolution.PinnedConfig,
                         fullMod,
                         platform
                     );

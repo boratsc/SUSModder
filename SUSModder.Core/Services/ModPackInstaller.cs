@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
 using SUSModder.Core.Configuration;
+using SUSModder.Core.Api;
 using SUSModder.Core.Data;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.GameIntegration;
@@ -22,6 +23,19 @@ namespace SUSModder.Core.Services
     /// </summary>
     public sealed partial class ModPackInstaller
     {
+        internal static bool RequiresDllResolution(string? version) =>
+            string.IsNullOrWhiteSpace(version) || string.Equals(version.Trim(), "latest", StringComparison.OrdinalIgnoreCase);
+
+        private async Task<DllResolution> ResolveUnpinnedDllAsync(ModConfiguration dll, string? amongVersion, string platform, CancellationToken ct, string? installedVersion = null)
+        {
+            var resolver = _dllResolver ?? new DllReleaseResolver(new SUSModderApiClient(_configuration, _log, _httpClient));
+            var resolution = await resolver.ResolveAsync(dll, amongVersion, platform, installedVersion, ct);
+            if (resolution.Kind != DllResolutionKind.Matched)
+                _log.Write($"[ModPackInstaller] DLL resolve failed: {dll.ModName}: {resolution.Kind}");
+            return resolution;
+        }
+
+        private readonly DllReleaseResolver? _dllResolver;
         private static readonly HttpClient HttpClient = new() { Timeout = TimeSpan.FromMinutes(5) };
 
         private readonly HttpClient _httpClient;
@@ -142,8 +156,10 @@ namespace SUSModder.Core.Services
             EpicVersionManager? epicVersionManager = null,
             HttpClient? httpClient = null,
             LegendaryCommandRunner? legendaryRunner = null,
-            Func<EpicVersionManager>? epicVersionManagerFactory = null)
+            Func<EpicVersionManager>? epicVersionManagerFactory = null,
+            DllReleaseResolver? dllResolver = null)
         {
+            _dllResolver = dllResolver;
             _httpClient = httpClient ?? HttpClient;
             _configuration = configuration;
             _configService = configService;
@@ -250,7 +266,8 @@ namespace SUSModder.Core.Services
                         platform,
                         progressReporter,
                         diag,
-                        callbacks);
+                        callbacks,
+                        dllIdsHandledByCaller: pack.DllMods.Select(d => d.DllModId).ToHashSet());
                     result.InstalledMods.Add(fullModConfig.ModName ?? "full mod");
                 }
 
@@ -268,17 +285,40 @@ namespace SUSModder.Core.Services
                     var localVersion = localDll?.DllVersion ?? string.Empty;
                     var remoteVersion = dllEntry.DllModVersion ?? string.Empty;
 
-                    if (string.Equals(localVersion, remoteVersion, StringComparison.OrdinalIgnoreCase))
+                    if (!updateFull && !RequiresDllResolution(remoteVersion) && string.Equals(localVersion, remoteVersion, StringComparison.OrdinalIgnoreCase))
                         continue;
 
                     var dllMod = catalog.FirstOrDefault(c => c.Id == dllEntry.DllModId);
                     if (dllMod == null)
                     {
+                        if (updateFull && localDll != null)
+                            _instanceRepository.RemoveDll(localDll.Id);
                         result.FailedMods.Add($"DLL#{dllEntry.DllModId}");
                         continue;
                     }
 
-                    var pinnedDll = CloneForInstall(dllMod, dllEntry.DllModVersion);
+                    ModConfiguration? pinnedDll;
+                    if (RequiresDllResolution(dllEntry.DllModVersion))
+                    {
+                        var resolution = await ResolveUnpinnedDllAsync(dllMod, instance.AmongVersion, platform, ct,
+                            localDll == null ? null : localVersion);
+                        if (resolution.Kind == DllResolutionKind.Matched && !updateFull && localDll != null && !string.Equals(resolution.Relation, "upgrade", StringComparison.OrdinalIgnoreCase))
+                        {
+                            _log.Write($"[ModPackInstaller] DLL update skipped: {dllMod.ModName}: {resolution.Kind}, {resolution.Relation ?? "unknown"}");
+                            continue;
+                        }
+                        else
+                            pinnedDll = resolution.Kind == DllResolutionKind.Matched ? resolution.PinnedConfig : null;
+                    }
+                    else
+                        pinnedDll = CloneForInstall(dllMod, dllEntry.DllModVersion);
+                    if (pinnedDll == null)
+                    {
+                        if (updateFull && localDll != null)
+                            _instanceRepository.RemoveDll(localDll.Id);
+                        result.FailedMods.Add(dllMod.ModName ?? $"DLL#{dllEntry.DllModId}");
+                        continue;
+                    }
                     var pct = 55 + (dllIndex * 20 / Math.Max(1, dllCount));
                     progress?.Report((pct, dllMod.ModName ?? $"DLL#{dllEntry.DllModId}"));
 
@@ -290,6 +330,8 @@ namespace SUSModder.Core.Services
                     catch (Exception ex)
                     {
                         _log.Write($"[ModPackInstaller] DLL update failed: {ex.Message}");
+                        if (updateFull && localDll != null)
+                            _instanceRepository.RemoveDll(localDll.Id);
                         result.FailedMods.Add(dllMod.ModName ?? $"DLL#{dllEntry.DllModId}");
                     }
                 }
@@ -483,10 +525,17 @@ namespace SUSModder.Core.Services
                         continue;
                     }
 
-                    if (!string.IsNullOrWhiteSpace(dllEntry.DllModVersion) &&
-                        !string.Equals(dllEntry.DllModVersion, "latest", StringComparison.OrdinalIgnoreCase))
-                    {
+                    if (!RequiresDllResolution(dllEntry.DllModVersion))
                         dllMod = CloneForInstall(dllMod, dllEntry.DllModVersion);
+                    else
+                    {
+                        var resolved = (await ResolveUnpinnedDllAsync(dllMod, instance.AmongVersion, platform, ct)).PinnedConfig;
+                        if (resolved == null)
+                        {
+                            result.FailedMods.Add(dllMod.ModName ?? $"DLL#{dllEntry.DllModId}");
+                            continue;
+                        }
+                        dllMod = resolved;
                     }
 
                     var pct = dllProgressBase + (dllIndex * 25 / Math.Max(1, dllCount));
@@ -659,6 +708,16 @@ namespace SUSModder.Core.Services
                         continue;
                     }
 
+                    if (RequiresDllResolution(dllEntry.DllModVersion))
+                    {
+                        var resolved = (await ResolveUnpinnedDllAsync(dllMod, fullModConfig.AmongVersion, platform, ct)).PinnedConfig;
+                        if (resolved == null)
+                        {
+                            result.FailedMods.Add(dllMod.ModName ?? $"DLL#{dllEntry.DllModId}");
+                            continue;
+                        }
+                        dllMod = resolved;
+                    }
                     var installResult = await _dllService.InstallDllToModAsync(dllMod, fullModConfig, platform);
                     if (installResult != null)
                         result.InstalledMods.Add(dllMod.ModName ?? $"DLL#{dllEntry.DllModId}");

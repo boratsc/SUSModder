@@ -1,3 +1,6 @@
+using Moq;
+using SUSModder.Core.Api;
+using SUSModder.Core.Api.Models;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
@@ -157,7 +160,20 @@ public sealed class FullModAddonPreservationServiceTests : IDisposable
         Func<ModConfiguration, ModConfiguration, string, Task<string?>>? installer = null) => new(
             () => catalog.ToList(),
             installer ?? ((_, _, _) => Task.FromResult<string?>("installed.dll")),
-            new TestDiagnosticsOutput());
+            new TestDiagnosticsOutput(),
+            CreateResolver());
+
+    private static DllReleaseResolver CreateResolver()
+    {
+        var api = new Mock<ISUSModderApiClient>();
+        api.Setup(x => x.ResolveDllReleaseAsync(It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<string>(),
+                It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SusModderApiResult<DllResolveDto>
+            {
+                StatusCode = 200, Data = new DllResolveDto { Version = "2.0.0" }
+            });
+        return new DllReleaseResolver(api.Object);
+    }
 
     private static ModConfiguration CreateFullMod(string installPath) => new()
     {

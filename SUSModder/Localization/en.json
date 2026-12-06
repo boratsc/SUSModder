@@ -1,4 +1,9 @@
 {
+  "DllResolve": {
+    "SelectedVersion": "{0} {1}, compatible with this instance's Among Us version.",
+    "NoCompatibleRelease": "No compatible DLL version is available for {0}.",
+    "ServerUnavailable": "Cannot select a DLL version for {0}: the server is unavailable."
+  },
   "App": {
     "WindowTitle": {
       "BetaVersion": "beta version {0}"
@@ -1680,6 +1685,8 @@
     "EpicErrorTitle": "Epic Games Error"
   },
   "Updates": {
+    "DllDowngradeTitle": "Confirm DLL downgrade",
+    "DllDowngradeMessage": "The server selected an older version for the locations below. This may replace a newer beta version. Continue?\n\n{0}",
     "TargetDrift": "Target version changed — update stopped.",
     "CheckError": "Error checking for updates: {0}",
     "CheckFailed": "Failed to check for updates: {0}",

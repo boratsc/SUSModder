@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
+using SUSModder.Core.Api;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Data;
 using SUSModder.Core.Diagnostics;
@@ -19,6 +20,7 @@ namespace SUSModder.Core.Services
     public sealed class ModInstanceInstaller
     {
         private readonly IModInstanceRepository _instances;
+        private readonly DllReleaseResolver? _resolver;
         private readonly IFullModInstanceInstaller _fullModInstaller;
         private readonly IDllModInstanceInstaller? _dllInstaller;
         private readonly Func<string, InstallationMap, Task> _saveInstallationMap;
@@ -46,8 +48,10 @@ namespace SUSModder.Core.Services
             IModInstanceRepository instances,
             IFullModInstanceInstaller fullModInstaller,
             IDllModInstanceInstaller? dllInstaller,
-            Func<string, InstallationMap, Task> saveInstallationMap)
+            Func<string, InstallationMap, Task> saveInstallationMap,
+            DllReleaseResolver? resolver = null)
         {
+            _resolver = resolver;
             _instances = instances ?? throw new ArgumentNullException(nameof(instances));
             _fullModInstaller = fullModInstaller ?? throw new ArgumentNullException(nameof(fullModInstaller));
             _dllInstaller = dllInstaller;
@@ -404,7 +408,8 @@ namespace SUSModder.Core.Services
             IProgressReporter? progress = null,
             IDiagnosticsOutput? log = null,
             ModManagerUserCallbacks? userCallbacks = null,
-            Action<string>? onSpeedUpdate = null)
+            Action<string>? onSpeedUpdate = null,
+            IReadOnlySet<int>? dllIdsHandledByCaller = null)
         {
             if (updatedFullMod == null)
                 throw new ArgumentNullException(nameof(updatedFullMod));
@@ -507,23 +512,35 @@ namespace SUSModder.Core.Services
                 foreach (var row in dllRows)
                 {
                     dllIndex++;
+                    if (row.DllModId is int dllId && dllIdsHandledByCaller?.Contains(dllId) == true)
+                        continue;
                     var dllMod = catalogMods.FirstOrDefault(c => c.Id == row.DllModId);
                     if (dllMod == null)
                     {
-                        log.Write($"[ModInstanceInstaller] Pominięto DLL#{row.DllModId} — brak w katalogu.");
+                        _instances.RemoveDll(row.Id);
+                        log.Write($"[ModInstanceInstaller] Ostrzeżenie: nie przywrócono DLL#{row.DllModId}, brak w katalogu.");
                         continue;
                     }
 
                     progress.Report(70 + (dllIndex * 25 / Math.Max(1, dllRows.Count)), row.DllName);
                     try
                     {
-                        await InstallDllToInstanceAsync(dllMod, instanceId, platform, log);
+                        var resolver = _resolver ?? (SUSModderApiClientProvider.TryGetDefault() is { } api ? new DllReleaseResolver(api) : null);
+                        var resolution = resolver == null ? null : await resolver.ResolveAsync(dllMod, instance.AmongVersion, platform, row.DllVersion);
+                        if (resolution?.Kind != DllResolutionKind.Matched || resolution.PinnedConfig == null)
+                        {
+                            _instances.RemoveDll(row.Id);
+                            log.Write($"[ModInstanceInstaller] Ostrzeżenie: nie przywrócono DLL {row.DllName}: {resolution?.Kind.ToString() ?? "ServerUnavailable"}.");
+                            continue;
+                        }
+                        await InstallDllToInstanceAsync(resolution.PinnedConfig, instanceId, platform, log);
                         if (row.DllModId.HasValue && dllAutoUpdateFlags.TryGetValue(row.DllModId.Value, out var autoUpdateEnabled))
                             await ApplyDllAutoUpdateFlagAsync(instance.InstallPath, row.DllModId.Value, autoUpdateEnabled);
                     }
                     catch (Exception ex)
                     {
-                        log.Write($"[ModInstanceInstaller] Nie udało się przywrócić DLL {row.DllName}: {ex.Message}");
+                        _instances.RemoveDll(row.Id);
+                        log.Write($"[ModInstanceInstaller] Ostrzeżenie: nie udało się przywrócić DLL {row.DllName}: {ex.Message}");
                     }
                 }
             }

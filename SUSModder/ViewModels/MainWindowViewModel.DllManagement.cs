@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
 using ReactiveUI;
 using SUSModder.Core.Configuration;
+using SUSModder.Core.Api;
 using SUSModder.Core.Data;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
@@ -348,16 +349,10 @@ namespace SUSModder.ViewModels
                     matrix.TryGetValue(fullModId, out var compat);
                     var installed = _dllModificationService.IsDllInstalledInMod(dllConfig, target, platform);
 
-                    if (compat?.Status == CompatibilityStatus.NotWork && !installed)
-                    {
-                        hiddenIncompatible++;
-                        continue;
-                    }
-
                     var item = ModItemAdapter.FromConfig(target);
                     item.TargetInstanceId = instance.InstanceId;
                     item.Name = instance.DisplayName;
-                    AddDllInstallTargetRow(CreateDllInstallTargetRow(item, installed, compat));
+                    AddDllInstallTargetRow(CreateDllInstallTargetRow(item, installed, compat?.Status == CompatibilityStatus.NotWork ? null : compat));
                 }
 
                 var legacyTargets = _dllModificationService.GetModsWithDllInstalled(dllConfig, platform)
@@ -374,14 +369,8 @@ namespace SUSModder.ViewModels
                     matrix.TryGetValue(target.Id, out var compat);
                     var installed = _dllModificationService.IsDllInstalledInMod(dllConfig, target, platform);
 
-                    if (compat?.Status == CompatibilityStatus.NotWork && !installed)
-                    {
-                        hiddenIncompatible++;
-                        continue;
-                    }
-
                     var item = ModItemAdapter.FromConfig(target);
-                    AddDllInstallTargetRow(CreateDllInstallTargetRow(item, installed, compat));
+                    AddDllInstallTargetRow(CreateDllInstallTargetRow(item, installed, compat?.Status == CompatibilityStatus.NotWork ? null : compat));
                 }
 
                 DllHiddenIncompatibleTargetCount = hiddenIncompatible;
@@ -497,16 +486,6 @@ namespace SUSModder.ViewModels
             {
                 if (row.IsSelected && !row.WasInstalled)
                 {
-                    if (row.IsInstallBlocked)
-                    {
-                        await ShowErrorDialogAsync(
-                            _localizationService.GetFormatted(
-                                "UI.DllManager.InstallBlockedIncompatible",
-                                row.DisplayName),
-                            _localizationService.Get("UI.DllManager.InstallTitle"));
-                        continue;
-                    }
-
                     await InstallDllToMod(row.Target);
                 }
                 else if (!row.IsSelected && row.WasInstalled)
@@ -529,7 +508,27 @@ namespace SUSModder.ViewModels
                 var targetConfig = ModItemAdapter.ToConfig(targetMod);
                 string platform = DeterminePlatform();
 
-                if (await IsDllInstallBlockedForTargetAsync(targetConfig))
+                if (!string.IsNullOrEmpty(targetMod.TargetInstanceId))
+                {
+                    var instance = App.GetService<IModInstanceRepository>().GetInstance(targetMod.TargetInstanceId);
+                    if (instance == null)
+                        throw new InvalidOperationException("Target instance not found");
+                    targetConfig = BuildDllTargetConfig(instance, targetConfig);
+                }
+                var resolution = await new DllReleaseResolver(App.GetService<ISUSModderApiClient>())
+                    .ResolveAsync(dllConfig, targetConfig.AmongVersion, platform, null);
+                if (resolution.Kind != DllResolutionKind.Matched || resolution.PinnedConfig == null)
+                {
+                    await ShowErrorDialogAsync(_localizationService.GetFormatted(
+                        resolution.Kind == DllResolutionKind.NoCompatibleRelease ? "DllResolve.NoCompatibleRelease" : "DllResolve.ServerUnavailable", dllConfig.ModName),
+                        _localizationService.Get("UI.DllManager.InstallTitle"));
+                    return;
+                }
+                dllConfig = resolution.PinnedConfig;
+                if (!resolution.IsCurrent)
+                    ToastService.ShowInfo(_localizationService.GetFormatted("DllResolve.SelectedVersion", dllConfig.ModName ?? "", resolution.Version ?? ""), "");
+
+                if (await IsDllInstallBlockedForTargetAsync(targetConfig, resolution.Version))
                 {
                     await ShowErrorDialogAsync(
                         _localizationService.GetFormatted(
@@ -623,14 +622,16 @@ namespace SUSModder.ViewModels
             finally { NotifyStorageFilesChanged(); }
         }
 
-        private async Task<bool> IsDllInstallBlockedForTargetAsync(ModConfiguration targetConfig)
+        private async Task<bool> IsDllInstallBlockedForTargetAsync(ModConfiguration targetConfig, string? resolvedVersion)
         {
             if (_dllCompatibilityService == null || SelectedDllMod == null || targetConfig.Id <= 0)
                 return false;
 
             var compat = await _dllCompatibilityService.CheckCompatibilityAsync(
                 SelectedDllMod.Id,
-                targetConfig.Id);
+                resolvedVersion,
+                targetConfig.Id,
+                targetConfig.ModVersion);
 
             return compat?.Status == CompatibilityStatus.NotWork;
         }
