@@ -339,6 +339,14 @@ public partial class ModPackCreatorView : UserControl
                 }
             }
 
+            // Zachowany wybor spoza historii (np. pusta historia) tez idzie przez resolver: katalog moze go rozstrzygnac.
+            var keptVersion = Engine.SelectedVersionValue;
+            if (!string.IsNullOrWhiteSpace(keptVersion) &&
+                options.All(o => !string.Equals(o.Value, keptVersion, StringComparison.OrdinalIgnoreCase)))
+            {
+                options.Add(new ModPackWizardVersionOption($"v{keptVersion}", keptVersion, null));
+            }
+
             for (var i = 0; i < options.Count; i++)
             {
                 var option = options[i];

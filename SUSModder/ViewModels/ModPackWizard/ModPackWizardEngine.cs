@@ -912,7 +912,7 @@ public sealed class ModPackWizardEngine
                 continue;
             }
 
-            if (!string.Equals(NormalizeVersion(mainAmong), NormalizeVersion(addonAmong), StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(CanonicalAmongVersion(mainAmong), CanonicalAmongVersion(addonAmong), StringComparison.OrdinalIgnoreCase))
             {
                 row.ReviewState = ModPackWizardAddonReviewState.NeedsDecision;
                 row.CompatibilityUnverified = false;
@@ -936,6 +936,10 @@ public sealed class ModPackWizardEngine
     /// <summary>Wersje gry w katalogu to m.in. „2023.6.13” i „v2023…”; porównujemy liczbowy rdzeń.</summary>
     private static bool VersionsComparable(string a, string b) =>
         a.Any(char.IsDigit) && b.Any(char.IsDigit);
+
+    // Opcja wersji ma date po NormalizeAmongVersion ("2023-6-13"), dodatek moze miec surowy zapis ("2023.06.13").
+    private static string CanonicalAmongVersion(string version) =>
+        SUSModder.Core.GameIntegration.AmongUsVersionHelper.NormalizeAmongVersion(NormalizeVersion(version));
 
     private static string NormalizeVersion(string version)
     {

@@ -368,6 +368,21 @@ public class ModPackWizardEngineTests
     }
 
     [Fact]
+    public void MainModChange_SameGameDateInDifferentFormat_DoesNotFlagAddon()
+    {
+        var engine = Local();
+        engine.SetCatalogFullMods(new[] { Full(1, "ToU", "2023.6.13"), Full(2, "Mira", "2023-6-13") });
+        engine.SetAddonCatalog(new[] { Dll(10, "Addon X", "2023.06.13") }, new[] { 10 });
+        engine.SetAddonChecked(10, true);
+
+        engine.SetSelectedCatalogMod(2);
+        engine.SetVersionOptions(new[] { new ModPackWizardVersionOption("latest", "latest", "2023-6-13") });
+
+        var row = engine.AddonRows.Single(r => r.Mod.Id == 10);
+        Assert.Equal(ModPackWizardAddonReviewState.None, row.ReviewState);
+    }
+
+    [Fact]
     public void PendingDecision_BlocksNext_UntilKeepOrRemove()
     {
         var engine = Local();
