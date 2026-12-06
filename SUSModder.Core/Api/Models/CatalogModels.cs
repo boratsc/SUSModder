@@ -289,3 +289,13 @@ public sealed class CatalogQuery
     public int Offset { get; init; }
     public int Limit { get; init; } = 200;
 }
+
+public sealed class DllResolveDto
+{
+    public string? Version { get; init; }
+    public string? AmongVersion { get; init; }
+    public string? MaxAmongVersion { get; init; }
+    public bool IsBeta { get; init; }
+    public bool IsCurrent { get; init; }
+    public List<CatalogModVariantDto>? Variants { get; init; }
+}

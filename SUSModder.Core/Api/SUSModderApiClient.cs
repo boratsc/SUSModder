@@ -175,6 +175,16 @@ public sealed class SUSModderApiClient : ISUSModderApiClient
         CancellationToken cancellationToken = default) =>
         GetEnvelopeAsync<CatalogModDetailDto>($"catalog/{modId}", null, ifNoneMatch, cancellationToken);
 
+    public Task<SusModderApiResult<DllResolveDto>> ResolveDllReleaseAsync(
+        int modId, string? amongVersion, string platform, string? installedVersion = null,
+        string? ifNoneMatch = null, CancellationToken cancellationToken = default) =>
+        GetEnvelopeAsync<DllResolveDto>($"catalog/{modId}/resolve", new Dictionary<string, string?>
+        {
+            ["amongVersion"] = amongVersion,
+            ["platform"] = platform,
+            ["installedVersion"] = installedVersion
+        }, ifNoneMatch, cancellationToken);
+
     public Task<SusModderApiResult<CatalogVersionsDto>> GetCatalogVersionsAsync(
         int modId,
         string? ifNoneMatch = null,

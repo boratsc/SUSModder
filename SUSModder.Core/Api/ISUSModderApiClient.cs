@@ -39,6 +39,11 @@ public interface ISUSModderApiClient : IDisposable
         string? ifNoneMatch = null,
         CancellationToken cancellationToken = default);
 
+    Task<SusModderApiResult<DllResolveDto>> ResolveDllReleaseAsync(
+        int modId, string? amongVersion, string platform, string? installedVersion = null,
+        string? ifNoneMatch = null, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("DLL release resolution is not supported by this client.");
+
     Task<SusModderApiResult<CatalogVersionsDto>> GetCatalogVersionsAsync(
         int modId,
         string? ifNoneMatch = null,
