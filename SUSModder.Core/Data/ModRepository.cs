@@ -134,30 +134,6 @@ namespace SUSModder.Core.Data
         }
 
         /// <inheritdoc/>
-        public void AddMod(ModConfiguration mod)
-        {
-            var conn = _db.GetConnection();
-            using var cmd = conn.CreateCommand();
-            cmd.CommandText = @"
-                INSERT INTO mods (Id, ModName, PngFileName, InstallPath, GitHubRepoOrLink,
-                    EpicGitHubRepoOrLink, ModType, DllInstallPath, ModVersion, AmongVersion,
-                    LastUpdated, Description, HasRoles, LobbyRegionBaseUrl, SupportsLobbySharing,
-                    IsBeta, LatestStableVersion, LatestBetaVersion, AvailableReleases, popularity_30d)
-                VALUES (@Id, @ModName, @PngFileName, @InstallPath, @GitHubRepoOrLink,
-                    @EpicGitHubRepoOrLink, @ModType, @DllInstallPath, @ModVersion, @AmongVersion,
-                    @LastUpdated, @Description, @HasRoles, @LobbyRegionBaseUrl, @SupportsLobbySharing,
-                    @IsBeta, @LatestStableVersion, @LatestBetaVersion, @AvailableReleases, @Popularity30d);";
-
-            BindModParameters(cmd, mod);
-            cmd.ExecuteNonQuery();
-
-            lock (_cacheLock)
-            {
-                _cachedMods?.Add(mod);
-            }
-        }
-
-        /// <inheritdoc/>
         public void DeleteMod(int id)
         {
             var conn = _db.GetConnection();
@@ -173,95 +149,12 @@ namespace SUSModder.Core.Data
         }
 
         /// <inheritdoc/>
-        public void UpsertMod(ModConfiguration mod)
-        {
-            var conn = _db.GetConnection();
-            using var cmd = conn.CreateCommand();
-            cmd.CommandText = @"
-                INSERT INTO mods (Id, ModName, PngFileName, InstallPath, GitHubRepoOrLink,
-                    EpicGitHubRepoOrLink, ModType, DllInstallPath, ModVersion, AmongVersion,
-                    LastUpdated, Description, HasRoles, LobbyRegionBaseUrl, SupportsLobbySharing, popularity_30d)
-                VALUES (@Id, @ModName, @PngFileName, @InstallPath, @GitHubRepoOrLink,
-                    @EpicGitHubRepoOrLink, @ModType, @DllInstallPath, @ModVersion, @AmongVersion,
-                    @LastUpdated, @Description, @HasRoles, @LobbyRegionBaseUrl, @SupportsLobbySharing, @Popularity30d)
-                ON CONFLICT(Id) DO UPDATE SET
-                    ModName = excluded.ModName,
-                    PngFileName = excluded.PngFileName,
-                    InstallPath = excluded.InstallPath,
-                    GitHubRepoOrLink = excluded.GitHubRepoOrLink,
-                    EpicGitHubRepoOrLink = excluded.EpicGitHubRepoOrLink,
-                    ModType = excluded.ModType,
-                    DllInstallPath = excluded.DllInstallPath,
-                    ModVersion = excluded.ModVersion,
-                    AmongVersion = excluded.AmongVersion,
-                    LastUpdated = excluded.LastUpdated,
-                    Description = excluded.Description,
-                    HasRoles = excluded.HasRoles,
-                    LobbyRegionBaseUrl = excluded.LobbyRegionBaseUrl,
-                    SupportsLobbySharing = excluded.SupportsLobbySharing,
-                    popularity_30d = excluded.popularity_30d,
-                    UpdatedAt = datetime('now');";
-
-            BindModParameters(cmd, mod);
-            cmd.ExecuteNonQuery();
-
-            lock (_cacheLock)
-            {
-                if (_cachedMods != null)
-                {
-                    var idx = _cachedMods.FindIndex(m => m.Id == mod.Id);
-                    if (idx >= 0)
-                        _cachedMods[idx] = mod;
-                    else
-                        _cachedMods.Add(mod);
-                }
-            }
-        }
-
-        /// <inheritdoc/>
         public void ClearCache()
         {
             lock (_cacheLock)
             {
                 _cachedMods = null;
             }
-        }
-
-        /// <inheritdoc/>
-        public async Task<List<ModConfiguration>> FetchAndMergeFromApiAsync()
-        {
-            var localMods = GetAllMods();
-            var apiMods = await FetchFromApiAsync();
-
-            if (apiMods.Count == 0)
-                return localMods;
-
-            if (localMods.Count > 0)
-            {
-                MergeCatalogMetadataFromPrevious(apiMods, localMods);
-                MergeInstallDataFromPrevious(apiMods, localMods);
-                PreserveLocalOnlyMods(apiMods, localMods);
-                EnsureVanillaConfigPresent(apiMods, localMods);
-            }
-            else
-            {
-                EnsureVanillaConfigPresent(apiMods);
-            }
-
-            await MergeLegacyIconsFromV1Async(apiMods);
-
-            List<ModConfiguration> mergedMods;
-            lock (_catalogLock)
-            {
-                SaveAllModsInternal(apiMods);
-                lock (_cacheLock)
-                {
-                    _cachedMods = ReadAllModsFromDb();
-                    mergedMods = _cachedMods;
-                }
-            }
-
-            return mergedMods;
         }
 
         /// <inheritdoc/>

@@ -129,26 +129,6 @@ public sealed class IconAssignmentRepository : IIconAssignmentRepository
     }
 
     /// <inheritdoc/>
-    public bool Purge(string assignmentKey)
-    {
-        if (string.IsNullOrWhiteSpace(assignmentKey))
-            return false;
-
-        lock (_lock)
-        {
-            var conn = _db.GetConnection();
-            using var cmd = conn.CreateCommand();
-            cmd.CommandText = "DELETE FROM icon_assignments WHERE assignment_key = @assignment_key;";
-            cmd.Parameters.AddWithValue("@assignment_key", assignmentKey);
-            var removed = cmd.ExecuteNonQuery() > 0;
-
-            EnsureLoaded();
-            _cache!.Remove(assignmentKey);
-            return removed;
-        }
-    }
-
-    /// <inheritdoc/>
     public void ClearCache()
     {
         lock (_lock)

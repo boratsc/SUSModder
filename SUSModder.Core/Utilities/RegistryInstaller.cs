@@ -108,23 +108,6 @@ namespace SUSModder.Core.Utilities
         }
 
         /// <summary>
-        /// Usuwa wpis aplikacji z rejestru
-        /// </summary>
-        public static bool UnregisterApplication()
-        {
-            try
-            {
-                Registry.CurrentUser.DeleteSubKeyTree(UNINSTALL_KEY, throwOnMissingSubKey: false);
-                return true;
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Failed to unregister application: {ex.Message}");
-                return false;
-            }
-        }
-
-        /// <summary>
         /// Oblicza rozmiar instalacji w KB
         /// </summary>
         private static int CalculateInstallSize(string directory)

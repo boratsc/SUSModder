@@ -37,25 +37,5 @@ namespace SUSModder.Core.Utilities
             }
         }
 
-        // Stara wersja z UI - zachowaj dla kompatybilności
-        public static void ExecuteFix(IUserInteraction userInteraction)
-        {
-            bool confirmed = userInteraction.Confirm(
-                "Czy jesteś pewny, że chcesz zrestartować ustawienia gry?",
-                "Potwierdzenie"
-            );
-            if (!confirmed)
-                return;
-
-            try
-            {
-                ExecuteFixCore();
-                userInteraction.ShowInfo("Ustawienia gry zostały zresetowane.", "Sukces");
-            }
-            catch (Exception ex)
-            {
-                userInteraction.ShowError($"Wystąpił błąd podczas resetowania ustawień: {ex.Message}", "Błąd");
-            }
-        }
     }
 }

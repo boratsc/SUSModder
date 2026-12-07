@@ -38,7 +38,6 @@ public interface IIconAssignmentRepository
     /// Usuwa wiersz przypisania razem z tombstonem. Używane wyłącznie przy jawnym
     /// resecie przypisań — synchronizacja nigdy nie usuwa wierszy.
     /// </summary>
-    bool Purge(string assignmentKey);
 
     /// <summary>Czyści cache w pamięci — kolejny odczyt wczyta stan z bazy.</summary>
     void ClearCache();

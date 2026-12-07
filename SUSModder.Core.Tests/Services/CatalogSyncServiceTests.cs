@@ -716,11 +716,8 @@ public class CatalogSyncServiceTests : IDisposable
 
         public void SaveAllMods(List<ModConfiguration> mods) => LocalMods = mods;
         public void UpdateMod(ModConfiguration mod) { }
-        public void AddMod(ModConfiguration mod) { }
         public void DeleteMod(int id) { }
-        public void UpsertMod(ModConfiguration mod) { }
         public void ClearCache() { }
-        public Task<List<ModConfiguration>> FetchAndMergeFromApiAsync() => Task.FromResult(LocalMods);
         public Task<bool> RefreshFromApiAsync() => Task.FromResult(false);
         public void SaveModVirusTotalData(int modId, string? scanStatus, string? permalink, string? lastCheckedAt, string? stats, string? aiReviewStatus, string? aiReviewSummary) { }
     }

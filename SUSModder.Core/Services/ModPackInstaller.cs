@@ -45,7 +45,6 @@ namespace SUSModder.Core.Services
         private readonly IModInstanceRepository? _instanceRepository;
         private readonly IDiagnosticsOutput _log;
         private readonly EpicVersionManager? _epicVersionManager;
-        private readonly LegendaryCommandRunner? _legendaryRunner;
         private readonly ModVersionPinResolver _pinResolver;
         private readonly string _apiV2BaseUrl;
 
@@ -167,7 +166,6 @@ namespace SUSModder.Core.Services
             _instanceRepository = instanceRepository;
             _epicVersionManager = epicVersionManager;
             _pinResolver = new ModVersionPinResolver(log, versionService);
-            _legendaryRunner = legendaryRunner;
             _apiV2BaseUrl = (_configuration["Configuration:ApiV2BaseUrl"] ?? "https://susmodder.app/api/v2").TrimEnd('/');
 
             if (epicVersionManagerFactory != null)

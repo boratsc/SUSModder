@@ -143,25 +143,6 @@ public static class StorageCleanupRules
     }
 
     /// <summary>
-    /// Czy nazwa katalogu roboczego odpowiada wzorcowi tworzemu przez instalatory
-    /// (GUID w formacie „N”). Sam wzorzec dowodzi pochodzenia, ale NIE dowodzi braku aktywnego użycia.
-    /// </summary>
-    public static bool LooksLikeOwnedInstallWorkspace(string directoryName)
-    {
-        if (string.IsNullOrWhiteSpace(directoryName) || directoryName.Length != 32)
-            return false;
-
-        foreach (var c in directoryName)
-        {
-            var isHex = c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F';
-            if (!isHex)
-                return false;
-        }
-
-        return true;
-    }
-
-    /// <summary>
     /// Odczytuje wersję pamięciową z markera cache vanilla.
     /// </summary>
     private static bool TryReadMarkerStorageVersion(string extractedPath, out string? storageVersion)

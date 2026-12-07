@@ -73,23 +73,6 @@ public sealed class SupportDiagnosticsInfo
 
 // ── Response DTOs ────────────────────────────────────────
 
-public sealed class SupportKnowledgeMeta
-{
-    [JsonPropertyName("version")]
-    public string Version { get; set; } = string.Empty;
-
-    [JsonPropertyName("locales")]
-    public List<string> Locales { get; set; } = [];
-
-    [JsonPropertyName("categories")]
-    public List<string> Categories { get; set; } = [];
-
-    [JsonPropertyName("articleCount")]
-    public int ArticleCount { get; set; }
-
-    [JsonPropertyName("loadedAt")]
-    public string LoadedAt { get; set; } = string.Empty;
-}
 
 public sealed class SupportQueryResponse
 {
@@ -155,21 +138,6 @@ public sealed class SupportArticle
     public float Score { get; set; }
 }
 
-public sealed class SupportQueryMeta
-{
-    [JsonPropertyName("kbVersion")]
-    public string KbVersion { get; set; } = string.Empty;
-
-    [JsonPropertyName("model")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? Model { get; set; }
-
-    [JsonPropertyName("llmUsed")]
-    public bool LlmUsed { get; set; }
-
-    [JsonPropertyName("cached")]
-    public bool Cached { get; set; }
-}
 
 public sealed class SupportFeedbackRequest
 {
@@ -198,41 +166,7 @@ public sealed class SupportFeedbackRequest
     public string? OptionalComment { get; set; }
 }
 
-public sealed class SupportReportMetadataRequest
-{
-    [JsonPropertyName("supportSessionId")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? SupportSessionId { get; set; }
 
-    [JsonPropertyName("articleCount")]
-    public int ArticleCount { get; set; }
-
-    [JsonPropertyName("diagnosisCodes")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public List<string>? DiagnosisCodes { get; set; }
-
-    [JsonPropertyName("language")]
-    [JsonRequired]
-    public string Language { get; set; } = "pl";
-}
-
-public sealed class SupportHealthInfo
-{
-    [JsonPropertyName("kbLoaded")]
-    public bool KbLoaded { get; set; }
-
-    [JsonPropertyName("kbVersion")]
-    public string KbVersion { get; set; } = string.Empty;
-
-    [JsonPropertyName("articleCount")]
-    public int ArticleCount { get; set; }
-
-    [JsonPropertyName("llmEnabled")]
-    public bool LlmEnabled { get; set; }
-
-    [JsonPropertyName("aiProviderReachable")]
-    public bool AiProviderReachable { get; set; }
-}
 
 // ── Action codes (allowlist) ──────────────────────────────
 

@@ -445,22 +445,6 @@ namespace SUSModder.Core.Services
         }
 
         /// <summary>
-        /// Pobierz wersję aplikacji (helper)
-        /// </summary>
-        private static string GetAppVersion()
-        {
-            try
-            {
-                var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-                return version != null ? $"{version.Major}.{version.Minor}.{version.Build}" : "unknown";
-            }
-            catch
-            {
-                return "unknown";
-            }
-        }
-
-        /// <summary>
         /// Waliduje i czyści config.json z modów które nie istnieją na dysku
         /// Jeśli mod ma InstallPath ale brak Installation Map lub katalogu - usuwa InstallPath
         /// </summary>
@@ -622,32 +606,5 @@ namespace SUSModder.Core.Services
             return updatedCount;
         }
 
-        /// <summary>
-        /// Zwraca liczbę modów FULL w których zainstalowany jest dany DLL.
-        /// </summary>
-        /// <param name="dllModId">ID moda DLL</param>
-        /// <param name="installedFullMods">Lista wszystkich zainstalowanych modów FULL</param>
-        /// <returns>Liczba lokalizacji</returns>
-        public static async Task<int> GetDllInstallationCountAsync(
-            int dllModId,
-            List<ModConfiguration> installedFullMods)
-        {
-            int count = 0;
-
-            foreach (var fullMod in installedFullMods)
-            {
-                if (string.IsNullOrEmpty(fullMod.InstallPath))
-                    continue;
-
-                var map = await LoadInstallationMapAsync(fullMod.InstallPath);
-                if (map?.InstalledDlls == null)
-                    continue;
-
-                if (map.InstalledDlls.Any(d => d.ModId == dllModId))
-                    count++;
-            }
-
-            return count;
-        }
     }
 }

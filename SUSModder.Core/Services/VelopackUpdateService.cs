@@ -221,43 +221,7 @@ namespace SUSModder.Core.Services
             return GetUpdateChannel();
         }
 
-        /// <summary>
-        /// Ustawia kanał aktualizacji w ustawieniach użytkownika i resetuje UpdateManager
-        /// </summary>
-        public void SetUpdateChannel(string channel)
-        {
-            if (string.IsNullOrWhiteSpace(channel) || (channel != "release" && channel != "beta"))
-                throw new ArgumentException("Invalid channel. Must be 'release' or 'beta'.", nameof(channel));
-
-            _userSettingsService.UpdateUserSetting(settings => settings.UpdateChannel = channel);
-
-            // Reset UpdateManager aby użyć nowego kanału przy następnym sprawdzeniu
-            lock (_initializationLock)
-            {
-                _apiSource?.Dispose();
-                _apiSource = null;
-                _updateManager = null;
-            }
-
-            _diagnosticsOutput.Write($"[Velopack] Update channel changed to: {channel}. UpdateManager will be reinitialized on next check.");
-        }
         
-        /// <summary>
-        /// Wymusza ponowną inicjalizację UpdateManager (użyteczne po zmianie kanału)
-        /// </summary>
-        public async Task ReinitializeAsync()
-        {
-            lock (_initializationLock)
-            {
-                _apiSource?.Dispose();
-                _apiSource = null;
-                _updateManager = null;
-            }
-            
-            await InitializeAsync();
-            _diagnosticsOutput.Write($"[Velopack] UpdateManager reinitialized with channel: {GetUpdateChannel()}");
-        }
-
         public void Dispose()
         {
             Dispose(true);

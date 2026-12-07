@@ -16,7 +16,6 @@ namespace SUSModder.Core.Diagnostics;
 /// </summary>
 public sealed class SupportBundleService
 {
-    private const long MaxTotalSizeBytes = 10 * 1024 * 1024; // 10 MB
     private const int MaxLogLines = 500;
     private const int MaxLogLineLength = 300;
 

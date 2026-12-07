@@ -27,29 +27,14 @@ namespace SUSModder.Core.Data
         void UpdateMod(ModConfiguration mod);
 
         /// <summary>
-        /// Dodaje nowy mod do bazy.
-        /// </summary>
-        void AddMod(ModConfiguration mod);
-
-        /// <summary>
         /// Usuwa mod z bazy po Id.
         /// </summary>
         void DeleteMod(int id);
 
         /// <summary>
-        /// Wstawia lub aktualizuje mod (UPSERT).
-        /// </summary>
-        void UpsertMod(ModConfiguration mod);
-
-        /// <summary>
         /// Czyści cache w pamięci.
         /// </summary>
         void ClearCache();
-
-        /// <summary>
-        /// Asynchronicznie pobiera konfigurację z API i merguje z lokalną.
-        /// </summary>
-        Task<List<ModConfiguration>> FetchAndMergeFromApiAsync();
 
         /// <summary>
         /// Odświeża konfigurację z API. Zwraca true jeśli były zmiany.

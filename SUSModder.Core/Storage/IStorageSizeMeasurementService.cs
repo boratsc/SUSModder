@@ -39,9 +39,6 @@ public interface IStorageSizeMeasurementService
     /// </summary>
     StorageSizeResult GetDisplaySnapshot(string rootPath);
 
-    /// <summary>Czy dla tej ścieżki trwa pomiar.</summary>
-    bool IsMeasurementInProgress(string rootPath);
-
     /// <summary>
     /// Bieżąca rewizja pomiaru dla ścieżki. Rośnie przy każdym nowym zleceniu i przy unieważnieniu,
     /// więc UI porównuje z nią <see cref="StorageSizeResult.Revision"/> i odrzuca wynik starszego zadania.

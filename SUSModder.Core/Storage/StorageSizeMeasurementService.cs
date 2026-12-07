@@ -313,23 +313,6 @@ public sealed class StorageSizeMeasurementService : IStorageSizeMeasurementServi
     }
 
     /// <inheritdoc />
-    public bool IsMeasurementInProgress(string rootPath)
-    {
-        var key = StoragePathNormalizer.TryNormalize(rootPath);
-        if (string.IsNullOrEmpty(key))
-            return false;
-
-        if (!_cache.TryGetValue(key!, out var entry))
-            return false;
-
-        lock (entry.Sync)
-        {
-            var flight = entry.Flight;
-            return flight is not null && !flight.Task.IsCompleted;
-        }
-    }
-
-    /// <inheritdoc />
     public long GetRevision(string rootPath)
     {
         var key = StoragePathNormalizer.TryNormalize(rootPath);
@@ -781,16 +764,6 @@ public sealed class StorageSizeMeasurementService : IStorageSizeMeasurementServi
             DiagnosticMessage = diagnostic
         };
     }
-
-    /// <summary>
-    /// Sprawdza, czy ścieżka (albo jeden z jej przodków w zakresie zaufania) jest reparse pointem.
-    /// Zasięg zaufania to granica, do której sprawdzamy przodków — powyżej niej decyzja należy do wywołującego.
-    /// </summary>
-    private static bool TryFindLinkInPath(string path, string? trustedRoot, out string? linkPath)
-        => StorageLinkBoundary.IsLinkPath(path, trustedRoot, out linkPath);
-
-    private static FileAttributes? TryGetAttributes(string path)
-        => StorageLinkBoundary.TryGetAttributes(path);
 
     private sealed class CacheEntry
     {

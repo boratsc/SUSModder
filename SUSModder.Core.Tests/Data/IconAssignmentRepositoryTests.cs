@@ -120,19 +120,6 @@ public class IconAssignmentRepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task Purge_RemovesRowIncludingTombstone()
-    {
-        await using var db = await CreateDatabaseAsync();
-        var repo = new IconAssignmentRepository(db);
-
-        repo.MarkRemoved(IconAssignmentKeys.ForMod(42), 1);
-
-        Assert.True(repo.Purge(IconAssignmentKeys.ForMod(42)));
-        Assert.Null(repo.GetForMod(42));
-        Assert.False(repo.Purge(IconAssignmentKeys.ForMod(42)));
-    }
-
-    [Fact]
     public void AssignmentKeys_AreStable()
     {
         Assert.Equal("mod:42", IconAssignmentKeys.ForMod(42));

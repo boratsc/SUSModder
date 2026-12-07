@@ -77,47 +77,6 @@ namespace SUSModder.Core.Configuration
             }
         }
 
-        public static void SaveLocalConfigWithName(string? configName)
-        {
-            string sourceDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\LocalLow\Innersloth\Among Us");
-            string configDir = Path.Combine(PathSettings.ModsInstallPath, "Konfiguracje");
-
-            if (!Directory.Exists(configDir))
-            {
-                Directory.CreateDirectory(configDir);
-            }
-
-            var filesToZip = Directory.GetFiles(sourceDir, "*.txt");
-            string miraPresetsPath = Path.Combine(sourceDir, "mira_presets");
-            bool hasMiraPresets = Directory.Exists(miraPresetsPath) && Directory.GetFiles(miraPresetsPath, "*", SearchOption.AllDirectories).Length > 0;
-            
-            if (filesToZip.Length == 0 && !hasMiraPresets)
-            {
-                throw new FileNotFoundException("Brak plików konfiguracyjnych do zapisania. Nie znaleziono plików .txt ani folderu mira_presets z plikami.");
-            }
-
-            string zipFileName = string.IsNullOrWhiteSpace(configName)
-                ? $"Konfiguracja z dnia - {DateTime.Now:yyyyMMddHHmmss}.zip"
-                : $"{configName}.zip";
-            string destinationPath = Path.Combine(configDir, zipFileName);
-
-            using (var zipStream = new FileStream(destinationPath, FileMode.Create))
-            using (var archive = new ZipArchive(zipStream, ZipArchiveMode.Create))
-            {
-                // Dodaj wszystkie pliki .txt
-                foreach (var filePath in filesToZip)
-                {
-                    archive.CreateEntryFromFile(filePath, Path.GetFileName(filePath));
-                }
-
-                // Dodaj folder mira_presets jeśli istnieje i zawiera pliki
-                if (hasMiraPresets)
-                {
-                    AddDirectoryToZip(archive, miraPresetsPath, "mira_presets");
-                }
-            }
-        }
-
         public static void LoadLocalConfig(string? selectedFilePath = null)
         {
             string configDir = Path.Combine(PathSettings.ModsInstallPath, "Konfiguracje");

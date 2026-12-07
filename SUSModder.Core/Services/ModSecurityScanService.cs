@@ -28,21 +28,6 @@ public sealed class ModSecurityScanResult
     public string ScanStatus { get; init; } = VirusTotalScanStatus.Unknown;
 
     /// <summary>
-    /// Czy mod jest uznany za ryzykowny (suspicious / malicious).
-    /// </summary>
-    public bool IsRisky => VirusTotalScanStatus.IsRisky(ScanStatus);
-
-    /// <summary>
-    /// Czy skan potwierdził czystość moda.
-    /// </summary>
-    public bool IsClean => VirusTotalScanStatus.IsClean(ScanStatus);
-
-    /// <summary>
-    /// Czy raport nie został jeszcze pobrany lub nie ma danych (pending/scanning/error/unknown/null).
-    /// </summary>
-    public bool IsUnknown => VirusTotalScanStatus.IsUnknownLike(ScanStatus);
-
-    /// <summary>
     /// Czy AI review sugeruje false positive (łagodniejsze ostrzeżenie).
     /// </summary>
     public bool IsFalsePositiveLikely { get; init; }
@@ -103,7 +88,6 @@ public sealed class ModSecurityScanService : IDisposable
     private readonly ISUSModderApiClient _apiClient;
     private readonly IDiagnosticsOutput _log;
     private readonly Data.IModRepository? _modRepository;
-    private readonly object _cacheLock = new();
 
     public ModSecurityScanService(
         ISUSModderApiClient apiClient,
