@@ -132,6 +132,20 @@ namespace SUSModder.Views
             {
                 await ShowErrorDialogAsync(ex.Message, _localizationService.Get("Dialogs.Error.Title"));
             }
+            catch (UnsafeConfigArchiveException ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[UI] UnsafeConfigArchiveException: {ex.Message}");
+                await ShowErrorDialogAsync(
+                    _localizationService.Get("Tools.UnsafeConfigArchive"),
+                    _localizationService.Get("Dialogs.Error.Title"));
+            }
+            catch (InvalidDataException ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[UI] InvalidDataException: {ex.Message}");
+                await ShowErrorDialogAsync(
+                    _localizationService.Get("Tools.CorruptConfigArchive"),
+                    _localizationService.Get("Dialogs.Error.Title"));
+            }
             catch (Exception ex)
             {
                 await ShowErrorDialogAsync(
@@ -228,6 +242,20 @@ namespace SUSModder.Views
                 System.Diagnostics.Debug.WriteLine($"[UI] ArgumentException: {ex.Message}");
                 await ShowErrorDialogAsync(
                     _localizationService.Get("Tools.InvalidConfigCode"),
+                    _localizationService.Get("Dialogs.Error.Title"));
+            }
+            catch (UnsafeConfigArchiveException ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[UI] UnsafeConfigArchiveException: {ex.Message}");
+                await ShowErrorDialogAsync(
+                    _localizationService.Get("Tools.UnsafeConfigArchive"),
+                    _localizationService.Get("Dialogs.Error.Title"));
+            }
+            catch (InvalidDataException ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[UI] InvalidDataException: {ex.Message}");
+                await ShowErrorDialogAsync(
+                    _localizationService.Get("Tools.CorruptConfigArchive"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
             catch (InvalidOperationException ex)

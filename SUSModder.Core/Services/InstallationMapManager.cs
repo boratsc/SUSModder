@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Diagnostics;
@@ -17,19 +19,105 @@ namespace SUSModder.Core.Services
     public static class InstallationMapManager
     {
         private const string MapFileName = ".susmodder-install.json";
+        private static readonly ConcurrentDictionary<string, SemaphoreSlim> MapLocks = new(
+            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        private static readonly AsyncLocal<bool> InMutation = new();
+
+        public enum UpdateStatus { Updated, Unchanged, Missing }
+
+        private static string NormalizePath(string path)
+        {
+            if (string.IsNullOrEmpty(path))
+                throw new ArgumentNullException(nameof(path));
+            return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        }
+
+        private static SemaphoreSlim GetMapLock(string path) => MapLocks.GetOrAdd(path, _ => new SemaphoreSlim(1, 1));
+
+        private static void ThrowIfReentrant()
+        {
+            if (InMutation.Value)
+                throw new InvalidOperationException("Installation map mutation callbacks must not re-enter map writes.");
+        }
+
+        internal static async Task<InstallationMap?> ReadStrictAsync(string path)
+        {
+            string json;
+            try { json = await File.ReadAllTextAsync(Path.Combine(path, MapFileName)); }
+            catch (FileNotFoundException) { return null; }
+            return JsonSerializer.Deserialize<InstallationMap>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                ?? throw new JsonException("Installation map must not be null.");
+        }
+
+        /// <summary>Updates an existing map under its process-local lock. The synchronous callback must not re-enter map writes.</summary>
+        public static async Task<UpdateStatus> UpdateInstallationMapAsync(string modInstallPath, Func<InstallationMap, bool> mutation)
+        {
+            ThrowIfReentrant();
+            ArgumentNullException.ThrowIfNull(mutation);
+            var path = NormalizePath(modInstallPath);
+            var gate = GetMapLock(path);
+            await gate.WaitAsync();
+            try
+            {
+                var map = await ReadStrictAsync(path);
+                if (map == null) return UpdateStatus.Missing;
+                bool changed;
+                InMutation.Value = true;
+                try { changed = mutation(map); }
+                finally { InMutation.Value = false; }
+                if (!changed) return UpdateStatus.Unchanged;
+                await WriteCoreAsync(path, map, WriteJsonAsync);
+                return UpdateStatus.Updated;
+            }
+            finally { gate.Release(); }
+        }
+
+        /// <summary>Creates a map only when no map exists; malformed maps and I/O errors are propagated.</summary>
+        public static async Task<bool> CreateInstallationMapIfMissingAsync(string modInstallPath, InstallationMap map)
+        {
+            ThrowIfReentrant();
+            ArgumentNullException.ThrowIfNull(map);
+            var path = NormalizePath(modInstallPath);
+            var gate = GetMapLock(path);
+            await gate.WaitAsync();
+            try
+            {
+                if (await ReadStrictAsync(path) != null) return false;
+                await WriteCoreAsync(path, map, WriteJsonAsync);
+                return true;
+            }
+            finally { gate.Release(); }
+        }
+
+        private static async Task WriteJsonAsync(Stream stream, string json)
+        {
+            using var writer = new StreamWriter(stream);
+            await writer.WriteAsync(json);
+        }
 
         /// <summary>
         /// Zapisz Installation Map w katalogu moda
         /// </summary>
         /// <param name="modInstallPath">Ścieżka do katalogu moda</param>
         /// <param name="map">Mapa instalacji do zapisania</param>
-        public static async Task SaveInstallationMapAsync(
-            string modInstallPath,
-            InstallationMap map)
-        {
-            if (string.IsNullOrEmpty(modInstallPath))
-                throw new ArgumentNullException(nameof(modInstallPath));
+        public static Task SaveInstallationMapAsync(string modInstallPath, InstallationMap map) =>
+            SaveInstallationMapAsync(modInstallPath, map, WriteJsonAsync);
 
+        internal static async Task SaveInstallationMapAsync(
+            string modInstallPath,
+            InstallationMap map,
+            Func<Stream, string, Task> writeAsync)
+        {
+            ThrowIfReentrant();
+            var path = NormalizePath(modInstallPath);
+            var gate = GetMapLock(path);
+            await gate.WaitAsync();
+            try { await WriteCoreAsync(path, map, writeAsync); }
+            finally { gate.Release(); }
+        }
+
+        private static async Task WriteCoreAsync(string modInstallPath, InstallationMap map, Func<Stream, string, Task> writeAsync)
+        {
             if (!Directory.Exists(modInstallPath))
                 throw new DirectoryNotFoundException($"Katalog nie istnieje: {modInstallPath}");
 
@@ -42,7 +130,25 @@ namespace SUSModder.Core.Services
             };
 
             var json = JsonSerializer.Serialize(map, options);
-            await File.WriteAllTextAsync(mapFilePath, json);
+            var tempPath = Path.Combine(modInstallPath, $"{MapFileName}.{Guid.NewGuid():N}.tmp");
+            bool created = false;
+            try
+            {
+                using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    created = true;
+                    await writeAsync(stream, json);
+                }
+                File.Move(tempPath, mapFilePath, overwrite: true);
+            }
+            catch
+            {
+                if (created)
+                {
+                    try { File.Delete(tempPath); } catch { /* Best effort; preserve the original exception. */ }
+                }
+                throw;
+            }
         }
 
         /// <summary>
@@ -318,9 +424,15 @@ namespace SUSModder.Core.Services
                         }
                     };
 
-                    await SaveInstallationMapAsync(modConfig.InstallPath, installationMap);
-                    log.Write($"[Migracja] ✓ {modConfig.ModName}");
-                    migrated++;
+                    if (await CreateInstallationMapIfMissingAsync(modConfig.InstallPath, installationMap))
+                    {
+                        log.Write($"[Migracja] ✓ {modConfig.ModName}");
+                        migrated++;
+                    }
+                    else
+                    {
+                        log.Write($"[Migracja] {modConfig.ModName} - już ma Installation Map");
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -495,20 +607,16 @@ namespace SUSModder.Core.Services
                 if (string.IsNullOrEmpty(fullMod.InstallPath))
                     continue;
 
-                var map = await LoadInstallationMapAsync(fullMod.InstallPath);
-                if (map?.InstalledDlls == null)
-                    continue;
-
-                var dllEntry = map.InstalledDlls.FirstOrDefault(d => d.ModId == dllModId);
-                if (dllEntry == null)
-                    continue;
-
-                if (dllEntry.AutoUpdateEnabled != enabled)
+                var status = await UpdateInstallationMapAsync(fullMod.InstallPath, map =>
                 {
+                    var dllEntry = map.InstalledDlls?.FirstOrDefault(d => d.ModId == dllModId);
+                    if (dllEntry == null || dllEntry.AutoUpdateEnabled == enabled)
+                        return false;
                     dllEntry.AutoUpdateEnabled = enabled;
-                    await SaveInstallationMapAsync(fullMod.InstallPath, map);
+                    return true;
+                });
+                if (status == UpdateStatus.Updated)
                     updatedCount++;
-                }
             }
 
             return updatedCount;

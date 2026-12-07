@@ -18,32 +18,66 @@ public sealed class FullModAddonPreservationServiceTests : IDisposable
         Directory.CreateDirectory(_tempDir);
     }
 
-    [Fact]
-    public async Task CaptureFromInstallationMapAsync_ReturnsEmptySnapshot_WhenMapDoesNotExist()
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("corrupt")]
+    [InlineData("foreign")]
+    [InlineData("migrated")]
+    [InlineData("noFullMod")]
+    [InlineData("noDlls")]
+    [InlineData("nullFullMod")]
+    [InlineData("nullDlls")]
+    public async Task CaptureFromInstallationMapAsync_InvalidMap_ThrowsAndPreservesFiles(string scenario)
     {
         var modPath = Path.Combine(_tempDir, "Town of Us");
         Directory.CreateDirectory(modPath);
-        var service = CreateService(Array.Empty<ModConfiguration>());
+        var originalPath = Path.Combine(modPath, "original.dll");
+        var originalBytes = new byte[] { 1, 2, 3, 255 };
+        await File.WriteAllBytesAsync(originalPath, originalBytes);
+        var mapPath = Path.Combine(modPath, ".susmodder-install.json");
+        if (scenario == "foreign")
+            await InstallationMapManager.SaveInstallationMapAsync(modPath, CreateMap(modPath, fullModId: 999));
+        else if (scenario == "migrated")
+        {
+            var migrated = CreateMap(modPath);
+            migrated.InstalledBy = "SUSModder (migrated)";
+            migrated.InstalledDlls.Clear();
+            await InstallationMapManager.SaveInstallationMapAsync(modPath, migrated);
+        }
+        else if (scenario != "missing")
+            await File.WriteAllTextAsync(mapPath, scenario switch
+            {
+                "corrupt" => "{invalid",
+                "noFullMod" => "{\"installedDlls\":[]}",
+                "noDlls" => "{\"fullMod\":{\"modId\":10}}",
+                "nullFullMod" => "{\"fullMod\":null,\"installedDlls\":[]}",
+                _ => "{\"fullMod\":{\"modId\":10},\"installedDlls\":null}"
+            });
+        var mapBytes = File.Exists(mapPath) ? await File.ReadAllBytesAsync(mapPath) : null;
 
-        var snapshot = await service.CaptureFromInstallationMapAsync(CreateFullMod(modPath));
+        await Assert.ThrowsAnyAsync<Exception>(() =>
+            CreateService(Array.Empty<ModConfiguration>()).CaptureFromInstallationMapAsync(CreateFullMod(modPath)));
 
-        Assert.True(snapshot.IsEmpty);
-        Assert.Equal(10, snapshot.FullModId);
-        Assert.Equal("Town of Us", snapshot.FullModName);
+        Assert.Equal(originalBytes, await File.ReadAllBytesAsync(originalPath));
+        if (mapBytes == null)
+            Assert.False(File.Exists(mapPath));
+        else
+            Assert.Equal(mapBytes, await File.ReadAllBytesAsync(mapPath));
     }
 
     [Fact]
-    public async Task CaptureFromInstallationMapAsync_ReturnsEmptySnapshot_WhenMapBelongsToDifferentFullMod()
+    public async Task CaptureFromInstallationMapAsync_MissingDirectory_Throws()
     {
-        var modPath = Path.Combine(_tempDir, "Town of Us");
-        Directory.CreateDirectory(modPath);
-        await InstallationMapManager.SaveInstallationMapAsync(modPath, CreateMap(modPath, fullModId: 999));
-        var service = CreateService(Array.Empty<ModConfiguration>());
+        await Assert.ThrowsAnyAsync<IOException>(() => CreateService(Array.Empty<ModConfiguration>())
+            .CaptureFromInstallationMapAsync(CreateFullMod(Path.Combine(_tempDir, "missing"))));
+    }
 
-        var snapshot = await service.CaptureFromInstallationMapAsync(CreateFullMod(modPath));
-
+    [Fact]
+    public async Task CaptureFromInstallationMapAsync_NoInstallPath_ReturnsEmptySnapshot()
+    {
+        var snapshot = await CreateService(Array.Empty<ModConfiguration>())
+            .CaptureFromInstallationMapAsync(CreateFullMod(string.Empty));
         Assert.True(snapshot.IsEmpty);
-        Assert.Equal(10, snapshot.FullModId);
     }
 
     [Fact]
@@ -147,6 +181,113 @@ public sealed class FullModAddonPreservationServiceTests : IDisposable
         Assert.Equal(DllRestoreStatus.SkippedMissingCatalog, item.Status);
         Assert.Equal(1, result.SkippedCount);
         Assert.True(result.HasProblems);
+    }
+
+    [Fact]
+    public async Task RestoreToFullModAsync_ConcurrentDllUpdate_PreservesBothChanges()
+    {
+        await InstallationMapManager.SaveInstallationMapAsync(_tempDir, CreateMap(_tempDir));
+        var snapshot = await CreateService(Array.Empty<ModConfiguration>()).CaptureFromInstallationMapAsync(CreateFullMod(_tempDir));
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        Task<InstallationMapManager.UpdateStatus>? concurrent = null;
+        var service = CreateService(new[] { CreateDllMod(30, "CrowdedMod") }, (_, _, _) =>
+        {
+            concurrent = Task.Run(() => InstallationMapManager.UpdateInstallationMapAsync(_tempDir, map =>
+            {
+                entered.Set();
+                if (!release.Wait(TimeSpan.FromSeconds(10)))
+                    throw new TimeoutException();
+                map.DisplayName = "concurrent dll update";
+                map.InstalledDlls[0].AutoUpdateEnabled = false;
+                return true;
+            }));
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(10)));
+            return Task.FromResult<string?>("installed.dll");
+        });
+
+        try
+        {
+            var restore = service.RestoreToFullModAsync(CreateFullMod(_tempDir), snapshot, "steam");
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(10)));
+            release.Set();
+            var result = await restore;
+            Assert.Equal(1, result.RestoredCount);
+            await concurrent!;
+        }
+        finally
+        {
+            release.Set();
+            if (concurrent != null) await concurrent;
+        }
+
+        var map = (await InstallationMapManager.LoadInstallationMapAsync(_tempDir))!;
+        Assert.Equal("concurrent dll update", map.DisplayName);
+        Assert.True(Assert.Single(map.InstalledDlls).AutoUpdateEnabled);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task ApplyFullModFlagsAsync_NullOrEmptyPath_DoesNothing(string? path)
+    {
+        await CreateService(Array.Empty<ModConfiguration>()).ApplyFullModFlagsAsync(path, new FullModAddonSnapshot());
+    }
+
+    [Fact]
+    public async Task ApplyFullModFlagsAsync_MissingMap_DoesNothing()
+    {
+        await CreateService(Array.Empty<ModConfiguration>()).ApplyFullModFlagsAsync(_tempDir, new FullModAddonSnapshot());
+        Assert.False(File.Exists(Path.Combine(_tempDir, ".susmodder-install.json")));
+    }
+
+    [Fact]
+    public async Task ApplyFullModFlagsAsync_CorruptMap_PropagatesErrorAndPreservesFile()
+    {
+        var path = Path.Combine(_tempDir, ".susmodder-install.json");
+        const string invalidJson = "{invalid";
+        await File.WriteAllTextAsync(path, invalidJson);
+
+        await Assert.ThrowsAsync<System.Text.Json.JsonException>(() =>
+            CreateService(Array.Empty<ModConfiguration>()).ApplyFullModFlagsAsync(_tempDir, new FullModAddonSnapshot()));
+        Assert.Equal(invalidJson, await File.ReadAllTextAsync(path));
+    }
+
+    [Fact]
+    public async Task ApplyFullModFlagsAsync_ConcurrentUpdate_PreservesBothChanges()
+    {
+        await InstallationMapManager.SaveInstallationMapAsync(_tempDir, CreateMap(_tempDir));
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var concurrent = Task.Run(() => InstallationMapManager.UpdateInstallationMapAsync(_tempDir, map =>
+        {
+            entered.Set();
+            if (!release.Wait(TimeSpan.FromSeconds(10)))
+                throw new TimeoutException();
+            map.DisplayName = "concurrent";
+            map.InstalledDlls[0].AutoUpdateEnabled = false;
+            return true;
+        }));
+
+        try
+        {
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(10)));
+            var apply = CreateService(Array.Empty<ModConfiguration>()).ApplyFullModFlagsAsync(_tempDir,
+                new FullModAddonSnapshot { FullModAutoUpdateEnabled = false, FullModDontShowPostInstallDialog = false });
+            release.Set();
+            await Task.WhenAll(concurrent, apply);
+        }
+        finally
+        {
+            release.Set();
+            await concurrent;
+        }
+
+        var result = (await InstallationMapManager.LoadInstallationMapAsync(_tempDir))!;
+        Assert.Equal("concurrent", result.DisplayName);
+        Assert.False(result.FullMod.AutoUpdateEnabled);
+        Assert.False(result.FullMod.DontShowPostInstallDialog);
+        Assert.False(Assert.Single(result.InstalledDlls).AutoUpdateEnabled);
     }
 
     public void Dispose()

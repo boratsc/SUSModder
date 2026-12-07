@@ -276,6 +276,7 @@ public partial class App : Application
     {
         // 3.1: inventory is read-only until cleanup shares identity/activity protection with installers.
         // Do not recursively delete workspaces belonging to another running instance at startup.
+        bool mainWindowShown = false;
 
         try
         {
@@ -474,6 +475,7 @@ public partial class App : Application
             {
                 desktop.MainWindow = mainWindow;
                 mainWindow.Show();
+                mainWindowShown = true;
 
                 // Zamknij splash z fade out
                 if (_splashWindow != null)
@@ -520,14 +522,65 @@ public partial class App : Application
         {
             System.Diagnostics.Debug.WriteLine($"Błąd podczas inicjalizacji aplikacji: {ex.Message}");
 
-            // W przypadku błędu, pokaż error i zamknij
+            string? logPath = null;
+            try
+            {
+                var directory = Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData), "SUSModder");
+                Directory.CreateDirectory(directory);
+                var path = Path.Combine(directory, "error.log");
+                File.AppendAllText(path, $"{DateTimeOffset.Now:O} {ex}{System.Environment.NewLine}");
+                logPath = path;
+            }
+            catch (Exception logError)
+            {
+                Debug.WriteLine($"[Startup] Could not write error log: {logError}");
+            }
+
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                _splashWindow?.Close();
-                // TODO: Pokaż dialog błędu
+                try
+                {
+                    ILocalizationService? localization;
+                    try
+                    {
+                        localization = _serviceProvider?.GetService<ILocalizationService>();
+                    }
+                    catch (Exception localizationError)
+                    {
+                        Debug.WriteLine($"[Startup] Could not load saved language: {localizationError}");
+                        localization = null;
+                    }
+                    localization ??= new LocalizationService();
+                    var message = mainWindowShown
+                        ? logPath != null
+                            ? localization.GetFormatted("Errors.StartupPartialWithLog", logPath)
+                            : localization.Get("Errors.StartupPartialNoLog")
+                        : logPath != null
+                            ? localization.GetFormatted("Errors.StartupFailedWithLog", logPath)
+                            : localization.Get("Errors.StartupFailedNoLog");
+                    if (OperatingSystem.IsWindows())
+                        MessageBoxW(IntPtr.Zero, message, "SUSModder", mainWindowShown ? 0x00002030u : 0x00002010u);
+                    else
+                        Console.Error.WriteLine(message);
+                }
+                catch (Exception displayError)
+                {
+                    Debug.WriteLine($"[Startup] Could not show error: {displayError}");
+                }
+                finally
+                {
+                    if (!mainWindowShown)
+                    {
+                        _splashWindow?.Close();
+                        desktop.Shutdown();
+                    }
+                }
             });
         }
     }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, ExactSpelling = true)]
+    private static extern int MessageBoxW(IntPtr owner, string text, string caption, uint type);
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private void InitializeTelemetry()

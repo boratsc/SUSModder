@@ -842,9 +842,19 @@ namespace SUSModder.ViewModels
 
             try
             {
-                await App.GetService<ModInstanceInstaller>()
+                var result = await App.GetService<ModInstanceInstaller>()
                     .RenameInstanceAsync(pack.InstanceId, newName, _diagnosticsOutput);
-                await RefreshPackInstancesAsync();
+                try
+                {
+                    await RefreshPackInstancesAsync();
+                }
+                finally
+                {
+                    if (result.MapStatus is ModInstanceInstaller.RenameMapStatus.Missing or ModInstanceInstaller.RenameMapStatus.Failed)
+                        await ShowMessageAsync(
+                            _localizationService.Get("UI.Packs.RenamePartial"),
+                            _localizationService.Get("UI.Packs.Rename"));
+                }
             }
             catch (Exception ex)
             {

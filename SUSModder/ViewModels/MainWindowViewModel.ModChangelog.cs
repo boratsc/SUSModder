@@ -18,10 +18,7 @@ public partial class MainWindowViewModel
 
         try
         {
-            var configBuilder = new ConfigurationBuilder()
-                .SetBasePath(SUSModder.Core.Utilities.ApplicationPaths.GetApplicationDirectory())
-                .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
-            var configuration = configBuilder.Build();
+            var configuration = _configuration ?? App.GetService<IConfiguration>();
 
             var diagnosticsOutput = new UIDiagnosticsOutput(message =>
                 System.Diagnostics.Debug.WriteLine($"[ModChangelog] {message}"));

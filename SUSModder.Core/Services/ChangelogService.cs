@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using SUSModder.Core.Models;
+using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.Services
 {
@@ -243,85 +244,7 @@ namespace SUSModder.Core.Services
         /// </summary>
         public bool IsNewerVersion(string currentVersion, string lastSeenVersion)
         {
-            if (string.IsNullOrWhiteSpace(lastSeenVersion) || string.IsNullOrWhiteSpace(currentVersion))
-                return false;
-
-            if (string.Equals(
-                    currentVersion.Trim(),
-                    lastSeenVersion.Trim(),
-                    StringComparison.OrdinalIgnoreCase))
-                return false;
-
-            try
-            {
-                var current = ParseVersion(currentVersion);
-                var lastSeen = ParseVersion(lastSeenVersion);
-
-                if (current == null || lastSeen == null)
-                    return string.Compare(currentVersion, lastSeenVersion, StringComparison.Ordinal) > 0;
-
-                // Porównaj major
-                if (current.Value.Major != lastSeen.Value.Major)
-                    return current.Value.Major > lastSeen.Value.Major;
-
-                // Porównaj minor
-                if (current.Value.Minor != lastSeen.Value.Minor)
-                    return current.Value.Minor > lastSeen.Value.Minor;
-
-                // Porównaj patch
-                if (current.Value.Patch != lastSeen.Value.Patch)
-                    return current.Value.Patch > lastSeen.Value.Patch;
-
-                // Ta sama wersja numeryczna - porównaj prerelease:
-                // stable > prerelease (2.5.0 > 2.5.0-beta)
-                if (current.Value.IsPrerelease != lastSeen.Value.IsPrerelease)
-                    return !current.Value.IsPrerelease; // current stable > current prerelease
-
-                // Obie są prerelease lub obie stable - uznaj za tę samą wersję
-                return false;
-            }
-            catch
-            {
-                // Fallback: porównanie stringowe
-                return string.Compare(currentVersion, lastSeenVersion, StringComparison.Ordinal) > 0;
-            }
-        }
-
-        /// <summary>
-        /// Parsuje wersję semver (major.minor.patch).
-        /// Obsługuje prefiks 'v' oraz sufiksy prerelease (np. "-beta", "-rc.1").
-        /// </summary>
-        private static (int Major, int Minor, int Patch, bool IsPrerelease)? ParseVersion(string version)
-        {
-            if (string.IsNullOrWhiteSpace(version))
-                return null;
-
-            var clean = version.TrimStart('v', 'V');
-
-            // Rozdziel sufiks prerelease (np. "2.5.0-beta" -> "2.5.0" + "-beta")
-            var dashIndex = clean.IndexOf('-');
-            if (dashIndex >= 0)
-            {
-                clean = clean[..dashIndex];
-            }
-
-            var parts = clean.Split('.');
-            if (parts.Length < 2)
-                return null;
-
-            if (!int.TryParse(parts[0], out var major))
-                return null;
-
-            if (!int.TryParse(parts[1], out var minor))
-                return null;
-
-            var patch = 0;
-            if (parts.Length >= 3)
-                int.TryParse(parts[2], out patch);
-
-            var isPrerelease = dashIndex >= 0;
-
-            return (major, minor, patch, isPrerelease);
+            return VersionComparison.IsNewer(currentVersion, lastSeenVersion);
         }
 
         public void Dispose()

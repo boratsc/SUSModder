@@ -421,11 +421,7 @@ public int AvailableUpdatesCount
             try
             {
                 // Załaduj konfigurację
-                var configBuilder = new ConfigurationBuilder()
-                    .SetBasePath(SUSModder.Core.Utilities.ApplicationPaths.GetApplicationDirectory())
-                    .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
-
-                var configuration = configBuilder.Build();
+                var configuration = _configuration ?? App.GetService<IConfiguration>();
 
                 var apiBaseUrl = configuration["Configuration:ApiV2BaseUrl"]?.TrimEnd('/');
                 ApiBaseUrl = apiBaseUrl ?? "Nie ustawiono";

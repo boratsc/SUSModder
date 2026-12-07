@@ -242,21 +242,6 @@ namespace SUSModder.Core.Data
                 );";
             cmd.ExecuteNonQuery();
 
-            // Historia zainstalowanych paczek modów
-            cmd.CommandText = @"
-                CREATE TABLE IF NOT EXISTS mod_pack_history (
-                    id              INTEGER PRIMARY KEY AUTOINCREMENT,
-                    pack_id         TEXT    NOT NULL,
-                    name            TEXT    NOT NULL,
-                    creator_name    TEXT,
-                    installed_at    TEXT    NOT NULL DEFAULT (datetime('now')),
-                    mods_installed  TEXT    NOT NULL DEFAULT '[]'
-                );";
-            cmd.ExecuteNonQuery();
-
-            cmd.CommandText = "CREATE INDEX IF NOT EXISTS idx_mod_pack_history_pack ON mod_pack_history(pack_id);";
-            cmd.ExecuteNonQuery();
-
             // Wstaw domyślny wiersz singleton
             cmd.CommandText = @"
                 INSERT OR IGNORE INTO user_settings (id) VALUES (1);";
@@ -467,20 +452,6 @@ namespace SUSModder.Core.Data
                         "ALTER TABLE user_settings ADD COLUMN mod_packs_enabled INTEGER NOT NULL DEFAULT 1;");
                     EnsureColumn(cmd, "user_settings", "mod_packs_auto_install",
                         "ALTER TABLE user_settings ADD COLUMN mod_packs_auto_install INTEGER NOT NULL DEFAULT 0;");
-
-                    cmd.CommandText = @"
-                        CREATE TABLE IF NOT EXISTS mod_pack_history (
-                            id              INTEGER PRIMARY KEY AUTOINCREMENT,
-                            pack_id         TEXT    NOT NULL,
-                            name            TEXT    NOT NULL,
-                            creator_name    TEXT,
-                            installed_at    TEXT    NOT NULL DEFAULT (datetime('now')),
-                            mods_installed  TEXT    NOT NULL DEFAULT '[]'
-                        );";
-                    cmd.ExecuteNonQuery();
-
-                    cmd.CommandText = "CREATE INDEX IF NOT EXISTS idx_mod_pack_history_pack ON mod_pack_history(pack_id);";
-                    cmd.ExecuteNonQuery();
 
                     tx.Commit();
                     SetUserVersion(conn, 4);

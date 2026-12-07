@@ -25,13 +25,11 @@ namespace SUSModder.Core.GameIntegration
 
     public class ModManager
     {
-        private readonly IConfiguration configuration;
         private readonly SteamVanillaProvider _steamVanillaProvider;
         private IDiagnosticsOutput? log;
 
         public ModManager(IConfiguration configuration)
         {
-            this.configuration = configuration;
             _steamVanillaProvider = new SteamVanillaProvider(configuration);
         }
 
@@ -372,216 +370,12 @@ namespace SUSModder.Core.GameIntegration
             }
         }
 
-        public async Task ModifyDllAsync(
-            ModConfiguration modConfig,
-            List<ModConfiguration> selectedFullMods,
-            IProgressReporter progress,
-            IDiagnosticsOutput log,
-            ModManagerUserCallbacks userCallbacks,
-            string mode = "steam")
-        {
-            var modsPathValidation = ModsInstallPathGuard.Validate(PathSettings.ModsInstallPath);
-            if (!modsPathValidation.IsValid)
-            {
-                log.Write($"[ModsInstallPath] Odrzucono katalog instalacji modów: {modsPathValidation.Message}");
-                if (userCallbacks.ShowErrorAsync != null)
-                    await userCallbacks.ShowErrorAsync(modsPathValidation.Message, "Błąd");
-                return;
-            }
-
-            string modsInstallPath = modsPathValidation.Message;
-            
-            // Unikalna nazwa katalogu temp dla każdej instalacji, aby uniknąć konfliktów przy równoczesnych instalacjach
-            string uniqueTempId = Guid.NewGuid().ToString("N");
-            string tempDir = Path.Combine(modsInstallPath, "temp", uniqueTempId);
-            Directory.CreateDirectory(tempDir);
-
-            string modFile = Path.Combine(tempDir, "mod.dll");
-            var downloadResolution = await ModDownloadUrlBuilder.ResolveWithHashAsync(modConfig, mode);
-            string downloadUrl = downloadResolution.Url;
-            log.Write($"[CDN] URL pobierania DLL moda ({mode}): {downloadUrl}");
-            if (!string.IsNullOrWhiteSpace(downloadResolution.ExpectedSha256))
-                log.Write($"[CDN] Expected SHA256: {downloadResolution.ExpectedSha256}");
-            else
-                log.Write($"[CDN] WARNING: brak SHA256 dla DLL — kontynuuję ({DownloadVerificationCodes.HashMissing}).");
-
-            try
-            {
-            bool retry;
-            do
-            {
-                retry = false;
-                try
-                {
-                    progress.Report(0, "Ściąganie moda DLL...");
-                    log.Write($"Rozpoczynam pobieranie DLL moda '{modConfig.ModName}' z: {downloadUrl}");
-
-                    using (var client = new HttpClient { Timeout = TimeSpan.FromMinutes(5) })
-                    {
-                        client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "SUSModder/3.0");
-                        string downloadToken = SecretProvider.GetDownloadToken();
-                        client.DefaultRequestHeaders.Add("Authorization", downloadToken);
-
-                        using var response = await client.GetAsync(downloadUrl);
-                        response.EnsureSuccessStatusCode();
-
-                        var headerSha256 = response.Headers.TryGetValues("X-SUSModder-SHA256", out var shaValues)
-                            ? shaValues.FirstOrDefault()?.Trim().ToLowerInvariant()
-                            : null;
-                        var expectedHash = Sha256Verifier.IsWellFormedHash(downloadResolution.ExpectedSha256)
-                            ? downloadResolution.ExpectedSha256!.Trim().ToLowerInvariant()
-                            : (Sha256Verifier.IsWellFormedHash(headerSha256) ? headerSha256 : null);
-
-                        using var fs = new FileStream(modFile, FileMode.Create, FileAccess.Write);
-                        await response.Content.CopyToAsync(fs);
-                        await fs.FlushAsync();
-                        fs.Close();
-
-                        if (!string.IsNullOrWhiteSpace(expectedHash))
-                        {
-                            progress.Report(40, "Weryfikacja sumy kontrolnej...");
-                            var actualHash = await Sha256Verifier.ComputeFileHexAsync(modFile);
-                            if (!string.Equals(actualHash, expectedHash, StringComparison.OrdinalIgnoreCase))
-                            {
-                                log.Write($"[ERROR] SHA256 mismatch DLL: expected {expectedHash}, got {actualHash}");
-                                try { File.Delete(modFile); } catch { /* best effort */ }
-                                if (userCallbacks.ShowErrorAsync != null)
-                                    await userCallbacks.ShowErrorAsync(DownloadVerificationCodes.HashMismatch, "Błąd");
-                                return;
-                            }
-
-                            log.Write($"SHA256 OK dla DLL '{modConfig.ModName}'");
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    log.Write($"[ERROR] Błąd pobierania DLL: {ex}");
-                    if (userCallbacks.ConfirmAsync == null)
-                        throw new InvalidOperationException("Brak obsługi potwierdzenia (ConfirmAsync) w ModManagerUserCallbacks!");
-
-                    retry = await userCallbacks.ConfirmAsync($"Błąd pobierania DLL moda: {ex.Message}\nCzy chcesz spróbować ponownie?", "Błąd pobierania");
-                    if (!retry)
-                    {
-                        if (userCallbacks.ShowErrorAsync != null)
-                            await userCallbacks.ShowErrorAsync("Przerwano instalację DLL moda.", "Błąd");
-                        return;
-                    }
-                }
-            } while (retry);
-
-            progress.Report(50, "Kopiowanie DLL do wybranych modów...");
-            foreach (var fullMod in selectedFullMods)
-            {
-                // Sprawdź czy InstallPath nie jest null ani pusty
-                if (string.IsNullOrEmpty(fullMod.InstallPath))
-                {
-                    log.Write($"Pominięto mod '{fullMod.ModName}' - brak ścieżki instalacji");
-                    continue;
-                }
-
-                var actualModPath = PathSettings.GetActualModPath(fullMod.InstallPath);
-                if (!ModPackInstaller.TryResolveSafeDllDirectory(actualModPath, modConfig.DllInstallPath, out var dllTargetDir) ||
-                    !ModPackInstaller.TryResolveSafeDllPath(dllTargetDir, $"{modConfig.ModName}.dll", out var dllTargetPath))
-                {
-                    log.Write($"Pominięto mod '{fullMod.ModName}' - niebezpieczna ścieżka DLL");
-                    continue;
-                }
-
-                Directory.CreateDirectory(dllTargetDir);
-                File.Copy(modFile, dllTargetPath, overwrite: true);
-                log.Write($"Skopiowano DLL do: {dllTargetPath}");
-            }
-
-            progress.Report(100, "Zakończono instalację DLL moda.");
-            log.Write($"SUCCESS: Instalacja DLL moda '{modConfig.ModName}' zakończona pomyślnie");
-
-            if (userCallbacks.ShowInfoAsync != null)
-                await userCallbacks.ShowInfoAsync($"Instalacja DLL moda {modConfig.ModName} zakończona pomyślnie.", "Sukces");
-
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            }
-            finally
-            {
-                ModsStorageCleanupService.TryDeleteInstallTempDirectory(tempDir, log.Write);
-            }
-        }
-
         private static string FormatSize(long bytes)
         {
             if (bytes < 1024) return $"{bytes} B";
             if (bytes < 1024 * 1024) return $"{bytes / 1024.0:F1} KB";
             if (bytes < 1024 * 1024 * 1024) return $"{bytes / (1024.0 * 1024.0):F1} MB";
             return $"{bytes / (1024.0 * 1024.0 * 1024.0):F2} GB";
-        }
-
-        private async Task SafeDeleteDirectory(string directoryPath)
-        {
-            if (!Directory.Exists(directoryPath))
-                return;
-
-            int maxRetries = 3;
-            int currentRetry = 0;
-
-            while (currentRetry < maxRetries)
-            {
-                try
-                {
-                    // Spróbuj usunąć katalog normalnie
-                    Directory.Delete(directoryPath, true);
-                    log?.Write($"Pomyślnie usunięto katalog: {directoryPath}");
-                    return;
-                }
-                catch (IOException ex) when (currentRetry < maxRetries - 1)
-                {
-                    log?.Write($"Próba {currentRetry + 1} usunięcia katalogu nieudana: {ex.Message}");
-                    currentRetry++;
-
-                    // Spróbuj zwolnić pliki poprzez GC
-                    GC.Collect();
-                    GC.WaitForPendingFinalizers();
-
-                    // Odczekaj chwilę
-                    await Task.Delay(1000);
-
-                    // Spróbuj usunąć pliki jeden po jednym
-                    try
-                    {
-                        await ForceDeleteDirectory(directoryPath);
-                        return;
-                    }
-                    catch (Exception innerEx)
-                    {
-                        log?.Write($"Nie udało się wymusić usunięcia: {innerEx.Message}");
-                    }
-                }
-                catch (Exception ex)
-                {
-                    log?.Write($"Błąd podczas usuwania katalogu: {ex.Message}");
-                    throw;
-                }
-            }
-
-            throw new IOException($"Nie udało się usunąć katalogu {directoryPath} po {maxRetries} próbach.");
-        }
-
-        private async Task ForceDeleteDirectory(string directoryPath)
-        {
-            if (!Directory.Exists(directoryPath))
-                return;
-
-            await Task.Run(() =>
-            {
-                try
-                {
-                    Directory.Delete(directoryPath, true);
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"Error deleting directory: {ex.Message}");
-                }
-            });
         }
 
         private void CopyContent(string sourceDir, string destDir)

@@ -101,7 +101,8 @@ namespace SUSModder.Core.Services
                     if (File.Exists(UserSettingsPath))
                     {
                         var json = File.ReadAllText(UserSettingsPath);
-                        _cachedSettings = JsonSerializer.Deserialize<UserSettings>(json) ?? new UserSettings();
+                        _cachedSettings = JsonSerializer.Deserialize<UserSettings>(json)
+                            ?? throw new JsonException("User settings cannot be null.");
 
                         DetectAndUpdateChannelIfNeeded(_cachedSettings);
                         RunMigrations(_cachedSettings);
@@ -121,8 +122,8 @@ namespace SUSModder.Core.Services
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[UserSettingsService] Błąd wczytywania ustawień: {ex.Message}");
-                _cachedSettings = new UserSettings();
-                return _cachedSettings.Copy();
+                _cachedSettings = null;
+                throw;
             }
         }
 
@@ -332,6 +333,7 @@ namespace SUSModder.Core.Services
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[UserSettingsService] Błąd migracji ustawień: {ex.Message}");
+                throw;
             }
         }
 
@@ -385,7 +387,7 @@ namespace SUSModder.Core.Services
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[UserSettingsService] Błąd migracji z appsettings: {ex.Message}");
-                return null;
+                throw;
             }
         }
 

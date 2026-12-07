@@ -111,9 +111,6 @@ namespace SUSModder.Core.GameIntegration
         public event Action<int, string>? ProgressChanged;
         public event Action<string>? SpeedChanged;
         private double _lastProgressPercentage = 0;
-        private string _lastCurrentFiles = "";
-        private string _lastTotalFiles = "";
-        private string _lastEta = "";
         private string _lastDownloaded = "";
         private string _lastDownloadSpeed = "";
         public event Action<ModConfiguration>? InstallationCompleted;
@@ -314,7 +311,6 @@ namespace SUSModder.Core.GameIntegration
 
         private void ShowError(string msg) => _userInteraction?.ShowError(msg);
 
-        private bool Confirm(string msg) => _userInteraction?.Confirm(msg) ?? false;
 
         /// <summary>
         /// Czy dalsze polecenia legendary są zablokowane po niepewnym zakończeniu procesu (timeout).
@@ -329,7 +325,6 @@ namespace SUSModder.Core.GameIntegration
             return true;
         }
 
-        private string? Prompt(string msg, string title = "") => _userInteraction?.Prompt(msg, title);
 
         private async Task<string?> ShowEpicAuthDialogAsync(string browserUrl)
         {
@@ -337,115 +332,6 @@ namespace SUSModder.Core.GameIntegration
                 return null;
 
             return await _userInteraction.ShowEpicAuthDialogAsync(browserUrl);
-        }
-
-        private async Task<string?> CheckInstalledAppsAsync()
-        {
-            try
-            {
-                if (IsLegendaryBlocked())
-                    return null;
-
-                Write("Sprawdzanie zainstalowanych aplikacji (legendary.exe list-installed --json)");
-
-                string tempFile = Path.Combine(Path.GetTempPath(), "tempepic.json");
-
-                var psi = new ProcessStartInfo
-                {
-                    FileName = legendaryPath,
-                    Arguments = "list-installed --json",
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    CreateNoWindow = true
-                };
-
-                using var tracked = await StartTrackedLegendaryAsync(psi);
-                var proc = tracked?.Process;
-                if (proc == null)
-                {
-                    Write("Nie udało się uruchomić procesu legendary.exe");
-                    return null;
-                }
-
-                string stdout = await proc.StandardOutput.ReadToEndAsync();
-                string stderr = await proc.StandardError.ReadToEndAsync();
-                await proc.WaitForExitAsync();
-
-                if (string.IsNullOrWhiteSpace(stdout))
-                {
-                    Write("Otrzymany JSON jest pusty → brak zainstalowanych aplikacji");
-                    // fallback na ścieżkę vanilla
-                    var configs = ConfigManager.LoadConfig();
-                    var vanilla = configs.FirstOrDefault(c => c.Id == 0);
-                    if (vanilla != null && !string.IsNullOrEmpty(vanilla.InstallPath))
-                    {
-                        Write($"Fallback ścieżki vanilla: {vanilla.InstallPath}");
-                        return vanilla.InstallPath;
-                    }
-                    return null;
-                }
-
-                File.WriteAllText(tempFile, stdout);
-
-                List<InstalledApp> apps;
-                try
-                {
-                    apps = JsonSerializer.Deserialize<List<InstalledApp>>(stdout)
-                           ?? new List<InstalledApp>();
-                }
-                catch (JsonException jsonEx)
-                {
-                    Write($"Błąd parsowania JSON z legendary list-installed: {jsonEx.Message}");
-                    return null;
-                }
-
-                // wczytaj configy tylko raz
-                var configsAll = ConfigManager.LoadConfig();
-                var vanillaCfg = configsAll.FirstOrDefault(c => c.Id == 0);
-
-                // 1) wyszukaj wpis
-                var entry = apps.FirstOrDefault(a => a.app_name == EpicAppId);
-                if (entry == null)
-                {
-                    Write($"Brak pozycji {EpicAppId} w tempepic.json");
-                    // spróbuj naprawić manifest używając ścieżki vanilla
-                    if (vanillaCfg != null && !string.IsNullOrEmpty(vanillaCfg.InstallPath))
-                    {
-                        Write($"Naprawiam brakujący wpis, override ścieżki na: {vanillaCfg.InstallPath}");
-                        await RunLegendaryCommandAsync(
-                            $"repair {EpicAppId} --override-install-path \"{vanillaCfg.InstallPath}\" -y");
-                        return vanillaCfg.InstallPath;
-                    }
-                    return null;
-                }
-
-                // 2) wpis znaleziony
-                string foundPath = entry.install_path;
-                Write($"Legendary zwraca ścieżkę: {foundPath}");
-
-                // 3) porównaj z config.json (vanilla) i naprawiaj jeżeli różne
-                if (vanillaCfg != null &&
-                    !string.Equals(vanillaCfg.InstallPath, foundPath, StringComparison.OrdinalIgnoreCase))
-                {
-                    Write($"Różnica ścieżek: config.json='{vanillaCfg.InstallPath}', legendary='{foundPath}'. Naprawiam...");
-                    await RunLegendaryCommandAsync(
-                        $"repair {EpicAppId} --override-install-path \"{vanillaCfg.InstallPath}\" -y");
-                }
-
-                return foundPath;
-            }
-            catch (Exception ex)
-            {
-                Write($"ERROR w CheckInstalledAppsAsync: {ex}");
-                return null;
-            }
-        }
-
-        private class InstalledApp
-        {
-            public string app_name { get; set; } = string.Empty;
-            public string install_path { get; set; } = string.Empty;
         }
 
         private class OwnedGame
@@ -549,7 +435,7 @@ namespace SUSModder.Core.GameIntegration
             }
         }
 
-        public async Task<bool> ModifyEpicAsync(ModConfiguration modConfig, object? progressBar, object? progressLabel)
+        public async Task<bool> ModifyEpicAsync(ModConfiguration modConfig)
         {
             LastFailureCode = null;
 
@@ -1015,18 +901,19 @@ namespace SUSModder.Core.GameIntegration
                     return false;
                 }
 
-                var stderr = await process.StandardError.ReadToEndAsync();
-                var stdout = await process.StandardOutput.ReadToEndAsync();
-                await process.WaitForExitAsync();
+                var result = await ReadLegendaryProcessAsync(process, TimeSpan.FromSeconds(30));
+                if (result.TimedOut)
+                    return false;
+                var stderr = result.Stderr;
 
-                if (process.ExitCode == 0)
+                if (result.ExitCode == 0)
                 {
                     Write("✓ Pomyślnie wylogowano z Epic Games Store");
                     return true;
                 }
                 else
                 {
-                    Write($"✗ Błąd wylogowywania: {stderr}");
+                    Write($"✗ Błąd wylogowywania (kod {result.ExitCode}).");
                     // Nawet jeśli zwróci błąd, często działa (np. gdy już byliśmy wylogowani)
                     if (stderr.Contains("No saved credentials") || stderr.Contains("not logged in"))
                     {
@@ -1127,7 +1014,32 @@ namespace SUSModder.Core.GameIntegration
             return new TrackedLegendaryProcess(process);
         }
 
-        private sealed class TrackedLegendaryProcess : IDisposable
+        internal static async Task<(int ExitCode, string Stdout, string Stderr, bool TimedOut)> ReadLegendaryProcessAsync(
+            Process process, TimeSpan timeout)
+        {
+            var stdout = process.StandardOutput.ReadToEndAsync();
+            var stderr = process.StandardError.ReadToEndAsync();
+            using var cts = new CancellationTokenSource(timeout);
+            try
+            {
+                await process.WaitForExitAsync(cts.Token);
+                return (process.ExitCode, await stdout.WaitAsync(cts.Token), await stderr.WaitAsync(cts.Token), false);
+            }
+            catch (OperationCanceledException) when (cts.IsCancellationRequested)
+            {
+                LegendaryProcessGuard.MarkUnfinished();
+                await TerminateLegendaryProcessAsync(process);
+                return (-1, string.Empty, string.Empty, true);
+            }
+            catch
+            {
+                LegendaryProcessGuard.MarkUnfinished();
+                await TerminateLegendaryProcessAsync(process);
+                throw;
+            }
+        }
+
+        internal sealed class TrackedLegendaryProcess : IDisposable
         {
             public Process Process { get; }
             public TrackedLegendaryProcess(Process process)
@@ -1250,9 +1162,13 @@ namespace SUSModder.Core.GameIntegration
                     return false;
                 }
 
-                var stdout = await process.StandardOutput.ReadToEndAsync();
-                var stderr = await process.StandardError.ReadToEndAsync();
-                await process.WaitForExitAsync();
+                var result = await ReadLegendaryProcessAsync(process, TimeSpan.FromSeconds(30));
+                if (result.TimedOut)
+                    return false;
+                // Nie bramkujemy na ExitCode: status --json może zakończyć się niezerowo mimo
+                // poprawnej sesji, a poniżej jest jeszcze fallback tekstowy i próba auth --import.
+                var stdout = result.Stdout;
+                var stderr = result.Stderr;
 
                 // Próba parsowania JSON z legendaryStatus
                 if (!string.IsNullOrWhiteSpace(stdout))
@@ -1278,7 +1194,7 @@ namespace SUSModder.Core.GameIntegration
                                     return false;
                                 }
 
-                                Write($"✓ Zalogowany jako: {account}");
+                                Write("✓ Użytkownik zalogowany do Epic Games.");
                                 return true;
                             }
                         }
@@ -1310,7 +1226,7 @@ namespace SUSModder.Core.GameIntegration
                     return false;
                 }
 
-                if (process.ExitCode == 0 && (combined.Contains("Epic account:") || combined.Contains("account_id:")))
+                if (result.ExitCode == 0 && (combined.Contains("Epic account:") || combined.Contains("account_id:")))
                 {
                     Write("✓ Użytkownik jest zalogowany do Epic Games.");
                     return true;
@@ -1333,11 +1249,13 @@ namespace SUSModder.Core.GameIntegration
                 var importProcess = trackedImport?.Process;
                 if (importProcess != null)
                 {
-                    var importStderr = await importProcess.StandardError.ReadToEndAsync();
-                    var importStdout = await importProcess.StandardOutput.ReadToEndAsync();
-                    await importProcess.WaitForExitAsync();
+                    var importResult = await ReadLegendaryProcessAsync(importProcess, TimeSpan.FromSeconds(30));
+                    if (importResult.TimedOut)
+                        return false;
+                    var importStderr = importResult.Stderr;
+                    var importStdout = importResult.Stdout;
 
-                    if (importProcess.ExitCode == 0 &&
+                    if (importResult.ExitCode == 0 &&
                         !importStderr.Contains("ERROR") &&
                         !importStderr.Contains("No EGS login session found"))
                     {
@@ -2308,41 +2226,6 @@ namespace SUSModder.Core.GameIntegration
         }
 
         /// <summary>
-        /// Instaluje wyłącznie grę z przypiętego manifestu do wskazanego katalogu.
-        /// Nie importuje, nie odinstalowuje i nie uruchamia istniejącej instalacji.
-        /// </summary>
-        /// <remarks>
-        /// Zarejestrowana instalacja Among Us blokuje operację: legendary 0.21.1 może zignorować
-        /// <c>--base-path</c> dla znanego app i zmodyfikować pliki gry użytkownika. Odwołanie cudzej
-        /// instalacji należy do użytkownika, nie do naprawy.
-        /// </remarks>
-        internal async Task<bool> InstallPinnedGameAsync(
-            string amongVersion,
-            string targetInstallPath,
-            CancellationToken ct = default)
-        {
-            ct.ThrowIfCancellationRequested();
-            if (string.IsNullOrWhiteSpace(targetInstallPath) || !Path.IsPathRooted(targetInstallPath))
-                return false;
-
-            var amongVersionFormatted = AmongUsVersionHelper.NormalizeAmongVersion(amongVersion).Replace('-', '.');
-            var versionParts = amongVersionFormatted.Split('.');
-            if (versionParts.Length != 3 || versionParts.Any(part => part.Length == 0 || !part.All(c => c is >= '0' and <= '9')))
-                return false;
-
-            // Między tym sprawdzeniem a startem procesu może się zmienić stan legendary — to minimalizacja okna,
-            // nie gwarancja. Twardą granicą jest izolowana konfiguracja w InstallIsolatedPinnedGameAsync.
-            if (IsRegisteredInConfig(legendaryConfigDirectory))
-                return false;
-
-            if (!await DownloadManifestAsync(amongVersionFormatted))
-                return false;
-
-            return await RunPinnedGameInstallAsync(
-                amongVersionFormatted, targetInstallPath, ct, () => IsRegisteredInConfig(legendaryConfigDirectory));
-        }
-
-        /// <summary>
         /// Instaluje przypiętą wersję gry do wskazanego katalogu na osobnej konfiguracji legendary
         /// (LEGENDARY_CONFIG_PATH procesu), więc operacja nie może zmienić ani odwołać instalacji
         /// zarejestrowanej w konfiguracji użytkownika. Manifest nadal trafia do wspólnego katalogu.
@@ -2366,46 +2249,6 @@ namespace SUSModder.Core.GameIntegration
 
         internal bool IsRegisteredInConfig(string configDirectory)
             => LegendaryBaseUrlState.IsRegistered(configDirectory, EpicAppId);
-
-        /// <summary>
-        /// Wspólny koniec instalacji przypiętej gry: ponowne sprawdzenie zarejestrowania bezpośrednio przed
-        /// uruchomieniem, instalacja z manifestem i weryfikacja pliku gry.
-        /// </summary>
-        internal async Task<bool> RunPinnedGameInstallAsync(
-            string amongVersionFormatted,
-            string targetInstallPath,
-            CancellationToken ct,
-            Func<bool> isRegistered)
-        {
-            var manifestFilePath = Path.Combine(manifestDirectory, $"{EpicAppId}_{amongVersionFormatted}.manifest");
-            if (!File.Exists(manifestFilePath))
-                return false;
-
-            Directory.CreateDirectory(targetInstallPath);
-            var commandArguments = $"install {EpicAppId} -y --manifest \"{manifestFilePath}\" --base-path \"{targetInstallPath}\"";
-
-            // Anulowanie w trakcie pobierania: procesu nie ubijamy (drzewo procesów legendary może dalej
-            // pisać po anulowaniu), więc po jego starcie zgłaszamy anulowanie dopiero po zakończeniu procesu.
-            // Anulowanie przed startem procesu jest bezpieczne i od razu przerywa operację.
-            ct.ThrowIfCancellationRequested();
-            if (isRegistered())
-            {
-                Write("[PinnedInstall] Among Us jest zarejestrowany w legendary - przerywam izolowaną instalację, " +
-                      "żeby nie zmodyfikować istniejącej instalacji użytkownika.");
-                LastFailureCode = DownloadVerificationCodes.GameRegistered;
-                return false;
-            }
-
-            if (!await RunPinnedManifestInstallAsync(commandArguments))
-            {
-                ct.ThrowIfCancellationRequested();
-                return false;
-            }
-
-            ct.ThrowIfCancellationRequested();
-            var gameExePath = EpicInstallPathResolver.GetExpectedGameExePath(targetInstallPath);
-            return File.Exists(gameExePath) && new FileInfo(gameExePath).Length > 0;
-        }
 
         public async Task LaunchGameAsync()
         {
@@ -2911,9 +2754,6 @@ namespace SUSModder.Core.GameIntegration
                     if (parsed)
                     {
                         _lastProgressPercentage = percentage;
-                        _lastCurrentFiles = progressMatch.Groups[2].Value;
-                        _lastTotalFiles = progressMatch.Groups[3].Value;
-                        _lastEta = progressMatch.Groups[4].Value;
                         shouldReport = true;
                     }
                     else

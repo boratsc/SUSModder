@@ -377,7 +377,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
     }
 
     [Fact]
-    public async Task InstallPack_Legacy_UnresolvedAmongVersion_StopsBeforeUsingExistingInstallation()
+    public async Task InstallPack_WithoutInstanceInstaller_FailsBeforeUsingExistingInstallation()
     {
         var installPath = Path.Combine(_tempDir, "legacy-mira");
         Directory.CreateDirectory(installPath);
@@ -400,16 +400,13 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
             FullMod = new ModPackFullMod { Id = 13, Version = "1.7.3" }
         };
 
-        var result = await context.Installer.InstallPackAsync(
-            pack, "steam", ct: TestContext.Current.CancellationToken);
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => context.Installer.InstallPackAsync(
+            pack, "steam", ct: TestContext.Current.CancellationToken));
 
-        Assert.False(result.Success);
-        Assert.Equal("mod_pack_full_mod_among_version_unresolved", result.ErrorMessage);
-        Assert.Null(result.InstanceId);
-        Assert.Empty(result.SkippedMods);
-        Assert.True(File.Exists(sentinelPath));
+        Assert.Contains("requires an instance installer", error.Message);
+        Assert.Equal("keep", await File.ReadAllTextAsync(sentinelPath, TestContext.Current.CancellationToken));
         context.Api.Verify(x => x.GetCatalogVersionsAsync(
-            13, It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+            It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

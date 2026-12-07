@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Models;
 using SUSModder.Core.Repositories;
+using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.Services
 {
@@ -208,22 +209,7 @@ namespace SUSModder.Core.Services
 
         internal static bool IsNewerVersion(string newVersion, string currentVersion)
         {
-            if (string.IsNullOrEmpty(newVersion) || string.IsNullOrEmpty(currentVersion))
-                return false;
-
-            try
-            {
-                // Prosta porównanie wersji - można rozszerzyć o bardziej zaawansowaną logikę
-                var newVer = new Version(newVersion.Replace("v", ""));
-                var currentVer = new Version(currentVersion.Replace("v", ""));
-
-                return newVer > currentVer;
-            }
-            catch
-            {
-                // Fallback - porównanie stringów
-                return string.Compare(newVersion, currentVersion, StringComparison.OrdinalIgnoreCase) > 0;
-            }
+            return VersionComparison.IsNewer(newVersion, currentVersion);
         }
         public async Task<List<ModConfiguration>?> LoadConfigFromApiAsync()
         {

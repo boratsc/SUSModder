@@ -102,12 +102,16 @@
       "UninstallSelected": "Odinstaluj ({0})",
       "QueueProgress": "Kolejka: {0}/{1} — {2}",
       "UninstallTitle": "Odinstaluj zaznaczone",
+      "UninstallFailed": "Nie udało się odinstalować: {1}. Zamknij grę i spróbuj ponownie. Jeśli problem wróci, napisz do wsparcia.",
       "UninstallConfirm": "Odinstalować {0} zaznaczonych modów?",
       "Packs": {
         "SelectedCount": "Zaznaczono zestawów: {0}",
         "UpdateSelected": "Aktualizuj zestawy ({0})",
         "DeleteSelected": "Usuń zestawy ({0})",
-        "DeleteConfirm": "Usunąć {0} zaznaczonych zestawów z listy?"
+        "DeleteConfirm": "Usunąć {0} zaznaczonych zestawów z listy?",
+        "DeleteFailed": "Nie udało się usunąć: {1}. Zamknij grę i spróbuj ponownie. Jeśli problem wróci, napisz do wsparcia.",
+        "UpdateFailed": "Nie udało się zaktualizować: {1}. Zamknij grę i spróbuj ponownie. Jeśli problem wróci, napisz do wsparcia.",
+        "UpdateSelectedTitle": "Aktualizacja zestawów"
       },
       "SelectedDlls": "Zaznaczono DLL: {0}"
     },
@@ -329,6 +333,7 @@
       "NoUpdateAvailable": "Ten zestaw jest już w najnowszej wersji.",
       "Rename": "Zmień nazwę",
       "RenamePrompt": "Nowa nazwa zestawu:",
+      "RenamePartial": "Nazwa została zmieniona, ale nie udało się zaktualizować informacji w folderze. Pliki nie zostały usunięte.\n\nSkontaktuj się ze wsparciem, aby uzyskać pomoc.",
       "Share": "Udostępnij zestaw",
       "InstallAsNew": "Zainstaluj jako nowy zestaw",
       "InstallAsNewButton": "Zainstaluj jako nowy zestaw",
@@ -886,7 +891,7 @@
       "Title": "Potwierdź odinstalowanie",
       "Message": "Czy na pewno chcesz odinstalować ten mod?",
       "MessageWithName": "Czy na pewno chcesz odinstalować mod {0}?",
-      "SizeInfo": "Zostanie zwolnione około {0} MB miejsca na dysku",
+      "SizeInfo": "Zostanie zwolnione około {0} miejsca na dysku",
       "ConfirmButton": "Usuń mod",
       "CancelButton": "Anuluj"
     },
@@ -1280,6 +1285,10 @@
   },
   "Errors": {
     "Generic": "Wystąpił nieoczekiwany błąd",
+    "StartupFailedWithLog": "Nie udało się uruchomić SUSModder. Poproś o pomoc i prześlij plik ze szczegółami: {0}",
+    "StartupPartialWithLog": "Niektóre kroki uruchamiania nie powiodły się, ale SUSModder działa. Poproś o pomoc i prześlij plik ze szczegółami: {0}",
+    "StartupPartialNoLog": "Niektóre kroki uruchamiania nie powiodły się, ale SUSModder działa. Poproś o pomoc.",
+    "StartupFailedNoLog": "Nie udało się uruchomić SUSModder ani zapisać szczegółów. Poproś o pomoc.",
     "NetworkTimeout": "Przekroczono limit czasu połączenia",
     "FileNotFound": "Nie znaleziono pliku: {0}",
     "DirectoryNotFound": "Nie znaleziono folderu: {0}",
@@ -1359,6 +1368,8 @@
     "LobbySetSuccess": "Ustawiono liczbę graczy na {0}",
     "NoConfigsFound": "Nie znaleziono zapisanych konfiguracji.",
     "InvalidConfigCode": "Nieprawidłowy kod konfiguracji.",
+    "UnsafeConfigArchive": "Ten plik konfiguracji jest nieprawidłowy i nie został wczytany. Twoje pliki są bezpieczne. Spróbuj użyć innego pliku lub wpisz kod ponownie.",
+    "CorruptConfigArchive": "Nie udało się odczytać tego pliku konfiguracji. Może być uszkodzony lub niekompletny. Nic nie zostało zmienione. Spróbuj pobrać go ponownie.",
     "NetworkError": "Błąd połączenia z serwerem: {0}",
     "TimeoutError": "Przekroczono limit czasu połączenia z serwerem.",
     "UnexpectedError": "Wystąpił nieoczekiwany błąd: {0}",
@@ -1644,6 +1655,7 @@
   },
   "ModOperations": {
     "ConfigNotFound": "Nie znaleziono konfiguracji moda.",
+    "UninstallFailed": "Nie udało się odinstalować moda {0}. Zamknij grę i spróbuj ponownie. Jeśli problem wróci, napisz do wsparcia.",
     "InstallError": "Błąd podczas instalacji: {0}",
     "NoUpdatesAvailable": "Brak dostępnych aktualizacji",
     "UpdatingConfiguration": "Aktualizowanie konfiguracji...",
@@ -1685,6 +1697,7 @@
     "EpicErrorTitle": "Błąd Epic Games"
   },
   "Updates": {
+    "FullModTemporarilyUnavailable": "Aktualizacja moda jest chwilowo niedostępna. Istniejące pliki pozostają bez zmian. Spróbuj później.",
     "DllDowngradeTitle": "Potwierdź obniżenie wersji DLL",
     "DllDowngradeMessage": "Serwer wskazał starszą wersję dla poniższych lokalizacji. Może to zastąpić nowszą wersję beta. Czy chcesz kontynuować?\n\n{0}",
     "TargetDrift": "Docelowa wersja zmieniła się — aktualizacja wstrzymana.",

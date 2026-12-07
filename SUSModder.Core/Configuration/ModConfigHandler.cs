@@ -15,6 +15,16 @@ using Microsoft.Extensions.Configuration;
 
 namespace SUSModder.Core.Configuration
 {
+    /// <summary>
+    /// Archiwum konfiguracji zawierało wpis, który próbowałby zapisać poza dozwolony katalog
+    /// lub przez dowiązanie. Osobny typ, aby UI odróżniło to od uszkodzonego/niekompletnego zip-a.
+    /// </summary>
+    public sealed class UnsafeConfigArchiveException : Exception
+    {
+        public UnsafeConfigArchiveException()
+            : base("Configuration archive rejected: an entry path or link is unsafe.") { }
+    }
+
     public static class ModConfigHandler
     {
         private static ConfigRepository? _configRepository;
@@ -291,11 +301,11 @@ namespace SUSModder.Core.Configuration
 
         public static async Task LoadServerConfigAsync(string hash)
         {
+            if (!IsValidConfigHash(hash))
+                throw new ArgumentException("Nieprawidłowy kod konfiguracji.", nameof(hash));
+
             if (_configRepository == null)
                 throw new InvalidOperationException("ConfigRepository has not been initialized. Call Initialize() method first.");
-
-            if (string.IsNullOrWhiteSpace(hash))
-                throw new ArgumentException("Hash nie może być pusty.", nameof(hash));
 
             // Pobierz konfigurację z ConfigRepository
             var appSettings = _configRepository.LoadAppSettings();
@@ -323,7 +333,7 @@ namespace SUSModder.Core.Configuration
             }
 
             string serverUrl = $"{baseUrl.TrimEnd('/')}/{downloadEndpoint.TrimStart('/')}/{hash}.zip";
-            string tempFilePath = Path.Combine(Path.GetTempPath(), $"{hash}.zip");
+            string? tempFilePath = null;
 
             System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] Próba pobrania z: {serverUrl}");
             System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] Hash: {hash}");
@@ -361,8 +371,10 @@ namespace SUSModder.Core.Configuration
                 if (response.IsSuccessStatusCode)
                 {
                     System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] Pobieranie pliku...");
-                    using (var fs = new FileStream(tempFilePath, FileMode.Create, FileAccess.Write, FileShare.None))
+                    string candidate = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+                    using (var fs = new FileStream(candidate, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                     {
+                        tempFilePath = candidate;
                         await response.Content.CopyToAsync(fs);
                     }
 
@@ -404,7 +416,7 @@ namespace SUSModder.Core.Configuration
             finally
             {
                 // Usuń tymczasowy plik
-                if (File.Exists(tempFilePath))
+                if (tempFilePath != null && File.Exists(tempFilePath))
                 {
                     try
                     {
@@ -432,33 +444,91 @@ namespace SUSModder.Core.Configuration
             }
         }
 
-        private static void LoadConfigFromFile(string filePath)
+        internal static bool IsValidConfigHash(string? hash) =>
+            hash != null && hash.Length == 32 && hash.All(c =>
+                (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'));
+
+        private static void LoadConfigFromFile(string filePath) =>
+            ExtractConfig(filePath, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\LocalLow\Innersloth\Among Us"));
+
+        internal static void ExtractConfig(string filePath, string destinationDir)
         {
-            string destinationDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\LocalLow\Innersloth\Among Us");
-            using (var archive = ZipFile.OpenRead(filePath))
+            string root = Path.GetFullPath(destinationDir);
+            string boundary = Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar;
+            using var archive = ZipFile.OpenRead(filePath);
+            var files = new List<(ZipArchiveEntry Entry, string Path)>();
+
+            foreach (var entry in archive.Entries)
             {
-                foreach (var entry in archive.Entries)
+                string name = entry.FullName.Replace('\\', '/');
+                bool directory = name.EndsWith('/');
+                string[] parts = name.TrimEnd('/').Split('/');
+                if (parts.Any(p => p.Length == 0 || p == "." || p == ".." ||
+                    p.EndsWith(' ') || p.EndsWith('.') || p.Any(c => c < 32 || "<>:\"|?*".Contains(c))))
+                    throw new UnsafeConfigArchiveException();
+
+                bool preset = parts[0] == "mira_presets" && parts.Length > 1;
+                if (!preset && (directory || !parts[^1].EndsWith(".txt", StringComparison.Ordinal)))
+                    continue;
+                string relative = parts[^1].EndsWith(".txt", StringComparison.Ordinal)
+                    ? parts[^1]
+                    : string.Join(Path.DirectorySeparatorChar, parts);
+                string target = Path.GetFullPath(Path.Combine(root, relative));
+                if (!target.StartsWith(boundary, StringComparison.Ordinal))
+                    throw new UnsafeConfigArchiveException();
+                if (!directory)
                 {
-                    if (entry.Name.EndsWith(".txt"))
-                    {
-                        entry.ExtractToFile(Path.Combine(destinationDir, entry.Name), true);
-                    }
-                    else if (entry.FullName.StartsWith("mira_presets/"))
-                    {
-                        // Obsługa plików z folderu mira_presets
-                        string relativePath = entry.FullName;
-                        string destinationPath = Path.Combine(destinationDir, relativePath);
-                        
-                        // Utwórz katalog jeśli nie istnieje
-                        Directory.CreateDirectory(Path.GetDirectoryName(destinationPath)!);
-                        
-                        // Wyodrębnij plik tylko jeśli to nie jest katalog
-                        if (!string.IsNullOrEmpty(entry.Name))
-                        {
-                            entry.ExtractToFile(destinationPath, true);
-                        }
-                    }
+                    // Walidacja dowiązań PRZED jakimkolwiek zapisem: dzięki temu odrzucenie
+                    // archiwum nigdy nie pozostawia częściowo nadpisanych plików.
+                    EnsureNoLinks(target, root);
+                    files.Add((entry, target));
                 }
+            }
+
+            foreach (var (entry, target) in files)
+            {
+                EnsureNoLinks(target, root);
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                EnsureNoLinks(target, root);
+                string temporary = Path.Combine(Path.GetDirectoryName(target)!, Path.GetRandomFileName());
+                bool created = false;
+                try
+                {
+                    using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    {
+                        created = true;
+                        using var input = entry.Open();
+                        input.CopyTo(output);
+                    }
+                    EnsureNoLinks(target, root);
+                    File.Move(temporary, target, true);
+                    created = false;
+                }
+                finally
+                {
+                    if (created) File.Delete(temporary);
+                }
+            }
+        }
+
+        // Sprawdza dowiązania/reparse points tylko w łańcuchu od `path` w górę do `root` (włącznie).
+        // Powyżej `root` nie sprawdzamy: użytkownik mógł świadomie przenieść katalog gry/AppData
+        // junctionem, a nie jest to wektor zip-slip (zapis i tak jest ograniczony do `root`).
+        private static void EnsureNoLinks(string path, string root)
+        {
+            string rootFull = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+            for (string? current = Path.GetFullPath(path); current != null; current = Path.GetDirectoryName(current))
+            {
+                try
+                {
+                    if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                        throw new UnsafeConfigArchiveException();
+                }
+                catch (FileNotFoundException) { }
+                catch (DirectoryNotFoundException) { }
+
+                if (string.Equals(Path.TrimEndingDirectorySeparator(current), rootFull, StringComparison.OrdinalIgnoreCase))
+                    break;
             }
         }
 

@@ -63,8 +63,8 @@ namespace SUSModder.Core.Services
 
             List<ModConfiguration>? remoteConfigs;
             // ZAWSZE pobieramy świeże dane z API do porównania wersji.
-            // EnsureRemoteConfigCachedAsync zwraca scalone dane z bazy (z InstallPath, lokalną wersją),
-            // co zafałszowuje porównanie wersji. LoadConfigFromApiAsync daje czyste dane katalogowe.
+            // Dane z bazy zawierają lokalną wersję, co zafałszowuje porównanie.
+            // LoadConfigFromApiAsync daje czyste dane katalogowe.
             remoteConfigs = await _configRepository.LoadConfigFromApiAsync();
 
             if (remoteConfigs == null || remoteConfigs.Count == 0)

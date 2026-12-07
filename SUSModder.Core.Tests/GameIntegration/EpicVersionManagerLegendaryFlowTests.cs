@@ -329,6 +329,64 @@ public class EpicVersionManagerLegendaryFlowTests
     }
 
     [Fact]
+    public async Task ReadLegendaryProcessAsync_DrainsBothStreamsAndPreservesExitCode()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        // Kilka długich linii na strumień (łącznie > bufor potoku ~4KB) ćwiczy równoległe
+        // opróżnianie stdout/stderr; unikamy tysięcy echo, które są wolne i flaky pod obciążeniem.
+        var pad = new string('x', 200);
+        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = "cmd.exe",
+            Arguments = $"/c (for /L %i in (1,1,40) do @echo output{pad} & for /L %i in (1,1,40) do @echo error{pad} 1>&2) & exit /b 7",
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        })!;
+
+        var result = await EpicVersionManager.ReadLegendaryProcessAsync(process, TimeSpan.FromSeconds(30));
+
+        Assert.False(result.TimedOut);
+        Assert.Equal(7, result.ExitCode);
+        Assert.Contains("output", result.Stdout);
+        Assert.Contains("error", result.Stderr);
+    }
+
+    [Fact]
+    public async Task ReadLegendaryProcessAsync_TimeoutTerminatesAndReleasesTrackedOperation()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        LegendaryProcessGuard.Reset();
+        var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = "cmd.exe",
+            Arguments = "/c for /L %i in (1,0,2) do @echo waiting",
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        })!;
+        LegendaryOperationGate.RegisterOperationStart();
+        try
+        {
+            using (var tracked = new EpicVersionManager.TrackedLegendaryProcess(process))
+            {
+                var result = await EpicVersionManager.ReadLegendaryProcessAsync(process, TimeSpan.FromMilliseconds(300));
+                Assert.True(result.TimedOut);
+                Assert.True(process.HasExited);
+                Assert.True(LegendaryProcessGuard.IsBlocked());
+            }
+            Assert.Equal(0, LegendaryOperationGate.ActiveOperations);
+            using var gate = await LegendaryOperationGate.AcquireAsync(System.Threading.CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            LegendaryProcessGuard.Reset();
+        }
+    }
+
+    [Fact]
     public async Task TerminateLegendaryProcessAsync_WhenTerminationThrows_DoesNotPropagate()
     {
         // Wyjątek z kończenia procesu po timeoutcie nie może przerwać obsługi timeoutu.

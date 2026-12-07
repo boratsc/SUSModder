@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
@@ -48,41 +47,31 @@ namespace SUSModder.Core.Data
                 if (_cachedMods != null)
                     return _cachedMods;
 
-                var conn = _db.GetConnection();
-                using var cmd = conn.CreateCommand();
-                cmd.CommandText = "SELECT * FROM mods ORDER BY Id;";
-
-                var mods = new List<ModConfiguration>();
-                using var reader = cmd.ExecuteReader();
-                while (reader.Read())
+                var mods = ReadAllModsFromDb();
+                if (mods.Count > 0)
                 {
-                    mods.Add(MapModFromReader(reader));
-                }
-
-                NormalizeIconReferences(mods);
-
-                // Jeśli baza jest pusta, spróbuj załadować z API
-                if (mods.Count == 0)
-                {
-                    var apiMods = Task.Run(async () => await FetchFromApiAsync()).GetAwaiter().GetResult();
-                    if (apiMods.Count > 0)
-                    {
-                        lock (_catalogLock)
-                        {
-                            SaveAllModsInternal(apiMods);
-                            mods = ReadAllModsFromDb();
-                        }
-                    }
-                }
-                else
-                {
-                    // Upewnij się, że Vanilla config istnieje
+                    NormalizeIconReferences(mods);
                     EnsureVanillaConfigPresent(mods);
+                    _cachedMods = mods;
+                    return _cachedMods;
                 }
+            }
 
-                _cachedMods = mods;
-                PersistVanillaPathIfNeeded(mods);
-                return _cachedMods;
+            var apiMods = Task.Run(async () => await FetchFromApiAsync()).GetAwaiter().GetResult();
+            lock (_catalogLock)
+            {
+                lock (_cacheLock)
+                {
+                    var mods = ReadAllModsFromDb();
+                    if (mods.Count == 0 && apiMods.Count > 0)
+                        SaveAllModsInternal(apiMods);
+
+                    _cachedMods = ReadAllModsFromDb();
+                    NormalizeIconReferences(_cachedMods);
+                    if (mods.Count > 0)
+                        EnsureVanillaConfigPresent(_cachedMods);
+                    return _cachedMods;
+                }
             }
         }
 
@@ -272,7 +261,6 @@ namespace SUSModder.Core.Data
                 }
             }
 
-            PersistVanillaPathIfNeeded(mergedMods);
             return mergedMods;
         }
 
@@ -295,7 +283,7 @@ namespace SUSModder.Core.Data
                 if (apiMods.Count == 0)
                     return false;
 
-                return await ApplyRemoteCatalogAsync(apiMods);
+                return await ApplyRemoteCatalogUnderRefreshLockAsync(apiMods);
             }
             catch (Exception ex)
             {
@@ -319,41 +307,45 @@ namespace SUSModder.Core.Data
 
             try
             {
-                var localMods = GetAllMods();
-
-                if (localMods.Count > 0)
-                {
-                    MergeCatalogMetadataFromPrevious(apiMods, localMods);
-                    MergeInstallDataFromPrevious(apiMods, localMods);
-                    PreserveLocalOnlyMods(apiMods, localMods);
-                    EnsureVanillaConfigPresent(apiMods, localMods);
-                }
-                else
-                {
-                    EnsureVanillaConfigPresent(apiMods);
-                }
-
-                await MergeLegacyIconsFromV1Async(apiMods);
-
-                if (AreConfigsEquivalent(localMods, apiMods))
-                    return false;
-
-                lock (_catalogLock)
-                {
-                    SaveAllModsInternal(apiMods);
-                    lock (_cacheLock)
-                    {
-                        _cachedMods = ReadAllModsFromDb();
-                    }
-                }
-
-                PersistVanillaPathIfNeeded(apiMods);
-                return true;
+                return await ApplyRemoteCatalogUnderRefreshLockAsync(apiMods);
             }
             finally
             {
                 _refreshLock.Release();
             }
+        }
+
+        private async Task<bool> ApplyRemoteCatalogUnderRefreshLockAsync(List<ModConfiguration> apiMods)
+        {
+            var localMods = GetAllMods();
+
+            if (localMods.Count > 0)
+            {
+                MergeCatalogMetadataFromPrevious(apiMods, localMods);
+                MergeInstallDataFromPrevious(apiMods, localMods);
+                PreserveLocalOnlyMods(apiMods, localMods);
+                EnsureVanillaConfigPresent(apiMods, localMods);
+            }
+            else
+            {
+                EnsureVanillaConfigPresent(apiMods);
+            }
+
+            await MergeLegacyIconsFromV1Async(apiMods);
+
+            if (AreConfigsEquivalent(localMods, apiMods))
+                return false;
+
+            lock (_catalogLock)
+            {
+                SaveAllModsInternal(apiMods);
+                lock (_cacheLock)
+                {
+                    _cachedMods = ReadAllModsFromDb();
+                }
+            }
+
+            return true;
         }
 
         public bool UpdatePopularity(IReadOnlyDictionary<int, int> popularityById)
@@ -613,27 +605,6 @@ namespace SUSModder.Core.Data
             }
 
             return false;
-        }
-
-        private void PersistVanillaPathIfNeeded(List<ModConfiguration> configs)
-        {
-            if (TryGetVanillaInstallPath(configs, out var installPath, out _))
-            {
-                try
-                {
-                    var settingsPath = Path.Combine(
-                        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                        "SUSModder", "user-settings.json");
-
-                    if (File.Exists(settingsPath))
-                    {
-                        var json = File.ReadAllText(settingsPath);
-                        using var doc = JsonDocument.Parse(json);
-                        // Path is persisted through UserSettingsService, handled elsewhere
-                    }
-                }
-                catch { /* non-critical */ }
-            }
         }
 
         private void MergeCatalogMetadataFromPrevious(

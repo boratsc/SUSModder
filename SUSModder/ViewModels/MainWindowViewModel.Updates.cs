@@ -571,6 +571,13 @@ namespace SUSModder.ViewModels
             return existingModItem;
         }
 
+        private bool BlockInstalledModUpdate()
+        {
+            // shortcut: an empty saved path does not prove the installer target is empty; remove when updates are safe.
+            Dispatcher.UIThread.Post(() => ToastService.ShowInfo(_localizationService.Get("Updates.FullModTemporarilyUnavailable")));
+            return true;
+        }
+
         private async Task<bool> UpdateSingleModWithDialogAsync(
             ModItem modItem,
             ModUpdateInfo updateInfo,
@@ -578,10 +585,12 @@ namespace SUSModder.ViewModels
             ApprovedUpdateTarget? approvedTarget = null,
             Action? onTargetDrift = null)
         {
-            _activeInstallationsCount++;
-            SyncIsAnyModInstalling();
+            if (BlockInstalledModUpdate())
+                return false;
+
             string backupPath = "";
             bool hasBackup = false;
+            bool counted = false;
             var configService = new ConfigService();
             var diagnosticsOutput = new UIDiagnosticsOutput((message) =>
             {
@@ -589,6 +598,12 @@ namespace SUSModder.ViewModels
             });
             try
             {
+                // Inkrement w try z flagą counted: para z dekrementem w finally nawet gdy
+                // poniższe konstruktory rzucą (inaczej licznik zostałby zawyżony na stałe).
+                System.Threading.Interlocked.Increment(ref _activeInstallationsCount);
+                counted = true;
+                SyncIsAnyModInstalling();
+
                 // Pokaż postęp na karcie moda (dla auto-aktualizacji bez dialogu)
                 if (progressDialog == null)
                 {
@@ -643,7 +658,8 @@ namespace SUSModder.ViewModels
 
                 // 2. Aktualizuj konfigurację w pliku
                 UpdateModProgress(modItem, progressDialog, 20, "Aktualizowanie konfiguracji...");
-                await configService.UpdateSingleModConfigAsync(updatedModConfig);
+                if (!await configService.UpdateSingleModConfigAsync(updatedModConfig))
+                    throw new InvalidOperationException("Could not save updated mod configuration.");
 
                 // 3. Zaktualizuj właściwości ModItem
                 await Dispatcher.UIThread.InvokeAsync(() =>
@@ -685,11 +701,9 @@ namespace SUSModder.ViewModels
 
                     if (Directory.Exists(modItem.InstallPath))
                     {
-                        // Usuń stary backup jeśli istnieje (pozostałość po poprzedniej nieudanej aktualizacji)
-                        if (Directory.Exists(backupPath))
-                        {
-                            await SafeDeleteDirectoryAsync(backupPath, modItem.Name + " (stary backup)");
-                        }
+                        // Istniejąca kopia może zawierać dane do odzyskania.
+                        if (Directory.Exists(backupPath) || File.Exists(backupPath))
+                            throw new IOException($"Backup already exists: {backupPath}");
 
                         // Przenieś aktualną instalację do backupu (atomowe rename, szybkie)
                         Directory.Move(modItem.InstallPath, backupPath);
@@ -717,6 +731,9 @@ namespace SUSModder.ViewModels
                     var updatedConfigs = configService.LoadConfig();
                     var updatedConfig = updatedConfigs.FirstOrDefault(c => c.ModName == modItem.Name);
 
+                    if (updatedConfig == null)
+                        throw new InvalidOperationException("Updated mod configuration is missing.");
+
                     if (updatedConfig != null)
                     {
                         // Progress reporter dla instalacji
@@ -735,8 +752,7 @@ namespace SUSModder.ViewModels
                         {
                             if (_userInteractionService == null)
                             {
-                                System.Diagnostics.Debug.WriteLine("UserInteractionService is null - cannot proceed with Epic update");
-                                return false;
+                                throw new InvalidOperationException("User interaction service is unavailable for Epic update.");
                             }
 
                             var epicUserInteraction = new EpicUserInteractionAdapter(_userInteractionService);
@@ -748,14 +764,12 @@ namespace SUSModder.ViewModels
                                     modItem.DownloadSpeed = speed;
                                 });
                             };
-                            await epicManager.ModifyEpicAsync(updatedConfig, new object(), new object());
+                            if (!await epicManager.ModifyEpicAsync(updatedConfig))
+                                throw new InvalidOperationException("Epic update failed.");
                         }
                         else
                         {
-                            var configBuilder = new ConfigurationBuilder()
-                                .SetBasePath(SUSModder.Core.Utilities.ApplicationPaths.GetApplicationDirectory())
-                                .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
-                            var configuration = configBuilder.Build();
+                            var configuration = _configuration ?? App.GetService<IConfiguration>();
                             
                             var modManager = new ModManager(configuration);
                             var callbacks = new ModManagerUserCallbacks
@@ -886,8 +900,11 @@ namespace SUSModder.ViewModels
             }
             finally
             {
-                _activeInstallationsCount--;
-                SyncIsAnyModInstalling();
+                if (counted)
+                {
+                    System.Threading.Interlocked.Decrement(ref _activeInstallationsCount);
+                    SyncIsAnyModInstalling();
+                }
 
                 // Resetuj stan instalacji na karcie moda (dla auto-aktualizacji)
                 if (progressDialog == null)
@@ -947,7 +964,8 @@ namespace SUSModder.ViewModels
                     modItem.InstallStatusMessage = "Aktualizowanie konfiguracji...";
                 });
                 
-                await configService.UpdateSingleModConfigAsync(updatedModConfig);
+                if (!await configService.UpdateSingleModConfigAsync(updatedModConfig))
+                    throw new InvalidOperationException("Could not save updated mod configuration.");
 
                 // 3. Zaktualizuj właściwości ModItem
                 await Dispatcher.UIThread.InvokeAsync(() =>
@@ -1005,6 +1023,9 @@ namespace SUSModder.ViewModels
                     var updatedConfigs = configService.LoadConfig();
                     var updatedConfig = updatedConfigs.FirstOrDefault(c => c.ModName == modItem.Name);
 
+                    if (updatedConfig == null)
+                        throw new InvalidOperationException("Updated mod configuration is missing.");
+
                     if (updatedConfig != null)
                     {
                         // Progress reporter dla instalacji
@@ -1032,8 +1053,7 @@ namespace SUSModder.ViewModels
                         {
                             if (_userInteractionService == null)
                             {
-                                System.Diagnostics.Debug.WriteLine("UserInteractionService is null - cannot proceed with Epic update");
-                                return false;
+                                throw new InvalidOperationException("User interaction service is unavailable for Epic update.");
                             }
 
                             var epicUserInteraction = new EpicUserInteractionAdapter(_userInteractionService);
@@ -1045,14 +1065,12 @@ namespace SUSModder.ViewModels
                                     modItem.DownloadSpeed = speed;
                                 });
                             };
-                            await epicManager.ModifyEpicAsync(updatedConfig, new object(), new object());
+                            if (!await epicManager.ModifyEpicAsync(updatedConfig))
+                                throw new InvalidOperationException("Epic update failed.");
                         }
                         else
                         {
-                            var configBuilder = new ConfigurationBuilder()
-                                .SetBasePath(SUSModder.Core.Utilities.ApplicationPaths.GetApplicationDirectory())
-                                .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
-                            var configuration = configBuilder.Build();
+                            var configuration = _configuration ?? App.GetService<IConfiguration>();
                             
                             var modManager = new ModManager(configuration);
                             var callbacks = new ModManagerUserCallbacks

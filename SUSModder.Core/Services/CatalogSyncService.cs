@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Caching.Memory;
 using SUSModder.Core.Api;
 using SUSModder.Core.Api.Models;
 using SUSModder.Core.Configuration;
@@ -29,8 +28,6 @@ public sealed class CatalogSyncService
 
     private static readonly TimeSpan CatalogMinInterval = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan CompatibilityMinInterval = TimeSpan.FromMinutes(2);
-    private static readonly TimeSpan RemoteConfigMemoryTtl = TimeSpan.FromMinutes(2);
-    private static readonly MemoryCache RemoteConfigCache = new(new MemoryCacheOptions());
 
     private readonly ISUSModderApiClient _apiClient;
     private readonly IModRepository _modRepository;
@@ -250,19 +247,6 @@ public sealed class CatalogSyncService
         }
     }
 
-    public async Task<List<ModConfiguration>> EnsureRemoteConfigCachedAsync(CancellationToken cancellationToken = default)
-    {
-        if (RemoteConfigCache.TryGetValue<List<ModConfiguration>>("remote_catalog", out var cached) && cached != null)
-            return cached;
-
-        await RefreshCatalogIfDueAsync(force: false, cancellationToken);
-        var mods = _modRepository.GetAllMods();
-        RemoteConfigCache.Set("remote_catalog", mods, RemoteConfigMemoryTtl);
-        return mods;
-    }
-
-    public void InvalidateRemoteConfigCache() => RemoteConfigCache.Remove("remote_catalog");
-
     private async Task<CatalogSyncResult> RefreshCatalogCoreAsync(bool force, CancellationToken cancellationToken)
     {
         var nowUtc = DateTime.UtcNow;
@@ -273,7 +257,7 @@ public sealed class CatalogSyncService
         try
         {
             var popularityTask = FetchPopularitySafelyAsync(cancellationToken);
-            var fetch = await FetchCatalogAsync(state?.ETag, cancellationToken);
+            var fetch = await FetchCatalogAsync(force ? null : state?.ETag, cancellationToken);
             var popularity = await popularityTask;
             var storedMods = _modRepository.GetAllMods();
             var storedById = storedMods.GroupBy(x => x.Id).ToDictionary(x => x.Key, x => x.First().Popularity30d);
@@ -309,8 +293,6 @@ public sealed class CatalogSyncService
                         var popularityById = popularity.Data.Where(x => x is not null)
                             .GroupBy(x => x.Id).ToDictionary(x => x.Key, x => x.First().Popularity);
                         popularityChanged = _modRepository.UpdatePopularity(popularityById);
-                        if (popularityChanged)
-                            InvalidateRemoteConfigCache();
                     }
                     catch (Exception ex)
                     {
@@ -390,7 +372,6 @@ public sealed class CatalogSyncService
                         mod.Popularity30d = stored;
             var changed = await _modRepository.ApplyRemoteCatalogAsync(fetch.Mods);
             _syncState.SaveSuccess(CatalogStateKey, fetch.ETag, null, nowUtc);
-            InvalidateRemoteConfigCache();
 
             // Przypisania ikon commitujemy dopiero po pełnej, zwalidowanej migawce katalogu.
             await SyncIconAssignmentsAsync(fetch.Items, fetch.Complete, cancellationToken);

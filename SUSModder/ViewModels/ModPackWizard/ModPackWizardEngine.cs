@@ -608,12 +608,7 @@ public sealed class ModPackWizardEngine
         CustomDllRows.Count > 0 || (UseGithubDllSources && GithubDllRows.Count > 0) ||
         (UsingCustomFull && EntryMode != ModPackWizardEntryMode.ShareExisting && SharesOnline);
 
-    public static string FormatSize(long bytes)
-    {
-        if (bytes < 1024) return $"{bytes} B";
-        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:F1} KB";
-        return $"{bytes / (1024.0 * 1024.0):F1} MB";
-    }
+    public static string FormatSize(long bytes) => SUSModder.Core.Storage.StorageSizeFormatter.Format(bytes);
 
     // ── Podsumowanie / wykonanie ─────────────────────────────────────────
     public IReadOnlyList<ModPackWizardStage> Stages => _stages;

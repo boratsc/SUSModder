@@ -54,9 +54,9 @@ public sealed class SteamVanillaProvider
         if (_cacheService.IsValidExtractedCache(extractedPath, manifest?.ManifestId))
         {
             log.Write($"[Vanilla] Cache hit: {extractedPath}");
-            _cacheService.TryDeleteArchiveWhenExtractedCacheValid(vanillaRoot, storageVersion, log.Write);
             progress.Report(55, "Kopiowanie gry vanilla z cache...");
             _cacheService.CopyExtractedToTarget(extractedPath, targetDirectory);
+            _cacheService.TryDeleteArchiveWhenExtractedCacheValid(vanillaRoot, storageVersion, log.Write);
             return VanillaAcquireResult.Ok(VanillaAcquireSource.CacheHit);
         }
 
@@ -195,9 +195,6 @@ public sealed class SteamVanillaProvider
                 extractedPath, amongVersion, storageVersion,
                 VanillaAcquireSource.DepotDownloader, manifest.ManifestId, manifest.BuildId);
 
-            progress.Report(55, "Kopiowanie gry vanilla...");
-            _cacheService.CopyExtractedToTarget(extractedPath, targetDirectory);
-            return VanillaAcquireResult.Ok(VanillaAcquireSource.DepotDownloader);
         }
         catch (Exception ex)
         {
@@ -215,6 +212,10 @@ public sealed class SteamVanillaProvider
                 ? VanillaAcquireResult.Fail("fallback_7z")
                 : VanillaAcquireResult.Fail(ex.Message);
         }
+
+        progress.Report(55, "Kopiowanie gry vanilla...");
+        _cacheService.CopyExtractedToTarget(extractedPath, targetDirectory);
+        return VanillaAcquireResult.Ok(VanillaAcquireSource.DepotDownloader);
     }
 
     private async Task<VanillaAcquireResult> AcquireViaFallback7zAsync(
@@ -253,9 +254,9 @@ public sealed class SteamVanillaProvider
         if (_cacheService.IsValidExtractedCache(extractedPath, manifest?.ManifestId))
         {
             log.Write($"[Vanilla] Używam rozpakowanego cache: {extractedPath}");
-            _cacheService.TryDeleteArchiveWhenExtractedCacheValid(vanillaRoot, storageVersion, log.Write);
             progress.Report(55, "Kopiowanie gry vanilla z cache...");
             _cacheService.CopyExtractedToTarget(extractedPath, targetDirectory);
+            _cacheService.TryDeleteArchiveWhenExtractedCacheValid(vanillaRoot, storageVersion, log.Write);
             return VanillaAcquireResult.Ok(VanillaAcquireSource.Fallback7zCache);
         }
 
@@ -291,12 +292,6 @@ public sealed class SteamVanillaProvider
                 manifest?.ManifestId,
                 manifest?.BuildId);
 
-            _cacheService.TryDeleteArchiveWhenExtractedCacheValid(vanillaRoot, storageVersion, log.Write);
-
-            progress.Report(55, "Kopiowanie gry vanilla...");
-            _cacheService.CopyExtractedToTarget(extractedPath, targetDirectory);
-
-            return VanillaAcquireResult.Ok(VanillaAcquireSource.Fallback7z);
         }
         catch (Exception ex)
         {
@@ -323,6 +318,11 @@ public sealed class SteamVanillaProvider
                 amongVersion, storageVersion, vanillaRoot, extractedPath, targetDirectory,
                 manifest, progress, log, userCallbacks, ct);
         }
+
+        progress.Report(55, "Kopiowanie gry vanilla...");
+        _cacheService.CopyExtractedToTarget(extractedPath, targetDirectory);
+        _cacheService.TryDeleteArchiveWhenExtractedCacheValid(vanillaRoot, storageVersion, log.Write);
+        return VanillaAcquireResult.Ok(VanillaAcquireSource.Fallback7z);
     }
 
     private static async Task<bool> DownloadArchiveAsync(

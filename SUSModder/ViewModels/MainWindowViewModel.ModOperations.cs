@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reactive;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -76,39 +77,46 @@ namespace SUSModder.ViewModels
         /// </summary>
         internal async Task<bool> InstallModItemAsync(ModItem currentSelectedMod, bool showPostInstallFlow = true)
         {
-            if (currentSelectedMod.IsInstalling)
-                return false;
-
-            // Zamknij pozostawione wcześniej panele z poprzedniej akcji, aby
-            // użytkownik nie widział dwóch nakładających się modalnych paneli.
-            if (IsPostInstallSuccessVisible || IsPostInstallFailureVisible || IsLaunchDiagnosticsVisible)
-            {
-                await Dispatcher.UIThread.InvokeAsync(() =>
+            // Atomowy check-then-set NA WĄTKU UI: metoda bywa wołana z wątku puli (kolejka bulk
+            // z ConfigureAwait(false)), a IsInstalling jest bindowany do UI — zapis z wątku puli
+            // rzuciłby InvalidOperationException poza blokiem zabezpieczonym, bez sprzątania flagi.
+            if (!await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    IsPostInstallSuccessVisible = false;
-                    PostInstallSuccessViewModel = null;
-                    IsPostInstallFailureVisible = false;
-                    PostInstallFailureViewModel = null;
-                    IsLaunchDiagnosticsVisible = false;
-                });
-            }
+                    if (currentSelectedMod.IsInstalling)
+                        return false;
+                    currentSelectedMod.IsInstalling = true;
+                    return true;
+                }))
+                return false;
 
             bool success = false;
             ModConfiguration? modConfig = null;
             ModInstallResult? installResult = null;
-
-            lock (_installationLock)
-            {
-                _activeInstallationsCount++;
-                System.Diagnostics.Debug.WriteLine($"[Install] Rozpoczęto instalację {currentSelectedMod.Name}. Aktywnych instalacji: {_activeInstallationsCount}");
-            }
-            SyncIsAnyModInstalling();
+            bool counted = false;
 
             try
             {
+                // Zamknij pozostawione wcześniej panele z poprzedniej akcji, aby
+                // użytkownik nie widział dwóch nakładających się modalnych paneli.
+                if (IsPostInstallSuccessVisible || IsPostInstallFailureVisible || IsLaunchDiagnosticsVisible)
+                {
+                    await Dispatcher.UIThread.InvokeAsync(() =>
+                    {
+                        IsPostInstallSuccessVisible = false;
+                        PostInstallSuccessViewModel = null;
+                        IsPostInstallFailureVisible = false;
+                        PostInstallFailureViewModel = null;
+                        IsLaunchDiagnosticsVisible = false;
+                    });
+                }
+
+                var activeCount = Interlocked.Increment(ref _activeInstallationsCount);
+                counted = true;
+                System.Diagnostics.Debug.WriteLine($"[Install] Rozpoczęto instalację {currentSelectedMod.Name}. Aktywnych instalacji: {activeCount}");
+                SyncIsAnyModInstalling();
+
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    currentSelectedMod.IsInstalling = true;
                     currentSelectedMod.ShowProgress = true;
                 });
 
@@ -205,12 +213,12 @@ namespace SUSModder.ViewModels
                     currentSelectedMod.IsInstalling = false;
                 });
 
-                lock (_installationLock)
+                if (counted)
                 {
-                    _activeInstallationsCount--;
-                    System.Diagnostics.Debug.WriteLine($"[Install] Zakończono instalację {currentSelectedMod.Name}. Aktywnych instalacji: {_activeInstallationsCount}");
+                    var activeCount = Interlocked.Decrement(ref _activeInstallationsCount);
+                    System.Diagnostics.Debug.WriteLine($"[Install] Zakończono instalację {currentSelectedMod.Name}. Aktywnych instalacji: {activeCount}");
+                    SyncIsAnyModInstalling();
                 }
-                SyncIsAnyModInstalling();
 
                 await ShowPendingDllDialogsIfNeeded();
                 await RefreshStatusBarAsync();
@@ -252,10 +260,7 @@ namespace SUSModder.ViewModels
                 }
 
                 // Pobierz konfigurację aplikacji
-                var configBuilder = new ConfigurationBuilder()
-                    .SetBasePath(SUSModder.Core.Utilities.ApplicationPaths.GetApplicationDirectory())
-                    .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
-                var configuration = configBuilder.Build();
+                var configuration = _configuration ?? App.GetService<IConfiguration>();
 
                 // Utwórz ViewModel dialogu
                 var versionSelectionVM = new VersionSelectionViewModel(modConfig, configuration, _localizationService);
@@ -291,23 +296,31 @@ namespace SUSModder.ViewModels
             ModVersionHistory selectedVersion,
             List<ModConfiguration> allConfigs)
         {
-            // Zwiększ licznik aktywnych instalacji
-            lock (_installationLock)
-            {
-                _activeInstallationsCount++;
-                System.Diagnostics.Debug.WriteLine($"[InstallSpecificVersion] Rozpoczęto instalację {modItem.Name} v{selectedVersion.ModVersion}. Aktywnych instalacji: {_activeInstallationsCount}");
-            }
-            SyncIsAnyModInstalling();
+            // Atomowy check-then-set NA WĄTKU UI (patrz InstallModItemAsync): chroni przed
+            // równoległą instalacją tego samego moda i przed zapisem bindowanej flagi z wątku puli.
+            if (!await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    if (modItem.IsInstalling)
+                        return false;
+                    modItem.IsInstalling = true;
+                    return true;
+                }))
+                return;
 
             bool success = false;
             ModInstallResult? installResult = null;
+            bool counted = false;
 
             try
             {
-                // Ustaw flagę instalacji
+                // Zwiększ licznik aktywnych instalacji
+                var activeCount = Interlocked.Increment(ref _activeInstallationsCount);
+                counted = true;
+                System.Diagnostics.Debug.WriteLine($"[InstallSpecificVersion] Rozpoczęto instalację {modItem.Name} v{selectedVersion.ModVersion}. Aktywnych instalacji: {activeCount}");
+                SyncIsAnyModInstalling();
+
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    modItem.IsInstalling = true;
                     modItem.ShowProgress = true;
                 });
 
@@ -381,13 +394,13 @@ namespace SUSModder.ViewModels
                     modItem.IsInstalling = false;
                 });
 
-                // Zmniejsz licznik aktywnych instalacji
-                lock (_installationLock)
+                // Zmniejsz licznik aktywnych instalacji (tylko jeśli inkrementowano)
+                if (counted)
                 {
-                    _activeInstallationsCount--;
-                    System.Diagnostics.Debug.WriteLine($"[InstallSpecificVersion] Zakończono instalację {modItem.Name}. Aktywnych instalacji: {_activeInstallationsCount}");
+                    var remainingCount = Interlocked.Decrement(ref _activeInstallationsCount);
+                    System.Diagnostics.Debug.WriteLine($"[InstallSpecificVersion] Zakończono instalację {modItem.Name}. Aktywnych instalacji: {remainingCount}");
+                    SyncIsAnyModInstalling();
                 }
-                SyncIsAnyModInstalling();
 
                 // Jeśli to była ostatnia instalacja, pokaż wszystkie oczekujące dialogi DLL
                 await ShowPendingDllDialogsIfNeeded();
@@ -488,7 +501,7 @@ namespace SUSModder.ViewModels
             try
             {
                 System.Diagnostics.Debug.WriteLine($"🔍 DEBUG: Calling ModifyEpicAsync for {modConfig.ModName}");
-                var epicResult = await epicManager.ModifyEpicAsync(modConfig, null, null);
+                var epicResult = await epicManager.ModifyEpicAsync(modConfig);
                 System.Diagnostics.Debug.WriteLine($"🔍 DEBUG: ModifyEpicAsync returned {epicResult}");
 
                 return epicResult
@@ -548,10 +561,7 @@ namespace SUSModder.ViewModels
                 System.Diagnostics.Debug.WriteLine($"[Install Steam] {message}");
             }));
 
-            var configBuilder = new ConfigurationBuilder()
-                .SetBasePath(SUSModder.Core.Utilities.ApplicationPaths.GetApplicationDirectory())
-                .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
-            var configuration = configBuilder.Build();
+            var configuration = _configuration ?? App.GetService<IConfiguration>();
 
             var modManager = new ModManager(configuration);
 
@@ -916,13 +926,15 @@ namespace SUSModder.ViewModels
         {
             try
             {
-                var installMap = await InstallationMapManager.LoadInstallationMapAsync(installPath);
-                if (installMap?.FullMod != null)
+                await InstallationMapManager.UpdateInstallationMapAsync(installPath, installMap =>
                 {
+                    if (installMap.FullMod == null)
+                        return false;
+
                     installMap.FullMod.DontShowPostInstallDialog = true;
                     installMap.FullMod.LastUpdated = DateTime.Now;
-                    await InstallationMapManager.SaveInstallationMapAsync(installPath, installMap);
-                }
+                    return true;
+                });
             }
             catch (Exception ex)
             {
@@ -948,24 +960,23 @@ namespace SUSModder.ViewModels
                     return;
                 }
 
-                var installMap = await InstallationMapManager.LoadInstallationMapAsync(targetConfig.InstallPath);
-                if (installMap?.FullMod == null)
+                await InstallationMapManager.UpdateInstallationMapAsync(targetConfig.InstallPath, installMap =>
                 {
-                    return;
-                }
+                    if (installMap.FullMod == null)
+                        return false;
 
-                if (!string.IsNullOrWhiteSpace(installedVersion))
-                {
-                    installMap.FullMod.ModVersion = installedVersion;
-                }
+                    if (!string.IsNullOrWhiteSpace(installedVersion))
+                    {
+                        installMap.FullMod.ModVersion = installedVersion;
+                    }
 
-                installMap.FullMod.DisableAutoUpdatePrompt = disableAutoUpdatePrompt;
-                installMap.FullMod.PinnedInstallVersion = disableAutoUpdatePrompt ? pinnedInstallVersion : null;
-                installMap.FullMod.AutoUpdateEnabled = !disableAutoUpdatePrompt;
-                installMap.FullMod.IsBeta = installedIsBeta;
-                installMap.FullMod.LastUpdated = DateTime.Now;
-
-                await InstallationMapManager.SaveInstallationMapAsync(targetConfig.InstallPath, installMap);
+                    installMap.FullMod.DisableAutoUpdatePrompt = disableAutoUpdatePrompt;
+                    installMap.FullMod.PinnedInstallVersion = disableAutoUpdatePrompt ? pinnedInstallVersion : null;
+                    installMap.FullMod.AutoUpdateEnabled = !disableAutoUpdatePrompt;
+                    installMap.FullMod.IsBeta = installedIsBeta;
+                    installMap.FullMod.LastUpdated = DateTime.Now;
+                    return true;
+                });
             }
             catch (Exception ex)
             {
@@ -1027,6 +1038,9 @@ namespace SUSModder.ViewModels
                 return;
 
             var currentSelectedMod = SelectedMod;
+            if (BlockInstalledModUpdate())
+                return;
+
             bool showNoUpdateMessage = false;
             bool updateSuccessful = false;
             string? successMessage = null;
@@ -1212,15 +1226,12 @@ namespace SUSModder.ViewModels
                     var epicUserInteraction = new EpicUserInteractionAdapter(_userInteractionService);
                     var epicManager = new EpicVersionManager(diagnosticsOutput, epicUserInteraction);
 
-                    await epicManager.ModifyEpicAsync(updatedConfig, null, null);
+                    await epicManager.ModifyEpicAsync(updatedConfig);
                 }
                 else
                 {
                     // Steam installation
-                    var configBuilder = new ConfigurationBuilder()
-                        .SetBasePath(SUSModder.Core.Utilities.ApplicationPaths.GetApplicationDirectory())
-                        .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
-                    var configuration = configBuilder.Build();
+                    var configuration = _configuration ?? App.GetService<IConfiguration>();
                     
                     var modManager = new ModManager(configuration);
                     var callbacks = new ModManagerUserCallbacks
@@ -1383,7 +1394,9 @@ namespace SUSModder.ViewModels
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[Uninstall] Exception: {ex.Message}");
-                currentSelectedMod.InstallStatusMessage = $"Błąd: {ex.Message}";
+                await ShowErrorDialogAsync(
+                    _localizationService.GetFormatted("ModOperations.UninstallFailed", currentSelectedMod.Name),
+                    _localizationService.Get("Dialogs.Error.Title"));
             }
             finally
             {
@@ -1410,13 +1423,15 @@ namespace SUSModder.ViewModels
 
                 modItem.AutoUpdateEnabled = enabled;
 
-                var installMap = await InstallationMapManager.LoadInstallationMapAsync(modItem.InstallPath);
-                if (installMap?.FullMod != null)
+                await InstallationMapManager.UpdateInstallationMapAsync(modItem.InstallPath, installMap =>
                 {
+                    if (installMap.FullMod == null)
+                        return false;
+
                     installMap.FullMod.AutoUpdateEnabled = enabled;
                     installMap.FullMod.LastUpdated = DateTime.Now;
-                    await InstallationMapManager.SaveInstallationMapAsync(modItem.InstallPath, installMap);
-                }
+                    return true;
+                });
             }
             catch (Exception ex)
             {

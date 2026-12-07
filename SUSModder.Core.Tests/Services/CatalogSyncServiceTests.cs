@@ -38,10 +38,46 @@ public class CatalogSyncServiceTests : IDisposable
         };
 
         var service = CreateService(api, modRepo, syncState, compatCache);
-        var result = await service.RefreshCatalogIfDueAsync(force: true, cancellationToken: TestContext.Current.CancellationToken);
+        var result = await service.RefreshCatalogIfDueAsync(force: false, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(CatalogSyncStatus.NotModified, result.Status);
         Assert.Equal(0, modRepo.ApplyCount);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RefreshCatalogIfDueAsync_ExistingEtag_UsesConditionalRequestOnlyWhenNotForced(bool force)
+    {
+        await using var db = await CreateDatabaseAsync();
+        var modRepo = new RecordingModRepository(db);
+        var syncState = new CatalogSyncStateRepository(db);
+        const string etag = "\"existing\"";
+        syncState.SaveSuccess(CatalogSyncService.CatalogStateKey, etag, null, DateTime.UtcNow.AddDays(-1));
+        var requests = new List<string?>();
+        var api = new FakeApiClient
+        {
+            CatalogHandler = (_, sentEtag) =>
+            {
+                requests.Add(sentEtag);
+                return sentEtag == etag
+                    ? new SusModderApiResult<List<CatalogItemDto>> { StatusCode = 304, ETag = etag }
+                    : new SusModderApiResult<List<CatalogItemDto>>
+                    {
+                        StatusCode = 200,
+                        ETag = "\"new\"",
+                        Data = [new CatalogItemDto { Id = 1, Name = "One", Type = "full", CurrentVersion = "1", GitHubProjectUrl = "https://example.com/a.zip" }]
+                    };
+            }
+        };
+
+        var result = await CreateService(api, modRepo, syncState, new CompatibilityCacheRepository(db))
+            .RefreshCatalogIfDueAsync(force, TestContext.Current.CancellationToken);
+
+        Assert.Equal(force ? null : etag, Assert.Single(requests));
+        Assert.Equal(force ? CatalogSyncStatus.Updated : CatalogSyncStatus.NotModified, result.Status);
+        Assert.Equal(force ? 1 : 0, modRepo.ApplyCount);
+        Assert.Equal(force ? "\"new\"" : etag, syncState.Get(CatalogSyncService.CatalogStateKey)?.ETag);
     }
 
     [Fact]
@@ -175,7 +211,7 @@ public class CatalogSyncServiceTests : IDisposable
         var modRepo = new RecordingModRepository(db);
         var syncState = new CatalogSyncStateRepository(db);
         // Stary stan zapisany przed poprawką klienta: ETag bez cudzysłowów.
-        syncState.SaveSuccess(CatalogSyncService.CatalogStateKey, "abc", null, DateTime.UtcNow.AddMinutes(-10));
+        syncState.SaveSuccess(CatalogSyncService.CatalogStateKey, "abc", null, DateTime.UtcNow.AddDays(-1));
         string? sentEtag = null;
         var api = new FakeApiClient
         {
@@ -192,7 +228,7 @@ public class CatalogSyncServiceTests : IDisposable
         };
 
         var result = await CreateService(api, modRepo, syncState, new CompatibilityCacheRepository(db))
-            .RefreshCatalogIfDueAsync(true, TestContext.Current.CancellationToken);
+            .RefreshCatalogIfDueAsync(false, TestContext.Current.CancellationToken);
 
         // Stara wartość idzie w If-None-Match, a udana odpowiedź nadpisuje ją pełnym ETagiem
         // bez żadnej migracji.

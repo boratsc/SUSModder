@@ -300,7 +300,11 @@ namespace SUSModder.Core.Services
             return row;
         }
 
-        public async Task RenameInstanceAsync(string instanceId, string displayName, IDiagnosticsOutput? log = null)
+        public enum RenameMapStatus { Updated, Missing, Failed }
+
+        public sealed record RenameInstanceResult(RenameMapStatus MapStatus, Exception? MapError = null);
+
+        public async Task<RenameInstanceResult> RenameInstanceAsync(string instanceId, string displayName, IDiagnosticsOutput? log = null)
         {
             if (string.IsNullOrWhiteSpace(displayName))
                 throw new ArgumentException("mod_instance_display_name_required", nameof(displayName));
@@ -311,7 +315,19 @@ namespace SUSModder.Core.Services
 
             _instances.RenameInstance(instanceId, displayName.Trim());
             instance.DisplayName = displayName.Trim();
-            await UpdateInstallationMapMetadataAsync(instance, log);
+            try
+            {
+                return new RenameInstanceResult(await UpdateInstallationMapMetadataAsync(instance));
+            }
+            catch (DirectoryNotFoundException)
+            {
+                return new RenameInstanceResult(RenameMapStatus.Missing);
+            }
+            catch (Exception ex)
+            {
+                log.Write("[ModInstanceInstaller] Nie udało się zaktualizować mapy po zmianie nazwy.");
+                return new RenameInstanceResult(RenameMapStatus.Failed, ex);
+            }
         }
 
         public async Task DeleteInstanceAsync(
@@ -340,16 +356,36 @@ namespace SUSModder.Core.Services
         /// Chroni przed skasowaniem cudzego folderu (mapa z innym InstanceId).
         /// Brak mapy lub puste InstanceId nie blokuje usuwania — tylko log + best-effort heal.
         /// </summary>
-        private static async Task EnsureSafeToDeleteInstanceFilesAsync(ModInstance instance, IDiagnosticsOutput log)
+        internal static async Task EnsureSafeToDeleteInstanceFilesAsync(ModInstance instance, IDiagnosticsOutput log)
         {
-            var (map, mapDirectory) = await LoadInstallationMapForInstanceAsync(instance.InstallPath);
-
-            if (map != null &&
-                !string.IsNullOrWhiteSpace(map.InstanceId) &&
-                !string.Equals(map.InstanceId, instance.InstanceId, StringComparison.OrdinalIgnoreCase))
+            var rootMap = await InstallationMapManager.ReadStrictAsync(instance.InstallPath);
+            InstallationMap? nestedMap;
+            var nestedDirectory = Path.Combine(instance.InstallPath, "AmongUs");
+            try
             {
-                throw new InvalidOperationException("mod_instance_delete_map_mismatch");
+                File.GetAttributes(nestedDirectory);
             }
+            catch (FileNotFoundException)
+            {
+                nestedDirectory = string.Empty;
+            }
+            catch (DirectoryNotFoundException)
+            {
+                nestedDirectory = string.Empty;
+            }
+            nestedMap = string.IsNullOrEmpty(nestedDirectory)
+                ? null
+                : await InstallationMapManager.ReadStrictAsync(nestedDirectory);
+
+            foreach (var candidate in new[] { rootMap, nestedMap })
+            {
+                if (candidate != null && !string.IsNullOrWhiteSpace(candidate.InstanceId) &&
+                    !string.Equals(candidate.InstanceId, instance.InstanceId, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("mod_instance_delete_map_mismatch");
+            }
+
+            var map = rootMap ?? nestedMap;
+            var mapDirectory = rootMap != null ? instance.InstallPath : nestedDirectory;
 
             if (map == null)
             {
@@ -360,16 +396,32 @@ namespace SUSModder.Core.Services
             if (string.IsNullOrWhiteSpace(map.InstanceId) && !string.IsNullOrWhiteSpace(mapDirectory))
             {
                 log.Write($"[ModInstanceInstaller] Mapa bez InstanceId przy usuwaniu {instance.InstanceId} — dopisuję i kontynuuję.");
+                var mismatch = false;
                 try
                 {
-                    map.InstanceId = instance.InstanceId;
-                    map.Version = string.IsNullOrWhiteSpace(map.Version) ? "2.0" : map.Version;
-                    await InstallationMapManager.SaveInstallationMapAsync(mapDirectory, map);
+                    var status = await InstallationMapManager.UpdateInstallationMapAsync(mapDirectory, current =>
+                    {
+                        if (!string.IsNullOrWhiteSpace(current.InstanceId))
+                        {
+                            mismatch = !string.Equals(current.InstanceId, instance.InstanceId, StringComparison.OrdinalIgnoreCase);
+                            return false;
+                        }
+
+                        current.InstanceId = instance.InstanceId;
+                        current.Version = string.IsNullOrWhiteSpace(current.Version) ? "2.0" : current.Version;
+                        return true;
+                    });
+                    if (status == InstallationMapManager.UpdateStatus.Missing)
+                        throw new InvalidOperationException("mod_instance_delete_map_changed");
                 }
                 catch (Exception ex)
                 {
                     log.Write($"[ModInstanceInstaller] Nie udało się dopisać InstanceId do mapy: {ex.Message}");
+                    throw;
                 }
+
+                if (mismatch)
+                    throw new InvalidOperationException("mod_instance_delete_map_mismatch");
             }
         }
 
@@ -584,13 +636,17 @@ namespace SUSModder.Core.Services
 
         internal static async Task ApplyDllAutoUpdateFlagAsync(string installPath, int dllModId, bool autoUpdateEnabled)
         {
-            var map = await InstallationMapManager.LoadInstallationMapAsync(installPath);
-            var dll = map?.InstalledDlls.FirstOrDefault(d => d.ModId == dllModId);
-            if (map == null || dll == null)
+            if (string.IsNullOrEmpty(installPath) || !Directory.Exists(installPath))
                 return;
 
-            dll.AutoUpdateEnabled = autoUpdateEnabled;
-            await InstallationMapManager.SaveInstallationMapAsync(installPath, map);
+            await InstallationMapManager.UpdateInstallationMapAsync(installPath, map =>
+            {
+                var dll = map.InstalledDlls.FirstOrDefault(d => d.ModId == dllModId);
+                if (dll == null)
+                    return false;
+                dll.AutoUpdateEnabled = autoUpdateEnabled;
+                return true;
+            });
         }
 
         public async Task<ModInstance> CloneInstanceAsync(
@@ -897,21 +953,26 @@ namespace SUSModder.Core.Services
             log.Write($"[ModInstanceInstaller] Zapisano Installation Map v2: {instance.InstallPath}");
         }
 
-        private static async Task UpdateInstallationMapMetadataAsync(ModInstance instance, IDiagnosticsOutput log)
+        private static async Task<RenameMapStatus> UpdateInstallationMapMetadataAsync(ModInstance instance)
         {
-            var map = await InstallationMapManager.LoadInstallationMapAsync(instance.InstallPath);
-            if (map == null)
-            {
-                log.Write($"[ModInstanceInstaller] Brak Installation Map dla instancji {instance.InstanceId}.");
-                return;
-            }
+            if (string.IsNullOrEmpty(instance.InstallPath))
+                return RenameMapStatus.Missing;
 
-            map.Version = "2.0";
-            map.InstanceId = instance.InstanceId;
-            map.DisplayName = instance.DisplayName;
-            map.Origin = instance.Origin;
-            map.SourcePackCode = instance.SourcePackCode;
-            await InstallationMapManager.SaveInstallationMapAsync(instance.InstallPath, map);
+            var status = await InstallationMapManager.UpdateInstallationMapAsync(instance.InstallPath, map =>
+            {
+                if (!string.IsNullOrWhiteSpace(map.InstanceId) &&
+                    !string.Equals(map.InstanceId, instance.InstanceId, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("mod_instance_map_mismatch");
+                map.Version = "2.0";
+                map.InstanceId = instance.InstanceId;
+                map.DisplayName = instance.DisplayName;
+                map.Origin = instance.Origin;
+                map.SourcePackCode = instance.SourcePackCode;
+                return true;
+            });
+            return status == InstallationMapManager.UpdateStatus.Missing
+                ? RenameMapStatus.Missing
+                : RenameMapStatus.Updated;
         }
 
         private static string TryGetRelativePath(string root, string path)

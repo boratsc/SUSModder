@@ -102,12 +102,16 @@
       "UninstallSelected": "Uninstall ({0})",
       "QueueProgress": "Queue: {0}/{1} — {2}",
       "UninstallTitle": "Uninstall selected",
+      "UninstallFailed": "Could not uninstall: {1}. Close the game and try again. If the problem returns, contact support.",
       "UninstallConfirm": "Uninstall {0} selected mods?",
       "Packs": {
         "SelectedCount": "Selected packs: {0}",
         "UpdateSelected": "Update packs ({0})",
         "DeleteSelected": "Delete packs ({0})",
-        "DeleteConfirm": "Remove {0} selected packs from your library?"
+        "DeleteConfirm": "Remove {0} selected packs from your library?",
+        "DeleteFailed": "Could not remove: {1}. Close the game and try again. If the problem returns, contact support.",
+        "UpdateFailed": "Could not update: {1}. Close the game and try again. If the problem returns, contact support.",
+        "UpdateSelectedTitle": "Update packs"
       },
       "SelectedDlls": "Selected DLLs: {0}"
     },
@@ -329,6 +333,7 @@
       "NoUpdateAvailable": "This pack is already on the latest version.",
       "Rename": "Rename",
       "RenamePrompt": "New pack name:",
+      "RenamePartial": "The name was changed, but the information in the folder could not be updated. No files were deleted.\n\nContact support for help.",
       "Share": "Share pack",
       "InstallAsNew": "Install as new pack",
       "InstallAsNewButton": "Install as new pack",
@@ -886,7 +891,7 @@
       "Title": "Confirm Uninstall",
       "Message": "Are you sure you want to uninstall this mod?",
       "MessageWithName": "Are you sure you want to uninstall mod {0}?",
-      "SizeInfo": "Approximately {0} MB of disk space will be freed",
+      "SizeInfo": "Approximately {0} of disk space will be freed",
       "ConfirmButton": "Delete mod",
       "CancelButton": "Cancel"
     },
@@ -1280,6 +1285,10 @@
   },
   "Errors": {
     "Generic": "An unexpected error occurred",
+    "StartupFailedWithLog": "SUSModder could not start. Ask for help and share the file with the details: {0}",
+    "StartupPartialWithLog": "Some startup steps failed, but SUSModder is working. Ask for help and share the file with the details: {0}",
+    "StartupPartialNoLog": "Some startup steps failed, but SUSModder is working. Ask for help.",
+    "StartupFailedNoLog": "SUSModder could not start or save the details. Ask for help.",
     "NetworkTimeout": "Connection timeout exceeded",
     "FileNotFound": "File not found: {0}",
     "DirectoryNotFound": "Directory not found: {0}",
@@ -1359,6 +1368,8 @@
     "LobbySetSuccess": "Player count has been set to {0}",
     "NoConfigsFound": "No saved configurations found.",
     "InvalidConfigCode": "Invalid configuration code.",
+    "UnsafeConfigArchive": "This configuration file is invalid and was not loaded. Your files are safe. Try a different file or enter the code again.",
+    "CorruptConfigArchive": "This configuration file could not be read. It may be damaged or incomplete. Nothing was changed. Try downloading it again.",
     "NetworkError": "Server connection error: {0}",
     "TimeoutError": "Server connection timeout exceeded.",
     "UnexpectedError": "An unexpected error occurred: {0}",
@@ -1644,6 +1655,7 @@
   },
   "ModOperations": {
     "ConfigNotFound": "Mod configuration not found.",
+    "UninstallFailed": "Could not uninstall {0}. Close the game and try again. If the problem returns, contact support.",
     "InstallError": "Installation error: {0}",
     "NoUpdatesAvailable": "No updates available",
     "UpdatingConfiguration": "Updating configuration...",
@@ -1685,6 +1697,7 @@
     "EpicErrorTitle": "Epic Games Error"
   },
   "Updates": {
+    "FullModTemporarilyUnavailable": "Updating this mod is temporarily unavailable. Existing files remain unchanged. Please try again later.",
     "DllDowngradeTitle": "Confirm DLL downgrade",
     "DllDowngradeMessage": "The server selected an older version for the locations below. This may replace a newer beta version. Continue?\n\n{0}",
     "TargetDrift": "Target version changed — update stopped.",

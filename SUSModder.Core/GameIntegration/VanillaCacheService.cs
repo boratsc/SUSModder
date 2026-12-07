@@ -77,8 +77,9 @@ public sealed class VanillaCacheService
 
     public void CopyExtractedToTarget(string extractedPath, string targetDirectory)
     {
-        if (Directory.Exists(targetDirectory))
-            Directory.Delete(targetDirectory, recursive: true);
+        if (File.Exists(targetDirectory)
+            || (Directory.Exists(targetDirectory) && Directory.EnumerateFileSystemEntries(targetDirectory).Any()))
+            throw new IOException("Katalog docelowy nie jest pusty lub jest plikiem.");
 
         Directory.CreateDirectory(targetDirectory);
         CopyDirectory(extractedPath, targetDirectory);

@@ -322,13 +322,14 @@ namespace SUSModder.ViewModels
                     $"[RefreshModsListAsync] UI: {Mods.Count} modów (configs={configs.Count}, full+vanilla={sortedConfigs.Count})");
 
                 // Sprawdź dostępność ról dla wszystkich modów w tle (nie blokuj UI)
+                var modsSnapshot = await Dispatcher.UIThread.InvokeAsync(() => Mods.ToList());
                 _ = Task.Run(async () =>
                 {
                     try
                     {
                         var rolesService = new RolesService();
                         
-                        foreach (var mod in Mods.ToList())
+                        foreach (var mod in modsSnapshot)
                         {
                             if (!string.IsNullOrWhiteSpace(mod.InstallPath))
                             {
