@@ -11,7 +11,7 @@ namespace SUSModder.Core.Diagnostics.Launch;
 /// Bazowa implementacja nadzorcy uruchamiania gry.
 /// Wspólna dla Steam i Epic – różnice w sposobie startu procesu są w metodach wirtualnych.
 /// </summary>
-public abstract class LaunchSupervisor : ILaunchSupervisor
+public abstract class LaunchSupervisor
 {
     /// <summary>Domyślne okno stabilności procesu po starcie (Steam).</summary>
     protected static readonly TimeSpan DefaultObservationWindow = TimeSpan.FromSeconds(60);
