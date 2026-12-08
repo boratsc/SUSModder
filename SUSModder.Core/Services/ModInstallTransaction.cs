@@ -134,6 +134,18 @@ public sealed class ModInstallTransaction
         return new(Outcome.RollbackPartial, "mod_restore_partial", backup, recovery, message);
     }
 
+    /// <summary>
+    /// Czy katalog jest pozostałością przerwanej transakcji (kopia zapasowa lub katalog odzyskiwania).
+    /// Takie katalogi zawierają pełną mapę instalacji, więc bez tego rozróżnienia wyglądałyby
+    /// na zwykłą instalację moda.
+    /// </summary>
+    public static bool IsTransactionLeftover(string path)
+    {
+        var name = Path.GetFileName(path);
+        return name.Contains(".backup-", StringComparison.OrdinalIgnoreCase)
+            || name.Contains(".recovery-", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static IReadOnlyList<string> FindOrphanedBackups(IEnumerable<string> rootDirectories)
     {
         var results = new List<string>();
@@ -142,11 +154,7 @@ public sealed class ModInstallTransaction
             try
             {
                 if (!Directory.Exists(root)) continue;
-                results.AddRange(Directory.GetDirectories(root).Where(path =>
-                {
-                    var name = Path.GetFileName(path);
-                    return name.Contains(".backup-", StringComparison.OrdinalIgnoreCase) || name.Contains(".recovery-", StringComparison.OrdinalIgnoreCase);
-                }));
+                results.AddRange(Directory.GetDirectories(root).Where(IsTransactionLeftover));
             }
             catch (Exception) { }
         }

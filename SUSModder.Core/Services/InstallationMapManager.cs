@@ -229,6 +229,14 @@ namespace SUSModder.Core.Services
 
                 foreach (var dir in directories)
                 {
+                    // Kopie zapasowe i katalogi odzyskiwania po przerwanej transakcji zawierają
+                    // pełną mapę instalacji, więc bez tego pominięcia byłyby liczone jako mody.
+                    if (ModInstallTransaction.IsTransactionLeftover(dir))
+                    {
+                        log.Write($"[Pominięto] Pozostałość transakcji: {dir}");
+                        continue;
+                    }
+
                     // Sprawdź bezpośrednio w katalogu (STEAM)
                     var map = await LoadInstallationMapAsync(dir);
 
@@ -245,6 +253,9 @@ namespace SUSModder.Core.Services
                             var subDirectories = Directory.GetDirectories(dir);
                             foreach (var subDir in subDirectories)
                             {
+                                if (ModInstallTransaction.IsTransactionLeftover(subDir))
+                                    continue;
+
                                 var subMap = await LoadInstallationMapAsync(subDir);
                                 if (subMap != null)
                                 {
