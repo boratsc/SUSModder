@@ -1295,7 +1295,11 @@
     "CannotAccessDirectory": "Cannot create or access directory:\n{0}\n\nError: {1}",
     "SaveError": "Save error",
     "SettingsConflict": "Settings changed elsewhere. Restart the app, then enter your change once more.",
-    "SaveErrorMessage": "Failed to save settings:\n{0}"
+    "SaveErrorMessage": "Failed to save settings:\n{0}",
+    "ModeRestartTitle": "The app needs to restart",
+    "ModeRestartMessage": "The game platform has changed. The app will restart to apply the change.",
+    "SaveSuccessTitle": "Settings saved",
+    "SaveSuccessMessage": "Your changes have been saved."
   },
   "MainWindow": {
     "ErrorTitle": "Error",

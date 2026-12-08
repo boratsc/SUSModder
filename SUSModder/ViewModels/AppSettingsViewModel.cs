@@ -1021,8 +1021,10 @@ namespace SUSModder.ViewModels
                     // Powiadom o zmianie trybu gry przed restartem
                     GameModeChanged?.Invoke();
                     
-                    await ShowInfoAsync("Restart wymagany", 
-                        "Zmiana trybu gry wymaga restartu aplikacji.\n\nAplikacja zostanie zrestartowana automatycznie.");
+                    await ShowInfoAsync(
+                        _localizationService?.Get("AppSettings.ModeRestartTitle") ?? "Trzeba uruchomić aplikację ponownie",
+                        _localizationService?.Get("AppSettings.ModeRestartMessage")
+                            ?? "Zmieniono platformę gry. Aplikacja uruchomi się ponownie, aby zastosować zmianę.");
 
                     // Restart aplikacji
                     Services.Desktop.RestartApp();
@@ -1035,7 +1037,10 @@ namespace SUSModder.ViewModels
                         GameModeChanged?.Invoke();
                     }
                     
-                    await ShowInfoAsync("Sukces", "Ustawienia zostały zapisane pomyślnie.\n\nZmiany będą widoczne przy następnych operacjach.");
+                    await ShowInfoAsync(
+                        _localizationService?.Get("AppSettings.SaveSuccessTitle") ?? "Ustawienia zapisane",
+                        _localizationService?.Get("AppSettings.SaveSuccessMessage")
+                            ?? "Twoje zmiany zostały zapisane.");
                 }
 
                 System.Diagnostics.Debug.WriteLine($"Settings saved successfully. ModsInstallPath: {ModsInstallPath}, DeveloperMode: {DeveloperMode}, GameMode: {GameMode}");

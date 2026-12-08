@@ -1295,7 +1295,11 @@
     "CannotAccessDirectory": "Nie można utworzyć lub uzyskać dostępu do katalogu:\n{0}\n\nBłąd: {1}",
     "SaveError": "Błąd zapisu",
     "SettingsConflict": "Ustawienia zmieniły się w innym miejscu. Uruchom aplikację ponownie, a następnie wprowadź zmianę jeszcze raz.",
-    "SaveErrorMessage": "Nie udało się zapisać ustawień:\n{0}"
+    "SaveErrorMessage": "Nie udało się zapisać ustawień:\n{0}",
+    "ModeRestartTitle": "Trzeba uruchomić aplikację ponownie",
+    "ModeRestartMessage": "Zmieniono platformę gry. Aplikacja uruchomi się ponownie, aby zastosować zmianę.",
+    "SaveSuccessTitle": "Ustawienia zapisane",
+    "SaveSuccessMessage": "Twoje zmiany zostały zapisane."
   },
   "MainWindow": {
     "ErrorTitle": "Błąd",
