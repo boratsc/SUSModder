@@ -952,16 +952,6 @@ public class EpicVersionManagerLegendaryFlowTests
             => RunAsync(arguments, timeout, onOutput, null);
     }
 
-    private sealed class NullEpicUserInteraction : IEpicUserInteraction
-    {
-        public bool Confirm(string message) => false;
-
-        public void ShowError(string message) { }
-
-        public string? Prompt(string message, string title = "") => null;
-
-        public Task<string?> ShowEpicAuthDialogAsync(string browserUrl) => Task.FromResult<string?>(null);
-    }
 
     private sealed class FakeEpicUserInteraction : IEpicUserInteraction
     {

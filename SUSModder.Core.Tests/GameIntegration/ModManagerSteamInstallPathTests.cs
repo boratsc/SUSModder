@@ -58,7 +58,7 @@ public sealed class ModManagerSteamInstallPathTests : IDisposable
         Directory.CreateDirectory(defaultGame);
         File.WriteAllText(Path.Combine(custom, "old.txt"), "custom");
         File.WriteAllText(Path.Combine(defaultGame, "old.txt"), "default");
-        var manager = new EpicVersionManager(new TestDiagnosticsOutput(), new NoEpicInteraction());
+        var manager = new EpicVersionManager(new TestDiagnosticsOutput(), new NullEpicUserInteraction());
         manager.ContentFetcher = _ => Task.FromResult<Stream>(new MemoryStream(new byte[] { 1, 2, 3 }));
         var mod = new ModConfiguration { Id = 0, ModName = "Example", InstallPath = custom, GitHubRepoOrLink = "https://example.invalid/mod.zip" };
 
@@ -67,13 +67,6 @@ public sealed class ModManagerSteamInstallPathTests : IDisposable
         Assert.Equal("default", File.ReadAllText(Path.Combine(defaultGame, "old.txt")));
     }
 
-    private sealed class NoEpicInteraction : IEpicUserInteraction
-    {
-        public bool Confirm(string message) => false;
-        public void ShowError(string message) { }
-        public string? Prompt(string message, string title = "") => null;
-        public Task<string?> ShowEpicAuthDialogAsync(string browserUrl) => Task.FromResult<string?>(null);
-    }
 
     [Fact]
     public async Task InstallFullModToPathAsync_LoaderNestedUnderBepInExX64_CopiesLoaderNextToGameExecutable()

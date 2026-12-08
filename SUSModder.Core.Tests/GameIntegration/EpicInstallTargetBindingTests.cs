@@ -209,7 +209,7 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
 
     private static EpicVersionManager CreateEpicManager(TestDiagnosticsOutput log)
     {
-        var manager = new EpicVersionManager(log, new NoEpicInteraction());
+        var manager = new EpicVersionManager(log, new NullEpicUserInteraction());
         // Transport podstawiony zamiast sieci; archiwum jest celowo bezwartościowe, bo test kończy
         // się na weryfikacji celu instalacji.
         manager.ContentFetcher = _ => Task.FromResult<Stream>(new MemoryStream(new byte[] { 1, 2, 3 }));
@@ -271,13 +271,6 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
         return result;
     }
 
-    private sealed class NoEpicInteraction : IEpicUserInteraction
-    {
-        public bool Confirm(string message) => false;
-        public void ShowError(string message) { }
-        public string? Prompt(string message, string title = "") => null;
-        public Task<string?> ShowEpicAuthDialogAsync(string browserUrl) => Task.FromResult<string?>(null);
-    }
 
     public void Dispose()
     {

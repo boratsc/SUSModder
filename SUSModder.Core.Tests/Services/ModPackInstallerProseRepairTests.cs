@@ -318,7 +318,7 @@ public sealed class ModPackInstallerProseRepairTests : IDisposable
     {
         var manager = new EpicVersionManager(
             sandbox.Log,
-            new NoUserInteraction(),
+            new NullEpicUserInteraction(),
             sandbox.Legendary.RunAsync,
             manifestDirectory: sandbox.ManifestDirectory);
         // Produkcyjna fabryka tworzy IsolatedEpicVersionManager, ale proces i HTTP zastępują wyłącznie fake'i
@@ -685,12 +685,4 @@ public sealed class ModPackInstallerProseRepairTests : IDisposable
         public bool RunInTransaction(Func<bool> action) => inner.RunInTransaction(action);
     }
 
-    /// <summary>Brak interakcji: naprawa nie woła logowania Epic (manager Core nie ma też żadnego callbacku UI).</summary>
-    private sealed class NoUserInteraction : IEpicUserInteraction
-    {
-        public bool Confirm(string message) => false;
-        public void ShowError(string message) { }
-        public string? Prompt(string message, string title = "") => null;
-        public Task<string?> ShowEpicAuthDialogAsync(string browserUrl) => Task.FromResult<string?>(null);
-    }
 }

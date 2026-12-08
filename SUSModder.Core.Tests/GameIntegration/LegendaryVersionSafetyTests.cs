@@ -599,16 +599,6 @@ public sealed class LegendaryVersionSafetyTests : IDisposable
             Task.FromResult(new LegendaryToolInspection(LegendaryToolTrust.Untrusted, "deadbeef", false));
     }
 
-    private sealed class NullEpicUserInteraction : IEpicUserInteraction
-    {
-        public bool Confirm(string message) => false;
-
-        public void ShowError(string message) { }
-
-        public string? Prompt(string message, string title = "") => null;
-
-        public Task<string?> ShowEpicAuthDialogAsync(string browserUrl) => Task.FromResult<string?>(null);
-    }
 
     /// <summary>Katalog konfiguracji legendary — tymczasowy katalog testowy.</summary>
     private sealed class LegendaryConfigSandbox : IDisposable
