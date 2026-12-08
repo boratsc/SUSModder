@@ -1085,12 +1085,7 @@ namespace SUSModder.ViewModels
                 return;
             }
 
-            var parentWindow = GetParentWindow();
-            if (parentWindow != null)
-            {
-                var dialog = new MessageDialog(title, message);
-                await dialog.ShowDialog(parentWindow);
-            }
+            await ShowFallbackMessageAsync(title, message);
         }
 
         private async Task ShowInfoAsync(string title, string message)
@@ -1101,6 +1096,11 @@ namespace SUSModder.ViewModels
                 return;
             }
 
+            await ShowFallbackMessageAsync(title, message);
+        }
+
+        private async Task ShowFallbackMessageAsync(string title, string message)
+        {
             var parentWindow = GetParentWindow();
             if (parentWindow != null)
             {

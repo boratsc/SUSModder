@@ -10,6 +10,7 @@ using SUSModder.Core.Tests.Support;
 
 namespace SUSModder.Core.Tests.Services;
 
+[Collection("Mod pack installation")]
 public class ModPackUpdateCheckerTests
 {
     [Theory]
@@ -74,10 +75,22 @@ public class ModPackUpdateCheckerTests
         packService.Setup(s => s.GetPackAsync("pack", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ModPack { PackCode = "pack", DllMods = [new ModPackDllMod { DllModId = 20, DllModVersion = remoteVersion }] });
         var checker = new ModPackUpdateChecker(packService.Object, repository.Object, new RecordingDiagnosticsOutput(), new ConfigService());
+        var field = typeof(ConfigManager).GetField("_modRepository", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        var previous = field.GetValue(null);
+        var catalog = new Mock<IModRepository>();
+        catalog.Setup(r => r.GetAllMods()).Returns(new List<ModConfiguration>());
+        try
+        {
+            ConfigManager.SetRepository(catalog.Object);
+            var result = await checker.CheckInstanceAsync(CreateInstance(), TestContext.Current.CancellationToken);
 
-        var result = await checker.CheckInstanceAsync(CreateInstance(), TestContext.Current.CancellationToken);
-
-        Assert.Equal(expectedChange, result.Changes.Any(c => c.ChangeType == "dll"));
+            Assert.True(result.CheckSucceeded, result.ErrorMessage);
+            Assert.Equal(expectedChange, result.Changes.Any(c => c.ChangeType == "dll"));
+        }
+        finally
+        {
+            field.SetValue(null, previous);
+        }
     }
 
     private static ModPackUpdateChecker CreateChecker(Mock<IModInstanceRepository> repository, JsonElement? touConfig)
