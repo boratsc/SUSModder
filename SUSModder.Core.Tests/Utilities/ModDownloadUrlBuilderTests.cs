@@ -447,6 +447,187 @@ public class ModDownloadUrlBuilderTests
         }
     }
 
+    [Fact]
+    public async Task ResolveWithHashAsync_DirectGitHubUrl_DoesNotSendDownloadToken()
+    {
+        // Custom mod (Id = 0): paczka idzie wprost z GitHuba — token backendu
+        // nie może wylądować w nagłówku Authorization u obcego hosta (B17).
+        var mod = new ModConfiguration
+        {
+            Id = 0,
+            ModType = "full",
+            ModVersion = "1.0.0",
+            GitHubRepoOrLink = "https://github.com/example/mod/releases/download/v1/mod.zip"
+        };
+
+        var result = await ModDownloadUrlBuilder.ResolveWithHashAsync(mod, "steam", TestContext.Current.CancellationToken);
+
+        Assert.Equal("https://github.com/example/mod/releases/download/v1/mod.zip", result.Url);
+        Assert.Null(result.BackendBaseUrl);
+        Assert.False(result.SendDownloadToken);
+    }
+
+    [Fact]
+    public async Task ResolveWithHashAsync_BackendUrl_SendsDownloadToken()
+    {
+        var mod = new ModConfiguration { Id = 13, ModType = "full", ModVersion = "1.7.5" };
+        var api = new Mock<ISUSModderApiClient>();
+        api.Setup(x => x.GetCatalogModDetailAsync(13, It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SusModderApiResult<CatalogModDetailDto>
+            {
+                StatusCode = 200,
+                Data = new CatalogModDetailDto
+                {
+                    CurrentVersion = "1.7.5",
+                    Variants = [new CatalogModVariantDto { Version = "1.7.5", Platform = "steam", Architecture = "x64" }]
+                }
+            });
+        api.SetupGet(x => x.BaseUrl).Returns("https://api.example/v2");
+        api.Setup(x => x.BuildModDownloadUrl(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
+            .Returns((int id, string version, string platform, string arch) =>
+                $"https://api.example/v2/downloads/mod/{id}/{version}?platform={platform}&arch={arch}");
+        var previous = SUSModderApiClientProvider.TryGetDefault();
+        SUSModderApiClientProvider.SetDefault(api.Object);
+        try
+        {
+            var result = await ModDownloadUrlBuilder.ResolveWithHashAsync(mod, "steam", TestContext.Current.CancellationToken);
+            Assert.True(result.SendDownloadToken);
+            Assert.True(result.AllowsDownloadToken());
+            Assert.Equal("https://api.example", result.BackendBaseUrl);
+        }
+        finally
+        {
+            if (previous is null) SUSModderApiClientProvider.ResetForTests();
+            else SUSModderApiClientProvider.SetDefault(previous);
+        }
+    }
+
+    [Fact]
+    public async Task ResolveWithHashAsync_BackendUrl_ConfirmsBackendOriginSnapshot()
+    {
+        var mod = new ModConfiguration { Id = 13, ModType = "full", ModVersion = "1.7.5" };
+        var api = new Mock<ISUSModderApiClient>();
+        api.Setup(x => x.GetCatalogModDetailAsync(13, It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SusModderApiResult<CatalogModDetailDto> { StatusCode = 500 });
+        api.SetupGet(x => x.BaseUrl).Returns("https://api.example/v2");
+        api.Setup(x => x.BuildModDownloadUrl(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
+            .Returns((int id, string version, string platform, string arch) =>
+                $"https://api.example/v2/downloads/mod/{id}/{version}?platform={platform}&arch={arch}");
+        var previous = SUSModderApiClientProvider.TryGetDefault();
+        SUSModderApiClientProvider.SetDefault(api.Object);
+        try
+        {
+            var result = await ModDownloadUrlBuilder.ResolveWithHashAsync(mod, "steam", TestContext.Current.CancellationToken);
+            // BackendBaseUrl pochodzi z tej samej migawki klienta co URL (bez re-read providera).
+            Assert.Equal("https://api.example", result.BackendBaseUrl);
+            Assert.True(result.AllowsDownloadToken());
+        }
+        finally
+        {
+            if (previous is null) SUSModderApiClientProvider.ResetForTests();
+            else SUSModderApiClientProvider.SetDefault(previous);
+        }
+    }
+
+    [Fact]
+    public async Task ResolveWithHashAsync_ExceptionPath_UsesSameClientSnapshotForTrustedBackend()
+    {
+        var mod = new ModConfiguration { Id = 13, ModType = "full", ModVersion = "1.7.5" };
+        var api = new Mock<ISUSModderApiClient>();
+        api.Setup(x => x.GetCatalogModDetailAsync(13, It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException("network down"));
+        api.SetupGet(x => x.BaseUrl).Returns("https://snapshot.example/v2");
+        var previous = SUSModderApiClientProvider.TryGetDefault();
+        SUSModderApiClientProvider.SetDefault(api.Object);
+        try
+        {
+            var result = await ModDownloadUrlBuilder.ResolveWithHashAsync(mod, "steam", TestContext.Current.CancellationToken);
+            Assert.Equal("https://snapshot.example", result.BackendBaseUrl);
+            Assert.StartsWith("https://snapshot.example/v2/downloads/mod/13/1.7.5", result.Url);
+            Assert.True(result.AllowsDownloadToken());
+        }
+        finally
+        {
+            if (previous is null) SUSModderApiClientProvider.ResetForTests();
+            else SUSModderApiClientProvider.SetDefault(previous);
+        }
+    }
+
+    [Fact]
+    public async Task ResolveWithHashAsync_ClientNull_BackendUrlHasNoTrustedOrigin_NoToken()
+    {
+        // Bez skonfigurowanego klienta zaufanym źródłem byłby odczyt z appsettings + fallback
+        // „https://susmodder.app/api/v2". Nie mamy tego potwierdzonego z tym samym snapshotem, więc
+        // nie wysyłamy tokenu.
+        var mod = new ModConfiguration { Id = 13, ModType = "full", ModVersion = "1.7.5" };
+        var previous = SUSModderApiClientProvider.TryGetDefault();
+        SUSModderApiClientProvider.ResetForTests();
+        try
+        {
+            var result = await ModDownloadUrlBuilder.ResolveWithHashAsync(mod, "steam", TestContext.Current.CancellationToken);
+            Assert.Contains("/downloads/mod/13/1.7.5", result.Url);
+            Assert.Null(result.BackendBaseUrl);
+            Assert.False(result.SendDownloadToken);
+            Assert.False(result.AllowsDownloadToken());
+        }
+        finally
+        {
+            if (previous is not null) SUSModderApiClientProvider.SetDefault(previous);
+        }
+    }
+
+    [Fact]
+    public async Task ResolveWithHashAsync_DirectUrl_DoesNotAllowTokenEvenOnBackendSameOrigin()
+    {
+        // Direct URL z hosta identycznego z backendem — nadal brak zaufanego pochodzenia.
+        var mod = new ModConfiguration
+        {
+            Id = 0,
+            ModType = "full",
+            ModVersion = "1.0.0",
+            GitHubRepoOrLink = "https://susmodder.app/api/v2/downloads/mod/13/1.7.5?platform=steam"
+        };
+        var result = await ModDownloadUrlBuilder.ResolveWithHashAsync(mod, "steam", TestContext.Current.CancellationToken);
+        Assert.Null(result.BackendBaseUrl);
+        Assert.False(result.SendDownloadToken);
+        Assert.False(result.AllowsDownloadToken());
+    }
+
+    [Theory]
+    [InlineData("https://api.example/downloads/mod/1", "https://api.example/v2", true)]
+    [InlineData("https://API.EXAMPLE/downloads/mod/1", "https://api.example/v2", true)]
+    [InlineData("https://api.example:443/downloads/mod/1", "https://api.example/v2", true)]
+    [InlineData("https://api.example/downloads/mod/1", "http://api.example/v2", false)]
+    [InlineData("https://api.example:8443/downloads/mod/1", "https://api.example/v2", false)]
+    [InlineData("https://evil.example/downloads/mod/1", "https://api.example/v2", false)]
+    [InlineData("http://api.example/downloads/mod/1", "https://api.example/v2", false)]
+    [InlineData("https://user:pw@api.example/downloads/mod/1", "https://api.example/v2", false)]
+    [InlineData("not-a-url", "https://api.example/v2", false)]
+    [InlineData("https://api.example/downloads/mod/1", null, false)]
+    public void AllowsDownloadToken_RequiresSameHttpsOriginAndNoUserInfo(string url, string? backendBaseUrl, bool expected)
+    {
+        Assert.Equal(expected, ModDownloadOriginPolicy.AllowsDownloadToken(url, backendBaseUrl));
+    }
+
+    [Fact]
+    public void ModDownloadResolution_AllowsDownloadToken_RequiresFlagAndSameOrigin()
+    {
+        Assert.False(new ModDownloadResolution
+        {
+            Url = "https://api.example/x", BackendBaseUrl = "https://api.example/v2", SendDownloadToken = false
+        }.AllowsDownloadToken());
+
+        Assert.True(new ModDownloadResolution
+        {
+            Url = "https://api.example:443/x", BackendBaseUrl = "https://api.example/v2", SendDownloadToken = true
+        }.AllowsDownloadToken());
+
+        Assert.False(new ModDownloadResolution
+        {
+            Url = "https://evil.example/x", BackendBaseUrl = "https://api.example/v2", SendDownloadToken = true
+        }.AllowsDownloadToken());
+    }
+
     private static string? ExtractQueryParam(string url, string name)
     {
         var idx = url.IndexOf('?');

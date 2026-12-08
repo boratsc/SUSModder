@@ -172,7 +172,7 @@ namespace SUSModder.Core.GameIntegration
                 progress.Report(30, "Pobieranie moda...");
 
                 bool modDownloaded = await DownloadFileWithMemoryManagementAsync(
-                    downloadResolution.Url,
+                    downloadResolution,
                     modFile,
                     progress,
                     $"mod {modConfig.ModName}",
@@ -465,13 +465,15 @@ namespace SUSModder.Core.GameIntegration
         }
 
         private async Task<bool> DownloadFileWithMemoryManagementAsync(
-            string url,
+            ModDownloadResolution resolution,
             string filePath,
             IProgressReporter progress,
             string fileDescription,
             Action<string>? onSpeedUpdate = null,
             string? expectedSha256 = null)
         {
+            // Jeden odczyt URL-a na całe pobieranie (nagłówek i żądanie korzystają z tej samej wartości).
+            string url = resolution.Url;
             const int bufferSize = 8192; // 8KB buffer
             const long maxMemoryThreshold = 50 * 1024 * 1024; // 50MB threshold dla GC
             const long speedUpdateInterval = 512 * 1024; // Aktualizuj prędkość co ~512KB
@@ -481,8 +483,13 @@ namespace SUSModder.Core.GameIntegration
                 using var client = new HttpClient();
                 client.Timeout = TimeSpan.FromMinutes(30); // Timeout dla dużych plików
 
-                string downloadToken = SecretProvider.GetDownloadToken();
-                client.DefaultRequestHeaders.Add("Authorization", downloadToken);
+                // Token tylko do originu skonfigurowanego backendu przez HTTPS.
+                // HttpClient czyści Authorization przy automatycznym przekierowaniu.
+                if (resolution.AllowsDownloadToken())
+                {
+                    string downloadToken = SecretProvider.GetDownloadToken();
+                    client.DefaultRequestHeaders.Add("Authorization", downloadToken);
+                }
 
                 using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
                 response.EnsureSuccessStatusCode();
