@@ -5,15 +5,12 @@ using SUSModder.Core.Tests.Support;
 
 namespace SUSModder.Core.Tests.Services;
 
-public class InstanceToModPackMapperTests
+public class InstanceToModPackMapperTests : IDisposable
 {
-    private readonly string _tempDir;
+    private readonly TempDirectory _tempDirectory = new();
+    private string _tempDir => _tempDirectory.Path;
 
-    public InstanceToModPackMapperTests()
-    {
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
-    }
+    public void Dispose() => _tempDirectory.Dispose();
 
     [Fact]
     public async Task Map_BuildsCreateRequestFromInstanceAndDllRows()

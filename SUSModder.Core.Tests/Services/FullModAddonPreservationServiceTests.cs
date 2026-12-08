@@ -11,13 +11,8 @@ namespace SUSModder.Core.Tests.Services;
 
 public sealed class FullModAddonPreservationServiceTests : IDisposable
 {
-    private readonly string _tempDir;
-
-    public FullModAddonPreservationServiceTests()
-    {
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
-    }
+    private readonly TempDirectory _tempDirectory = new();
+    private string _tempDir => _tempDirectory.Path;
 
     [Theory]
     [InlineData("missing")]
@@ -291,11 +286,7 @@ public sealed class FullModAddonPreservationServiceTests : IDisposable
         Assert.False(Assert.Single(result.InstalledDlls).AutoUpdateEnabled);
     }
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_tempDir))
-            Directory.Delete(_tempDir, recursive: true);
-    }
+    public void Dispose() => _tempDirectory.Dispose();
 
     private static FullModAddonPreservationService CreateService(
         IEnumerable<ModConfiguration> catalog,

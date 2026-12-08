@@ -9,6 +9,7 @@ using SUSModder.Core.Configuration;
 using SUSModder.Core.GameIntegration;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Tests.Support;
 
 namespace SUSModder.Core.Tests.Services;
 
@@ -19,13 +20,8 @@ namespace SUSModder.Core.Tests.Services;
 /// </summary>
 public sealed class UpdatePreviewServiceTests : IDisposable
 {
-    private readonly string _tempDir;
-
-    public UpdatePreviewServiceTests()
-    {
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
-    }
+    private readonly TempDirectory _tempDirectory = new();
+    private string _tempDir => _tempDirectory.Path;
 
     [Fact]
     public async Task BuildPreviewAsync_ReturnsUnknownState_WhenModIsNotInstalled()
@@ -393,16 +389,13 @@ public sealed class UpdatePreviewServiceTests : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(_tempDir))
+        try
         {
-            try
-            {
-                Directory.Delete(_tempDir, recursive: true);
-            }
-            catch (IOException)
-            {
-                // best effort
-            }
+            _tempDirectory.Dispose();
+        }
+        catch (IOException)
+        {
+            // best effort
         }
     }
 
