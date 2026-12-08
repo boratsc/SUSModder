@@ -16,16 +16,19 @@ public sealed class FullModUpdateGuardTests
     }
 
     [Fact]
-    public void UpdatePathIsTransactionalAndUnguarded()
+    public void UpdatePathIsTransactionalAndGuarded()
     {
         var manual = Source("MainWindowViewModel.ModOperations.cs");
         Assert.DoesNotContain("ReinstallModAsync", manual);
         Assert.DoesNotContain("Directory.Delete(", manual);
-        Assert.DoesNotContain("BlockInstalledModUpdate", manual);
+        manual = manual[manual.IndexOf("private async Task UpdateSelectedModAsync()", StringComparison.Ordinal)..];
+        Assert.Contains("if (BlockInstalledModUpdate())\n                return;", manual.Replace("\r\n", "\n"));
+        Assert.True(manual.IndexOf("BlockInstalledModUpdate()", StringComparison.Ordinal) < manual.IndexOf("new ConfigService()", StringComparison.Ordinal));
 
         var shared = Source("MainWindowViewModel.Updates.cs");
-        Assert.DoesNotContain("BlockInstalledModUpdate", shared);
         shared = shared[shared.IndexOf("private async Task<bool> UpdateSingleModWithDialogAsync(", StringComparison.Ordinal)..];
+        Assert.Contains("if (BlockInstalledModUpdate())\n                return false;", shared.Replace("\r\n", "\n"));
+        Assert.True(shared.IndexOf("BlockInstalledModUpdate(", StringComparison.Ordinal) < shared.IndexOf("new ConfigService()", StringComparison.Ordinal));
         Assert.DoesNotContain("if (!string.IsNullOrEmpty(previousCard.InstallPath))", shared);
         Assert.Contains("InstallActivity.Enter()", shared);
         Assert.Contains("InstallActivity.Exit()", shared);
@@ -52,6 +55,8 @@ public sealed class FullModUpdateGuardTests
     public void UpdateCallersAndStartupScanAreConnected()
     {
         var source = Source("MainWindowViewModel.Updates.cs");
+        Assert.Contains("private bool BlockInstalledModUpdate()", source);
+        Assert.Contains("Updates.FullModTemporarilyUnavailable", source);
         Assert.Contains("return await UpdateSingleModWithDialogAsync(", source);
         Assert.Contains("await UpdateSingleModWithDialogAsync(", Source("MainWindowViewModel.BulkOperations.cs"));
         Assert.Contains("FindOrphanedBackups", Source("MainWindowViewModel.Initialization.cs"));
@@ -61,6 +66,6 @@ public sealed class FullModUpdateGuardTests
             directory = directory.Parent;
         Assert.NotNull(directory);
         foreach (var locale in new[] { "pl.json", "en.json" })
-            Assert.DoesNotContain("FullModTemporarilyUnavailable", File.ReadAllText(Path.Combine(directory!.FullName, "SUSModder", "Localization", locale)));
+            Assert.Contains("FullModTemporarilyUnavailable", File.ReadAllText(Path.Combine(directory!.FullName, "SUSModder", "Localization", locale)));
     }
 }
