@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using SUSModder.Core.Data;
 using SUSModder.Core.Models;
@@ -334,72 +333,4 @@ public class ModInstanceRepositoryTests : IDisposable
         return Convert.ToInt32(cmd.ExecuteScalar() ?? 0) > 0;
     }
 
-    private static void CreateLegacyVersion4Database(string dbPath, string installPath)
-    {
-        using var conn = new SqliteConnection($"Data Source={dbPath}");
-        conn.Open();
-
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = @"
-            CREATE TABLE mods (
-                Id INTEGER PRIMARY KEY,
-                ModName TEXT NOT NULL,
-                InstallPath TEXT,
-                ModType TEXT NOT NULL,
-                ModVersion TEXT NOT NULL DEFAULT '',
-                AmongVersion TEXT NOT NULL DEFAULT ''
-            );
-
-            CREATE TABLE user_settings (
-                id INTEGER PRIMARY KEY CHECK (id = 1),
-                mode TEXT NOT NULL DEFAULT ''
-            );
-
-            INSERT INTO user_settings (id, mode) VALUES (1, 'steam');
-            INSERT INTO mods (Id, ModName, InstallPath, ModType, ModVersion, AmongVersion)
-            VALUES (10, 'Town of Us', @install_path, 'full', '5.3.0', '2024.5');
-
-            PRAGMA user_version = 4;";
-        cmd.Parameters.AddWithValue("@install_path", installPath);
-        cmd.ExecuteNonQuery();
-    }
-
-    private static void WriteInstallationMap(string installPath)
-    {
-        var map = new InstallationMap
-        {
-            Version = "1.0",
-            InstalledAt = new DateTime(2026, 5, 25, 12, 0, 0, DateTimeKind.Utc),
-            InstalledBy = "SUSModder test",
-            Platform = "epic",
-            FullMod = new FullModInstallation
-            {
-                ModId = 10,
-                ModName = "Town of Us",
-                ModVersion = "5.4.0",
-                AmongVersion = "2024.6",
-                InstallPath = installPath,
-                AutoUpdateEnabled = true,
-                PinnedInstallVersion = "5.4.0"
-            },
-            InstalledDlls = new List<DllModInstallation>
-            {
-                new()
-                {
-                    ModId = 20,
-                    ModName = "AleLuduMod",
-                    ModVersion = "2.0",
-                    InstallPath = "BepInEx/plugins/AleLuduMod.dll",
-                    InstalledAt = new DateTime(2026, 5, 25, 12, 5, 0, DateTimeKind.Utc)
-                }
-            },
-            Metadata = new InstallationMetadata
-            {
-                Notes = "Legacy notes"
-            }
-        };
-
-        var json = JsonSerializer.Serialize(map, new JsonSerializerOptions { WriteIndented = true });
-        File.WriteAllText(Path.Combine(installPath, ".susmodder-install.json"), json);
-    }
 }
