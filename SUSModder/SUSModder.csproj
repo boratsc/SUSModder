@@ -30,8 +30,7 @@
   <ItemGroup>
     <AvaloniaResource Include="Themes\*.axaml" />
     <AvaloniaResource Include="Styles\*.axaml" />
-    <!-- SkeletonCard.axaml to Styles; UserControl ModCard kompilowany jako AvaloniaXaml -->
-    <AvaloniaResource Include="Controls\SkeletonCard.axaml" />
+    <!-- UserControl ModCard kompilowany jako AvaloniaXaml -->
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.1.4" />

@@ -8,55 +8,6 @@
 	     Klasa okna "dark-theme" ustawiana w MainWindow.axaml.
 	     ============================================================ -->
 
-	<!-- === Kafelki przeglądarki === -->
-	<Style Selector="Window.dark-theme Border.browser-card">
-		<Setter Property="ClipToBounds" Value="True"/>
-		<Setter Property="BoxShadow" Value="0 1 4 0 #26000000"/>
-		<Setter Property="Transitions">
-			<Transitions>
-				<BrushTransition Property="Background" Duration="0:0:0.2"/>
-				<BrushTransition Property="BorderBrush" Duration="0:0:0.2"/>
-				<BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.2"/>
-			</Transitions>
-		</Setter>
-	</Style>
-
-	<Style Selector="Window.dark-theme Border.browser-card:pointerover">
-		<Setter Property="BorderBrush" Value="{DynamicResource AccentMutedBrush}"/>
-		<Setter Property="BoxShadow" Value="0 2 6 0 #26000000"/>
-	</Style>
-
-	<Style Selector="Window.dark-theme ListBoxItem:selected Border.browser-card">
-		<Setter Property="BorderBrush" Value="{DynamicResource SelectionBarBrush}"/>
-		<Setter Property="BorderThickness" Value="1"/>
-		<Setter Property="BoxShadow" Value="0 0 0 1 #33F7AE27"/>
-	</Style>
-
-	<Style Selector="Window.dark-theme ListBoxItem:selected Border.browser-card Border.browser-selection-bar">
-		<Setter Property="IsVisible" Value="True"/>
-		<Setter Property="Background" Value="{DynamicResource SelectionBarBrush}"/>
-		<Setter Property="BorderThickness" Value="0"/>
-		<Setter Property="BorderBrush" Value="Transparent"/>
-	</Style>
-
-	<!-- === Kafelki przeglądarki === -->
-
-	<Style Selector="Window.dark-theme ListBoxItem:selected Border.browser-card Border.browser-type-badge">
-		<Setter Property="BorderThickness" Value="1"/>
-		<Setter Property="BorderBrush" Value="{DynamicResource ModCardBorderBrush}"/>
-	</Style>
-
-	<Style Selector="Window.dark-theme Border.browser-card.bulk-checked">
-		<Setter Property="BorderBrush" Value="{DynamicResource BulkSelectionBrush}"/>
-		<Setter Property="BorderThickness" Value="1"/>
-		<Setter Property="BoxShadow" Value="0 0 0 1 #33DC8D12"/>
-	</Style>
-
-	<Style Selector="Window.dark-theme Border.browser-card ProgressBar">
-		<Setter Property="Background" Value="{DynamicResource TertiaryBackgroundBrush}"/>
-		<Setter Property="Foreground" Value="{DynamicResource StatusBusyBrush}"/>
-	</Style>
-
 	<!-- === Zakładki i wyszukiwarka: przyciski r6, input r6 === -->
 	<Style Selector="Window.dark-theme Button.browser-tab">
 		<Setter Property="CornerRadius" Value="6"/>
