@@ -67,7 +67,7 @@ internal sealed class DefaultStorageFileSystemProbe : IStorageFileSystemProbe
 /// - wywołanie po unieważnieniu nie dołącza do lotu o starej rewizji,
 /// - wyliczanie katalogów jest strumieniowe i respektuje cancellation.
 /// </summary>
-public sealed class StorageSizeMeasurementService : IStorageSizeMeasurementService, IDisposable
+public sealed class StorageSizeMeasurementService : IDisposable
 {
     /// <summary>Domyślna liczba równoległych skanów.</summary>
     public const int DefaultMaxConcurrency = 4;

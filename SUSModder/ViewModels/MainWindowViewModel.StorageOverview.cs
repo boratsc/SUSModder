@@ -25,7 +25,7 @@ namespace SUSModder.ViewModels
     ///
     /// Zasady:
     /// - UI nigdy nie kasuje plików (3.1 jest tylko-pomiarowe);
-    /// - pomiary idą przez współdzielony <see cref="IStorageSizeMeasurementService"/>
+    /// - pomiary idą przez współdzielony <see cref="StorageSizeMeasurementService"/>
     ///   (cache, deduplikacja, bounded concurrency, cancellation) — brak własnej rekursji;
     /// - etykiety kafelków unieważniane zdarzeniami kolekcji/właściwości, nie pollingiem;
     /// - wynik starszego przebiegu ani inna ścieżka nie nadpiszą świeżego (sprawdzenie
@@ -36,7 +36,7 @@ namespace SUSModder.ViewModels
         private const int TileDebounceMs = 250;
 
         private ReactiveCommand<Unit, Unit>? _showStorageOverviewCommand;
-        private IStorageSizeMeasurementService? _storageMeasurementService;
+        private StorageSizeMeasurementService? _storageMeasurementService;
         private bool _storageInvalidatedHooked;
         private bool _storageHooksAttached;
         private bool _storageOverviewDisposed;
@@ -351,12 +351,12 @@ namespace SUSModder.ViewModels
 
         // ── Serwis pomiaru i haczyki unieważniania ──
 
-        private IStorageSizeMeasurementService GetStorageMeasurementService()
+        private StorageSizeMeasurementService GetStorageMeasurementService()
         {
             if (_storageMeasurementService is not null) return _storageMeasurementService;
 
-            IStorageSizeMeasurementService? resolved = null;
-            try { resolved = App.GetService<IStorageSizeMeasurementService>(); }
+            StorageSizeMeasurementService? resolved = null;
+            try { resolved = App.GetService<StorageSizeMeasurementService>(); }
             catch (InvalidOperationException) { /* DI niezarejestrowane (start/Designer) — fallback współdzielony */ }
 
             _storageMeasurementService = resolved ?? StorageMeasurementFallback.Value;
@@ -364,7 +364,7 @@ namespace SUSModder.ViewModels
             return _storageMeasurementService;
         }
 
-        private void EnsureStorageInvalidationHook(IStorageSizeMeasurementService service)
+        private void EnsureStorageInvalidationHook(StorageSizeMeasurementService service)
         {
             if (_storageInvalidatedHooked) return;
             if (service is StorageSizeMeasurementService concrete)

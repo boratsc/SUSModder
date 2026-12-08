@@ -369,7 +369,7 @@ public int AvailableUpdatesCount
             var modsPath = PathSettings.ModsInstallPath;
             try
             {
-                var measurements = App.GetService<IStorageSizeMeasurementService>();
+                var measurements = App.GetService<StorageSizeMeasurementService>();
                 var result = await measurements.MeasureAsync(modsPath,
                     cancellationToken: _statusBarCts?.Token ?? CancellationToken.None).ConfigureAwait(false);
                 var disk = await Task.Run(() =>

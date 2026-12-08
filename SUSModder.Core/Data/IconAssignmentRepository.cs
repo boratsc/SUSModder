@@ -13,7 +13,7 @@ namespace SUSModder.Core.Data;
 /// dopiero po jego powodzeniu aktualizowany jest cache. Odczyty nie wykonują
 /// operacji sieciowych.
 /// </summary>
-public sealed class IconAssignmentRepository : IIconAssignmentRepository
+public sealed class IconAssignmentRepository
 {
     private readonly DatabaseService _db;
     private readonly object _lock = new();

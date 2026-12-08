@@ -36,18 +36,18 @@ public sealed record StorageCleanupPlanRequest
 /// </summary>
 public sealed class StorageCleanupPlanner : IDisposable
 {
-    private readonly IStorageSizeMeasurementService _measurement;
+    private readonly StorageSizeMeasurementService _measurement;
     private readonly IStorageFileSystemProbe _probe;
     private readonly bool _ownsMeasurement;
 
     /// <summary>Tworzy planer. Bez podanego serwisu używa własnej instancji pomiarowej.</summary>
-    public StorageCleanupPlanner(IStorageSizeMeasurementService? measurement = null)
+    public StorageCleanupPlanner(StorageSizeMeasurementService? measurement = null)
         : this(measurement, DefaultStorageFileSystemProbe.Instance)
     {
     }
 
     /// <summary>Wariant dla testów — pozwala podstawić deterministyczny probe systemu plików.</summary>
-    internal StorageCleanupPlanner(IStorageSizeMeasurementService? measurement, IStorageFileSystemProbe probe)
+    internal StorageCleanupPlanner(StorageSizeMeasurementService? measurement, IStorageFileSystemProbe probe)
     {
         ArgumentNullException.ThrowIfNull(probe);
 

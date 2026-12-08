@@ -247,7 +247,7 @@ namespace SUSModder.Core.Configuration
 
         // Repozytorium SQLite (ustawiane przez DI)
         private static Data.IModRepository? _modRepository;
-        private static Data.ITouConfigRepository? _touConfigRepository;
+        private static Data.TouConfigRepository? _touConfigRepository;
 
         /// <summary>
         /// Ustawia repozytorium SQLite. Wywoływane podczas inicjalizacji aplikacji (DI).
@@ -267,7 +267,7 @@ namespace SUSModder.Core.Configuration
         /// <summary>
         /// Ustawia repozytorium konfiguracji ToU.
         /// </summary>
-        public static void SetTouConfigRepository(Data.ITouConfigRepository repository)
+        public static void SetTouConfigRepository(Data.TouConfigRepository repository)
         {
             _touConfigRepository = repository ?? throw new ArgumentNullException(nameof(repository));
         }

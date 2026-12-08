@@ -87,37 +87,37 @@ public partial class App : Application
             var api = sp.GetRequiredService<ISUSModderApiClient>();
             return new ModRepository(db, api);
         });
-        services.AddSingleton<ICatalogSyncStateRepository>(sp =>
+        services.AddSingleton<CatalogSyncStateRepository>(sp =>
         {
             var db = sp.GetRequiredService<DatabaseService>();
             return new CatalogSyncStateRepository(db);
         });
-        services.AddSingleton<ICompatibilityCacheRepository>(sp =>
+        services.AddSingleton<CompatibilityCacheRepository>(sp =>
         {
             var db = sp.GetRequiredService<DatabaseService>();
             return new CompatibilityCacheRepository(db);
         });
-        services.AddSingleton<IFavoriteModsRepository>(sp =>
+        services.AddSingleton<FavoriteModsRepository>(sp =>
             new FavoriteModsRepository(sp.GetRequiredService<DatabaseService>()));
-        services.AddSingleton<IIconAssignmentRepository>(sp =>
+        services.AddSingleton<IconAssignmentRepository>(sp =>
             new IconAssignmentRepository(sp.GetRequiredService<DatabaseService>()));
-        services.AddSingleton<SUSModder.Core.Storage.IStorageSizeMeasurementService>(_ =>
+        services.AddSingleton<SUSModder.Core.Storage.StorageSizeMeasurementService>(_ =>
             new SUSModder.Core.Storage.StorageSizeMeasurementService());
         services.AddSingleton<CatalogSyncService>(sp => new CatalogSyncService(
             sp.GetRequiredService<ISUSModderApiClient>(),
             sp.GetRequiredService<IModRepository>(),
-            sp.GetRequiredService<ICatalogSyncStateRepository>(),
-            sp.GetRequiredService<ICompatibilityCacheRepository>(),
+            sp.GetRequiredService<CatalogSyncStateRepository>(),
+            sp.GetRequiredService<CompatibilityCacheRepository>(),
             sp.GetRequiredService<IDiagnosticsOutput>(),
-            sp.GetRequiredService<IIconAssignmentRepository>()));
+            sp.GetRequiredService<IconAssignmentRepository>()));
         services.AddSingleton<CompatibilityService>(sp =>
         {
             var api = sp.GetRequiredService<ISUSModderApiClient>();
             var diag = sp.GetRequiredService<IDiagnosticsOutput>();
-            var cache = sp.GetRequiredService<ICompatibilityCacheRepository>();
+            var cache = sp.GetRequiredService<CompatibilityCacheRepository>();
             return new CompatibilityService(diag, api, cache);
         });
-        services.AddSingleton<ITouConfigRepository>(sp =>
+        services.AddSingleton<TouConfigRepository>(sp =>
         {
             var db = sp.GetRequiredService<DatabaseService>();
             return new TouConfigRepository(db);
@@ -301,7 +301,7 @@ public partial class App : Application
                     System.Diagnostics.Debug.WriteLine("[App] ConfigManager -> SQLite repository set.");
                 }
 
-                var touRepo = _serviceProvider?.GetService<ITouConfigRepository>();
+                var touRepo = _serviceProvider?.GetService<TouConfigRepository>();
                 if (touRepo != null)
                 {
                     ConfigManager.SetTouConfigRepository(touRepo);

@@ -4,7 +4,7 @@ using SUSModder.Core.Models;
 
 namespace SUSModder.Core.Data;
 
-public sealed class CatalogSyncStateRepository : ICatalogSyncStateRepository
+public sealed class CatalogSyncStateRepository
 {
     private readonly DatabaseService _db;
 

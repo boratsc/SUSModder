@@ -479,7 +479,7 @@ public class CatalogIconSyncTests : IDisposable
     private static CatalogSyncService CreateService(
         ISUSModderApiClient api,
         DatabaseService db,
-        IIconAssignmentRepository icons) =>
+        IconAssignmentRepository icons) =>
         new(api,
             new RecordingModRepository(),
             new CatalogSyncStateRepository(db),

@@ -654,9 +654,9 @@ public class CatalogSyncServiceTests : IDisposable
     private static CatalogSyncService CreateService(
         ISUSModderApiClient api,
         IModRepository modRepo,
-        ICatalogSyncStateRepository syncState,
-        ICompatibilityCacheRepository compatCache,
-        IIconAssignmentRepository? iconAssignments = null) =>
+        CatalogSyncStateRepository syncState,
+        CompatibilityCacheRepository compatCache,
+        IconAssignmentRepository? iconAssignments = null) =>
         new(api, modRepo, syncState, compatCache, new NullDiagnostics(), iconAssignments);
 
     private async Task<DatabaseService> CreateDatabaseAsync()

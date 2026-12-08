@@ -31,9 +31,9 @@ public sealed class CatalogSyncService
 
     private readonly ISUSModderApiClient _apiClient;
     private readonly IModRepository _modRepository;
-    private readonly ICatalogSyncStateRepository _syncState;
-    private readonly ICompatibilityCacheRepository _compatibilityCache;
-    private readonly IIconAssignmentRepository? _iconAssignments;
+    private readonly CatalogSyncStateRepository _syncState;
+    private readonly CompatibilityCacheRepository _compatibilityCache;
+    private readonly IconAssignmentRepository? _iconAssignments;
     private readonly IDiagnosticsOutput _log;
     private readonly SemaphoreSlim _catalogFlight = new(1, 1);
     private readonly SemaphoreSlim _compatibilityFlight = new(1, 1);
@@ -47,10 +47,10 @@ public sealed class CatalogSyncService
     public CatalogSyncService(
         ISUSModderApiClient apiClient,
         IModRepository modRepository,
-        ICatalogSyncStateRepository syncState,
-        ICompatibilityCacheRepository compatibilityCache,
+        CatalogSyncStateRepository syncState,
+        CompatibilityCacheRepository compatibilityCache,
         IDiagnosticsOutput log,
-        IIconAssignmentRepository? iconAssignments = null)
+        IconAssignmentRepository? iconAssignments = null)
     {
         _apiClient = apiClient ?? throw new ArgumentNullException(nameof(apiClient));
         _modRepository = modRepository ?? throw new ArgumentNullException(nameof(modRepository));
