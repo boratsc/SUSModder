@@ -8,11 +8,6 @@
 	     Klasa okna "dark-theme" ustawiana w MainWindow.axaml.
 	     ============================================================ -->
 
-	<!-- === Zakładki i wyszukiwarka: przyciski r6, input r6 === -->
-	<Style Selector="Window.dark-theme Button.browser-tab">
-		<Setter Property="CornerRadius" Value="6"/>
-	</Style>
-
 	<Style Selector="Window.dark-theme Border.browser-search-box">
 		<Setter Property="CornerRadius" Value="6"/>
 		<Setter Property="Background" Value="{DynamicResource TertiaryBackgroundBrush}"/>
@@ -24,11 +19,6 @@
 		<Setter Property="BoxShadow" Value="0 0 0 0 #00000000"/>
 	</Style>
 
-	<Style Selector="Window.dark-theme Border.mod-detail-header">
-		<Setter Property="CornerRadius" Value="10"/>
-		<Setter Property="BoxShadow" Value="0 0 0 0 #00000000"/>
-	</Style>
-
 	<Style Selector="Window.dark-theme Border.mod-detail-version-flyout">
 		<Setter Property="BoxShadow" Value="0 6 18 0 #40000000"/>
 	</Style>
@@ -37,11 +27,6 @@
 	<Style Selector="Window.dark-theme Border.tool-modal-card">
 		<Setter Property="CornerRadius" Value="14"/>
 		<Setter Property="BoxShadow" Value="0 8 24 0 #4D000000"/>
-	</Style>
-
-	<Style Selector="Window.dark-theme Border.glass-flyout-tip">
-		<Setter Property="CornerRadius" Value="10"/>
-		<Setter Property="BoxShadow" Value="0 6 18 0 #40000000"/>
 	</Style>
 
 	<Style Selector="Window.dark-theme Border.fab-menu-panel">
@@ -56,10 +41,6 @@
 
 	<!-- === Przyciski panelu szczegółów: r6 === -->
 	<Style Selector="Window.dark-theme Button.mod-detail-btn">
-		<Setter Property="CornerRadius" Value="6"/>
-	</Style>
-
-	<Style Selector="Window.dark-theme SplitButton.mod-detail-split">
 		<Setter Property="CornerRadius" Value="6"/>
 	</Style>
 

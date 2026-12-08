@@ -49,28 +49,11 @@
 			<Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
 			<Setter Property="TextWrapping" Value="Wrap"/>
 		</Style>
-		<Style Selector="TextBlock.settings-path">
-			<Setter Property="FontSize" Value="12"/>
-			<Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
-			<Setter Property="TextWrapping" Value="Wrap"/>
-		</Style>
 		<!-- Ikona przy tytule (góra karty), nie na środku wysokiej karty. -->
 		<Style Selector="ic|SymbolIcon.settings-icon">
 			<Setter Property="FontSize" Value="20"/>
 			<Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
 			<Setter Property="VerticalAlignment" Value="Top"/>
-		</Style>
-		<Style Selector="Border.settings-chip">
-			<Setter Property="Background" Value="{DynamicResource TertiaryBackgroundBrush}"/>
-			<Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-			<Setter Property="BorderThickness" Value="1"/>
-			<Setter Property="CornerRadius" Value="8"/>
-			<Setter Property="Padding" Value="12,6"/>
-			<Setter Property="VerticalAlignment" Value="Center"/>
-		</Style>
-		<Style Selector="Border.settings-chip > TextBlock">
-			<Setter Property="FontSize" Value="12"/>
-			<Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
 		</Style>
 		<!-- Chrome treści Expandera niewidoczny: motyw Fluent stylami :down/:expanded:down narzuca
 		     Border#ExpanderContent obramowanie 1px i zaokrąglenia mimo wyzerowanych właściwości

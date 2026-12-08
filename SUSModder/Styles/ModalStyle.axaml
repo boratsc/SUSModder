@@ -153,22 +153,6 @@
 		<Setter Property="Spacing" Value="12"/>
 	</Style>
 
-	<!-- X zamknięcia w oknach dialogów (MainWindow ma statusbar-toggle-button) -->
-	<Style Selector="Button.modal-close">
-		<Setter Property="Width" Value="32"/>
-		<Setter Property="Height" Value="32"/>
-		<Setter Property="CornerRadius" Value="16"/>
-		<Setter Property="Background" Value="Transparent"/>
-		<Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
-		<Setter Property="BorderThickness" Value="0"/>
-		<Setter Property="Padding" Value="0"/>
-		<Setter Property="Cursor" Value="Hand"/>
-	</Style>
-	<Style Selector="Button.modal-close:pointerover">
-		<Setter Property="Background" Value="{DynamicResource ButtonBackgroundPointerOver}"/>
-		<Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
-	</Style>
-
 	<!-- „Szczegóły”: opcjonalna sekcja na technikalia/logi/changelog -->
 	<Style Selector="Expander.modal-details">
 		<Setter Property="HorizontalAlignment" Value="Stretch"/>

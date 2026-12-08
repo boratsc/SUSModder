@@ -38,7 +38,6 @@
 		<StyleInclude Source="/Styles/ModCardStyle.axaml"/>
 		<StyleInclude Source="/Styles/CatalogListStyle.axaml"/>
 		<StyleInclude Source="/Styles/ModDetailPanelStyle.axaml"/>
-		<StyleInclude Source="/Styles/MenuButtonStyle.axaml"/>
 		<StyleInclude Source="/Styles/PanelStyles.axaml"/>
 		<StyleInclude Source="/Styles/StatusBarStyle.axaml"/>
 		<StyleInclude Source="/Styles/BulkModeChipStyle.axaml"/>
