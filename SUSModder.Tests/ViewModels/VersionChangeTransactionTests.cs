@@ -324,6 +324,52 @@ public sealed class VersionChangeTransactionTests : IDisposable
     }
 
     [Fact]
+    public void FreshInstallRefusesUnreadableOrUnknownPlatformBeforeChoosingInstaller()
+    {
+        // Świeża instalacja też nie może zamienić błędu odczytu/nieznanego Mode na Steam (SUS-44):
+        // DeterminePlatform łapie wyjątek i zwraca "steam", więc wybór instalatora musiałby trafić
+        // w cudzy folder. Asercje na źródle, bo MainWindowViewModel nie jest konstruowalny w testach.
+        var method = Method("MainWindowViewModel.ModOperations.cs",
+            "internal async Task<bool> InstallModItemAsync(", "private async Task InstallWithVersionSelection(");
+
+        var read = method.IndexOf("ModInstallTargetResolver.ReadPlatform(", StringComparison.Ordinal);
+        int choose = method.IndexOf("if (platform.Equals(\"epic\", StringComparison.OrdinalIgnoreCase))", StringComparison.Ordinal);
+        int epic = method.IndexOf("await InstallEpicModAsync(currentSelectedMod", StringComparison.Ordinal);
+        int steam = method.IndexOf("await InstallSteamModAsync(currentSelectedMod", StringComparison.Ordinal);
+        int vt = method.IndexOf("currentSelectedMod.IsVtRisky", StringComparison.Ordinal);
+        int finallyIndex = method.IndexOf("finally", StringComparison.Ordinal);
+        int failureFlow = method.IndexOf("await ShowPostInstallFailureFlowAsync(currentSelectedMod, installResult,", StringComparison.Ordinal);
+
+        // Platforma czytana dokładnie raz, względem ustawień sprawdzanych tą samą walidacją co aktualizacja.
+        Assert.True(read >= 0, "Świeża instalacja musi sprawdzić platformę");
+        Assert.Contains("_userSettingsService.LoadUserSettings().Mode", method);
+        Assert.DoesNotContain("DeterminePlatform", method);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(
+            method, @"LoadUserSettings\(\)").Count);
+        Assert.True(read < choose && read < epic && read < steam, "Sprawdzenie platformy przed wyborem instalatora");
+
+        // Błąd odczytu i nieznana wartość kończą się tym samym neutralnym komunikatem, bez instalatora.
+        Assert.Contains("Updates.PlatformUnknown", method);
+        int unknownBranch = method.IndexOf("if (platform is null)", StringComparison.Ordinal);
+        Assert.True(unknownBranch > read, "Brak gałęzi odmowy dla nieznanej platformy");
+        Assert.True(unknownBranch < epic && unknownBranch < steam, "Odmowa przed którymkolem instalatorem");
+        // Bramka VirusTotal też tylko przy poprawnej platformie (nic nie zmienia na dysku bez decyzji użytkownika).
+        Assert.True(unknownBranch < vt, "Bramka VirusTotal nie może odpalić bez znanej platformy");
+
+        // Odmowa nie może kończyć catch przez return: pominęłaby finally i flow błędu.
+        int catchAt = method.IndexOf("Platform settings read failed", StringComparison.Ordinal);
+        Assert.True(catchAt > read, "Brak obsługi błędu odczytu platformy");
+        var catchBlock = method[catchAt..method.IndexOf("if (platform is null)", catchAt, StringComparison.Ordinal)];
+        Assert.DoesNotContain("return", catchBlock);
+        Assert.Contains("ModInstallResult.Failed(", catchBlock);
+
+        // Istniejące sprzątanie i komunikacja porażki nietknięte, a komunikat idzie PO finally.
+        Assert.True(failureFlow > finallyIndex, "Flow błędu musi być PO finally, nie w catch");
+        Assert.Contains("if (counted)", method);
+        Assert.DoesNotContain("ShowPostInstallFailureFlowAsync(str", method);
+    }
+
+    [Fact]
     public void SteamTargetIgnoresSavedPathBecauseTheInstallerIgnoresIt()
     {
         var config = new ModConfiguration { ModName = "Inny Mod", InstallPath = Path.Combine(_root, "gdzies indziej") };

@@ -132,65 +132,90 @@ namespace SUSModder.ViewModels
                     return false;
                 }
 
-                string platform = DeterminePlatform();
-
-                // 3.1-11: domyślna instalacja zawsze celuje w stabilne wydanie.
-                // Jeżeli katalog oznaczył currentVersion jako betę, wybieramy latestStableVersion.
-                var installConfig = ResolveDefaultStableRelease(modConfig);
-
-                // ── VirusTotal security gate (czyta z DB, nie woła API) ──
-                if (!currentSelectedMod.IsVanilla && currentSelectedMod.IsVtRisky)
+                // Platforma ustalona raz i sprawdzona przed czymkolwiek, co wybiera instalator lub
+                // liczy folder; brak/niezrozumiała wartość albo błąd odczytu odmawia zamiast cicho
+                // wybrać Steam (SUS-44). Bez return w catch: finally musi sprzątnąć liczniki, a
+                // istniejący flow błędu PO finally ma pokazać komunikat (return w try by go pominął).
+                string? platform = null;
+                try
                 {
-                    string warningTitle = _localizationService.Get("SecurityScan.InstallWarningTitle");
-                    string warningMessage = string.Format(
-                        _localizationService.Get("SecurityScan.WarningIntro"),
-                        currentSelectedMod.Name, modConfig.ModVersion);
-                    warningMessage += "\n\n";
-                    warningMessage += string.Format(
-                        _localizationService.Get("SecurityScan.WarningStatus"),
-                        currentSelectedMod.VtScanStatus ?? "unknown");
-                    if (!string.IsNullOrWhiteSpace(currentSelectedMod.VtAiReviewSummary))
-                    {
-                        warningMessage += "\n" + string.Format(
-                            _localizationService.Get("SecurityScan.WarningAiReview"),
-                            currentSelectedMod.VtAiReviewSummary);
-                    }
-                    if (!string.IsNullOrWhiteSpace(currentSelectedMod.VtPermalink))
-                    {
-                        warningMessage += "\n\n" + string.Format(
-                            _localizationService.Get("SecurityScan.WarningPermalink"),
-                            currentSelectedMod.VtPermalink);
-                    }
-
-                    bool proceed = await ShowConfirmDialogAsync(warningMessage, warningTitle);
-                    if (!proceed)
-                    {
-                        System.Diagnostics.Debug.WriteLine(
-                            $"[Install] Użytkownik anulował instalację moda {currentSelectedMod.Name} z powodu ostrzeżenia VT.");
-                        return false;
-                    }
+                    platform = ModInstallTargetResolver.ReadPlatform(
+                        () => _userSettingsService.LoadUserSettings().Mode);
                 }
-                // ── Koniec security gate ──
-
-                if (platform.Equals("epic", StringComparison.OrdinalIgnoreCase))
+                catch (Exception ex)
                 {
-                    installResult = await InstallEpicModAsync(currentSelectedMod, installConfig);
-                    success = installResult.Success;
+                    System.Diagnostics.Debug.WriteLine($"[Install] Platform settings read failed: {ex}");
+                    installResult = ModInstallResult.Failed(
+                        _localizationService.Get("Updates.PlatformUnknown"),
+                        new[] { ex.ToString() });
+                }
+
+                if (platform is null)
+                {
+                    // Pomiń wszystko, co mogłoby cokolwiek zmienić na dysku: nie wchodzimy w wybór
+                    // wersji, ani w bramkę bezpieczeństwa, ani w instalator.
+                    success = false;
                 }
                 else
                 {
-                    installResult = await InstallSteamModAsync(currentSelectedMod, installConfig, allConfigs);
-                    success = installResult.Success;
-                }
+                    // 3.1-11: domyślna instalacja zawsze celuje w stabilne wydanie.
+                    // Jeżeli katalog oznaczył currentVersion jako betę, wybieramy latestStableVersion.
+                    var installConfig = ResolveDefaultStableRelease(modConfig);
 
-                if (success)
-                {
-                    await PersistInstalledVersionStateAsync(
-                        currentSelectedMod.Id,
-                        installConfig.ModVersion,
-                        disableAutoUpdatePrompt: false,
-                        pinnedInstallVersion: null,
-                        installedIsBeta: false);
+                    // ── VirusTotal security gate (czyta z DB, nie woła API) ──
+                    if (!currentSelectedMod.IsVanilla && currentSelectedMod.IsVtRisky)
+                    {
+                        string warningTitle = _localizationService.Get("SecurityScan.InstallWarningTitle");
+                        string warningMessage = string.Format(
+                            _localizationService.Get("SecurityScan.WarningIntro"),
+                            currentSelectedMod.Name, modConfig.ModVersion);
+                        warningMessage += "\n\n";
+                        warningMessage += string.Format(
+                            _localizationService.Get("SecurityScan.WarningStatus"),
+                            currentSelectedMod.VtScanStatus ?? "unknown");
+                        if (!string.IsNullOrWhiteSpace(currentSelectedMod.VtAiReviewSummary))
+                        {
+                            warningMessage += "\n" + string.Format(
+                                _localizationService.Get("SecurityScan.WarningAiReview"),
+                                currentSelectedMod.VtAiReviewSummary);
+                        }
+                        if (!string.IsNullOrWhiteSpace(currentSelectedMod.VtPermalink))
+                        {
+                            warningMessage += "\n\n" + string.Format(
+                                _localizationService.Get("SecurityScan.WarningPermalink"),
+                                currentSelectedMod.VtPermalink);
+                        }
+
+                        bool proceed = await ShowConfirmDialogAsync(warningMessage, warningTitle);
+                        if (!proceed)
+                        {
+                            System.Diagnostics.Debug.WriteLine(
+                                $"[Install] Użytkownik anulował instalację moda {currentSelectedMod.Name} z powodu ostrzeżenia VT.");
+                            return false;
+                        }
+                    }
+                    // ── Koniec security gate ──
+
+                    if (platform.Equals("epic", StringComparison.OrdinalIgnoreCase))
+                    {
+                        installResult = await InstallEpicModAsync(currentSelectedMod, installConfig);
+                        success = installResult.Success;
+                    }
+                    else
+                    {
+                        installResult = await InstallSteamModAsync(currentSelectedMod, installConfig, allConfigs);
+                        success = installResult.Success;
+                    }
+
+                    if (success)
+                    {
+                        await PersistInstalledVersionStateAsync(
+                            currentSelectedMod.Id,
+                            installConfig.ModVersion,
+                            disableAutoUpdatePrompt: false,
+                            pinnedInstallVersion: null,
+                            installedIsBeta: false);
+                    }
                 }
             }
             catch (Exception ex)
