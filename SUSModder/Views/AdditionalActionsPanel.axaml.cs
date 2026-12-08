@@ -396,10 +396,7 @@ namespace SUSModder.Views
                 return;
             }
 
-            var dialog = new MessageDialog(title, message);
-            var mainWindow = GetMainWindow();
-            if (mainWindow != null)
-                await dialog.ShowDialog(mainWindow);
+            await ShowFallbackMessageAsync(title, message);
         }
 
         private async Task ShowErrorDialogAsync(string message, string title)
@@ -410,6 +407,11 @@ namespace SUSModder.Views
                 return;
             }
 
+            await ShowFallbackMessageAsync(title, message);
+        }
+
+        private async Task ShowFallbackMessageAsync(string title, string message)
+        {
             var dialog = new MessageDialog(title, message);
             var mainWindow = GetMainWindow();
             if (mainWindow != null)
