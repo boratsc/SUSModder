@@ -25,10 +25,6 @@
 	<Window.Resources>
 		<converters:StringNotNullOrEmptyToBoolConverter x:Key="StringNotNullOrEmptyToBoolConverter"/>
 		<converters:StringToBitmapConverter x:Key="StringToBitmapConverter"/>
-		<converters:InstallStatusToOpacityConverter x:Key="InstallStatusToOpacityConverter"/>
-		<converters:DiskUsageColorConverter x:Key="DiskUsageColorConverter"/>
-		<converters:UpdatesColorConverter x:Key="UpdatesColorConverter"/>
-		<converters:StringTruncateConverter x:Key="StringTruncateConverter"/>
 		<converters:InverseBoolConverter x:Key="InverseBoolConverter"/>
 		<converters:ReferenceEqualsMultiConverter x:Key="ReferenceEqualsMultiConverter"/>
 	</Window.Resources>

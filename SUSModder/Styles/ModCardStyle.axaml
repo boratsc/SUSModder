@@ -4,7 +4,6 @@
 
     <Styles.Resources>
         <converters:StringToBitmapConverter x:Key="StringToBitmapConverter"/>
-        <converters:InstallStatusToOpacityConverter x:Key="InstallStatusToOpacityConverter"/>
     </Styles.Resources>
 
     <StyleInclude Source="/Styles/BrowserCardStyle.axaml"/>
