@@ -152,16 +152,12 @@ public partial class App : Application
         services.AddSingleton<IDiagnosticsOutput>(_ => DebugDiagnosticsOutput.Instance);
 
         // Selektor wersji legendary.exe (Settings, tylko Epic).
-        // Backend: SUSModder.Core.GameIntegration.LegendaryVersionService (Core nie zna typów UI,
-        // więc adapter mapuje wyniki na kontrakt SUSModder.Services).
+        // UI używa kontraktu Core bezpośrednio — bez adaptera i lustrzanych typów.
         services.AddSingleton<SUSModder.Core.GameIntegration.ILegendaryVersionProvider>(
             sp => new SUSModder.Core.GameIntegration.LegendaryVersionService(
                 sp.GetRequiredService<IUserSettingsRepository>(),
                 httpClient: null,
                 sp.GetRequiredService<IDiagnosticsOutput>()));
-        services.AddSingleton<ILegendaryVersionService>(sp =>
-            new CoreLegendaryVersionService(
-                sp.GetRequiredService<SUSModder.Core.GameIntegration.ILegendaryVersionProvider>()));
 
         services.AddSingleton<ISUSModderApiClient>(sp =>
         {

@@ -19,6 +19,11 @@ using SUSModder.Core.Services.Localization;
 using SUSModder.Views;
 using SUSModder.Services;
 using SUSModder.ViewModels.Helpers;
+using LegendaryReleaseException = SUSModder.Core.GameIntegration.LegendaryReleaseException;
+using LegendaryReleaseInfo = SUSModder.Core.GameIntegration.LegendaryReleaseInfo;
+using LegendarySwitchResult = SUSModder.Core.GameIntegration.LegendarySwitchResult;
+using LegendaryErrorCodes = SUSModder.Core.GameIntegration.LegendaryErrorCodes;
+using ILegendaryVersionProvider = SUSModder.Core.GameIntegration.ILegendaryVersionProvider;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Threading;
@@ -314,7 +319,7 @@ namespace SUSModder.ViewModels
 
         #region Epic: selektor wersji narzędzia legendary.exe
 
-        private ILegendaryVersionService? _legendaryVersionService;
+        private ILegendaryVersionProvider? _legendaryVersionService;
         private CancellationTokenSource? _legendaryLoadCts;
         private LegendaryReleaseInfo? _legendaryApplied;
         private LegendaryReleaseInfo? _legendarySelected;
@@ -459,7 +464,7 @@ namespace SUSModder.ViewModels
             IsLegendaryChecking = true;
             try
             {
-                _legendaryVersionService ??= App.GetService<ILegendaryVersionService>();
+                _legendaryVersionService ??= App.GetService<ILegendaryVersionProvider>();
                 var state = await _legendaryVersionService.GetStateAsync();
                 _legendaryStateLoaded = true;
                 _legendaryPinned = state.Pinned;
@@ -582,14 +587,15 @@ namespace SUSModder.ViewModels
         }
 
         /// <summary>release = null → powrót do wydania przypiętego.</summary>
-        private async Task RunLegendarySwitchAsync(ILegendaryVersionService service, LegendaryReleaseInfo? release, string targetDisplay)
+        private async Task RunLegendarySwitchAsync(ILegendaryVersionProvider service, LegendaryReleaseInfo? release, string targetDisplay)
         {
             _legendarySwitchDisplay = targetDisplay;
             _legendarySwitchPhaseCode = null;
             IsLegendarySwitching = true;
             try
             {
-                var result = await service.SwitchAsync(
+                var result = await SwitchLegendaryAsync(
+                    service,
                     release,
                     new Progress<string>(code =>
                     {
@@ -631,6 +637,26 @@ namespace SUSModder.ViewModels
             {
                 _legendarySwitchPhaseCode = null;
                 IsLegendarySwitching = false;
+            }
+        }
+
+        /// <summary>
+        /// Wywołuje providera SwitchAsync i zamienia <see cref="LegendaryReleaseException"/> (błąd API GitHub,
+        /// np. brak sieci) na <see cref="LegendarySwitchResult"/> z jego stabilnym kodem błędu — zamiast propagować wyjątek.
+        /// </summary>
+        internal static async Task<LegendarySwitchResult> SwitchLegendaryAsync(
+            ILegendaryVersionProvider service,
+            LegendaryReleaseInfo? release,
+            IProgress<string>? progress = null,
+            CancellationToken ct = default)
+        {
+            try
+            {
+                return await service.SwitchAsync(release, progress, ct);
+            }
+            catch (LegendaryReleaseException ex)
+            {
+                return new LegendarySwitchResult(false, ex.ErrorCode);
             }
         }
 
