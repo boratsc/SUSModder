@@ -973,6 +973,8 @@
       "Description": "Wybierz kanał z którego mają być pobierane aktualizacje aplikacji",
       "CurrentTitle": "Bieżący kanał aktualizacji",
       "CurrentSummary": "Kanał: {0}",
+      "RestartTitle": "Aplikacja uruchomi się ponownie",
+      "RestartMessage": "Zmiana kanału wymaga ponownego uruchomienia aplikacji. Zrobi się to samo za chwilę.",
       "Channels": {
         "Release": "Stabilna",
         "Beta": "Testowa"

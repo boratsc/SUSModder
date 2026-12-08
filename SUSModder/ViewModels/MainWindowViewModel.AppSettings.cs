@@ -71,9 +71,8 @@ namespace SUSModder.ViewModels
             await Dispatcher.UIThread.InvokeAsync(async () =>
             {
                 await ShowMessageAsync(
-                    "Restart wymagany", 
-                    "Zmiana kanału aktualizacji wymaga restartu aplikacji.\n\n" +
-                    "Aplikacja zostanie zrestartowana automatycznie."
+                    _localizationService.Get("Settings.UpdateChannel.RestartTitle"),
+                    _localizationService.Get("Settings.UpdateChannel.RestartMessage")
                 );
                 
                 // Restart aplikacji

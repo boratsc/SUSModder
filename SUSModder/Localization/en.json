@@ -973,6 +973,8 @@
       "Description": "Choose the channel from which application updates will be downloaded",
       "CurrentTitle": "Current update channel",
       "CurrentSummary": "Channel: {0}",
+      "RestartTitle": "The app will restart",
+      "RestartMessage": "Changing the channel needs the app to restart. This happens automatically in a moment.",
       "Channels": {
         "Release": "Stable",
         "Beta": "Beta"
