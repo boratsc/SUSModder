@@ -32,10 +32,7 @@ namespace SUSModder.Core.Data
 
         public DatabaseService()
         {
-            var appData = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "SUSModder"
-            );
+            var appData = SUSModder.Core.Services.UserSettingsService.GetAppDataFolder();
             Directory.CreateDirectory(appData);
             _dbPath = Path.Combine(appData, "susmodder.db");
         }
