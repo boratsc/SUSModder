@@ -894,7 +894,7 @@ namespace SUSModder.ViewModels
 
                 var options = new FolderPickerOpenOptions
                 {
-                    Title = "Wybierz katalog instalacji modów",
+                    Title = _localizationService?.Get("Settings.Paths.ModsInstallPath.PickerTitle") ?? "Wybierz katalog instalacji modów",
                     AllowMultiple = false
                 };
 
@@ -919,7 +919,7 @@ namespace SUSModder.ViewModels
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Error in folder picker: {ex.Message}");
-                await ShowErrorAsync("Błąd podczas wybierania folderu", ex.Message);
+                await ShowErrorAsync(_localizationService?.Get("Settings.Paths.ModsInstallPath.PickerErrorTitle") ?? "Błąd podczas wybierania folderu", ex.Message);
             }
         }
 

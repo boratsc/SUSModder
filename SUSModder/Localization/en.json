@@ -956,7 +956,9 @@
         "NotWritable": "The selected folder is not writable. Choose a folder in your user profile (e.g. %APPDATA%\\Among Us - Mody).",
         "Empty": "Mods installation path cannot be empty",
         "Unknown": "We couldn't check this right now. Please choose the folder again.",
-        "Placeholder": "Select mods installation directory..."
+        "Placeholder": "Select mods installation directory...",
+        "PickerTitle": "Choose the mods install folder",
+        "PickerErrorTitle": "Could not open the folder picker"
       }
     },
     "Privacy": {

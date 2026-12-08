@@ -956,7 +956,9 @@
         "NotWritable": "Brak uprawnień zapisu w wybranym katalogu. Wybierz folder w profilu użytkownika (np. %APPDATA%\\Among Us - Mody).",
         "Empty": "Ścieżka instalacji modów nie może być pusta",
         "Unknown": "Nie udało się tego sprawdzić teraz. Spróbuj wybrać folder jeszcze raz.",
-        "Placeholder": "Wybierz katalog instalacji modów..."
+        "Placeholder": "Wybierz katalog instalacji modów...",
+        "PickerTitle": "Wybierz katalog instalacji modów",
+        "PickerErrorTitle": "Nie udało się otworzyć wyboru folderu"
       }
     },
     "Privacy": {
