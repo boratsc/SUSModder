@@ -339,7 +339,7 @@ namespace SUSModder.Core.GameIntegration
                 var installationMap = new InstallationMap
                 {
                     InstalledAt = DateTime.Now,
-                    InstalledBy = $"SUSModder v{GetAppVersion()}",
+                    InstalledBy = $"SUSModder v{SUSModder.Core.Services.AppVersionInfo.GetAppVersion()}",
                     Platform = "steam",
                     FullMod = new FullModInstallation
                     {
@@ -552,21 +552,6 @@ namespace SUSModder.Core.GameIntegration
             }
         }
 
-        /// <summary>
-        /// Pobiera wersję aplikacji
-        /// </summary>
-        private static string GetAppVersion()
-        {
-            try
-            {
-                var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-                return version != null ? $"{version.Major}.{version.Minor}.{version.Build}" : "unknown";
-            }
-            catch
-            {
-                return "unknown";
-            }
-        }
 
         /// <summary>
         /// Oblicza prędkość pobierania na podstawie pobranych bajtów i czasu.

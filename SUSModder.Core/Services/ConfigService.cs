@@ -47,20 +47,7 @@ namespace SUSModder.Core.Services
             ConfigManager.SaveConfig(configs);
         }
 
-        public string GetAppVersion()
-        {
-            try
-            {
-                var userSettingsService = new UserSettingsService();
-                var appVersion = userSettingsService.LoadAppVersion();
-                return appVersion.CurrentVersion;
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Error loading app version: {ex.Message}");
-                return "Nieznana";
-            }
-        }
+        public string GetAppVersion() => AppVersionInfo.GetAppVersion();
 
         public async Task<ModConfiguration?> CheckInstanceUpdateAsync(ModInstance instance)
         {

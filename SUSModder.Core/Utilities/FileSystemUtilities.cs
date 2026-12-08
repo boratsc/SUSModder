@@ -13,6 +13,21 @@ namespace SUSModder.Core.Utilities
     /// </summary>
     public static class FileSystemUtilities
     {
+        public static bool IsReparsePoint(string path)
+        {
+            try
+            {
+                if (!File.Exists(path) && !Directory.Exists(path))
+                    return false;
+                return File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint);
+            }
+            catch (Exception)
+            {
+                // Fail closed: unknown attributes must not allow copying or deleting outside the intended tree.
+                return true;
+            }
+        }
+
         /// <summary>
         /// Bezpiecznie usuwa katalog z wielopoziomową strategią:
         /// 1. Standardowe usunięcie

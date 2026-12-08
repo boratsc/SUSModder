@@ -237,9 +237,9 @@ namespace SUSModder.Core.Services
             {
                 foreach (var entry in Directory.EnumerateFileSystemEntries(pending.Pop()))
                 {
-                    var attributes = File.GetAttributes(entry);
-                    if (attributes.HasFlag(FileAttributes.ReparsePoint))
+                    if (FileSystemUtilities.IsReparsePoint(entry))
                         throw new InvalidOperationException("mod_pack_repair_path_is_link");
+                    var attributes = File.GetAttributes(entry);
                     if (attributes.HasFlag(FileAttributes.Directory))
                         pending.Push(entry);
                 }

@@ -1062,8 +1062,7 @@ public sealed partial class ModPackInstaller
 
         // Ostatni odczyt przed kasowaniem: wcześniejszy skan drzewa nie wystarcza przy podmianie junctiona.
         // shortcut: odczyt atrybutów i delete nie są atomowe; pełne zamknięcie TOCTOU wymaga operacji na uchwytach Windows.
-        var attributes = File.GetAttributes(path);
-        if (attributes.HasFlag(FileAttributes.ReparsePoint))
+        if (FileSystemUtilities.IsReparsePoint(path))
             throw new IOException("mod_pack_repair_path_is_link");
     }
 
@@ -1128,9 +1127,9 @@ public sealed partial class ModPackInstaller
             {
                 foreach (var entry in Directory.EnumerateFileSystemEntries(pending.Pop()))
                 {
-                    var entryAttributes = File.GetAttributes(entry);
-                    if (entryAttributes.HasFlag(FileAttributes.ReparsePoint))
+                    if (FileSystemUtilities.IsReparsePoint(entry))
                         return "mod_pack_repair_path_is_link";
+                    var entryAttributes = File.GetAttributes(entry);
                     if (entryAttributes.HasFlag(FileAttributes.Directory))
                         pending.Push(entry);
                 }
