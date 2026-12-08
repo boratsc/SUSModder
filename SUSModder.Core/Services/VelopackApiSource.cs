@@ -154,11 +154,6 @@ namespace SUSModder.Core.Services
                 throw new InvalidOperationException($"Velopack API error ({error}): {message}");
             }
 
-            // Get channel from response
-            var channel = root.TryGetProperty("channel", out var channelElement) && channelElement.ValueKind == JsonValueKind.String
-                ? channelElement.GetString() ?? "release"
-                : "release";
-
             UpdateDownloadBaseUri(root, logger);
 
             if (root.TryGetProperty("manifest", out var manifestElement) && manifestElement.ValueKind == JsonValueKind.Object)
