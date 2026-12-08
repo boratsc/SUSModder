@@ -4,6 +4,7 @@ using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
 using SUSModder.Core.Configuration;
+using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 using SUSModder.Core.Repositories;
 using SUSModder.Core.Utilities;
@@ -189,18 +190,18 @@ namespace SUSModder.Core.Services
         {
             return VersionComparison.IsNewer(newVersion, currentVersion);
         }
-        public async Task<List<ModConfiguration>?> LoadConfigFromApiAsync()
+        public async Task<List<ModConfiguration>?> LoadConfigFromApiAsync(IDiagnosticsOutput? log = null)
         {
             try
             {
                 // Użyj ConfigRepository do pobrania z API
                 var configRepo = new ConfigRepository();
 
-                return await configRepo.LoadConfigFromApiAsync();
+                return await configRepo.LoadConfigFromApiAsync(log);
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error loading config from API: {ex.Message}");
+                log?.Write($"Error loading config from API: {ex.Message}");
                 return null;
             }
         }

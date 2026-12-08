@@ -41,7 +41,7 @@ namespace SUSModder.Core.Services
                 _log.Write("[DllUpdateManager] Sprawdzanie aktualizacji DLL...");
 
                 // 1. Pobierz najnowsze wersje z API
-                var remoteConfigs = await _configService.LoadConfigFromApiAsync();
+                var remoteConfigs = await _configService.LoadConfigFromApiAsync(_log);
                 if (remoteConfigs == null || !remoteConfigs.Any())
                 {
                     _log.Write("[DllUpdateManager] Nie udało się pobrać danych z API");

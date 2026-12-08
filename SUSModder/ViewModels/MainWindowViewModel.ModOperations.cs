@@ -1282,7 +1282,7 @@ namespace SUSModder.ViewModels
                 {
                     try
                     {
-                        var remoteConfigs = await configService.LoadConfigFromApiAsync();
+                        var remoteConfigs = await configService.LoadConfigFromApiAsync(diagnosticsOutput);
                         var remoteModConfig = remoteConfigs?.FirstOrDefault(c => c.Id == modConfig.Id);
                         if (remoteModConfig != null)
                         {

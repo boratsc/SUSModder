@@ -41,7 +41,7 @@ namespace SUSModder.Core.Repositories
             File.WriteAllText(appSettingsFilePath, json);
         }
 
-        public async Task<List<ModConfiguration>?> LoadConfigFromApiAsync()
+        public async Task<List<ModConfiguration>?> LoadConfigFromApiAsync(IDiagnosticsOutput? log = null)
         {
             try
             {
@@ -64,22 +64,22 @@ namespace SUSModder.Core.Repositories
             }
             catch (HttpRequestException ex)
             {
-                System.Diagnostics.Debug.WriteLine($"HTTP error loading config from API: {ex.Message}");
+                log?.Write($"HTTP error loading config from API: {ex.Message}");
                 return null;
             }
             catch (TaskCanceledException ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Timeout loading config from API: {ex.Message}");
+                log?.Write($"Timeout loading config from API: {ex.Message}");
                 return null;
             }
             catch (JsonException ex)
             {
-                System.Diagnostics.Debug.WriteLine($"JSON parsing error loading config from API: {ex.Message}");
+                log?.Write($"JSON parsing error loading config from API: {ex.Message}");
                 return null;
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error loading config from API: {ex.Message}");
+                log?.Write($"Error loading config from API: {ex.Message}");
                 return null;
             }
         }
