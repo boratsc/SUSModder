@@ -336,20 +336,48 @@ namespace SUSModder.ViewModels
                     EpicGitHubRepoOrLink = selectedVersion.EpicGitHubRepoOrLink ?? modConfig.EpicGitHubRepoOrLink,
                     Description = modConfig.Description,
                     PngFileName = modConfig.PngFileName,
-                    DllInstallPath = modConfig.DllInstallPath
+                    DllInstallPath = modConfig.DllInstallPath,
+                    // Instalator Epic liczy folder instalacji z modConfig.InstallPath. Zgubienie go
+                    // przestawia cel na katalog domyślny, czyli na instalację innego moda (SUS-58).
+                    InstallPath = modConfig.InstallPath
                 };
 
                 string platform = DeterminePlatform();
 
-                if (platform.Equals("epic", StringComparison.OrdinalIgnoreCase))
+                // Cel liczony dokładnie tak jak w ścieżce aktualizacji: transakcja zabezpiecza ten katalog,
+                // a instalator dostaje go jako PreparedInstallTarget, więc nie wolno mu skasować innego.
+                string target = ModInstallTargetResolver.Resolve(platform, tempModConfig);
+
+                // Kod błędu instalatora: odmowa straży celu (mod_target_mismatch) musi mieć własne zdanie,
+                // inaczej użytkownik dostaje ogólne „spróbuj ponownie" bez wskazania, co sprawdzić.
+                string? installFailureCode = null;
+                var transactionLog = new BufferingDiagnosticsOutput(new DebugDiagnosticsOutput());
+
+                var transaction = await new ModInstallTransaction(transactionLog).RunAsync(target, async () =>
                 {
-                    installResult = await InstallEpicModAsync(modItem, tempModConfig);
-                    success = installResult.Success;
-                }
-                else
+                    ModInstallResult installed = platform.Equals("epic", StringComparison.OrdinalIgnoreCase)
+                        ? await InstallEpicModAsync(modItem, tempModConfig, target)
+                        : await InstallSteamModAsync(modItem, tempModConfig, allConfigs, target);
+
+                    installResult = installed;
+                    installFailureCode = installed.ErrorCode;
+                    return installed.Success;
+                }, new ModInstallTransaction.ExpectedOwner(modItem.Id, modItem.Name));
+
+                success = transaction.Outcome == ModInstallTransaction.Outcome.Success;
+                if (!success)
                 {
-                    installResult = await InstallSteamModAsync(modItem, tempModConfig, allConfigs);
-                    success = installResult.Success;
+                    // Decyduje wynik transakcji (co się stało z folderem moda), a nie surowy komunikat Core.
+                    var details = new List<string>();
+                    if (installResult != null) details.AddRange(installResult.LogLines);
+                    details.AddRange(transactionLog.Lines);
+                    if (transaction.ErrorMessage != null) details.Add(transaction.ErrorMessage);
+
+                    installResult = ModInstallResult.Failed(
+                        InstallTransactionFailureMessage(transaction, target, installFailureCode,
+                            MapDownloadVerificationMessage(installFailureCode) ?? installResult?.ErrorMessage),
+                        details,
+                        transaction.Code ?? installFailureCode);
                 }
 
                 if (success)
@@ -417,6 +445,36 @@ namespace SUSModder.ViewModels
         }
 
         /// <summary>
+        /// Zdanie główne po nieudanym wariancie wersji: mówi co się stało z folderem moda (przywrócony,
+        /// nietknięty, częściowo odzyskany), a nie techniczny kod. Ścieżki są w argumentach komunikatów,
+        /// które UI pokazuje w szczegółach. Tak samo jak w ścieżce aktualizacji (SUS-20).
+        /// </summary>
+        private string InstallTransactionFailureMessage(
+            ModInstallTransaction.Result transaction,
+            string target,
+            string? installFailureCode,
+            string? installerMessage)
+            => transaction.Outcome switch
+            {
+                ModInstallTransaction.Outcome.RollbackPartial => _localizationService.GetFormatted(
+                    "Updates.TransactionPartial", transaction.RecoveryPath ?? transaction.BackupPath ?? target),
+                ModInstallTransaction.Outcome.Blocked when transaction.Code == "mod_target_not_owned" =>
+                    _localizationService.GetFormatted("Updates.TransactionNotOwned", target),
+                ModInstallTransaction.Outcome.Blocked when transaction.Code == "mod_backup_failed" =>
+                    _localizationService.GetFormatted("Updates.TransactionBlockedBackup", target),
+                ModInstallTransaction.Outcome.Blocked =>
+                    _localizationService.GetFormatted("Updates.TransactionBlocked", target),
+                // Straż celu odmówiła czyszczenia: instalator policzył inny folder niż przygotowany.
+                _ when installFailureCode == DownloadVerificationCodes.TargetMismatch =>
+                    _localizationService.Get("Updates.TargetMismatch"),
+                // Bez kopii nie było czego przywracać (pierwsza instalacja w tym folderze) — nie kłam,
+                // że poprzednia wersja wróciła; zostaw powód podany przez instalatora.
+                _ when transaction.BackupPath == null =>
+                    installerMessage ?? _localizationService.Get("Dialogs.Error.InstallFailed"),
+                _ => _localizationService.Get("Updates.TransactionRolledBack")
+            };
+
+        /// <summary>
         /// 3.1-11: domyślna instalacja nie może po cichu wybrać bety. Jeśli katalog
         /// oznacza bieżącą wersję jako beta, celujemy w zadeklarowane stabilne wydanie.
         /// Gdy brak wiarygodnych danych, zostawiamy konfigurację bez zmian.
@@ -447,6 +505,9 @@ namespace SUSModder.ViewModels
                 Description = modConfig.Description,
                 PngFileName = modConfig.PngFileName,
                 DllInstallPath = modConfig.DllInstallPath,
+                // Bez InstallPath instalator przeliczyłby cel na katalog domyślny i przy reinstalacji
+                // moda zainstalowanego gdzie indziej skasowałby cudzy folder.
+                InstallPath = modConfig.InstallPath,
                 IsBeta = false,
                 LatestStableVersion = modConfig.LatestStableVersion,
                 LatestBetaVersion = modConfig.LatestBetaVersion,
@@ -454,7 +515,10 @@ namespace SUSModder.ViewModels
             };
         }
 
-        private async Task<ModInstallResult> InstallEpicModAsync(ModItem currentSelectedMod, ModConfiguration modConfig)
+        private async Task<ModInstallResult> InstallEpicModAsync(
+            ModItem currentSelectedMod,
+            ModConfiguration modConfig,
+            string? preparedTarget = null)
         {
             var diagnosticsOutput = new BufferingDiagnosticsOutput(new UIDiagnosticsOutput((message) =>
             {
@@ -463,6 +527,9 @@ namespace SUSModder.ViewModels
 
             var epicUserInteraction = new EpicUserInteractionAdapter(_userInteractionService);
             var epicManager = new EpicVersionManager(diagnosticsOutput, epicUserInteraction);
+            // Instalatorowi wolno czyścić tylko folder przygotowany przez transakcję; null = wywołanie
+            // bez transakcji, czyli dzisiejsze zachowanie (kasuje liczony przez siebie folder).
+            epicManager.PreparedInstallTarget = preparedTarget;
 
             // Wyczyść log przed instalacją
             epicManager.ClearLegendaryLog();
@@ -509,7 +576,8 @@ namespace SUSModder.ViewModels
                     : ModInstallResult.Failed(
                         MapDownloadVerificationMessage(epicManager.LastFailureCode)
                             ?? _localizationService.Get("Dialogs.Error.InstallFailed"),
-                        diagnosticsOutput.Lines);
+                        diagnosticsOutput.Lines,
+                        epicManager.LastFailureCode);
             }
             catch (Exception ex)
             {
@@ -520,7 +588,8 @@ namespace SUSModder.ViewModels
                     MapDownloadVerificationMessage(ex.Message)
                         ?? MapDownloadVerificationMessage(epicManager.LastFailureCode)
                         ?? _localizationService.Get("Dialogs.Error.InstallFailed"),
-                    diagnosticsOutput.Lines);
+                    diagnosticsOutput.Lines,
+                    epicManager.LastFailureCode);
             }
         }
 
@@ -541,6 +610,9 @@ namespace SUSModder.ViewModels
                     _localizationService.Get("Security.ToolDownloadFailed"),
                 DownloadVerificationCodes.ArtifactVerificationFailed =>
                     _localizationService.Get("Security.ArtifactVerificationFailed"),
+                // Straż celu: instalator policzył inny folder niż przygotowany, więc nic nie usunął.
+                DownloadVerificationCodes.TargetMismatch =>
+                    _localizationService.Get("Updates.TargetMismatch"),
                 _ => null
             };
         }
@@ -548,7 +620,8 @@ namespace SUSModder.ViewModels
         private async Task<ModInstallResult> InstallSteamModAsync(
             ModItem currentSelectedMod,
             ModConfiguration modConfig,
-            System.Collections.Generic.List<ModConfiguration> allConfigs)
+            System.Collections.Generic.List<ModConfiguration> allConfigs,
+            string? preparedTarget = null)
         {
             var progressReporter = new UIProgressReporter((percentage, message) =>
             {
@@ -564,6 +637,8 @@ namespace SUSModder.ViewModels
             var configuration = _configuration ?? App.GetService<IConfiguration>();
 
             var modManager = new ModManager(configuration);
+            // Tak jak po stronie Epic: instalatorowi wolno czyścić tylko folder przygotowany przez transakcję.
+            modManager.PreparedInstallTarget = preparedTarget;
 
             try
             {
@@ -587,8 +662,11 @@ namespace SUSModder.ViewModels
                 if (!result.Success)
                 {
                     return ModInstallResult.Failed(
-                        result.ErrorMessage ?? _localizationService.Get("Dialogs.Error.InstallFailed"),
-                        logCollector.Lines);
+                        MapDownloadVerificationMessage(result.ErrorCode)
+                            ?? result.ErrorMessage
+                            ?? _localizationService.Get("Dialogs.Error.InstallFailed"),
+                        logCollector.Lines,
+                        result.ErrorCode);
                 }
 
                 var installedConfig = allConfigs.FirstOrDefault(c => c.Id == modConfig.Id);

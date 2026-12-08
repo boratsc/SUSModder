@@ -714,9 +714,7 @@ namespace SUSModder.ViewModels
                 string platform = _userSettingsService.LoadUserSettings().Mode;
                 var configuration = _configuration ?? App.GetService<IConfiguration>();
                 var modManager = new ModManager(configuration);
-                string target = platform.Equals("epic", StringComparison.OrdinalIgnoreCase)
-                    ? Path.GetDirectoryName(EpicInstallPathResolver.GetExpectedGameExePath(EpicInstallPathResolver.GetBaseInstallDirectory(updatedConfig.InstallPath, PathSettings.ModsInstallPath, updatedConfig.ModName)))!
-                    : ModManager.ResolveDefaultInstallDirectory(updatedConfig.ModName);
+                string target = ModInstallTargetResolver.Resolve(platform, updatedConfig);
                 // Cel zwalidowany i zbackupowany przez transakcję jest jedynym katalogiem, jaki instalator
                 // może wyczyścić; bez tego dowiązania instalator liczy ścieżkę osobno i mógłby skasować
                 // cudze dane, a transakcja i tak zgłosiłaby sukces (SUS-20).
