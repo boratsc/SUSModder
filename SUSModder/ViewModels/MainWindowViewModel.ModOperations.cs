@@ -1038,9 +1038,6 @@ namespace SUSModder.ViewModels
                 return;
 
             var currentSelectedMod = SelectedMod;
-            if (BlockInstalledModUpdate())
-                return;
-
             bool showNoUpdateMessage = false;
             bool updateSuccessful = false;
             string? successMessage = null;

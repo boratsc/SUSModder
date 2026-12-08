@@ -574,13 +574,6 @@ namespace SUSModder.ViewModels
             return existingModItem;
         }
 
-        private bool BlockInstalledModUpdate()
-        {
-            // shortcut: an empty saved path does not prove the installer target is empty; remove when updates are safe.
-            Dispatcher.UIThread.Post(() => ToastService.ShowInfo(_localizationService.Get("Updates.FullModTemporarilyUnavailable")));
-            return true;
-        }
-
         private async Task<bool> UpdateSingleModWithDialogAsync(
             ModItem modItem,
             UpdateProgressDialog? progressDialog,
@@ -588,9 +581,6 @@ namespace SUSModder.ViewModels
             Action? onTargetDrift = null,
             Action<string>? onFailure = null)
         {
-            if (BlockInstalledModUpdate())
-                return false;
-
             bool counted = false;
             var configService = new ConfigService();
             var diagnosticsOutput = new UIDiagnosticsOutput(message =>

@@ -1706,7 +1706,7 @@
     "TransactionBlocked": "Nie udało się przygotować folderu moda. Sprawdź, czy ten folder istnieje, i spróbuj ponownie.\nFolder: {0}",
     "TransactionNotStarted": "Nie udało się zaktualizować moda. Spróbuj ponownie.",
     "TransactionStateUncertain": "Nie udało się przywrócić wszystkich informacji o modzie; poproś o pomoc.",
-    "FullModTemporarilyUnavailable": "Aktualizacja moda jest chwilowo niedostępna. Istniejące pliki pozostają bez zmian. Spróbuj później.",
+    "OrphanedBackups": "Znaleźliśmy kopie poprzednich wersji modów: {0}. Zostały po przerwanej aktualizacji; Twoje pliki są bezpieczne.\n\nOtworzyć folder z pierwszą kopią?",
     "DllDowngradeTitle": "Potwierdź obniżenie wersji DLL",
     "DllDowngradeMessage": "Serwer wskazał starszą wersję dla poniższych lokalizacji. Może to zastąpić nowszą wersję beta. Czy chcesz kontynuować?\n\n{0}",
     "TargetDrift": "Docelowa wersja zmieniła się — aktualizacja wstrzymana.",

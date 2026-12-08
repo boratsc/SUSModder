@@ -584,6 +584,22 @@ namespace SUSModder.ViewModels
                 string modsBasePath = PathSettings.ModsInstallPath;
                 Console.WriteLine($"[InstallationMap] Skanowanie katalogu: {modsBasePath}");
 
+                // Report leftovers before discovery; never restore them over a newer installation.
+                try
+                {
+                    var backups = ModInstallTransaction.FindOrphanedBackups(new[] { PathSettings.ModsInstallPath });
+                    foreach (var backup in backups)
+                        diagnosticsOutput.Write($"[ModInstallTransaction] {backup}");
+
+                    if (backups.Count > 0 && await _userInteractionService.ShowConfirmAsync(
+                        _localizationService.GetFormatted("Updates.OrphanedBackups", backups.Count)))
+                        Process.Start("explorer.exe", backups[0]);
+                }
+                catch (Exception ex)
+                {
+                    diagnosticsOutput.Write($"[ModInstallTransaction] Backup scan failed: {ex}");
+                }
+
                 var discoveredMaps = await InstallationMapManager.DiscoverInstalledModsAsync(
                     modsBasePath,
                     diagnosticsOutput
