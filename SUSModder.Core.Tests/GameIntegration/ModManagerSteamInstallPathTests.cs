@@ -130,7 +130,7 @@ public sealed class ModManagerSteamInstallPathTests : IDisposable
         string instanceName,
         byte[] zipBytes)
     {
-        using var server = new SingleResponseHttpServer(zipBytes);
+        using var server = new SingleResponseHttpServer(zipBytes, "/artifact.dll");
         UseApiClient();
 
         var target = Path.Combine(_modsRoot, "instances", instanceName);

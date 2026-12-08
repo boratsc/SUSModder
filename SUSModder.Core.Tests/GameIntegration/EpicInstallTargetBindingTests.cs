@@ -246,7 +246,7 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
         TestDiagnosticsOutput log,
         string? preparedTarget)
     {
-        using var server = new SingleResponseHttpServer(System.Text.Encoding.UTF8.GetBytes("mod-archive"));
+        using var server = new SingleResponseHttpServer(System.Text.Encoding.UTF8.GetBytes("mod-archive"), "/artifact.dll");
         var mod = new ModConfiguration
         {
             Id = 0,

@@ -1,6 +1,4 @@
 using System.Text.Json;
-using System.Net;
-using System.Net.Sockets;
 using System.Text;
 using Microsoft.Extensions.Configuration;
 using Moq;
@@ -12,6 +10,7 @@ using SUSModder.Core.Diagnostics;
 using SUSModder.Core.GameIntegration;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Tests.Support;
 using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.Tests.Services;
@@ -283,7 +282,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
         });
 
         var bytes = Encoding.UTF8.GetBytes("clean custom dll bytes");
-        using var server = new SingleResponseHttpServer(bytes);
+        using var server = new SingleResponseHttpServer(bytes, "/artifact.dll");
         // Produkcyjna ścieżka artefaktu woła transport DLL; test podstawia go instancji (bez przekierowania sieci).
         using var artifactHttp = new HttpClient();
         var instanceRepo = new ModInstanceRepository(db);
@@ -842,63 +841,6 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
         var db = new DatabaseService(Path.Combine(_tempDir, Guid.NewGuid().ToString("N"), "susmodder.db"));
         await db.InitializeAsync();
         return db;
-    }
-}
-
-internal sealed class SingleResponseHttpServer : IDisposable
-{
-    private readonly TcpListener _listener;
-    private readonly CancellationTokenSource _cts = new();
-    private readonly Task _serverTask;
-    private readonly byte[] _body;
-
-    public SingleResponseHttpServer(byte[] body)
-    {
-        _body = body;
-        _listener = new TcpListener(IPAddress.Loopback, 0);
-        _listener.Start();
-        var port = ((IPEndPoint)_listener.LocalEndpoint).Port;
-        Port = port;
-        Url = $"http://127.0.0.1:{port}/artifact.dll";
-        _serverTask = Task.Run(ServeOnceAsync);
-    }
-
-    public string Url { get; }
-
-    public int Port { get; }
-
-    public byte[] Body => _body;
-
-    private async Task ServeOnceAsync()
-    {
-        try
-        {
-            using var client = await _listener.AcceptTcpClientAsync(_cts.Token);
-            await using var stream = client.GetStream();
-            var buffer = new byte[1024];
-            _ = await stream.ReadAsync(buffer, _cts.Token);
-            var headers = Encoding.ASCII.GetBytes(
-                "HTTP/1.1 200 OK\r\n" +
-                "Content-Type: application/octet-stream\r\n" +
-                $"Content-Length: {_body.Length}\r\n" +
-                "Connection: close\r\n\r\n");
-            await stream.WriteAsync(headers, _cts.Token);
-            await stream.WriteAsync(_body, _cts.Token);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (ObjectDisposedException)
-        {
-        }
-    }
-
-    public void Dispose()
-    {
-        _cts.Cancel();
-        _listener.Stop();
-        try { _serverTask.Wait(TimeSpan.FromSeconds(1)); } catch { }
-        _cts.Dispose();
     }
 }
 
