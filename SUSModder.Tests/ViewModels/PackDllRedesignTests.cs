@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text.Json;
 using static SUSModder.Tests.Localization.LocalizationTestHelpers;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Models;
@@ -366,8 +365,8 @@ public class PackDllRedesignLocalizationTests
     [Fact]
     public void NewKeysExistInBothLocalesWithMatchingPlaceholders()
     {
-        var pl = Read("pl");
-        var en = Read("en");
+        var pl = Read("pl", _ => false, "pack");
+        var en = Read("en", _ => false, "pack");
         foreach (var key in NewKeys)
         {
             Assert.True(pl.TryGetValue(key, out var polish), $"Missing Polish: {key}");
@@ -375,29 +374,6 @@ public class PackDllRedesignLocalizationTests
             Assert.False(string.IsNullOrWhiteSpace(polish), key);
             Assert.False(string.IsNullOrWhiteSpace(english), key);
             Assert.Equal(Placeholders(polish!), Placeholders(english!));
-        }
-    }
-
-    private static Dictionary<string, string> Read(string locale)
-    {
-        var assembly = typeof(LocalizationService).Assembly;
-        using var stream = assembly.GetManifestResourceStream($"SUSModder.Localization.{locale}.json");
-        Assert.NotNull(stream);
-        using var document = JsonDocument.Parse(stream);
-        var result = new Dictionary<string, string>();
-        Flatten(document.RootElement, string.Empty, result);
-        return result;
-    }
-
-    private static void Flatten(JsonElement element, string prefix, Dictionary<string, string> result)
-    {
-        foreach (var property in element.EnumerateObject())
-        {
-            var key = prefix.Length == 0 ? property.Name : prefix + "." + property.Name;
-            if (property.Value.ValueKind == JsonValueKind.Object)
-                Flatten(property.Value, key, result);
-            else if (property.Value.ValueKind == JsonValueKind.String)
-                result[key] = property.Value.GetString()!;
         }
     }
 }
