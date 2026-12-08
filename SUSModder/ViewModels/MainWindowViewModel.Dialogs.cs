@@ -327,7 +327,7 @@ namespace SUSModder.ViewModels
             {
                 try
                 {
-                    var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                    var mainWindow = Services.Desktop.GetMainWindow();
                     if (mainWindow?.StorageProvider == null)
                         return null;
 

@@ -75,7 +75,7 @@ namespace SUSModder.ViewModels
 
             try
             {
-                Window? owner = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                Window? owner = Services.Desktop.GetMainWindow();
                 if (owner is null)
                 {
                     Debug.WriteLine("[StorageOverview] Brak okna właściciela — pomijam otwarcie podsumowania.");

@@ -1,0 +1,73 @@
+using System;
+using System.Diagnostics;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+
+namespace SUSModder.Services;
+
+/// <summary>
+/// Wspólne operacje pulpitu: okno główne, otwieranie linków/folderów, restart aplikacji.
+/// Wszystkie metody są best-effort — NIGDY nie rzucają i nie pokazują tekstów użytkownikowi.
+/// </summary>
+public static class Desktop
+{
+    public static Window? GetMainWindow()
+        => (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+
+    public static bool OpenUrl(string url) => OpenUrl(url, out _);
+
+    public static bool OpenUrl(string url, out string? errorMessage)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
+            errorMessage = null;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+            Debug.WriteLine($"[Desktop] Nie udało się otworzyć URL: {ex.Message}");
+            return false;
+        }
+    }
+
+    public static bool OpenFolder(string path)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Desktop] Nie udało się otworzyć folderu: {ex.Message}");
+            return false;
+        }
+    }
+
+    public static bool RevealInExplorer(string path)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Desktop] Nie udało się pokazać pliku w Eksploratorze: {ex.Message}");
+            return false;
+        }
+    }
+
+    public static void RestartApp()
+    {
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = Environment.ProcessPath!,
+            UseShellExecute = true
+        });
+        Environment.Exit(0);
+    }
+}

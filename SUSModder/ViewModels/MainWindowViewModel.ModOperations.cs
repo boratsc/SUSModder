@@ -1222,10 +1222,10 @@ namespace SUSModder.ViewModels
                 {
                     var dialog = new UninstallConfirmDialog(currentSelectedMod.Name, currentSelectedMod.InstallPath);
                     
-                    if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop 
-                        && desktop.MainWindow != null)
+                    var uninstallWindow = Services.Desktop.GetMainWindow();
+                    if (uninstallWindow != null)
                     {
-                        await dialog.ShowDialog(desktop.MainWindow);
+                        await dialog.ShowDialog(uninstallWindow);
                         confirmed = dialog.Result;
                     }
                 });

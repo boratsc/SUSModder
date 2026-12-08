@@ -499,8 +499,7 @@ namespace SUSModder.ViewModels
         {
             Dispatcher.UIThread.Post(() =>
             {
-                if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
-                    && desktop.MainWindow is Views.MainWindow mainWindow)
+                if (Services.Desktop.GetMainWindow() is Views.MainWindow mainWindow)
                 {
                     mainWindow.UpdateTrayModsList();
                 }
@@ -1016,18 +1015,7 @@ namespace SUSModder.ViewModels
             if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path))
                 return;
 
-            try
-            {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = path,
-                    UseShellExecute = true
-                });
-            }
-            catch
-            {
-                // Ignoruj błędy otwierania eksploratora
-            }
+            Services.Desktop.OpenFolder(path);
         }
 
         private static string CapitalizeOriginKey(string origin)

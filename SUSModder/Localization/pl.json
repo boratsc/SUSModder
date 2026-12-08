@@ -1237,6 +1237,7 @@
     "LoadingGuilds": "Pobieranie serwerów...",
     "LoginError": "Błąd logowania: {0}",
     "SessionExpired": "Sesja Discord wygasła. Zaloguj się ponownie.",
+    "BrowserOpenFailed": "Nie udało się otworzyć przeglądarki systemowej.",
     "LoginPrompt": "Aby korzystać ze statystyk, zaloguj się przez Discord.",
     "LoginDescription": "SUSModder uzyska dostęp do Twojego identyfikatora Discord i listy serwerów, aby pobrać dane logowania SUStats.",
     "RefreshGuilds": "Odśwież listę serwerów",

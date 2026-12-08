@@ -497,7 +497,7 @@ namespace SUSModder.Views
 
         private Window? GetMainWindow()
         {
-            return (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+            return Services.Desktop.GetMainWindow();
         }
     }
 }

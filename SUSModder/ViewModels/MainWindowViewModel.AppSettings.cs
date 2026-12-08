@@ -77,12 +77,7 @@ namespace SUSModder.ViewModels
                 );
                 
                 // Restart aplikacji
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = Environment.ProcessPath!,
-                    UseShellExecute = true
-                });
-                Environment.Exit(0);
+                Services.Desktop.RestartApp();
             });
         }
         

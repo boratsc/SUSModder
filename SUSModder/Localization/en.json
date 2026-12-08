@@ -1237,6 +1237,7 @@
     "LoadingGuilds": "Loading servers...",
     "LoginError": "Login error: {0}",
     "SessionExpired": "Discord session expired. Please sign in again.",
+    "BrowserOpenFailed": "Could not open the system browser.",
     "LoginPrompt": "To use statistics, sign in with Discord.",
     "LoginDescription": "SUSModder will access your Discord ID and server list to retrieve SUStats credentials.",
     "RefreshGuilds": "Refresh server list",

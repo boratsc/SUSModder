@@ -862,7 +862,7 @@ namespace SUSModder.ViewModels
         {
             try
             {
-                var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                var mainWindow = Services.Desktop.GetMainWindow();
                 if (mainWindow?.StorageProvider == null)
                     return;
 
@@ -999,12 +999,7 @@ namespace SUSModder.ViewModels
                         "Zmiana trybu gry wymaga restartu aplikacji.\n\nAplikacja zostanie zrestartowana automatycznie.");
 
                     // Restart aplikacji
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = Environment.ProcessPath!,
-                        UseShellExecute = true
-                    });
-                    Environment.Exit(0);
+                    Services.Desktop.RestartApp();
                 }
                 else
                 {
@@ -1129,14 +1124,14 @@ namespace SUSModder.ViewModels
             if (_control is Window window)
                 return window;
             
-            return (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+            return Services.Desktop.GetMainWindow();
         }
 
         private bool TryGetMainWindowViewModel(out MainWindowViewModel mainWindowViewModel)
         {
             mainWindowViewModel = null!;
 
-            if ((Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow is MainWindow mainWindow &&
+            if (Services.Desktop.GetMainWindow() is MainWindow mainWindow &&
                 mainWindow.DataContext is MainWindowViewModel vm)
             {
                 mainWindowViewModel = vm;
@@ -1156,7 +1151,7 @@ namespace SUSModder.ViewModels
 
                 // Pokaż dedykowany dialog potwierdzenia
                 var dialog = new FactoryResetConfirmDialog(directoriesToDelete);
-                var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                var mainWindow = Services.Desktop.GetMainWindow();
 
                 if (mainWindow != null)
                 {
@@ -1222,12 +1217,7 @@ namespace SUSModder.ViewModels
                 }
 
                 // Restart aplikacji
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = Environment.ProcessPath!,
-                    UseShellExecute = true
-                });
-                Environment.Exit(0);
+                Services.Desktop.RestartApp();
             }
             catch (Exception ex)
             {

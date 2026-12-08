@@ -176,18 +176,7 @@ namespace SUSModder.Views
         /// </summary>
         private void OnLegendaryLinkClick(object? sender, Avalonia.Input.PointerPressedEventArgs e)
         {
-            try
-            {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = "https://github.com/derrod/legendary",
-                    UseShellExecute = true
-                });
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"[EpicAuthDialog] Błąd otwierania linku: {ex.Message}");
-            }
+            Services.Desktop.OpenUrl("https://github.com/derrod/legendary");
         }
 
         /// <summary>
@@ -195,20 +184,9 @@ namespace SUSModder.Views
         /// </summary>
         private void OnOpenInExternalBrowser(object? sender, Avalonia.Input.PointerPressedEventArgs e)
         {
-            try
+            if (_viewModel != null)
             {
-                if (_viewModel != null)
-                {
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = _viewModel.BrowserUrl,
-                        UseShellExecute = true
-                    });
-                }
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"[EpicAuthDialog] Błąd otwierania przeglądarki: {ex.Message}");
+                Services.Desktop.OpenUrl(_viewModel.BrowserUrl);
             }
         }
 

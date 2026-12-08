@@ -523,7 +523,7 @@ namespace SUSModder.ViewModels
             return await Dispatcher.UIThread.InvokeAsync(async () =>
             {
                 var dialog = new BulkUpdateSummaryDialog(entries);
-                var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                var mainWindow = Services.Desktop.GetMainWindow();
 
                 if (mainWindow == null)
                     return false;

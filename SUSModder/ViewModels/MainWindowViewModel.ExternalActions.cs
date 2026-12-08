@@ -487,7 +487,7 @@ namespace SUSModder.ViewModels
 
                     // Pokaż dialog wyboru (jawny wybór + potwierdzenie zostają).
                     var dialog = new FirewallModSelectionDialog(candidates);
-                    var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                    var mainWindow = Services.Desktop.GetMainWindow();
 
                     if (mainWindow != null)
                     {
@@ -710,21 +710,11 @@ namespace SUSModder.ViewModels
         {
             if (SelectedMod?.InstallPath != null && Directory.Exists(SelectedMod.InstallPath))
             {
-                try
+                if (!Services.Desktop.OpenFolder(SelectedMod.InstallPath))
                 {
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = SelectedMod.InstallPath,
-                        UseShellExecute = true,
-                        Verb = "open"
-                    });
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"Nie udało się otworzyć folderu: {ex.Message}");
                     Dispatcher.UIThread.InvokeAsync(async () =>
                     {
-                        await ShowErrorDialogAsync($"Nie udało się otworzyć folderu: {ex.Message}", "Błąd");
+                        await ShowErrorDialogAsync("Nie udało się otworzyć folderu.", "Błąd");
                     });
                 }
             }
@@ -754,21 +744,13 @@ namespace SUSModder.ViewModels
                 return;
             }
 
-            try
+            if (!Services.Desktop.OpenUrl(permalink, out var openError))
             {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = permalink,
-                    UseShellExecute = true
-                });
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[VT] Nie udało się otworzyć raportu: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"[VT] Nie udało się otworzyć raportu: {openError}");
                 Dispatcher.UIThread.InvokeAsync(async () =>
                 {
                     await ShowErrorDialogAsync(
-                        string.Format(_localizationService.Get("SecurityScan.OpenReportError"), ex.Message),
+                        string.Format(_localizationService.Get("SecurityScan.OpenReportError"), openError ?? string.Empty),
                         _localizationService.Get("Dialogs.Error.Title"));
                 });
             }

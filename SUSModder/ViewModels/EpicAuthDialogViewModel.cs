@@ -435,27 +435,22 @@ namespace SUSModder.ViewModels
 
         private void OpenBrowser()
         {
-            try
+            if (!_browserOpened)
             {
-                if (!_browserOpened)
+                if (Services.Desktop.OpenUrl(_browserUrl))
                 {
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = _browserUrl,
-                        UseShellExecute = true
-                    });
                     _browserOpened = true;
                     AutoOpenMessage = _localizationService.Get("Dialogs.EpicAuth.BrowserOpened");
                     Debug.WriteLine("[EpicAuthDialog] Przeglądarka otwarta przez użytkownika lub auto-open");
-                    
+
                     // Rozpocznij monitorowanie schowka po ręcznym otwarciu przeglądarki
                     StartClipboardMonitoring();
                 }
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Błąd podczas otwierania przeglądarki: {ex.Message}");
-                AutoOpenMessage = _localizationService.Get("Dialogs.EpicAuth.BrowserOpenFailed");
+                else
+                {
+                    Debug.WriteLine("Błąd podczas otwierania przeglądarki.");
+                    AutoOpenMessage = _localizationService.Get("Dialogs.EpicAuth.BrowserOpenFailed");
+                }
             }
         }
 

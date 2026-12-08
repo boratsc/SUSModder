@@ -481,7 +481,7 @@ namespace SUSModder.ViewModels
             try
             {
                 var dialog = new EpicErrorDialog(modName, logContent);
-                var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                var mainWindow = Services.Desktop.GetMainWindow();
 
                 if (mainWindow != null)
                 {
@@ -677,7 +677,7 @@ namespace SUSModder.ViewModels
 
                 // Pokaż dialog wyboru
                 var dialog = new SUStatsConfirmDialog(serverName);
-                var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                var mainWindow = Services.Desktop.GetMainWindow();
 
                 if (mainWindow != null)
                 {

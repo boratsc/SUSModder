@@ -198,7 +198,7 @@ namespace SUSModder.ViewModels
             return await Dispatcher.UIThread.InvokeAsync(async () =>
             {
                 var dialog = new UpdateModConfirmDialog(updateInfo);
-                var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                var mainWindow = Services.Desktop.GetMainWindow();
 
                 if (mainWindow != null)
                 {
@@ -423,7 +423,7 @@ namespace SUSModder.ViewModels
                         await Dispatcher.UIThread.InvokeAsync(() =>
                         {
                             progressDialog = new UpdateProgressDialog(effectiveUpdate.ModName);
-                            var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                            var mainWindow = Services.Desktop.GetMainWindow();
                             if (mainWindow != null)
                             {
                                 progressDialog.Show(mainWindow);
@@ -985,7 +985,7 @@ namespace SUSModder.ViewModels
                         await Dispatcher.UIThread.InvokeAsync(() =>
                         {
                             progressDialog = new DllUpdateProgressDialog(updateInfo.DllMod.ModName);
-                            var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                            var mainWindow = Services.Desktop.GetMainWindow();
                             if (mainWindow != null)
                             {
                                 progressDialog.Show(mainWindow);
@@ -1115,7 +1115,7 @@ namespace SUSModder.ViewModels
             return await Dispatcher.UIThread.InvokeAsync(async () =>
             {
                 var dialog = new DllUpdateConfirmDialog(updateInfo);
-                var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                var mainWindow = Services.Desktop.GetMainWindow();
 
                 if (mainWindow != null)
                 {

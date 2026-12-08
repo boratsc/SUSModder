@@ -251,7 +251,7 @@ namespace SUSModder.ViewModels
                     await Dispatcher.UIThread.InvokeAsync(async () =>
                     {
                         var dialog = new VelopackUpdateDialog(AppVersion, velopackResult, _velopackUpdateService);
-                        var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                        var mainWindow = Services.Desktop.GetMainWindow();
 
                         if (mainWindow != null)
                         {
@@ -268,7 +268,7 @@ namespace SUSModder.ViewModels
                     await Dispatcher.UIThread.InvokeAsync(async () =>
                     {
                         var dialog = new NoUpdateDialog(AppVersion);
-                        var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                        var mainWindow = Services.Desktop.GetMainWindow();
 
                         if (mainWindow != null)
                         {
@@ -490,7 +490,7 @@ namespace SUSModder.ViewModels
                                     try
                                     {
                                         var dialog = new Views.ChangelogDialog(capturedData, _localizationService);
-                                        var mainWindow = (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                                        var mainWindow = Services.Desktop.GetMainWindow();
                                         if (mainWindow != null)
                                             await dialog.ShowDialog(mainWindow);
                                     }
@@ -504,15 +504,7 @@ namespace SUSModder.ViewModels
                             var githubUrl = "https://github.com/boratsc/SUSModder/releases";
                             ToastService.ShowInfo(toastTitle, autoCloseMs: 8000, onClick: () =>
                             {
-                                try
-                                {
-                                    Process.Start(new ProcessStartInfo
-                                    {
-                                        FileName = githubUrl,
-                                        UseShellExecute = true
-                                    });
-                                }
-                                catch { /* ignoruj */ }
+                                Services.Desktop.OpenUrl(githubUrl);
                             });
                         }
                     }
@@ -592,7 +584,7 @@ namespace SUSModder.ViewModels
                         _localizationService.GetFormatted("Updates.OrphanedBackups", backups.Count)))
                         // Domyślny katalog modów ma spacje w nazwie (%APPDATA%\Among Us - Mody), a
                         // explorer.exe z niecudzysłowionym argumentem potrafi otworzyć zły folder.
-                        Process.Start(new ProcessStartInfo { FileName = backups[0], UseShellExecute = true });
+                        Services.Desktop.OpenFolder(backups[0]);
                 }
                 catch (Exception ex)
                 {

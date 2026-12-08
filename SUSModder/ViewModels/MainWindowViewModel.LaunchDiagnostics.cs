@@ -500,7 +500,7 @@ public partial class MainWindowViewModel
         var modConfig = GetCurrentModConfig();
         if (modConfig != null && !string.IsNullOrWhiteSpace(modConfig.InstallPath))
         {
-            Process.Start("explorer.exe", modConfig.InstallPath);
+            Services.Desktop.OpenFolder(modConfig.InstallPath);
         }
     }
 
@@ -514,7 +514,7 @@ public partial class MainWindowViewModel
         {
             var bepInExDir = Path.Combine(modConfig.InstallPath, "BepInEx");
             if (Directory.Exists(bepInExDir))
-                Process.Start("explorer.exe", bepInExDir);
+                Services.Desktop.OpenFolder(bepInExDir);
         }
     }
 
@@ -540,7 +540,7 @@ public partial class MainWindowViewModel
 
         if (bundlePath != null)
         {
-            Process.Start("explorer.exe", $"/select,\"{bundlePath}\"");
+            Services.Desktop.RevealInExplorer(bundlePath);
         }
     }
 

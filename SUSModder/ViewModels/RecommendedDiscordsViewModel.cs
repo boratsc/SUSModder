@@ -356,18 +356,7 @@ namespace SUSModder.ViewModels
 
         private void OpenDiscordLink(string inviteLink)
         {
-            try
-            {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = inviteLink,
-                    UseShellExecute = true
-                });
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Nie udało się otworzyć linku Discord: {ex.Message}");
-            }
+            Services.Desktop.OpenUrl(inviteLink);
         }
 
         private static string Loc(string key)

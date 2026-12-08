@@ -326,11 +326,15 @@ namespace SUSModder.ViewModels
                 LogDiagnostics($"[SUStats] Nasłuchiwanie na http://127.0.0.1:{startResult.Port}/susmodder/callback");
 
                 // 3. Otwórz przeglądarkę systemową
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                if (!Services.Desktop.OpenUrl(startResult.AuthUrl))
                 {
-                    UseShellExecute = true,
-                    FileName = startResult.AuthUrl
-                });
+                    LogDiagnostics("[SUStats] Nie udało się otworzyć przeglądarki systemowej.");
+                    ErrorMessage = _localizationService?.GetFormatted("DiscordAuth.LoginError",
+                            _localizationService?.Get("DiscordAuth.BrowserOpenFailed") ?? "Nie udało się otworzyć przeglądarki systemowej.")
+                        ?? "Błąd logowania: nie udało się otworzyć przeglądarki.";
+                    IsLoginInProgress = false;
+                    return;
+                }
 
                 LogDiagnostics("[SUStats] Otwarto przeglądarkę systemową (URL OAuth ukryty w logach).");
 
