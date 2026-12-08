@@ -23,13 +23,12 @@ public sealed class LegendaryVersionSafetyTests : IDisposable
 {
     private const string HeroicAsset = "legendary_windows_x86_64.exe";
 
-    private readonly string _tempDir;
+    private readonly TempDirectory _tempDirectory = new();
+    private string _tempDir => _tempDirectory.Path;
     private readonly string _toolPath;
 
     public LegendaryVersionSafetyTests()
     {
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
         _toolPath = Path.Combine(_tempDir, "legendary.exe");
     }
 
@@ -557,8 +556,7 @@ public sealed class LegendaryVersionSafetyTests : IDisposable
     {
         try
         {
-            if (Directory.Exists(_tempDir))
-                Directory.Delete(_tempDir, recursive: true);
+            _tempDirectory.Dispose();
         }
         catch
         {
