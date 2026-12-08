@@ -6,8 +6,8 @@ using Xunit;
 namespace SUSModder.Core.Tests.Utilities;
 
 /// <summary>
-/// Testy charakterystyki LobbyUtils na atrapach (SUS-47): blokują obecne
-/// zachowanie przed ewentualną wymianą Newtonsoft — w tym zachowanie
+/// Testy charakterystyki LobbyUtils na atrapach (SUS-47): blokują zachowanie
+/// po wymianie Newtonsoft na System.Text.Json — w tym zachowanie
 /// nieznanych pól, formaty błędne i komunikaty. Zero dotykania profilu.
 /// </summary>
 public sealed class LobbyUtilsCharacterizationTests
@@ -77,6 +77,26 @@ public sealed class LobbyUtilsCharacterizationTests
 
         Assert.False(LobbyUtils.SetLobbyPlayers(7, root.Path, out var error));
         Assert.NotEmpty(error);
+    }
+
+    [Fact]
+    public void MissingMultiplayerSection_ReturnsFalse()
+    {
+        using var root = new TempDirectory("lobby-no-multiplayer");
+        WriteTouFile(root.Path, """{"keepMe":42}""");
+
+        Assert.False(LobbyUtils.SetLobbyPlayers(7, root.Path, out var error));
+        Assert.Contains("nieprawidłowy format", error, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void NonStringOptions_ReturnsFalse()
+    {
+        using var root = new TempDirectory("lobby-numeric-options");
+        WriteTouFile(root.Path, """{"multiplayer":{"normalHostOptions":12345}}""");
+
+        Assert.False(LobbyUtils.SetLobbyPlayers(7, root.Path, out var error));
+        Assert.Contains("nieprawidłowy format", error, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

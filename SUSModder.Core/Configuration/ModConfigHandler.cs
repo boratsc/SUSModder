@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 using SUSModder.Core.Utilities;
 using SUSModder.Core.Services;
 using SUSModder.Core.Repositories;
-using Newtonsoft.Json;
 using System.Text.Json;
 using System.Linq;
 using Microsoft.Extensions.Configuration;

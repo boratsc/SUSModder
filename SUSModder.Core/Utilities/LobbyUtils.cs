@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
-using Newtonsoft.Json;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace SUSModder.Core.Utilities
 {
@@ -49,8 +50,18 @@ namespace SUSModder.Core.Utilities
                 try
                 {
                     string jsonContent = File.ReadAllText(filePath);
-                    dynamic? settings = JsonConvert.DeserializeObject(jsonContent);
-                    if (settings == null)
+                    JsonNode? document;
+                    try
+                    {
+                        document = JsonNode.Parse(jsonContent);
+                    }
+                    catch (Exception ex)
+                    {
+                        errorMessage = $"Błąd podczas przetwarzania pliku {relativePath}: {ex.Message}";
+                        continue;
+                    }
+
+                    if (document is null)
                     {
                         errorMessage = $"Błąd podczas odczytu pliku konfiguracyjnego: {relativePath}";
                         continue;
@@ -58,7 +69,15 @@ namespace SUSModder.Core.Utilities
 
                     string customCode = GenerateCustomCode(numPlayers);
 
-                    string normalHostOptions = settings.multiplayer.normalHostOptions;
+                    if (document is not JsonObject root
+                        || root["multiplayer"] is not JsonObject multiplayer
+                        || multiplayer["normalHostOptions"] is not JsonValue optionsNode
+                        || !optionsNode.TryGetValue<string>(out var normalHostOptions))
+                    {
+                        errorMessage = $"Plik konfiguracyjny {relativePath} ma nieprawidłowy format.";
+                        continue;
+                    }
+
                     if (normalHostOptions.Length < 12)
                     {
                         errorMessage = $"Plik konfiguracyjny {relativePath} ma nieprawidłowy format.";
@@ -66,9 +85,9 @@ namespace SUSModder.Core.Utilities
                     }
 
                     string updatedNormalHostOptions = $"{normalHostOptions.Substring(0, 8)}{customCode}{normalHostOptions.Substring(12)}";
-                    settings.multiplayer.normalHostOptions = updatedNormalHostOptions;
+                    multiplayer["normalHostOptions"] = updatedNormalHostOptions;
 
-                    string updatedJsonContent = JsonConvert.SerializeObject(settings, Formatting.Indented);
+                    string updatedJsonContent = root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
                     File.WriteAllText(filePath, updatedJsonContent);
 
                     anyFileProcessed = true;
