@@ -10,44 +10,19 @@ public class CommunityChatMessageValidatorTests
 
     // ── Długość (10–280 jednostek UTF-16 po trim) ───────────────────────────
 
-    [Fact]
-    public void Validate_NineCharacters_ReturnsTooShort()
+    [Theory]
+    [InlineData(9, false, CommunityChatErrorCodes.ContentTooShort)]
+    [InlineData(10, true, null)]
+    [InlineData(280, true, null)]
+    [InlineData(281, false, CommunityChatErrorCodes.ContentTooLong)]
+    public void Validate_LengthBoundary_MatchesLimits(int length, bool expectedValid, string? expectedCode)
     {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("abcdefghi");
-
-        Assert.False(isValid);
-        Assert.Equal(CommunityChatErrorCodes.ContentTooShort, errorCode);
-    }
-
-    [Fact]
-    public void Validate_TenCharacters_ReturnsValid()
-    {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate(ValidText);
-
-        Assert.True(isValid);
-        Assert.Null(errorCode);
-    }
-
-    [Fact]
-    public void Validate_TwoHundredEightyCharacters_ReturnsValid()
-    {
-        var content = new string('a', 280);
+        var content = new string('a', length);
 
         var (isValid, errorCode) = CommunityChatMessageValidator.Validate(content);
 
-        Assert.True(isValid);
-        Assert.Null(errorCode);
-    }
-
-    [Fact]
-    public void Validate_TwoHundredEightyOneCharacters_ReturnsTooLong()
-    {
-        var content = new string('a', 281);
-
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate(content);
-
-        Assert.False(isValid);
-        Assert.Equal(CommunityChatErrorCodes.ContentTooLong, errorCode);
+        Assert.Equal(expectedValid, isValid);
+        Assert.Equal(expectedCode, errorCode);
     }
 
     [Fact]
@@ -126,19 +101,12 @@ public class CommunityChatMessageValidatorTests
         Assert.Equal(CommunityChatErrorCodes.ContentContainsControlCharacter, errorCode);
     }
 
-    [Fact]
-    public void Validate_PastedNewline_ReturnsNewlineError()
+    [Theory]
+    [InlineData("abcdefghij\nklmnop")]
+    [InlineData("abcdefghij\r\nklmnop")]
+    public void Validate_InnerNewline_ReturnsNewlineError(string content)
     {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("abcdefghij\nklmnop");
-
-        Assert.False(isValid);
-        Assert.Equal(CommunityChatErrorCodes.ContentContainsNewline, errorCode);
-    }
-
-    [Fact]
-    public void Validate_CarriageReturn_ReturnsNewlineError()
-    {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("abcdefghij\r\nklmnop");
+        var (isValid, errorCode) = CommunityChatMessageValidator.Validate(content);
 
         Assert.False(isValid);
         Assert.Equal(CommunityChatErrorCodes.ContentContainsNewline, errorCode);
@@ -146,29 +114,19 @@ public class CommunityChatMessageValidatorTests
 
     // ── Reguła linków Discord ───────────────────────────────────────────────
 
-    [Fact]
-    public void Validate_HttpsDiscordInvite_ReturnsValid()
+    [Theory]
+    [InlineData("join https://discord.gg/abc123 now")]
+    [InlineData("join discord.gg/abc123 now")]
+    [InlineData("JOIN HTTPS://DISCORD.GG/ABC123 NOW")]
+    [InlineData("readme.md describes notes.txt")]
+    [InlineData("graj w C:/Users/Player/Game")]
+    [InlineData("ends with e.g. and more text")]
+    [InlineData("join discord.gg/abc123, thanks")]
+    [InlineData("zaproszenie discord.gg/abc123.")]
+    [InlineData("zaproszenie (discord.gg/abc123)")]
+    public void Validate_LegitContent_ReturnsValid(string content)
     {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("join https://discord.gg/abc123 now");
-
-        Assert.True(isValid);
-        Assert.Null(errorCode);
-    }
-
-    [Fact]
-    public void Validate_DiscordInviteWithoutScheme_ReturnsValid()
-    {
-        // Link bez schematu to nadal link zaproszenia — nie może być odrzucany.
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("join discord.gg/abc123 now");
-
-        Assert.True(isValid);
-        Assert.Null(errorCode);
-    }
-
-    [Fact]
-    public void Validate_DiscordInviteUpperCase_ReturnsValid()
-    {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("JOIN HTTPS://DISCORD.GG/ABC123 NOW");
+        var (isValid, errorCode) = CommunityChatMessageValidator.Validate(content);
 
         Assert.True(isValid);
         Assert.Null(errorCode);
@@ -184,6 +142,12 @@ public class CommunityChatMessageValidatorTests
     [InlineData("discord.gg/abc123 and https://example.com")]
     [InlineData("https://discord.gg/abc123/extra")]
     [InlineData("visit discord.gg now")]
+    [InlineData("odwiedz evil-site.com teraz")]
+    [InlineData("odwiedz 123example.com teraz")]
+    [InlineData("odwiedz evil-site.com/path teraz")]
+    [InlineData("123discord.gg/abc123")]
+    [InlineData("discord-gg.com/abc123")]
+    [InlineData("discord.gg/abc123,evil-site.com")]
     public void Validate_DisallowedUrl_ReturnsDisallowedUrl(string content)
     {
         var (isValid, errorCode) = CommunityChatMessageValidator.Validate(content);
@@ -192,40 +156,17 @@ public class CommunityChatMessageValidatorTests
         Assert.Equal(CommunityChatErrorCodes.DisallowedUrl, errorCode);
     }
 
-    [Fact]
-    public void Validate_TwoDiscordInvites_ReturnsTooManyLinks()
+    [Theory]
+    [InlineData("discord.gg/abc123 and discord.gg/def456")]
+    [InlineData("discord.gg/abc123,discord.gg/def456")]
+    [InlineData("discord.gg/abc123, discord.gg/def456")]
+    [InlineData("discord.gg/abc123;discord.gg/def456")]
+    public void Validate_TooManyLinks_ReturnsTooManyLinks(string content)
     {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("discord.gg/abc123 and discord.gg/def456");
+        var (isValid, errorCode) = CommunityChatMessageValidator.Validate(content);
 
         Assert.False(isValid);
         Assert.Equal(CommunityChatErrorCodes.TooManyLinks, errorCode);
-    }
-
-    [Fact]
-    public void Validate_FileNameLikeToken_IsNotTreatedAsLink()
-    {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("readme.md describes notes.txt");
-
-        Assert.True(isValid);
-        Assert.Null(errorCode);
-    }
-
-    [Fact]
-    public void Validate_WindowsPath_IsNotTreatedAsLink()
-    {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("graj w C:/Users/Player/Game");
-
-        Assert.True(isValid);
-        Assert.Null(errorCode);
-    }
-
-    [Fact]
-    public void Validate_TokenWithUpperCaseSuffix_IsNotTreatedAsLink()
-    {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("ends with e.g. and more text");
-
-        Assert.True(isValid);
-        Assert.Null(errorCode);
     }
 
     [Fact]
@@ -324,118 +265,6 @@ public class CommunityChatMessageValidatorTests
 
         Assert.False(isValid);
         Assert.Equal(CommunityChatErrorCodes.ContentContainsNewline, errorCode);
-    }
-
-    // ── Domeny z cyframi i myślnikami (obejście reguły allowlist) ───────────
-
-    [Fact]
-    public void Validate_BareDomainWithHyphen_ReturnsDisallowedUrl()
-    {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("odwiedz evil-site.com teraz");
-
-        Assert.False(isValid);
-        Assert.Equal(CommunityChatErrorCodes.DisallowedUrl, errorCode);
-    }
-
-    [Fact]
-    public void Validate_BareDomainStartingWithDigits_ReturnsDisallowedUrl()
-    {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("odwiedz 123example.com teraz");
-
-        Assert.False(isValid);
-        Assert.Equal(CommunityChatErrorCodes.DisallowedUrl, errorCode);
-    }
-
-    [Fact]
-    public void Validate_BareDomainWithHyphenAndPath_ReturnsDisallowedUrl()
-    {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("odwiedz evil-site.com/path teraz");
-
-        Assert.False(isValid);
-        Assert.Equal(CommunityChatErrorCodes.DisallowedUrl, errorCode);
-    }
-
-    [Fact]
-    public void Validate_SpoofedDiscordDomainWithDigits_ReturnsDisallowedUrl()
-    {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("123discord.gg/abc123");
-
-        Assert.False(isValid);
-        Assert.Equal(CommunityChatErrorCodes.DisallowedUrl, errorCode);
-    }
-
-    [Fact]
-    public void Validate_SpoofedDiscordDomainWithHyphen_ReturnsDisallowedUrl()
-    {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("discord-gg.com/abc123");
-
-        Assert.False(isValid);
-        Assert.Equal(CommunityChatErrorCodes.DisallowedUrl, errorCode);
-    }
-
-    // ── Interpunkcja przy zaproszeniu ───────────────────────────────────────
-
-    [Fact]
-    public void Validate_TwoInvitesSeparatedByComma_ReturnsTooManyLinks()
-    {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("discord.gg/abc123,discord.gg/def456");
-
-        Assert.False(isValid);
-        Assert.Equal(CommunityChatErrorCodes.TooManyLinks, errorCode);
-    }
-
-    [Fact]
-    public void Validate_TwoInvitesSeparatedByCommaAndSpace_ReturnsTooManyLinks()
-    {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("discord.gg/abc123, discord.gg/def456");
-
-        Assert.False(isValid);
-        Assert.Equal(CommunityChatErrorCodes.TooManyLinks, errorCode);
-    }
-
-    [Fact]
-    public void Validate_TwoInvitesSeparatedBySemicolon_ReturnsTooManyLinks()
-    {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("discord.gg/abc123;discord.gg/def456");
-
-        Assert.False(isValid);
-        Assert.Equal(CommunityChatErrorCodes.TooManyLinks, errorCode);
-    }
-
-    [Fact]
-    public void Validate_OneInviteFollowedByComma_ReturnsValid()
-    {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("join discord.gg/abc123, thanks");
-
-        Assert.True(isValid);
-        Assert.Null(errorCode);
-    }
-
-    [Fact]
-    public void Validate_OneInviteFollowByPeriod_ReturnsValid()
-    {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("zaproszenie discord.gg/abc123.");
-
-        Assert.True(isValid);
-        Assert.Null(errorCode);
-    }
-
-    [Fact]
-    public void Validate_OneInviteInParentheses_ReturnsValid()
-    {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("zaproszenie (discord.gg/abc123)");
-
-        Assert.True(isValid);
-        Assert.Null(errorCode);
-    }
-
-    [Fact]
-    public void Validate_OneInviteFollowedByDisallowedLink_ReturnsDisallowedUrl()
-    {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("discord.gg/abc123,evil-site.com");
-
-        Assert.False(isValid);
-        Assert.Equal(CommunityChatErrorCodes.DisallowedUrl, errorCode);
     }
 
     [Fact]
