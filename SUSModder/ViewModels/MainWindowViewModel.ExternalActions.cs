@@ -781,7 +781,7 @@ namespace SUSModder.ViewModels
                             // Na innych platformach możesz pokazać komunikat lub zaimplementować inne rozwiązanie
                             System.Diagnostics.Debug.WriteLine("Shortcut creation is only supported on Windows");
                             // Opcjonalnie: pokaż komunikat użytkownikowi
-                            _ = ShowMessageAsync("Informacja", "Tworzenie skrótów jest dostępne tylko na Windows.");
+                            _ = ShowMessageAsync(_localizationService.Get("ModOperations.InfoTitle"), _localizationService.Get("MainWindow.Shortcuts.WindowsOnlyMessage"));
                         }
                     }
                 }
@@ -820,7 +820,7 @@ namespace SUSModder.ViewModels
                 System.Diagnostics.Debug.WriteLine($"Shortcut created: {shortcutPath}");
 
                 // Dialog sukcesu
-                await ShowMessageAsync("Sukces", $"Skrót został utworzony na pulpicie:\n{Path.GetFileName(shortcutPath)}");
+                await ShowMessageAsync(_localizationService.Get("ModOperations.SuccessTitle"), _localizationService.GetFormatted("MainWindow.Shortcuts.CreatedMessage", Path.GetFileName(shortcutPath)));
             }
             catch (Exception ex)
             {

@@ -1318,6 +1318,13 @@
       "FailCount": "❌ Failed to update ({0}):",
       "SkipCount": "⏭️ Skipped ({0}):",
       "ChangelogHint": "You can view the changelog for each mod in the details panel."
+    },
+    "Registration": {
+      "SuccessMessage": "The app has been registered in Windows."
+    },
+    "Shortcuts": {
+      "WindowsOnlyMessage": "Shortcut creation is only available on Windows.",
+      "CreatedMessage": "Shortcut created on the desktop:\n{0}"
     }
   },
   "ModOperations": {

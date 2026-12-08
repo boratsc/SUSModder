@@ -720,7 +720,7 @@ namespace SUSModder.ViewModels
 
                         await Dispatcher.UIThread.InvokeAsync(async () =>
                         {
-                            await ShowMessageAsync("Sukces", "Aplikacja została zarejestrowana w systemie Windows.");
+                            await ShowMessageAsync(_localizationService.Get("ModOperations.SuccessTitle"), _localizationService.Get("MainWindow.Registration.SuccessMessage"));
                         });
                     }
                     else
