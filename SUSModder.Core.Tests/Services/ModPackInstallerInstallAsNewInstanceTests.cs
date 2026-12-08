@@ -18,6 +18,7 @@ namespace SUSModder.Core.Tests.Services;
 [Collection("Mod pack installation")]
 public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
 {
+    private readonly TempDirectory _tempDirectory;
     private readonly string _tempDir;
     private readonly string _previousModsInstallPath;
     private readonly string? _previousTouSettingsPathOverride;
@@ -25,8 +26,8 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
     public ModPackInstallerInstallAsNewInstanceTests()
     {
         _previousModsInstallPath = PathSettings.ModsInstallPath;
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
+        _tempDirectory = new TempDirectory();
+        _tempDir = _tempDirectory.Path;
         PathSettings.SetCustomPath(_tempDir);
 
         // Instalacja zapisuje globalny config ToU: ścieżka jest wstrzykiwana na unikalny sandbox tej klasy, więc test
@@ -827,8 +828,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
         PathSettings.SetCustomPath(_previousModsInstallPath);
         try
         {
-            if (Directory.Exists(_tempDir))
-                Directory.Delete(_tempDir, recursive: true);
+            _tempDirectory.Dispose();
         }
         catch
         {

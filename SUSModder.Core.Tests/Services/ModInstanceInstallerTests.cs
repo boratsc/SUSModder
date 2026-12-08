@@ -15,14 +15,15 @@ namespace SUSModder.Core.Tests.Services;
 
 public class ModInstanceInstallerTests : IDisposable
 {
+    private readonly TempDirectory _tempDirectory;
     private readonly string _tempDir;
     private readonly string _previousModsInstallPath;
 
     public ModInstanceInstallerTests()
     {
         _previousModsInstallPath = PathSettings.ModsInstallPath;
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
+        _tempDirectory = new TempDirectory();
+        _tempDir = _tempDirectory.Path;
         PathSettings.SetCustomPath(_tempDir);
     }
 
@@ -614,8 +615,7 @@ public class ModInstanceInstallerTests : IDisposable
         PathSettings.SetCustomPath(_previousModsInstallPath);
         try
         {
-            if (Directory.Exists(_tempDir))
-                Directory.Delete(_tempDir, recursive: true);
+            _tempDirectory.Dispose();
         }
         catch
         {

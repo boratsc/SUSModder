@@ -14,12 +14,13 @@ namespace SUSModder.Core.Tests.Services;
 
 public class ModInstanceInstallerUpdateTests : IDisposable
 {
+    private readonly TempDirectory _tempDirectory;
     private readonly string _tempDir;
 
     public ModInstanceInstallerUpdateTests()
     {
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
+        _tempDirectory = new TempDirectory();
+        _tempDir = _tempDirectory.Path;
     }
 
     [Fact]
@@ -317,8 +318,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
     {
         try
         {
-            if (Directory.Exists(_tempDir))
-                Directory.Delete(_tempDir, recursive: true);
+            _tempDirectory.Dispose();
         }
         catch
         {
