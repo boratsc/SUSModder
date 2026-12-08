@@ -1,17 +1,14 @@
 using SUSModder.Core.Data;
 using Xunit;
 
+using SUSModder.Core.Tests.Support;
+
 namespace SUSModder.Core.Tests.Data;
 
 public class CompatibilityCacheRepositoryTests : IDisposable
 {
-    private readonly string _tempDir;
-
-    public CompatibilityCacheRepositoryTests()
-    {
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
-    }
+    private readonly TempDirectory _tempDirectory = new();
+    private string _tempDir => _tempDirectory.Path;
 
     [Fact]
     public async Task SaveSnapshot_ReplacesPreviousRows()
@@ -65,8 +62,7 @@ public class CompatibilityCacheRepositoryTests : IDisposable
     {
         try
         {
-            if (Directory.Exists(_tempDir))
-                Directory.Delete(_tempDir, recursive: true);
+            _tempDirectory.Dispose();
         }
         catch
         {
