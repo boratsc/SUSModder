@@ -722,8 +722,6 @@ namespace SUSModder.ViewModels
             set => this.RaiseAndSetIfChanged(ref _hasUnsavedChanges, value);
         }
 
-        public string WindowTitle => HasUnsavedChanges ? "Ustawienia aplikacji *" : "Ustawienia aplikacji";
-
         private List<UpdateChannelOption> BuildUpdateChannelOptions()
         {
             return new List<UpdateChannelOption>
@@ -809,7 +807,6 @@ namespace SUSModder.ViewModels
                                _showQuickLaunchInTray != _originalShowQuickLaunchInTray ||
                                _preferDepotDownloader != _originalPreferDepotDownloader ||
                                _chatAnchored != _originalChatAnchored;
-            this.RaisePropertyChanged(nameof(WindowTitle));
         }
 
         private void LoadTelemetrySettings()
