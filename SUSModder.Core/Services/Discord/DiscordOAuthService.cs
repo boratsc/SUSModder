@@ -15,7 +15,7 @@ namespace SUSModder.Core.Services.Discord;
 /// Implementacja flow Discord OAuth2 z PKCE.
 /// Odpowiada za logowanie, odświeżanie tokenów i zarządzanie sesją Discord.
 /// </summary>
-public class DiscordOAuthService : IDiscordOAuthService
+public class DiscordOAuthService
 {
     // Statyczny HttpClient dla wywołań API (best practice — współdzielony)
     private static readonly HttpClient _httpClient = new()
@@ -33,7 +33,7 @@ public class DiscordOAuthService : IDiscordOAuthService
     private const int CallbackPort = 53124;
 
     private readonly IConfiguration _configuration;
-    private readonly IDiscordAuthRepository _authRepository;
+    private readonly DiscordAuthRepository _authRepository;
     private readonly IDiagnosticsOutput _diagnosticsOutput;
 
     // Cache dla discord_client_id (pobierany raz z Clair API)
@@ -47,7 +47,7 @@ public class DiscordOAuthService : IDiscordOAuthService
 
     public DiscordOAuthService(
         IConfiguration configuration,
-        IDiscordAuthRepository authRepository,
+        DiscordAuthRepository authRepository,
         IDiagnosticsOutput diagnosticsOutput)
     {
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));

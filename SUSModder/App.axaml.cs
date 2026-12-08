@@ -218,7 +218,7 @@ public partial class App : Application
         services.AddSingleton<OAuthLoopbackListener>();
 
         // Rejestracja serwisów Discord OAuth2 (Core)
-        services.AddSingleton<IDiscordAuthRepository>(sp =>
+        services.AddSingleton<DiscordAuthRepository>(sp =>
         {
             var db = sp.GetRequiredService<DatabaseService>();
             return new DiscordAuthRepository(db);
@@ -228,14 +228,14 @@ public partial class App : Application
             var db = sp.GetRequiredService<DatabaseService>();
             return new SustatsCredentialsRepository(db);
         });
-        services.AddSingleton<IDiscordOAuthService>(sp =>
+        services.AddSingleton<DiscordOAuthService>(sp =>
         {
             var config = sp.GetRequiredService<IConfiguration>();
-            var authRepo = sp.GetRequiredService<IDiscordAuthRepository>();
+            var authRepo = sp.GetRequiredService<DiscordAuthRepository>();
             var diag = sp.GetRequiredService<IDiagnosticsOutput>();
             return new DiscordOAuthService(config, authRepo, diag);
         });
-        services.AddSingleton<IClairDiscordService>(sp =>
+        services.AddSingleton<ClairDiscordService>(sp =>
         {
             var config = sp.GetRequiredService<IConfiguration>();
             var diag = sp.GetRequiredService<IDiagnosticsOutput>();

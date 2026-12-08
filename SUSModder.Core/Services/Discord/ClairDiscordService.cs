@@ -15,7 +15,7 @@ namespace SUSModder.Core.Services.Discord;
 /// Implementacja komunikacji z Clair API (endpointy /api/susmodder/*).
 /// Używana do pobierania konfiguracji OAuth, listy serwerów i credentials SUSTATS.
 /// </summary>
-public class ClairDiscordService : IClairDiscordService
+public class ClairDiscordService
 {
     private static readonly HttpClient _httpClient = new()
     {

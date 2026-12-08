@@ -75,11 +75,11 @@ namespace SUSModder.ViewModels
         }
 
         // --- DI serwisy (null! — inicjalizowane przez konstruktor DI, design-time konstruktor ich nie używa) ---
-        private readonly IDiscordOAuthService _discordOAuthService = null!;
-        private readonly IClairDiscordService _clairDiscordService = null!;
+        private readonly DiscordOAuthService _discordOAuthService = null!;
+        private readonly ClairDiscordService _clairDiscordService = null!;
         private readonly ISustatsCredentialsRepository _sustatsRepo = null!;
         private readonly IUserSettingsRepository _userSettingsRepo = null!;
-        private readonly IDiscordAuthRepository _discordAuthRepo = null!;
+        private readonly DiscordAuthRepository _discordAuthRepo = null!;
         private readonly IDiagnosticsOutput _diagnosticsOutput = null!;
         private readonly ILocalizationService _localizationService = null!;
         private readonly OAuthLoopbackListener _loopbackListener = null!;
@@ -220,11 +220,11 @@ namespace SUSModder.ViewModels
         /// Konstruktor DI — pełna inicjalizacja z wszystkimi serwisami.
         /// </summary>
         public SUStatsConfigViewModel(
-            IDiscordOAuthService discordOAuthService,
-            IClairDiscordService clairDiscordService,
+            DiscordOAuthService discordOAuthService,
+            ClairDiscordService clairDiscordService,
             ISustatsCredentialsRepository sustatsRepo,
             IUserSettingsRepository userSettingsRepo,
-            IDiscordAuthRepository discordAuthRepo,
+            DiscordAuthRepository discordAuthRepo,
             IDiagnosticsOutput diagnosticsOutput,
             ILocalizationService localizationService,
             OAuthLoopbackListener loopbackListener)

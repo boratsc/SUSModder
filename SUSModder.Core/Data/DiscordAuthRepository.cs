@@ -10,7 +10,7 @@ namespace SUSModder.Core.Data
     /// Singleton (CHECK id = 1), cache w pamięci.
     /// Wzorzec implementacji: UserSettingsRepository.
     /// </summary>
-    public class DiscordAuthRepository : IDiscordAuthRepository
+    public class DiscordAuthRepository
     {
         private readonly DatabaseService _db;
         private DiscordTokenInfo? _cachedToken;
