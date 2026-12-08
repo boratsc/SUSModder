@@ -20,7 +20,6 @@
 	<Color x:Key="StatusUpdateColor">#FFCB58</Color>
 	<Color x:Key="StatusBusyColor">#FFCB58</Color>
 	<Color x:Key="StatusNotInstalledColor">#95989E</Color>
-	<Color x:Key="SelectionBarColor">#F7AE27</Color>
 	<Color x:Key="BulkSelectionColor">#DC8D12</Color>
 	<Color x:Key="SurfaceGlassFillColor">#FF1A1C1F</Color>
 
@@ -28,7 +27,6 @@
 	<Color x:Key="PrimaryBackgroundColor">#101113</Color>
 	<Color x:Key="SecondaryBackgroundColor">#1A1C1F</Color>
 	<Color x:Key="TertiaryBackgroundColor">#202226</Color>
-	<Color x:Key="MenuBackgroundColor">#1A1C1F</Color>
 	<Color x:Key="CardBackgroundColor">#1A1C1F</Color>
 	<Color x:Key="BorderColor">#35373C</Color>
 	<Color x:Key="TextPrimaryColor">#F4F4F4</Color>
@@ -41,17 +39,9 @@
 	<Color x:Key="PaneBackgroundColor">#151618</Color>
 	<Color x:Key="ModCardBackgroundColor">#1A1C1F</Color>
 	<Color x:Key="ModCardBorderColor">#35373C</Color>
-	<Color x:Key="GridSplitterColor">#35373C</Color>
-	<Color x:Key="ListBoxSelectionColor">#F7AE27</Color>
-	<Color x:Key="InstallPathBorderColor">#F7AE27</Color>
-	<Color x:Key="DllButtonColor">#FFCB58</Color>
 	<Color x:Key="WarningColor">#FFCB58</Color>
-	<Color x:Key="StatusBarBackgroundColor">#101113</Color>
-	<Color x:Key="StatusBarBorderColor">#35373C</Color>
-	<Color x:Key="StatusBarSectionHoverColor">#2B2D31</Color>
 
 	<!-- v3 brushes -->
-	<SolidColorBrush x:Key="SurfaceBaseBrush" Color="{StaticResource SurfaceBaseColor}"/>
 	<SolidColorBrush x:Key="SurfaceElevatedBrush" Color="{StaticResource SurfaceElevatedColor}"/>
 	<SolidColorBrush x:Key="SurfaceCardBrush" Color="{StaticResource SurfaceCardColor}"/>
 	<SolidColorBrush x:Key="SurfaceRaisedBrush" Color="{StaticResource SurfaceRaisedColor}"/>
@@ -62,27 +52,22 @@
 	<SolidColorBrush x:Key="StatusUpdateBrush" Color="{StaticResource StatusUpdateColor}"/>
 	<SolidColorBrush x:Key="StatusBusyBrush" Color="{StaticResource StatusBusyColor}"/>
 	<SolidColorBrush x:Key="StatusNotInstalledBrush" Color="{StaticResource StatusNotInstalledColor}"/>
-	<SolidColorBrush x:Key="SelectionBarBrush" Color="{StaticResource SelectionBarColor}"/>
 	<SolidColorBrush x:Key="BulkSelectionBrush" Color="{StaticResource BulkSelectionColor}"/>
 	<SolidColorBrush x:Key="SurfaceGlassFillBrush" Color="{StaticResource SurfaceGlassFillColor}"/>
 
 	<!-- Tło okna: płaskie (bez gradientu i glow) -->
 	<SolidColorBrush x:Key="WindowBackgroundGradientBrush" Color="{StaticResource WindowBackgroundColor}"/>
-	<SolidColorBrush x:Key="WindowAccentGlowBrush" Color="Transparent"/>
-	<SolidColorBrush x:Key="WindowBulkGlowBrush" Color="Transparent"/>
 
 	<!-- Legacy brushes -->
 	<SolidColorBrush x:Key="PrimaryBackgroundBrush" Color="{StaticResource PrimaryBackgroundColor}"/>
 	<SolidColorBrush x:Key="SecondaryBackgroundBrush" Color="{StaticResource SecondaryBackgroundColor}"/>
 	<SolidColorBrush x:Key="TertiaryBackgroundBrush" Color="{StaticResource TertiaryBackgroundColor}"/>
-	<SolidColorBrush x:Key="MenuBackgroundBrush" Color="{StaticResource MenuBackgroundColor}"/>
 	<SolidColorBrush x:Key="CardBackgroundBrush" Color="{StaticResource CardBackgroundColor}"/>
 	<SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderColor}"/>
 	<SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource TextPrimaryColor}"/>
 	<SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextSecondaryColor}"/>
 	<SolidColorBrush x:Key="TextMutedBrush" Color="{StaticResource TextMutedColor}"/>
 	<SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}"/>
-	<SolidColorBrush x:Key="AccentBrushHover" Color="{StaticResource PrimaryActionHoverColor}"/>
 	<SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}"/>
 	<SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}"/>
 	<!-- E14: semantyczny info (kropka kategorii Neutral) — alias istniejącego koloru info #8FC9EE -->
@@ -92,41 +77,23 @@
 	<SolidColorBrush x:Key="PaneBackgroundBrush" Color="{StaticResource PaneBackgroundColor}"/>
 	<SolidColorBrush x:Key="ModCardBackgroundBrush" Color="{StaticResource ModCardBackgroundColor}"/>
 	<SolidColorBrush x:Key="ModCardBorderBrush" Color="{StaticResource ModCardBorderColor}"/>
-	<SolidColorBrush x:Key="GridSplitterBrush" Color="{StaticResource GridSplitterColor}"/>
-	<SolidColorBrush x:Key="ListBoxSelectionBrush" Color="{StaticResource ListBoxSelectionColor}"/>
-	<SolidColorBrush x:Key="InstallPathBorderBrush" Color="{StaticResource InstallPathBorderColor}"/>
 	<SolidColorBrush x:Key="HeartsBackgroundBrush" Color="{StaticResource WindowBackgroundColor}"/>
-	<SolidColorBrush x:Key="DllButtonBrush" Color="{StaticResource DllButtonColor}"/>
-	<SolidColorBrush x:Key="StatusBarBackgroundBrush" Color="{StaticResource StatusBarBackgroundColor}"/>
-	<SolidColorBrush x:Key="StatusBarBorderBrush" Color="{StaticResource StatusBarBorderColor}"/>
-	<SolidColorBrush x:Key="StatusBarSectionHoverBrush" Color="{StaticResource StatusBarSectionHoverColor}"/>
 
 	<!-- Akcenty pomocnicze -->
 	<Color x:Key="OnAccentTextColor">#101113</Color>
 	<Color x:Key="IconAccentColor">#F7AE27</Color>
 	<Color x:Key="AccentSoftFillColor">#1FF7AE27</Color>
 	<Color x:Key="AccentSoftBorderColor">#4DF7AE27</Color>
-	<Color x:Key="StatusIconModsColor">#35373C</Color>
-	<Color x:Key="StatusIconStorageColor">#DC8D12</Color>
 	<Color x:Key="UpdateAlertColor">#FFCB58</Color>
 	<Color x:Key="StatusInstalledTextColor">#55C58D</Color>
 	<Color x:Key="StatusMissingTextColor">#FF7373</Color>
-	<Color x:Key="PrimaryActionColor">#F7AE27</Color>
 	<Color x:Key="PrimaryActionHoverColor">#FFCB58</Color>
 	<Color x:Key="PrimaryActionPressedColor">#DC8D12</Color>
-	<Color x:Key="PrimaryActionSoftColor">#1FF7AE27</Color>
 	<Color x:Key="PositiveActionColor">#55C58D</Color>
-	<Color x:Key="PositiveActionHoverColor">#3FA873</Color>
-	<Color x:Key="PositiveActionPressedColor">#2F855B</Color>
 	<Color x:Key="PositiveActionSoftColor">#1F55C58D</Color>
 	<Color x:Key="DangerActionColor">#FF7373</Color>
-	<Color x:Key="DangerActionHoverColor">#C24848</Color>
 	<Color x:Key="DangerActionSoftColor">#1FFF7373</Color>
 	<Color x:Key="DangerActionHoverBgColor">#FF8F8F</Color>
-	<Color x:Key="DangerActionPressedColor">#C24848</Color>
-	<Color x:Key="PackIdentityColor">#DC8D12</Color>
-	<Color x:Key="PackIdentitySoftColor">#26DC8D12</Color>
-	<Color x:Key="ModDetailIconGlowColor">#26F7AE27</Color>
 	<Color x:Key="BadgeAlertColor">#FF7373</Color>
 	<Color x:Key="BulkChipActiveFillColor">#26F7AE27</Color>
 	<!-- WIP surfaces (drawer/chat/storage) — wartości palety -->
@@ -142,27 +109,16 @@
 	<SolidColorBrush x:Key="IconAccentBrush" Color="{StaticResource IconAccentColor}"/>
 	<SolidColorBrush x:Key="AccentSoftFillBrush" Color="{StaticResource AccentSoftFillColor}"/>
 	<SolidColorBrush x:Key="AccentSoftBorderBrush" Color="{StaticResource AccentSoftBorderColor}"/>
-	<SolidColorBrush x:Key="StatusIconModsBrush" Color="{StaticResource StatusIconModsColor}"/>
-	<SolidColorBrush x:Key="StatusIconStorageBrush" Color="{StaticResource StatusIconStorageColor}"/>
 	<SolidColorBrush x:Key="UpdateAlertBrush" Color="{StaticResource UpdateAlertColor}"/>
 	<SolidColorBrush x:Key="StatusInstalledTextBrush" Color="{StaticResource StatusInstalledTextColor}"/>
 	<SolidColorBrush x:Key="StatusMissingTextBrush" Color="{StaticResource StatusMissingTextColor}"/>
-	<SolidColorBrush x:Key="PrimaryActionBrush" Color="{StaticResource PrimaryActionColor}"/>
 	<SolidColorBrush x:Key="PrimaryActionHoverBrush" Color="{StaticResource PrimaryActionHoverColor}"/>
 	<SolidColorBrush x:Key="PrimaryActionPressedBrush" Color="{StaticResource PrimaryActionPressedColor}"/>
-	<SolidColorBrush x:Key="PrimaryActionSoftBrush" Color="{StaticResource PrimaryActionSoftColor}"/>
 	<SolidColorBrush x:Key="PositiveActionBrush" Color="{StaticResource PositiveActionColor}"/>
-	<SolidColorBrush x:Key="PositiveActionHoverBrush" Color="{StaticResource PositiveActionHoverColor}"/>
-	<SolidColorBrush x:Key="PositiveActionPressedBrush" Color="{StaticResource PositiveActionPressedColor}"/>
 	<SolidColorBrush x:Key="PositiveActionSoftBrush" Color="{StaticResource PositiveActionSoftColor}"/>
 	<SolidColorBrush x:Key="DangerActionBrush" Color="{StaticResource DangerActionColor}"/>
-	<SolidColorBrush x:Key="DangerActionHoverBrush" Color="{StaticResource DangerActionHoverColor}"/>
 	<SolidColorBrush x:Key="DangerActionSoftBrush" Color="{StaticResource DangerActionSoftColor}"/>
 	<SolidColorBrush x:Key="DangerActionHoverBgBrush" Color="{StaticResource DangerActionHoverBgColor}"/>
-	<SolidColorBrush x:Key="DangerActionPressedBrush" Color="{StaticResource DangerActionPressedColor}"/>
-	<SolidColorBrush x:Key="PackIdentityBrush" Color="{StaticResource PackIdentityColor}"/>
-	<SolidColorBrush x:Key="PackIdentitySoftBrush" Color="{StaticResource PackIdentitySoftColor}"/>
-	<SolidColorBrush x:Key="ModDetailIconGlowBrush" Color="{StaticResource ModDetailIconGlowColor}"/>
 	<SolidColorBrush x:Key="BadgeAlertBrush" Color="{StaticResource BadgeAlertColor}"/>
 	<SolidColorBrush x:Key="BulkChipActiveFillBrush" Color="{StaticResource BulkChipActiveFillColor}"/>
 	<SolidColorBrush x:Key="WarningTextBrush" Color="{StaticResource WarningTextColor}"/>
@@ -180,8 +136,6 @@
 		<GradientStop Color="#5535373C" Offset="1"/>
 	</LinearGradientBrush>
 
-	<!-- Geometria: kafelki r10 (geometria docelowa w etapach E2+) -->
-	<CornerRadius x:Key="TileCornerRadius">10</CornerRadius>
 
 	<!-- Nadpisania zasobów FluentTheme dla jedynej palety -->
 	<Color x:Key="SystemAccentColor">#FFF7AE27</Color>
