@@ -515,7 +515,7 @@ public sealed class ModPackInstallerProseRepairTests : IDisposable
                 }
             });
 
-            InstanceInstaller = new ModInstanceInstaller(Instances, new ProseFullModAdapter(FullInstaller), new ProseFakeDllInstaller());
+            InstanceInstaller = new ModInstanceInstaller(Instances, FullInstaller, new ProseFakeDllInstaller());
         }
 
         public async ValueTask DisposeAsync()
@@ -592,23 +592,6 @@ public sealed class ModPackInstallerProseRepairTests : IDisposable
             var end = arguments.IndexOf('"', start + 1);
             return arguments[(start + 1)..end];
         }
-    }
-
-    /// <summary>
-    /// Produkcyjny adapter instalatora pełnego moda: instalacja Epic przechodzi przez managera aplikacji
-    /// (fake runner legendary), a overlay zestawu instaluje fake pełnego moda.
-    /// </summary>
-    private sealed class ProseFullModAdapter(ProseFakeFullModInstaller inner) : IFullModInstanceInstaller
-    {
-        public Task<ModInstallResult> InstallAsync(
-            ModConfiguration modConfig,
-            string targetInstallPath,
-            string platform,
-            IProgressReporter progress,
-            IDiagnosticsOutput log,
-            ModManagerUserCallbacks userCallbacks,
-            Action<string>? onSpeedUpdate = null)
-            => inner.InstallAsync(modConfig, targetInstallPath, platform, progress, log, userCallbacks, onSpeedUpdate);
     }
 
     private sealed class ProseFakeFullModInstaller : IFullModInstanceInstaller
