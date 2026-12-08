@@ -1,6 +1,7 @@
 using SUSModder.Core.Data;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Tests.Support;
 
 namespace SUSModder.Core.Tests.Services;
 
@@ -17,7 +18,7 @@ public class InstanceToModPackMapperTests
     [Fact]
     public async Task Map_BuildsCreateRequestFromInstanceAndDllRows()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var instanceId = Guid.NewGuid().ToString("D");
         repo.AddInstance(new ModInstance
@@ -50,11 +51,5 @@ public class InstanceToModPackMapperTests
         Assert.Equal("2.0", request.DllMods[0].DllModVersion);
     }
 
-    private async Task<DatabaseService> CreateInitializedDatabaseAsync()
-    {
-        var db = new DatabaseService(Path.Combine(_tempDir, Guid.NewGuid().ToString("N"), "susmodder.db"));
-        await db.InitializeAsync();
-        return db;
-    }
 
 }

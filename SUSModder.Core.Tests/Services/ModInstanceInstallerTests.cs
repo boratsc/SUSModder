@@ -8,6 +8,7 @@ using SUSModder.Core.Diagnostics;
 using SUSModder.Core.GameIntegration;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Tests.Support;
 using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.Tests.Services;
@@ -28,7 +29,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task InstallFullModInstance_CreatesRepositoryRowAndInstallationMapV2()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var fakeFullInstaller = new FakeFullModInstaller();
         var service = new ModInstanceInstaller(repo, fakeFullInstaller);
@@ -65,7 +66,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task InstallFullModInstance_RejectsNonEmptyRequestedDirectory()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var service = new ModInstanceInstaller(repo, new FakeFullModInstaller());
         var requestedPath = Path.Combine(_tempDir, "existing");
@@ -85,7 +86,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task InstallDllToInstance_UsesSelectedInstancePathAndStoresDllRow()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "instance-a");
         Directory.CreateDirectory(installPath);
@@ -122,7 +123,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task CloneInstance_CreatesSeparateFolderAndHonorsCopyOptions()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var sourcePath = Path.Combine(_tempDir, "source-pack");
         var pluginsDir = Path.Combine(sourcePath, "BepInEx", "plugins");
@@ -182,7 +183,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task DeleteInstance_WithMatchingMap_RemovesFilesAndRepositoryRow()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "instance-delete-ok");
         Directory.CreateDirectory(installPath);
@@ -206,7 +207,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task DeleteInstance_WithoutMap_StillRemovesFilesAndRepositoryRow()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "instance-delete-no-map");
         Directory.CreateDirectory(installPath);
@@ -227,7 +228,7 @@ public class ModInstanceInstallerTests : IDisposable
     [InlineData(true, true)]
     public async Task DeleteInstance_WithCorruptMap_PreservesFilesAndRecord(bool nested, bool validRoot)
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "corrupt-map");
         var mapDirectory = nested ? Path.Combine(installPath, "AmongUs") : installPath;
@@ -253,7 +254,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task DeleteInstance_WithEmptyMapInstanceId_HealsAndRemoves()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "instance-delete-empty-id");
         Directory.CreateDirectory(installPath);
@@ -277,7 +278,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task DeleteInstance_MapDisappearsDuringHeal_PreservesFolderAndRecord()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var path = Path.Combine(_tempDir, "heal-map-removed");
         Directory.CreateDirectory(path);
@@ -298,7 +299,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task DeleteInstance_HealSeesChangedOwner_ThrowsAndPreservesCurrentMap()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "heal-changed-owner");
         Directory.CreateDirectory(installPath);
@@ -326,7 +327,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task DeleteInstance_HealPreservesChangesToCurrentMap()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "heal-current-fields");
         Directory.CreateDirectory(installPath);
@@ -351,7 +352,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task DeleteInstance_WithMismatchedMapInstanceId_ThrowsAndKeepsFiles()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "instance-delete-mismatch");
         Directory.CreateDirectory(installPath);
@@ -377,7 +378,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task DeleteInstance_FindsMapUnderEpicAmongUsSubdirectory()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "instance-delete-epic");
         var amongUsPath = Path.Combine(installPath, "AmongUs");
@@ -403,7 +404,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task RenameInstance_UpdatesRepositoryAndInstallationMapMetadata()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "instance-rename");
         Directory.CreateDirectory(installPath);
@@ -433,7 +434,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task RenameInstance_CorruptMap_ReturnsErrorAndPreservesBytes()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var path = Path.Combine(_tempDir, "rename-corrupt");
         Directory.CreateDirectory(path);
@@ -455,7 +456,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task RenameInstance_ForeignMap_PreservesOwnerAndReturnsWarning()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var path = Path.Combine(_tempDir, "rename-foreign-map");
         Directory.CreateDirectory(path);
@@ -478,7 +479,7 @@ public class ModInstanceInstallerTests : IDisposable
     [InlineData(false)]
     public async Task RenameInstance_MissingMap_ReturnsMissing(bool directoryExists)
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var path = Path.Combine(_tempDir, "rename-missing");
         if (directoryExists) Directory.CreateDirectory(path);
@@ -518,7 +519,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task UpdateInstanceAsync_RestoresDllAutoUpdateFlagFromInstallationMap()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "instance-update");
         Directory.CreateDirectory(installPath);
@@ -581,7 +582,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task UpdateInstanceAsync_DllInstallerFailureRemovesOrphanAndLogsWarning()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var path = Path.Combine(_tempDir, "failed-restore");
         Directory.CreateDirectory(path);
@@ -627,7 +628,7 @@ public class ModInstanceInstallerTests : IDisposable
     [InlineData(false)]
     public async Task CloneInstance_EpicInstance_RemovesDllFromActualGamePath(bool rowIncludesAmongUsPrefix)
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "epic-source");
         var gamePath = Path.Combine(installPath, "AmongUs");
@@ -679,7 +680,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task CloneInstance_EpicDllRowOutsideClone_DoesNotDeleteSourceFile()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "epic-source-absolute-row");
         var gamePath = Path.Combine(installPath, "AmongUs");
@@ -711,7 +712,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task Mapper_ExternalDllRow_ResolvesInsideEpicInstallPath()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "epic-export");
         var gamePath = Path.Combine(installPath, "AmongUs");
@@ -749,7 +750,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task Mapper_ExternalDllRowWithoutAmongUsPrefix_ResolvesInsideEpicGameDirectory()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "epic-export-canonical");
         var gamePath = Path.Combine(installPath, "AmongUs");
@@ -784,12 +785,6 @@ public class ModInstanceInstallerTests : IDisposable
             Path.GetFullPath(request.ExternalDllFilePaths[0]));
     }
 
-    private async Task<DatabaseService> CreateInitializedDatabaseAsync()
-    {
-        var db = new DatabaseService(Path.Combine(_tempDir, Guid.NewGuid().ToString("N"), "susmodder.db"));
-        await db.InitializeAsync();
-        return db;
-    }
 
     private static ModConfiguration CreateFullMod()
     {

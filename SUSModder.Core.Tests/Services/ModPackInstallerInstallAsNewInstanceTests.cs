@@ -41,7 +41,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
     [Fact]
     public async Task InstallPack_AsNewInstance_CreatesInstanceDllRowsAndTouSnapshot()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var testConfig = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -118,7 +118,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
     [Fact]
     public async Task InstallPack_SamePack_AsSteamAndEpic_CreatesTwoInstancesWithDifferentPlatforms()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var testConfig = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -198,7 +198,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
     [Fact]
     public async Task InstallPack_AsNewInstance_Epic_PassesEpicPlatformToInstallerAndStoresPlatform()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var testConfig = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -266,7 +266,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
     [Fact]
     public async Task InstallPack_AsNewInstance_InstallsCleanCustomDllArtifactWithSha256Verification()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var testConfig = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -779,7 +779,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
             ModConfiguration catalogMod,
             bool installAsNewInstance = true)
     {
-        var db = await CreateInitializedDatabaseAsync();
+        var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var api = new Mock<ISUSModderApiClient>();
         api.Setup(x => x.GetCatalogVersionsAsync(
                 It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
@@ -836,12 +836,6 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
         }
     }
 
-    private async Task<DatabaseService> CreateInitializedDatabaseAsync()
-    {
-        var db = new DatabaseService(Path.Combine(_tempDir, Guid.NewGuid().ToString("N"), "susmodder.db"));
-        await db.InitializeAsync();
-        return db;
-    }
 }
 
 /// <summary>

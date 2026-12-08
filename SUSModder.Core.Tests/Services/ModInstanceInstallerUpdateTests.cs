@@ -7,6 +7,7 @@ using SUSModder.Core.Diagnostics;
 using SUSModder.Core.GameIntegration;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Tests.Support;
 using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.Tests.Services;
@@ -24,7 +25,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
     [Fact]
     public async Task UpdateInstance_ReinstallsFullModAndRestoresDllRows()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "ToU-updated");
         Directory.CreateDirectory(installPath);
@@ -93,7 +94,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
     [InlineData(0, true)]
     public async Task UpdateInstance_ResolutionFailureSkipsDllInstallation(int status, bool throws)
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var path = Path.Combine(_tempDir, "resolution-failure");
         Directory.CreateDirectory(path);
@@ -128,7 +129,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
     [Fact]
     public async Task UpdateInstance_DllHandledByPackIsNotResolvedOrInstalled()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var path = Path.Combine(_tempDir, "pack-handled");
         Directory.CreateDirectory(path);
@@ -178,7 +179,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
     [InlineData(true)]
     public async Task UpdateInstance_InstallFailureRestoresFilesAndState(bool throws)
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "instance");
         Directory.CreateDirectory(installPath);
@@ -215,7 +216,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
     [Fact]
     public async Task UpdateInstance_ExistingBackupIsNeverOverwritten()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "instance");
         Directory.CreateDirectory(installPath);
@@ -242,7 +243,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
     [Fact]
     public async Task UpdateInstance_MapFailureRestoresFilesAndState()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "map-failure");
         Directory.CreateDirectory(installPath);
@@ -325,10 +326,4 @@ public class ModInstanceInstallerUpdateTests : IDisposable
         }
     }
 
-    private async Task<DatabaseService> CreateInitializedDatabaseAsync()
-    {
-        var db = new DatabaseService(Path.Combine(_tempDir, Guid.NewGuid().ToString("N"), "susmodder.db"));
-        await db.InitializeAsync();
-        return db;
-    }
 }

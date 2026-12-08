@@ -14,7 +14,7 @@ public class ModInstanceRepositoryTests : IDisposable
     [Fact]
     public async Task Repository_AllowsTwoInstancesForSameBaseMod()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
 
         repo.AddInstance(CreateInstance("pack-a", "ToU - piątek", Path.Combine(_tempDir, "ToU-a")));
@@ -30,7 +30,7 @@ public class ModInstanceRepositoryTests : IDisposable
     [Fact]
     public async Task DeleteInstance_RemovesOnlySelectedInstanceAndDependentRows()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
 
         repo.AddInstance(CreateInstance("pack-a", "ToU - piątek", Path.Combine(_tempDir, "ToU-a")));
@@ -62,7 +62,7 @@ public class ModInstanceRepositoryTests : IDisposable
     [Fact]
     public async Task GetPackInstances_ExcludesLegacyOrigin()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
 
         repo.AddInstance(CreateInstance("pack-real", "ToU - lobby", Path.Combine(_tempDir, "pack-real")));
@@ -138,7 +138,7 @@ public class ModInstanceRepositoryTests : IDisposable
     [Fact]
     public async Task RunInTransaction_RollsBackInstanceSwitchAndConfigMove_OnFailure()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         repo.AddInstance(CreateInstance("old-pack", "ToU - stary", Path.Combine(_tempDir, "old")));
         repo.AddConfig(new ModInstanceConfig
@@ -173,7 +173,7 @@ public class ModInstanceRepositoryTests : IDisposable
     {
         // Sukces: CreateCommand() w środku transakcji dziedziczy ja z polaczenia (SqliteConnection.CreateCommand
         // ustawia Transaction), więc zapisy nie rzucaja TransactionRequired, a commit utrwala oba zmiany.
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         repo.AddInstance(CreateInstance("pack-a", "ToU - piątek", Path.Combine(_tempDir, "a")));
 
@@ -198,7 +198,7 @@ public class ModInstanceRepositoryTests : IDisposable
     public async Task RunInTransaction_RollsBackAllWrites_WhenActionReturnsFalse()
     {
         // Jawne "false" (nie wyjątek): wszystko w transakcji wraca, żaden zapis nie zostaje.
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         repo.AddInstance(CreateInstance("pack-a", "ToU - piątek", Path.Combine(_tempDir, "a")));
 
@@ -221,12 +221,6 @@ public class ModInstanceRepositoryTests : IDisposable
 
     public void Dispose() => _temp.Dispose();
 
-    private async Task<DatabaseService> CreateInitializedDatabaseAsync()
-    {
-        var db = new DatabaseService(Path.Combine(_tempDir, Guid.NewGuid().ToString("N"), "susmodder.db"));
-        await db.InitializeAsync();
-        return db;
-    }
 
     private static ModInstance CreateInstance(string id, string name, string installPath)
     {

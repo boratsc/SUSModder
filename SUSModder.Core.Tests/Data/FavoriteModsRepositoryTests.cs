@@ -17,7 +17,7 @@ public class FavoriteModsRepositoryTests : IDisposable
     [Fact]
     public async Task NewDatabase_HasNoFavoritesByDefault()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new FavoriteModsRepository(db);
 
         var snapshot = repo.GetSnapshot();
@@ -31,7 +31,7 @@ public class FavoriteModsRepositoryTests : IDisposable
     [Fact]
     public async Task AddFavorite_StoresModIdAndIsIdempotent()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new FavoriteModsRepository(db);
 
         var first = repo.AddFavorite(42);
@@ -48,7 +48,7 @@ public class FavoriteModsRepositoryTests : IDisposable
     [Fact]
     public async Task RemoveFavorite_DeletesOnlySelectedId()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new FavoriteModsRepository(db);
 
         repo.AddFavorite(42);
@@ -66,7 +66,7 @@ public class FavoriteModsRepositoryTests : IDisposable
     [Fact]
     public async Task RemoveFavorite_UnknownId_IsNoOp()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new FavoriteModsRepository(db);
 
         var result = repo.RemoveFavorite(999);
@@ -79,7 +79,7 @@ public class FavoriteModsRepositoryTests : IDisposable
     [Fact]
     public async Task SetFavorite_InvalidModId_ReturnsStableErrorCode()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new FavoriteModsRepository(db);
 
         var result = repo.SetFavorite(0, true);
@@ -94,13 +94,13 @@ public class FavoriteModsRepositoryTests : IDisposable
     {
         var dbPath = Path.Combine(_tempDir, "restart.db");
 
-        await using (var first = await CreateInitializedDatabaseAsync(dbPath))
+        await using (var first = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir, dbPath))
         {
             var repo = new FavoriteModsRepository(first);
             repo.AddFavorite(42);
         }
 
-        await using var second = await CreateInitializedDatabaseAsync(dbPath);
+        await using var second = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir, dbPath);
         var reopened = new FavoriteModsRepository(second);
 
         Assert.True(reopened.IsFavorite(42));
@@ -110,7 +110,7 @@ public class FavoriteModsRepositoryTests : IDisposable
     [Fact]
     public async Task Favorites_AreIndependentOfCatalogRefreshAndModRemoval()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new FavoriteModsRepository(db);
 
         // Mod obecny w katalogu i oznaczony jako ulubiony.
@@ -134,7 +134,7 @@ public class FavoriteModsRepositoryTests : IDisposable
     [Fact]
     public async Task Favorites_KeepUnknownCatalogIds()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new FavoriteModsRepository(db);
 
         // Id nieznane katalogowi – nie wolno kasować zapisu ani tworzyć z niego karty.
@@ -148,7 +148,7 @@ public class FavoriteModsRepositoryTests : IDisposable
     [Fact]
     public async Task WriteFailure_ReturnsErrorCode_AndKeepsCacheConsistent()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new FavoriteModsRepository(db);
         repo.AddFavorite(42);
         Assert.True(repo.IsFavorite(42));
@@ -169,7 +169,7 @@ public class FavoriteModsRepositoryTests : IDisposable
     [Fact]
     public async Task ReadFailure_ReturnsSnapshotWithErrorCode_AndEmptyList()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new FavoriteModsRepository(db);
 
         Execute(db, "DROP TABLE favorite_mods;");
@@ -185,7 +185,7 @@ public class FavoriteModsRepositoryTests : IDisposable
     [Fact]
     public async Task ClearCache_ReloadsStateFromDatabase()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new FavoriteModsRepository(db);
         repo.AddFavorite(42);
 
@@ -201,12 +201,6 @@ public class FavoriteModsRepositoryTests : IDisposable
 
     public void Dispose() => _temp.Dispose();
 
-    private async Task<DatabaseService> CreateInitializedDatabaseAsync(string? dbPath = null)
-    {
-        var db = new DatabaseService(dbPath ?? Path.Combine(_tempDir, Guid.NewGuid().ToString("N"), "susmodder.db"));
-        await db.InitializeAsync();
-        return db;
-    }
 
     private static void Execute(DatabaseService db, string sql)
     {
