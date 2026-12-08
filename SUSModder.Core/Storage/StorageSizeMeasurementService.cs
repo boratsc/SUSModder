@@ -215,63 +215,6 @@ public sealed class StorageSizeMeasurementService : IStorageSizeMeasurementServi
     }
 
     /// <inheritdoc />
-    public async Task<StorageRootMeasurement> MeasureManyAsync(
-        IEnumerable<string> rootPaths,
-        StorageMeasurementOptions? options = null,
-        CancellationToken cancellationToken = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        var (kept, dropped) = StoragePathNormalizer.DeduplicateRoots(rootPaths);
-
-        var results = new List<StorageSizeResult>(kept.Count);
-        if (kept.Count > 0)
-        {
-            var tasks = kept.Select(path => MeasureAsync(path, options, cancellationToken)).ToArray();
-            results.AddRange(await Task.WhenAll(tasks).ConfigureAwait(false));
-        }
-
-        long total = 0;
-        var hasPartial = false;
-        var hasUnavailable = false;
-
-        foreach (var result in results)
-        {
-            if (result.HasValue)
-            {
-                total += result.LogicalBytes;
-            }
-
-            if (result.State == StorageSizeState.Partial)
-                hasPartial = true;
-
-            if (result.State == StorageSizeState.Unavailable)
-                hasUnavailable = true;
-        }
-
-        var allUnavailable = results.Count > 0 && results.All(r => r.State == StorageSizeState.Unavailable);
-
-        // Komplet + niedostępny = wynik niepełny (suma zaniżona), a nie „komplet”.
-        var state = allUnavailable
-            ? StorageSizeState.Unavailable
-            : hasPartial || hasUnavailable
-                ? StorageSizeState.Partial
-                : StorageSizeState.Complete;
-
-        return new StorageRootMeasurement
-        {
-            Roots = results,
-            IncludedRootPaths = kept,
-            DeduplicatedRootPaths = dropped,
-            TotalLogicalBytes = total,
-            State = state,
-            PartialRootCount = results.Count(r => r.State == StorageSizeState.Partial),
-            UnavailableRootCount = results.Count(r => r.State == StorageSizeState.Unavailable),
-            MeasuredAtUtc = DateTimeOffset.UtcNow
-        };
-    }
-
-    /// <inheritdoc />
     public StorageSizeResult? GetSnapshot(string rootPath)
     {
         var key = StoragePathNormalizer.TryNormalize(rootPath);
@@ -326,24 +269,6 @@ public sealed class StorageSizeMeasurementService : IStorageSizeMeasurementServi
         {
             return entry.Revision;
         }
-    }
-
-    /// <inheritdoc />
-    public void Invalidate(string rootPath)
-    {
-        var key = StoragePathNormalizer.TryNormalize(rootPath);
-        if (string.IsNullOrEmpty(key))
-            return;
-
-        var entry = _cache.GetOrAdd(key!, static _ => new CacheEntry());
-
-        lock (entry.Sync)
-        {
-            entry.Revision++;
-            entry.Invalidated = true;
-        }
-
-        RaiseInvalidated(key, includeDescendants: false);
     }
 
     /// <inheritdoc />

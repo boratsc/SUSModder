@@ -21,14 +21,6 @@ public interface IStorageSizeMeasurementService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Mierzy wiele katalogów i zwraca sumę z deduplikacją identycznych oraz zagnieżdżonych ścieżek.
-    /// </summary>
-    Task<StorageRootMeasurement> MeasureManyAsync(
-        IEnumerable<string> rootPaths,
-        StorageMeasurementOptions? options = null,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
     /// Zwraca ostatni znany wynik pomiaru bez uruchamiania nowego (albo null, gdy ścieżka nie była mierzona).
     /// </summary>
     StorageSizeResult? GetSnapshot(string rootPath);
@@ -44,9 +36,6 @@ public interface IStorageSizeMeasurementService
     /// więc UI porównuje z nią <see cref="StorageSizeResult.Revision"/> i odrzuca wynik starszego zadania.
     /// </summary>
     long GetRevision(string rootPath);
-
-    /// <summary>Unieważnia pomiar ścieżki (po instalacji, aktualizacji, odinstalowaniu, sprzątaniu).</summary>
-    void Invalidate(string rootPath);
 
     /// <summary>Unieważnia pomiar ścieżki wraz ze wszystkimi zapisanymi pod nią.</summary>
     void InvalidateUnder(string rootPath);

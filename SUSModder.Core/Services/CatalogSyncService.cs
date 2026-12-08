@@ -74,12 +74,6 @@ public sealed class CatalogSyncService
     /// <summary>Przypisanie ikony o podanym stabilnym kluczu (albo null).</summary>
     public IconAssignment? GetIconAssignment(string assignmentKey) => _iconAssignments?.Get(assignmentKey);
 
-    /// <summary>Przypisanie ikony moda (klucz <c>mod:&lt;id&gt;</c>, albo null).</summary>
-    public IconAssignment? GetIconAssignmentForMod(int modId) => _iconAssignments?.GetForMod(modId);
-
-    /// <summary>Przypisanie ikony globalnej (vanilla / dll, albo null).</summary>
-    public IconAssignment? GetGlobalIconAssignment(IconGlobalRole role) => _iconAssignments?.GetGlobal(role);
-
     /// <summary>
     /// True, gdy zapisana rewizja ikon różni się od podanej (np. z lekkiego pingu
     /// metadanych statusu API). Pozwala odświeżyć same ikony bez czekania na

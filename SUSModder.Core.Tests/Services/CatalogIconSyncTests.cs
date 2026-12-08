@@ -412,10 +412,7 @@ public class CatalogIconSyncTests : IDisposable
         Assert.True(events[0].SchemaTransition);
         Assert.Empty(events[0].Changes);
 
-        // Pełna migawka pozostaje dostępna dla UI.
         Assert.True(service.IsVersionedIconSchemaActive);
-        Assert.Equal("icon_mod_one", service.GetIconAssignmentForMod(1)!.AssetId);
-        Assert.Equal("icon_vanilla", service.GetGlobalIconAssignment(IconGlobalRole.Vanilla)!.AssetId);
     }
 
     [Fact]

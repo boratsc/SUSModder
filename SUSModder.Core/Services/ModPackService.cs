@@ -256,18 +256,6 @@ namespace SUSModder.Core.Services
             }
         }
 
-        public async Task<IReadOnlyList<ModPackListEntry>> ListOwnPacksAsync(CancellationToken ct = default)
-        {
-            var detailed = await ListOwnPacksDetailedInternalAsync(ct);
-            return detailed.Packs;
-        }
-
-        public async Task<bool> DeletePackAsync(string packCode, CancellationToken ct = default)
-        {
-            var result = await DeletePackDetailedAsync(packCode, ct);
-            return result.Success;
-        }
-
         public async Task<ModPackDeleteResult> DeletePackDetailedAsync(string packCode, CancellationToken ct = default)
         {
             if (!ModPackCodeValidator.IsValid(packCode))
@@ -345,7 +333,7 @@ namespace SUSModder.Core.Services
 
         public Task<ModPackListResult> ListOwnPacksDetailedAsync(CancellationToken ct = default)
         {
-            // Domyślnie używamy tego samego endpointu co ListOwnPacksAsync (GET /modpacks?creatorHash=...),
+            // Domyślnie używamy tego samego endpointu co ListOwnPacksDetailedAsync (GET /modpacks?creatorHash=...),
             // ale zwracamy rozszerzony wynik z activeCount/maxAllowed, jeśli API je zwróci.
             return ListOwnPacksDetailedInternalAsync(ct);
         }

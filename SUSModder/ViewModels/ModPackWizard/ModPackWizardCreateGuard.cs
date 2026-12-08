@@ -6,7 +6,7 @@ namespace SUSModder.ViewModels.ModPackWizard;
 
 /// <summary>
 /// Reguły ponawiania tworzenia zestawu online bez duplikatu po niepewnej odpowiedzi serwera.
-/// Nie zmienia backendu: korzystamy wyłącznie z istniejącego ListOwnPacksAsync.
+/// Nie zmienia backendu: te reguły rozstrzygają wyłącznie, czy ponowienie żądania jest bezpieczne.
 /// </summary>
 public static class ModPackWizardCreateGuard
 {
