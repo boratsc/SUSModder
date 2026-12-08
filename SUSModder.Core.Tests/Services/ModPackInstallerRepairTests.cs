@@ -66,29 +66,6 @@ public sealed class ModPackInstallerRepairTests : IDisposable
             ModPackInstallationCollection.CapturedUserConfigDirectory.Value,
             StringComparison.OrdinalIgnoreCase);
 
-    private static bool IsProcessConfigDirectory(string? candidate, string? injected, string? seeded)
-    {
-        if (candidate == null)
-            return false;
-
-        if (string.Equals(
-                Path.TrimEndingDirectorySeparator(Path.GetFullPath(candidate)),
-                RealTeamConfigDirectory,
-                StringComparison.OrdinalIgnoreCase))
-            return true;
-
-        if (injected != null && string.Equals(
-                Path.TrimEndingDirectorySeparator(Path.GetFullPath(candidate)),
-                Path.TrimEndingDirectorySeparator(Path.GetFullPath(injected)),
-                StringComparison.OrdinalIgnoreCase))
-            return true;
-
-        return seeded != null && string.Equals(
-            Path.TrimEndingDirectorySeparator(Path.GetFullPath(candidate)),
-            Path.TrimEndingDirectorySeparator(Path.GetFullPath(seeded)),
-            StringComparison.OrdinalIgnoreCase);
-    }
-
     private static readonly FieldInfo ModRepositoryField = typeof(ConfigManager).GetField(
         "_modRepository", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
 
@@ -2260,15 +2237,6 @@ public sealed class ModPackInstallerRepairTests : IDisposable
                 return isolated;
             });
         return installer;
-    }
-
-    /// <summary>Zwykła (niewstrzymana) naprawa od nowa: `check` musi być świeży po podmianie, bo cel ma własny token.</summary>
-    private static async Task CheckFreshAsync(RepairTestContext context)
-    {
-        var check = await context.Installer.CheckRepairAsync(
-            context.Instance.InstanceId, context.Pack, TestContext.Current.CancellationToken);
-        Assert.True(check.CanRepair, check.ErrorCode);
-        context.FreshCheckToken = check.CheckToken;
     }
 
     /// <summary>Instalator po restarcie aplikacji: nowy obiekt, to samo repozytorium i te same fakei.</summary>
