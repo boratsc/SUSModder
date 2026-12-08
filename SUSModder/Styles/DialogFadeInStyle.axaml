@@ -1,0 +1,19 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+	<!-- Wspólny fade-in okien postępu (DllUpdateProgressDialog, UpdateProgressDialog).
+	     Wyciągnięty 1:1 z identycznych bloków Window.Styles (Duration 0:0:0.2);
+	     podpinany przez StyleInclude, więc dialog działa też bez zasobów aplikacji. -->
+	<Style Selector="Window">
+		<Style.Animations>
+			<Animation Duration="0:0:0.2" FillMode="Forward">
+				<KeyFrame Cue="0%">
+					<Setter Property="Opacity" Value="0"/>
+				</KeyFrame>
+				<KeyFrame Cue="100%">
+					<Setter Property="Opacity" Value="1"/>
+				</KeyFrame>
+			</Animation>
+		</Style.Animations>
+	</Style>
+</Styles>
