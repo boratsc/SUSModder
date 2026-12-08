@@ -1075,9 +1075,14 @@ namespace SUSModder.ViewModels
                     _localizationService?.Get("Settings.Paths.ModsInstallPath.ProtectedLocation") ?? "Katalog instalacji modów nie może znajdować się w Program Files, folderze gry Steam ani w instalacji Among Us.",
                 ModsInstallPathGuard.ErrorNotWritable =>
                     _localizationService?.Get("Settings.Paths.ModsInstallPath.NotWritable") ?? "Brak uprawnień zapisu w wybranym katalogu. Wybierz folder w profilu użytkownika (np. %APPDATA%\\Among Us - Mody).",
-                _ => "Nie udało się sprawdzić folderu."
+                _ => GetUnknownFolderValidationMessage(_localizationService?.Get("Settings.Paths.ModsInstallPath.Unknown"))
             };
         }
+
+        internal static string GetUnknownFolderValidationMessage(string? localized) =>
+            string.IsNullOrWhiteSpace(localized) || localized == "[Settings.Paths.ModsInstallPath.Unknown]"
+                ? "Nie udało się sprawdzić folderu."
+                : localized;
 
         private object GetJsonValue(JsonElement element)
         {

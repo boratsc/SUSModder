@@ -12,6 +12,8 @@ namespace SUSModder.Tests.Localization;
 public class AppSettingsValidationFallbackLocalizationTests
 {
     private const string UnknownFallback = "Nie udało się sprawdzić folderu.";
+    private const string UnknownKey = "Settings.Paths.ModsInstallPath.Unknown";
+    private const string UnknownEnContains = "couldn't check";
 
     private static readonly (string Key, string Fallback)[] Fallbacks =
     {
@@ -62,8 +64,9 @@ public class AppSettingsValidationFallbackLocalizationTests
         foreach (var fallback in pathFallbacks)
             Assert.Contains(fallback, method);
 
-        // Nieznany kod: neutralny polski komunikat, bez straszenia.
-        Assert.Contains(UnknownFallback, method);
+        // Nieznany kod: lokalizowany po PL/EN, z polskim fallbackiem, bez straszenia.
+        Assert.Contains($"\"{UnknownKey}\"", method);
+        Assert.Contains("GetUnknownFolderValidationMessage", method);
         Assert.DoesNotContain("Unknown validation error", method);
 
         // Fallbacki tytułów i dostępu (po ?? w SaveSettings) też muszą być polskie.
@@ -73,6 +76,33 @@ public class AppSettingsValidationFallbackLocalizationTests
         Assert.DoesNotContain("?? \"Validation error\"", fullText);
         Assert.DoesNotContain("?? \"Access error\"", fullText);
     }
+
+    [Fact]
+    public void UnknownCodeIsLocalizedInPolishAndEnglish()
+    {
+        var pl = Read("pl", _ => false, "validation-fallback");
+        var en = Read("en", _ => false, "validation-fallback");
+
+        Assert.True(pl.TryGetValue(UnknownKey, out var polish), $"Missing Polish: {UnknownKey}");
+        Assert.True(en.TryGetValue(UnknownKey, out var english), $"Missing English: {UnknownKey}");
+
+        // Ten sam klucz, brak placeholderów w obu językach.
+        Assert.Empty(Placeholders(polish!));
+        Assert.Empty(Placeholders(english!));
+
+        // EN jest przetłumaczone (nie powtarza polskiego tekstu), PL neutralne i bez straszenia.
+        Assert.NotEqual(polish, english);
+        Assert.DoesNotContain("błąd", polish!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(UnknownEnContains, english, System.StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData(null, UnknownFallback)]
+    [InlineData("", UnknownFallback)]
+    [InlineData("[Settings.Paths.ModsInstallPath.Unknown]", UnknownFallback)]
+    [InlineData("Choose another folder.", "Choose another folder.")]
+    public void UnknownFolderMessage_UsesFallbackOnlyWhenTranslationIsUnavailable(string? value, string expected) =>
+        Assert.Equal(expected, SUSModder.ViewModels.AppSettingsViewModel.GetUnknownFolderValidationMessage(value));
 
     private static string ReadSettingsSource(string root) =>
         File.ReadAllText(Path.Combine(root, "SUSModder", "ViewModels", "AppSettingsViewModel.cs"))

@@ -955,6 +955,7 @@
         "ProtectedLocation": "Katalog instalacji modów nie może znajdować się w Program Files, folderze gry Steam ani w instalacji Among Us.",
         "NotWritable": "Brak uprawnień zapisu w wybranym katalogu. Wybierz folder w profilu użytkownika (np. %APPDATA%\\Among Us - Mody).",
         "Empty": "Ścieżka instalacji modów nie może być pusta",
+        "Unknown": "Nie udało się tego sprawdzić teraz. Spróbuj wybrać folder jeszcze raz.",
         "Placeholder": "Wybierz katalog instalacji modów..."
       }
     },
