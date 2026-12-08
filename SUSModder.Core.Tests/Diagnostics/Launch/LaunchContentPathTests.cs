@@ -9,6 +9,26 @@ public sealed class LaunchContentPathTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task BeforeSteamLaunch_WritesAppIdOnlyInContentDirectory(bool nested)
+    {
+        using var root = new TempDirectory("steam-launch-content");
+        var content = nested ? Path.Combine(root.Path, "AmongUs") : root.Path;
+        Directory.CreateDirectory(content);
+        var method = typeof(SteamLaunchSupervisor).GetMethod("OnBeforeLaunchAsync",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var task = (Task)method.Invoke(new SteamLaunchSupervisor(),
+            new object[] { new LaunchContext { InstallPath = root.Path }, CancellationToken.None })!;
+
+        await task;
+
+        Assert.Equal("945360", await File.ReadAllTextAsync(Path.Combine(content, "steam_appid.txt")));
+        if (nested)
+            Assert.False(File.Exists(Path.Combine(root.Path, "steam_appid.txt")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void CollectBepInExDiagnostics_UsesActualContentDirectory(bool nested)
     {
         using var root = new TempDirectory("launch-content");
