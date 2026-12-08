@@ -44,6 +44,38 @@ public sealed class ModManagerSteamInstallPathTests : IDisposable
     }
 
     [Fact]
+    public void ResolveDefaultInstallDirectory_UsesValidatedModsRoot()
+    {
+        Assert.Equal(Path.Combine(_modsRoot, "Example"), ModManager.ResolveDefaultInstallDirectory("Example"));
+    }
+
+    [Fact]
+    public async Task ModifyEpicAsync_ReplacesSavedCustomGameDirectory_NotDefault()
+    {
+        var custom = Path.Combine(_modsRoot, "custom", "AmongUs");
+        var defaultGame = Path.Combine(_modsRoot, "Example", "AmongUs");
+        Directory.CreateDirectory(custom);
+        Directory.CreateDirectory(defaultGame);
+        File.WriteAllText(Path.Combine(custom, "old.txt"), "custom");
+        File.WriteAllText(Path.Combine(defaultGame, "old.txt"), "default");
+        var manager = new EpicVersionManager(new TestDiagnosticsOutput(), new NoEpicInteraction());
+        manager.ContentFetcher = _ => Task.FromResult<Stream>(new MemoryStream(new byte[] { 1, 2, 3 }));
+        var mod = new ModConfiguration { Id = 0, ModName = "Example", InstallPath = custom, GitHubRepoOrLink = "https://example.invalid/mod.zip" };
+
+        Assert.False(await manager.ModifyEpicAsync(mod)); // invalid archive stops before configuration writes
+        Assert.False(File.Exists(Path.Combine(custom, "old.txt")));
+        Assert.Equal("default", File.ReadAllText(Path.Combine(defaultGame, "old.txt")));
+    }
+
+    private sealed class NoEpicInteraction : IEpicUserInteraction
+    {
+        public bool Confirm(string message) => false;
+        public void ShowError(string message) { }
+        public string? Prompt(string message, string title = "") => null;
+        public Task<string?> ShowEpicAuthDialogAsync(string browserUrl) => Task.FromResult<string?>(null);
+    }
+
+    [Fact]
     public async Task InstallFullModToPathAsync_LoaderNestedUnderBepInExX64_CopiesLoaderNextToGameExecutable()
     {
         // Archiwum CDN ToU Mira 1.7.9-beta2: overlay leży w "BepInEx/x64/", nie w korzeniu zipa.

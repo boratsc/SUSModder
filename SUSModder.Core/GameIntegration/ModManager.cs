@@ -33,6 +33,15 @@ namespace SUSModder.Core.GameIntegration
             _steamVanillaProvider = new SteamVanillaProvider(configuration);
         }
 
+        public static string ResolveDefaultInstallDirectory(string modName)
+        {
+            var validation = ModsInstallPathGuard.Validate(PathSettings.ModsInstallPath);
+            if (!validation.IsValid)
+                throw new InvalidOperationException(validation.Message);
+
+            return Path.Combine(validation.Message, modName);
+        }
+
         public async Task<ModInstallResult> ModifyAsync(
             ModConfiguration modConfig,
             List<ModConfiguration> modConfigs,
@@ -130,7 +139,7 @@ namespace SUSModder.Core.GameIntegration
             string uniqueTempId = Guid.NewGuid().ToString("N");
             string tempDir = Path.Combine(modsInstallPath, "temp", uniqueTempId);
             string modFolderPath = string.IsNullOrWhiteSpace(targetInstallPath)
-                ? Path.Combine(modsInstallPath, modConfig.ModName)
+                ? ResolveDefaultInstallDirectory(modConfig.ModName)
                 : targetInstallPath;
             string modFile = Path.Combine(tempDir, "mod.zip");
 

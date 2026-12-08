@@ -499,7 +499,7 @@ namespace SUSModder.Core.GameIntegration
             ProgressChanged?.Invoke(40, "Pobieranie zakończone, przygotowywanie instalacji...");
 
             // Verify-before-replace: only delete target AmongUs after successful download (+ hash when available).
-            string gameBasePath = Path.Combine(baseDirectory, modConfig.ModName, "AmongUs");
+            string gameBasePath = Path.GetDirectoryName(EpicInstallPathResolver.GetExpectedGameExePath(ResolveEpicBaseInstallDirectory(modConfig)))!;
             if (Directory.Exists(gameBasePath))
             {
                 Write($"Usuwam istniejący katalog: {gameBasePath}");
