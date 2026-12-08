@@ -987,7 +987,6 @@ namespace SUSModder.Core.Services
             errorMessage = null;
 
             var root = envelope.Root;
-            var data = envelope.Data;
 
             JsonElement? array = null;
 

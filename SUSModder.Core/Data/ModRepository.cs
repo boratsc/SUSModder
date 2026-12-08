@@ -491,7 +491,7 @@ namespace SUSModder.Core.Data
             if (TryGetVanillaInstallPath(configs, out _, out _))
                 return false;
 
-            if (previousConfigs != null && TryGetVanillaInstallPath(previousConfigs, out var prevPath, out var prevVanilla))
+            if (previousConfigs != null && TryGetVanillaInstallPath(previousConfigs, out _, out var prevVanilla))
             {
                 configs.Add(prevVanilla!);
                 return true;

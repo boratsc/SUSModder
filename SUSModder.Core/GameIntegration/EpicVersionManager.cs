@@ -2081,7 +2081,7 @@ namespace SUSModder.Core.GameIntegration
                 usesPinnedManifest = true;
             }
 
-            bool installed = true;
+            bool installed;
             if (usesPinnedManifest)
             {
                 installed = await RunPinnedManifestInstallAsync(commandArguments);

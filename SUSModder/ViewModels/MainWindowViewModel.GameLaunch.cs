@@ -794,7 +794,7 @@ namespace SUSModder.ViewModels
         {
             var configService = new ConfigService();
             _loadedConfigs = configService.LoadConfig();
-            GameLocator.TryRegisterSteamVanillaPath(_loadedConfigs, _configuration!, installDirectory);
+            GameLocator.TryRegisterSteamVanillaPath(_loadedConfigs, installDirectory);
             await RefreshModsListAsync(preloadedConfigs: _loadedConfigs);
         }
 

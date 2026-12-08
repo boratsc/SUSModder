@@ -163,7 +163,6 @@ namespace SUSModder.Core.GameIntegration
             LegendaryReleaseInfo? selected = ReadSelectedRelease(settings);
 
             string? expectedSha = selected?.Sha256 ?? PinnedSha256;
-            bool isSelected = selected != null;
 
             string? installedSha = await ComputeInstalledShaAsync(ct);
             if (installedSha == null)

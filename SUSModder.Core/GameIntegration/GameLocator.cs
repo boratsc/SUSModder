@@ -5,7 +5,6 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Text.Json;
-using Microsoft.Extensions.Configuration;
 using SUSModder.Core.Utilities;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Diagnostics;
@@ -31,7 +30,6 @@ namespace SUSModder.Core.GameIntegration
         /// </summary>
         public static ModConfiguration? TryRegisterSteamVanillaPath(
             System.Collections.Generic.List<ModConfiguration> modConfigs,
-            IConfiguration configuration,
             string installDirectory)
         {
             if (!AmongUsPathDiscovery.IsValidInstallDirectory(installDirectory))
@@ -77,8 +75,7 @@ namespace SUSModder.Core.GameIntegration
         ///           (auth nastąpi przy pierwszym "Uruchom", tak jak dla każdego moda Epic).
         /// </summary>
         public static async Task<ModConfiguration?> CheckAndSetupVanillaModAsync(
-            System.Collections.Generic.List<ModConfiguration> modConfigs,
-            IConfiguration configuration)
+            System.Collections.Generic.List<ModConfiguration> modConfigs)
         {
             var existingConfig = modConfigs.FirstOrDefault(IsVanillaConfig);
 
