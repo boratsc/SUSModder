@@ -182,13 +182,11 @@ namespace SUSModder.Core.Services
                         continue;
 
                     // FIX: Backend nie używa podkatalogów dla kanałów - nie dodawaj prefiksu
-                    // Jeśli backend zwróci absolute URL, ResolveDownloadUri użyje go bezpośrednio (linia 215)
-                    var fileNameWithPath = fileName;
-
+                    // Jeśli backend zwróci absolute URL, ResolveDownloadUri użyje go bezpośrednio.
                     var asset = new Dictionary<string, object>
                     {
                         ["PackageId"] = "SUSModder",
-                        ["FileName"] = fileNameWithPath
+                        ["FileName"] = fileName
                     };
 
                     if (release.TryGetProperty("Version", out var versionElement) && versionElement.ValueKind == JsonValueKind.String)
