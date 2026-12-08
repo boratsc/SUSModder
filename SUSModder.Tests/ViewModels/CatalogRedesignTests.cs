@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
-using System.Text.RegularExpressions;
+using static SUSModder.Tests.Localization.LocalizationTestHelpers;
 using SUSModder.Converters;
 using SUSModder.Core.Configuration;
 using SUSModder.Services.Localization;
@@ -118,10 +118,6 @@ public class CatalogRedesignLocalizationTests
             Assert.Equal(Placeholders(polish!), Placeholders(english!));
         }
     }
-
-    private static string[] Placeholders(string value) =>
-        Regex.Matches(value, @"\{([A-Za-z0-9_]+)(?:[},:])")
-            .Select(match => match.Groups[1].Value).Distinct().Order().ToArray();
 
     private static Dictionary<string, string> Read(string locale)
     {
