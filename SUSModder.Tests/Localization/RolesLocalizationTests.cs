@@ -1,4 +1,3 @@
-using System.Text.Json;
 using SUSModder.Services.Localization;
 using Xunit;
 
@@ -15,7 +14,7 @@ public class RolesLocalizationTests
     {
         foreach (var locale in new[] { "pl", "en" })
         {
-            var keys = Read(locale);
+            var keys = LocalizationTestHelpers.Read(locale, _ => false, "roles");
             Assert.DoesNotContain(keys.Keys, k => k.StartsWith("RolesWindow.", StringComparison.Ordinal));
             Assert.DoesNotContain(keys.Keys, k => k.StartsWith("RoleDetail.", StringComparison.Ordinal));
         }
@@ -57,26 +56,4 @@ public class RolesLocalizationTests
         Assert.Equal("Try again", loc.Get("UI.Roles.Retry"));
     }
 
-    private static Dictionary<string, string> Read(string locale)
-    {
-        var assembly = typeof(LocalizationService).Assembly;
-        using var stream = assembly.GetManifestResourceStream($"SUSModder.Localization.{locale}.json");
-        Assert.NotNull(stream);
-        using var document = JsonDocument.Parse(stream);
-        var result = new Dictionary<string, string>();
-        Flatten(document.RootElement, string.Empty, result);
-        return result;
-    }
-
-    private static void Flatten(JsonElement element, string prefix, Dictionary<string, string> result)
-    {
-        foreach (var property in element.EnumerateObject())
-        {
-            var key = prefix.Length == 0 ? property.Name : prefix + "." + property.Name;
-            if (property.Value.ValueKind == JsonValueKind.Object)
-                Flatten(property.Value, key, result);
-            else if (property.Value.ValueKind == JsonValueKind.String)
-                result[key] = property.Value.GetString()!;
-        }
-    }
 }
