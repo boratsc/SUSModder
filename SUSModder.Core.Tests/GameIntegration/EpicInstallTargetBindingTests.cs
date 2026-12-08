@@ -85,7 +85,7 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
         Assert.True(File.Exists(Marker(computed)), "Katalog liczony przez instalator nie wolno skasować.");
         Assert.Empty(Directory.EnumerateFileSystemEntries(prepared));
         Assert.Contains(log.Messages, line =>
-            line.Contains("mod_target_mismatch", StringComparison.Ordinal)
+            line.Contains(DownloadVerificationCodes.TargetMismatch, StringComparison.Ordinal)
             && line.Contains(computed, StringComparison.Ordinal)
             && line.Contains(prepared, StringComparison.Ordinal));
     }
@@ -104,7 +104,7 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
 
         Assert.False(await manager.ModifyEpicAsync(CreateEpicMod(computed)));
 
-        Assert.NotEqual("mod_target_mismatch", manager.LastFailureCode);
+        Assert.NotEqual(DownloadVerificationCodes.TargetMismatch, manager.LastFailureCode);
         Assert.True(File.Exists(Marker(computed)), "Cel przygotowany przez transakcję nie wolno kasować ponownie.");
         Assert.DoesNotContain(log.Messages, line => line.Contains("Usuwam istniejący katalog", StringComparison.Ordinal));
         // Instalacja poszła dalej (poza próg), więc test nie jest pustym przejściem.
@@ -120,9 +120,38 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
 
         Assert.False(await manager.ModifyEpicAsync(CreateEpicMod(computed)));
 
-        Assert.NotEqual("mod_target_mismatch", manager.LastFailureCode);
+        Assert.NotEqual(DownloadVerificationCodes.TargetMismatch, manager.LastFailureCode);
         Assert.False(File.Exists(Marker(computed)), "Bez wiązania instalator czyści cel dokładnie jak wcześniej.");
         Assert.True(Directory.Exists(computed));
+    }
+
+    [Fact]
+    public void EnsureEpicPayload_LeavesTransactionBackupAlone()
+    {
+        // Kopia transakcji jest rodzeństwem <mod>\AmongUs, więc leży w katalogu bazowym, który
+        // EnsureEpicPayloadInsideGameDirectory zamiata do środka gry. Wchłonięta kopia zostałaby
+        // usunięta razem z katalogiem gry przy następnej instalacji — znika ostatni ślad poprzedniej
+        // wersji, choć UI obiecało „zachowaj ten folder" (SUS-58).
+        var baseDirectory = Path.Combine(_root, "payload-mod");
+        var gameDirectory = Path.Combine(baseDirectory, "AmongUs");
+        Directory.CreateDirectory(gameDirectory);
+
+        var backup = Path.Combine(baseDirectory, "AmongUs.backup-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(backup);
+        File.WriteAllText(Path.Combine(backup, "old.txt"), "poprzednia wersja");
+
+        var stray = Path.Combine(baseDirectory, "payload");
+        Directory.CreateDirectory(stray);
+        File.WriteAllText(Path.Combine(stray, "winhttp.dll"), "payload");
+
+        CreateEpicManager(new TestDiagnosticsOutput()).EnsureEpicPayloadInsideGameDirectory(baseDirectory);
+
+        // Zwykły payload nadal jest przenoszony do katalogu gry...
+        Assert.Equal("payload", File.ReadAllText(Path.Combine(gameDirectory, "payload", "winhttp.dll")));
+        Assert.False(File.Exists(Path.Combine(stray, "winhttp.dll")));
+        // ...ale kopia transakcji zostaje nietknięta tam, gdzie ją zostawiono.
+        Assert.Equal("poprzednia wersja", File.ReadAllText(Path.Combine(backup, "old.txt")));
+        Assert.False(Directory.Exists(Path.Combine(gameDirectory, Path.GetFileName(backup))));
     }
 
     // --- Steam: InstallSteamAsync z archiwum z lokalnego serwera (bez sieci) ---

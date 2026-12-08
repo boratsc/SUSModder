@@ -122,6 +122,23 @@ public class ModInstallTransactionTests : IDisposable
         Assert.True(Directory.Exists(backup)); Assert.True(Directory.Exists(recovery));
     }
 
+    [Fact]
+    public void OrphanScan_FindsEpicBackupOneLevelBelowModsRoot()
+    {
+        // Epic robi kopię jako rodzeństwo celu, czyli <katalog moda>\AmongUs.backup-… — poziom niżej
+        // niż katalog modów, który aplikacja podaje do skanu przy starcie.
+        var modFolder = Path.Combine(_root, "Mod");
+        Directory.CreateDirectory(modFolder);
+        var backup = Path.Combine(modFolder, "AmongUs.backup-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(backup);
+        File.WriteAllText(Path.Combine(backup, "old.txt"), "old");
+
+        var result = ModInstallTransaction.FindOrphanedBackups(new[] { _root });
+
+        Assert.Contains(backup, result);
+        Assert.True(Directory.Exists(backup), "Skan tylko zgłasza, nic nie usuwa.");
+    }
+
     private async Task WriteMapAsync(int modId, string modName)
     {
         Directory.CreateDirectory(Target);

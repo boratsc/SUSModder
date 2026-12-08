@@ -154,7 +154,22 @@ public sealed class ModInstallTransaction
             try
             {
                 if (!Directory.Exists(root)) continue;
-                results.AddRange(Directory.GetDirectories(root).Where(IsTransactionLeftover));
+                foreach (var directory in Directory.GetDirectories(root))
+                {
+                    if (IsTransactionLeftover(directory))
+                    {
+                        results.Add(directory);
+                        continue;
+                    }
+
+                    // Epic robi kopię jako rodzeństwo celu, czyli <katalog moda>\AmongUs.backup-…,
+                    // a to poziom niżej niż katalog modów przekazany przez wywołującego.
+                    try
+                    {
+                        results.AddRange(Directory.GetDirectories(directory).Where(IsTransactionLeftover));
+                    }
+                    catch (Exception) { }
+                }
             }
             catch (Exception) { }
         }

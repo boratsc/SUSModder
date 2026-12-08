@@ -1963,7 +1963,7 @@ namespace SUSModder.Core.GameIntegration
             return Path.Combine(baseInstallDirectory, "Among Us.exe");
         }
 
-        private void EnsureEpicPayloadInsideGameDirectory(string baseInstallDirectory)
+        internal void EnsureEpicPayloadInsideGameDirectory(string baseInstallDirectory)
         {
             var gameDirectory = Path.Combine(baseInstallDirectory, "AmongUs");
             if (!Directory.Exists(gameDirectory))
@@ -1973,6 +1973,12 @@ namespace SUSModder.Core.GameIntegration
             {
                 var name = Path.GetFileName(directory);
                 if (string.Equals(name, "AmongUs", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                // Kopia zapasowa transakcji (.backup-/.recovery-) jest ostatnim śladem poprzedniej wersji
+                // i czeka na decyzję użytkownika. Wchłonięta do katalogu gry zostałaby usunięta razem z nim
+                // przy następnej instalacji, choć UI obiecało „zachowaj ten folder" (SUS-58).
+                if (ModInstallTransaction.IsTransactionLeftover(directory))
                     continue;
 
                 MoveDirectoryContent(directory, Path.Combine(gameDirectory, name));
