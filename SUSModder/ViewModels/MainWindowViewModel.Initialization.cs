@@ -592,7 +592,9 @@ namespace SUSModder.ViewModels
 
                     if (backups.Count > 0 && await _userInteractionService.ShowConfirmAsync(
                         _localizationService.GetFormatted("Updates.OrphanedBackups", backups.Count)))
-                        Process.Start("explorer.exe", backups[0]);
+                        // Domyślny katalog modów ma spacje w nazwie (%APPDATA%\Among Us - Mody), a
+                        // explorer.exe z niecudzysłowionym argumentem potrafi otworzyć zły folder.
+                        Process.Start(new ProcessStartInfo { FileName = backups[0], UseShellExecute = true });
                 }
                 catch (Exception ex)
                 {
