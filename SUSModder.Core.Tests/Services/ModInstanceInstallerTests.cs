@@ -828,26 +828,6 @@ public class ModInstanceInstallerTests : IDisposable
         };
     }
 
-    private sealed class FakeFullModInstaller : IFullModInstanceInstaller
-    {
-        public string? LastTargetPath { get; private set; }
-
-        public Task<ModInstallResult> InstallAsync(
-            ModConfiguration modConfig,
-            string targetInstallPath,
-            string platform,
-            IProgressReporter progress,
-            IDiagnosticsOutput log,
-            ModManagerUserCallbacks userCallbacks,
-            Action<string>? onSpeedUpdate = null)
-        {
-            LastTargetPath = targetInstallPath;
-            Directory.CreateDirectory(targetInstallPath);
-            File.WriteAllText(Path.Combine(targetInstallPath, "Among Us.exe"), string.Empty);
-            return Task.FromResult(ModInstallResult.Succeeded());
-        }
-    }
-
     private sealed class FakeDllInstaller : IDllModInstanceInstaller
     {
         public ModConfiguration? LastTargetMod { get; private set; }

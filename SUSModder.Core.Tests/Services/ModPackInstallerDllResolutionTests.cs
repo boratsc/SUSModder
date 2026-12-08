@@ -6,6 +6,7 @@ using SUSModder.Core.Configuration;
 using SUSModder.Core.Data;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Tests.Support;
 using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.Tests.Services;
@@ -55,7 +56,7 @@ public class ModPackInstallerDllResolutionTests
             repo.AddDll(new ModInstanceDll { InstanceId = "test", DllModId = 20, DllName = "AleLuduMod",
                 DllVersion = "2.0", InstalledPath = Path.GetRelativePath(path, dllPath) });
             var fakeDll = new ModInstanceInstallerTestsHelpers.FakeDllInstaller();
-            var instanceInstaller = new ModInstanceInstaller(repo, new ModInstanceInstallerTestsHelpers.FakeFullModInstaller(), fakeDll);
+            var instanceInstaller = new ModInstanceInstaller(repo, new FakeFullModInstaller(), fakeDll);
             var configService = new ConfigService();
             var log = new TestDiagnosticsOutput();
             var installer = new ModPackInstaller(new ConfigurationBuilder().Build(), configService,
@@ -111,7 +112,7 @@ public class ModPackInstallerDllResolutionTests
             await InstallationMapManager.SaveInstallationMapAsync(path, new InstallationMap { InstanceId = "test",
                 InstalledDlls = [new DllModInstallation { ModId = 20, AutoUpdateEnabled = autoUpdate }] });
             var fakeDll = new MapWritingDllInstaller();
-            var instanceInstaller = new ModInstanceInstaller(repo, new ModInstanceInstallerTestsHelpers.FakeFullModInstaller(), fakeDll);
+            var instanceInstaller = new ModInstanceInstaller(repo, new FakeFullModInstaller(), fakeDll);
             var config = new ConfigService();
             var log = new TestDiagnosticsOutput();
             var installer = new ModPackInstaller(new ConfigurationBuilder().Build(), config,
@@ -157,7 +158,7 @@ public class ModPackInstallerDllResolutionTests
             repo.AddDll(new ModInstanceDll { InstanceId = "test", DllModId = 20, DllName = "AleLuduMod",
                 DllVersion = "1.5", InstalledPath = "old.dll" });
             var fakeDll = new ModInstanceInstallerTestsHelpers.FakeDllInstaller();
-            var instanceInstaller = new ModInstanceInstaller(repo, new ModInstanceInstallerTestsHelpers.FakeFullModInstaller(), fakeDll);
+            var instanceInstaller = new ModInstanceInstaller(repo, new FakeFullModInstaller(), fakeDll);
             var config = new ConfigService();
             var log = new TestDiagnosticsOutput();
             var installer = new ModPackInstaller(new ConfigurationBuilder().Build(), config,
@@ -202,7 +203,7 @@ public class ModPackInstallerDllResolutionTests
                 Platform = "steam", InstallPath = path, Origin = "manual" });
             repo.AddDll(new ModInstanceDll { InstanceId = "test", DllModId = null, DllName = "ext", Source = "external",
                 Sha256 = "abc", DllVersion = "1", InstalledPath = "ext.dll" });
-            var instanceInstaller = new ModInstanceInstaller(repo, new ModInstanceInstallerTestsHelpers.FakeFullModInstaller(),
+            var instanceInstaller = new ModInstanceInstaller(repo, new FakeFullModInstaller(),
                 new ModInstanceInstallerTestsHelpers.FakeDllInstaller());
             var config = new ConfigService();
             var log = new TestDiagnosticsOutput();

@@ -56,7 +56,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
             CreatedAt = DateTime.UtcNow.ToString("O")
         });
 
-        var fakeFull = new ModInstanceInstallerTestsHelpers.FakeFullModInstaller();
+        var fakeFull = new FakeFullModInstaller();
         var fakeDll = new ModInstanceInstallerTestsHelpers.FakeDllInstaller();
         var api = CreateApi(200, "2.1");
         var service = new ModInstanceInstaller(repo, fakeFull, fakeDll,
@@ -113,7 +113,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
         });
         var api = CreateApi(status, null, throws);
         var dllInstaller = new ModInstanceInstallerTestsHelpers.FakeDllInstaller();
-        var service = new ModInstanceInstaller(repo, new ModInstanceInstallerTestsHelpers.FakeFullModInstaller(),
+        var service = new ModInstanceInstaller(repo, new FakeFullModInstaller(),
             dllInstaller, InstallationMapManager.SaveInstallationMapAsync, new DllReleaseResolver(api.Object));
         var updated = ModInstanceInstallerTestsHelpers.CreateFullMod();
         updated.AmongVersion = "new-game";
@@ -147,7 +147,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
         });
         var api = CreateApi(200, "2.0");
         var dll = new ModInstanceInstallerTestsHelpers.FakeDllInstaller();
-        var service = new ModInstanceInstaller(repo, new ModInstanceInstallerTestsHelpers.FakeFullModInstaller(),
+        var service = new ModInstanceInstaller(repo, new FakeFullModInstaller(),
             dll, InstallationMapManager.SaveInstallationMapAsync, new DllReleaseResolver(api.Object));
 
         await service.UpdateInstanceAsync("pack-handled", ModInstanceInstallerTestsHelpers.CreateFullMod(),
@@ -256,7 +256,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
             CreatedAt = DateTime.UtcNow.ToString("O"), UpdatedAt = DateTime.UtcNow.ToString("O")
         };
         repo.AddInstance(instance);
-        var service = new ModInstanceInstaller(repo, new ModInstanceInstallerTestsHelpers.FakeFullModInstaller(), null,
+        var service = new ModInstanceInstaller(repo, new FakeFullModInstaller(), null,
             (_, _) => throw new IOException("map failure"));
 
         var ex = await Assert.ThrowsAsync<IOException>(() => service.UpdateInstanceAsync(
@@ -287,7 +287,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
         repo.Setup(r => r.GetInstance(instance.InstanceId)).Returns(instance);
         repo.Setup(r => r.GetDlls(instance.InstanceId)).Returns(new List<ModInstanceDll>());
         repo.Setup(r => r.UpdateInstance(It.IsAny<ModInstance>())).Throws(new IOException("database failure"));
-        var service = new ModInstanceInstaller(repo.Object, new ModInstanceInstallerTestsHelpers.FakeFullModInstaller());
+        var service = new ModInstanceInstaller(repo.Object, new FakeFullModInstaller());
 
         var ex = await Assert.ThrowsAsync<IOException>(() => service.UpdateInstanceAsync(
             instance.InstanceId, ModInstanceInstallerTestsHelpers.CreateFullMod(), Array.Empty<ModConfiguration>(), "steam"));

@@ -58,7 +58,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
         });
 
         var instanceRepo = new ModInstanceRepository(db);
-        var fakeFull = new ModInstanceInstallerTestsHelpers.FakeFullModInstaller();
+        var fakeFull = new FakeFullModInstaller();
         var fakeDll = new ModInstanceInstallerTestsHelpers.FakeDllInstaller();
         var instanceInstaller = new ModInstanceInstaller(instanceRepo, fakeFull, fakeDll);
 
@@ -135,7 +135,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
         });
 
         var instanceRepo = new ModInstanceRepository(db);
-        var fakeFull = new ModInstanceInstallerTestsHelpers.FakeFullModInstaller();
+        var fakeFull = new FakeFullModInstaller();
         var fakeDll = new ModInstanceInstallerTestsHelpers.FakeDllInstaller();
         var instanceInstaller = new ModInstanceInstaller(instanceRepo, fakeFull, fakeDll);
 
@@ -215,7 +215,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
         });
 
         var instanceRepo = new ModInstanceRepository(db);
-        var fakeFull = new ModInstanceInstallerTestsHelpers.FakeFullModInstaller();
+        var fakeFull = new FakeFullModInstaller();
         var fakeDll = new ModInstanceInstallerTestsHelpers.FakeDllInstaller();
         var instanceInstaller = new ModInstanceInstaller(instanceRepo, fakeFull, fakeDll);
 
@@ -286,7 +286,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
         // Produkcyjna ścieżka artefaktu woła transport DLL; test podstawia go instancji (bez przekierowania sieci).
         using var artifactHttp = new HttpClient();
         var instanceRepo = new ModInstanceRepository(db);
-        var fakeFull = new ModInstanceInstallerTestsHelpers.FakeFullModInstaller();
+        var fakeFull = new FakeFullModInstaller();
         var instanceInstaller = new ModInstanceInstaller(
             instanceRepo,
             fakeFull,
@@ -773,7 +773,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
     private async Task<(
         DatabaseService Database,
         ModInstanceRepository Instances,
-        ModInstanceInstallerTestsHelpers.FakeFullModInstaller FullInstaller,
+        FakeFullModInstaller FullInstaller,
         ModPackInstaller Installer,
         Mock<ISUSModderApiClient> Api)> CreateVersionResolutionInstallerAsync(
             ModConfiguration catalogMod,
@@ -793,7 +793,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
         modRepo.SaveAllMods([catalogMod]);
 
         var instanceRepo = new ModInstanceRepository(db);
-        var fakeFull = new ModInstanceInstallerTestsHelpers.FakeFullModInstaller();
+        var fakeFull = new FakeFullModInstaller();
         var instanceInstaller = installAsNewInstance
             ? new ModInstanceInstaller(
                 instanceRepo, fakeFull, new ModInstanceInstallerTestsHelpers.FakeDllInstaller())
@@ -864,32 +864,6 @@ internal static class ModInstanceInstallerTestsHelpers
             DllInstallPath = Path.Combine("BepInEx", "plugins"),
             GitHubRepoOrLink = "https://example.test/aleludu.dll"
         };
-
-    public sealed class FakeFullModInstaller : IFullModInstanceInstaller
-    {
-        public string? LastTargetPath { get; private set; }
-        public string? LastPlatform { get; private set; }
-        public ModConfiguration? LastModConfig { get; private set; }
-        public int InstallCallCount { get; private set; }
-
-        public Task<ModInstallResult> InstallAsync(
-            ModConfiguration modConfig,
-            string targetInstallPath,
-            string platform,
-            IProgressReporter progress,
-            IDiagnosticsOutput log,
-            ModManagerUserCallbacks userCallbacks,
-            Action<string>? onSpeedUpdate = null)
-        {
-            LastTargetPath = targetInstallPath;
-            LastPlatform = platform;
-            LastModConfig = modConfig;
-            InstallCallCount++;
-            Directory.CreateDirectory(targetInstallPath);
-            File.WriteAllText(Path.Combine(targetInstallPath, "Among Us.exe"), string.Empty);
-            return Task.FromResult(ModInstallResult.Succeeded());
-        }
-    }
 
     public sealed class FakeDllInstaller : IDllModInstanceInstaller
     {
