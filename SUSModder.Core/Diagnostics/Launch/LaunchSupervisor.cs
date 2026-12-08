@@ -335,7 +335,7 @@ public abstract class LaunchSupervisor
         if (string.IsNullOrWhiteSpace(attempt.InstallPath))
             return;
 
-        var modPath = GetActualModPath(attempt.InstallPath);
+        var modPath = SUSModder.Core.Utilities.PathSettings.GetActualModPath(attempt.InstallPath);
         var pluginDir = Path.Combine(modPath, "BepInEx", "plugins");
 
         if (!Directory.Exists(pluginDir))
@@ -369,7 +369,7 @@ public abstract class LaunchSupervisor
         try
         {
             var modPath = string.IsNullOrWhiteSpace(attempt.InstallPath)
-                ? null : GetActualModPath(attempt.InstallPath);
+                ? null : SUSModder.Core.Utilities.PathSettings.GetActualModPath(attempt.InstallPath);
 
             var diagnostics = new WindowsSecurityDiagnostics();
             var correlation = diagnostics.QueryDefenderEvents(
@@ -425,13 +425,4 @@ public abstract class LaunchSupervisor
         result.IsSuccessful = result.Severity < DiagnosisSeverity.Critical;
     }
 
-    private static string GetActualModPath(string installPath)
-    {
-        // Struktura Epic: {installPath}/AmongUs
-        var epicSubDir = Path.Combine(installPath, "AmongUs");
-        if (Directory.Exists(epicSubDir))
-            return epicSubDir;
-
-        return installPath;
-    }
 }
