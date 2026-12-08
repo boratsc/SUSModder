@@ -29,6 +29,14 @@ namespace SUSModder.Core.Configuration
         private string? _compatibilityDescription;
         private string? _compatibilityWarning;
 
+        /// <summary>
+        /// Odłączona kopia wpisu, używana do przywracania stanu po nieudanej operacji.
+        /// MemberwiseClone zamiast round-tripu JSON, bo część pól ma [JsonIgnore].
+        /// </summary>
+        /// <remarks>shortcut: kopia płytka — gdyby doszła właściwość będąca mutowalną kolekcją,
+        /// trzeba ją kopiować jawnie; przy obecnych polach (skalary i stringi) to bez znaczenia.</remarks>
+        public ModConfiguration Copy() => (ModConfiguration)MemberwiseClone();
+
         public bool IsSelected
         {
             get => _isSelected;
