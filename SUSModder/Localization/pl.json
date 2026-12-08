@@ -1291,6 +1291,7 @@
     "AccessError": "Błąd dostępu",
     "CannotAccessDirectory": "Nie można utworzyć lub uzyskać dostępu do katalogu:\n{0}\n\nBłąd: {1}",
     "SaveError": "Błąd zapisu",
+    "SettingsConflict": "Ustawienia zmieniły się w innym miejscu. Uruchom aplikację ponownie, a następnie wprowadź zmianę jeszcze raz.",
     "SaveErrorMessage": "Nie udało się zapisać ustawień:\n{0}"
   },
   "MainWindow": {

@@ -1019,6 +1019,13 @@ namespace SUSModder.ViewModels
 
                 System.Diagnostics.Debug.WriteLine($"Settings saved successfully. ModsInstallPath: {ModsInstallPath}, DeveloperMode: {DeveloperMode}, GameMode: {GameMode}");
             }
+            catch (SUSModder.Core.Data.UserSettingsConflictException)
+            {
+                var title = _localizationService?.Get("AppSettings.SaveError") ?? "Błąd zapisu";
+                var message = _localizationService?.Get("AppSettings.SettingsConflict")
+                    ?? "Ustawienia zmieniły się w innym miejscu. Uruchom aplikację ponownie, a następnie wprowadź zmianę jeszcze raz.";
+                await ShowErrorAsync(title, message);
+            }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Error saving settings: {ex.Message}");

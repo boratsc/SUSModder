@@ -8,12 +8,18 @@ namespace SUSModder.Core.Configuration
     /// </summary>
     public class UserSettings
     {
-        internal (bool UsePinned, string Source, string Tag, string Asset, string Sha256)? LegendaryBaseline { get; set; }
+        /// <summary>
+        /// Migawka wartości odczytanych z SQLite. Pozwala zapisać tylko pola zmienione od odczytu
+        /// i wykryć konflikt (compare-and-set); nie jest serializowana, bo jest członem wewnętrznym.
+        /// </summary>
+        internal Dictionary<string, object?>? SqliteBaseline { get; set; }
 
-        internal (bool, string, string, string, string) LegendarySelection =>
-            (LegendaryUsePinned, LegendaryReleaseSource, LegendaryReleaseTag, LegendaryReleaseAsset, LegendaryReleaseSha256);
-
-        internal UserSettings Copy() => (UserSettings)MemberwiseClone();
+        internal UserSettings Copy()
+        {
+            var copy = (UserSettings)MemberwiseClone();
+            copy.SqliteBaseline = SqliteBaseline == null ? null : new(SqliteBaseline);
+            return copy;
+        }
 
         /// <summary>
         /// Tryb gry: "steam" lub "epic" (pusty = nie wybrano, wymusza dialog wyboru)

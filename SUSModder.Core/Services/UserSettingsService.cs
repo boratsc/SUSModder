@@ -138,7 +138,7 @@ namespace SUSModder.Core.Services
                 {
                     if (_repository is UserSettingsRepository sqliteRepository)
                     {
-                        sqliteRepository.SaveSettings(settings, updateTelemetry);
+                        sqliteRepository.SaveSettings(settings);
                         _cachedSettings = sqliteRepository.LoadSettings().Copy();
                     }
                     else
@@ -169,6 +169,12 @@ namespace SUSModder.Core.Services
                     System.Diagnostics.Debug.WriteLine($"[UserSettingsService] Zapisano ustawienia do JSON: {UserSettingsPath}");
                 }
 
+            }
+            catch (UserSettingsConflictException)
+            {
+                _cachedSettings = null;
+                _repository?.ClearCache();
+                throw;
             }
             catch (Exception ex)
             {
