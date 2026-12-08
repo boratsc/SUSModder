@@ -1363,6 +1363,7 @@
     "TransactionBlockedBackup": "Nie udało się zabezpieczyć starej wersji moda. Zamknij Among Us i spróbuj ponownie.\nFolder: {0}",
     "TransactionBlocked": "Nie udało się przygotować folderu moda. Sprawdź, czy ten folder istnieje, i spróbuj ponownie.\nFolder: {0}",
     "TransactionNotStarted": "Nie udało się zaktualizować moda. Spróbuj ponownie.",
+    "PlatformUnknown": "Nie wiem, na jakiej platformie masz Among Us (Steam czy Epic). Sprawdź to w Ustawieniach, zapisz i spróbuj ponownie. Nic nie zostało zmienione.",
     "TransactionStateUncertain": "Nie udało się przywrócić wszystkich informacji o modzie; poproś o pomoc.",
     "OrphanedBackups": "Znaleźliśmy kopie poprzednich wersji modów: {0}. Zostały po przerwanej aktualizacji; Twoje pliki są bezpieczne.\n\nOtworzyć folder z pierwszą kopią?",
     "DllDowngradeTitle": "Potwierdź obniżenie wersji DLL",

@@ -695,6 +695,24 @@ namespace SUSModder.ViewModels
                     return false;
                 }
 
+                // Platforma czytana i sprawdzana RAZ, przed zmianą konfiguracji i przed transakcją.
+                // Nieznany lub nieczytelny tryb = odmowa, żeby nic nie zostało zapisane ani zastąpione (SUS-44).
+                string platform;
+                try
+                {
+                    platform = ModInstallTargetResolver.ReadPlatform(
+                        () => _userSettingsService.LoadUserSettings().Mode);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[Update] Platform settings read failed: {ex}");
+                    // configTouched == false: FailAsync nic nie przywraca, tylko zapisuje powód dla
+                    // podsumowania i woła onFailure. Bez własnego modala — w przepływie zbiorczym/cichym
+                    // modal byłby doklejony do każdego moda (SUS-44).
+                    await FailAsync(_localizationService.Get("Updates.PlatformUnknown"));
+                    return false;
+                }
+
                 configTouched = true;
                 if (!await configService.UpdateSingleModConfigAsync(updatedModConfig))
                     throw new InvalidOperationException("Could not save updated mod configuration.");
@@ -711,7 +729,6 @@ namespace SUSModder.ViewModels
                 var updatedConfig = updatedConfigs.FirstOrDefault(c => c.Id == modItem.Id && modItem.Id > 0)
                     ?? updatedConfigs.FirstOrDefault(c => c.ModName == modItem.Name)
                     ?? throw new InvalidOperationException("Updated mod configuration is missing.");
-                string platform = _userSettingsService.LoadUserSettings().Mode;
                 var configuration = _configuration ?? App.GetService<IConfiguration>();
                 var modManager = new ModManager(configuration);
                 string target = ModInstallTargetResolver.Resolve(platform, updatedConfig);

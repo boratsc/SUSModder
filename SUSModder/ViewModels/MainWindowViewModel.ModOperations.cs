@@ -342,64 +342,88 @@ namespace SUSModder.ViewModels
                     InstallPath = modConfig.InstallPath
                 };
 
-                string platform = DeterminePlatform();
-
-                // Cel liczony dokładnie tak jak w ścieżce aktualizacji: transakcja zabezpiecza ten katalog,
-                // a instalator dostaje go jako PreparedInstallTarget, więc nie wolno mu skasować innego.
-                string target = ModInstallTargetResolver.Resolve(platform, tempModConfig);
-
-                // Kod błędu instalatora: odmowa straży celu (mod_target_mismatch) musi mieć własne zdanie,
-                // inaczej użytkownik dostaje ogólne „spróbuj ponownie" bez wskazania, co sprawdzić.
-                string? installFailureCode = null;
-                var transactionLog = new BufferingDiagnosticsOutput(new DebugDiagnosticsOutput());
-
-                var transaction = await new ModInstallTransaction(transactionLog).RunAsync(target, async () =>
+                // Platforma ustalona raz i sprawdzona przed liczeniem celu oraz transakcją; odmowa
+                // przy braku lub niezrozumiałej wartości zamiast cichego wybrania Steam (SUS-44).
+                // Czytamy ustawienia bezpośrednio: stary helper maskuje błąd odczytu i zwraca Steam.
+                // Bez return w catch: finally musi dalej sprzątać liczniki, a komunikat ma pokazać
+                // istniejący flow błędu PO finally (ten sam co dla każdej innej porażki).
+                string? platform = null;
+                try
                 {
-                    ModInstallResult installed = platform.Equals("epic", StringComparison.OrdinalIgnoreCase)
-                        ? await InstallEpicModAsync(modItem, tempModConfig, target)
-                        : await InstallSteamModAsync(modItem, tempModConfig, allConfigs, target);
-
-                    installResult = installed;
-                    installFailureCode = installed.ErrorCode;
-                    return installed.Success;
-                }, new ModInstallTransaction.ExpectedOwner(modItem.Id, modItem.Name));
-
-                success = transaction.Outcome == ModInstallTransaction.Outcome.Success;
-                if (!success)
+                    platform = ModInstallTargetResolver.ReadPlatform(
+                        () => _userSettingsService.LoadUserSettings().Mode);
+                }
+                catch (Exception ex)
                 {
-                    // Decyduje wynik transakcji (co się stało z folderem moda), a nie surowy komunikat Core.
-                    var details = new List<string>();
-                    if (installResult != null) details.AddRange(installResult.LogLines);
-                    details.AddRange(transactionLog.Lines);
-                    if (transaction.ErrorMessage != null) details.Add(transaction.ErrorMessage);
-
+                    System.Diagnostics.Debug.WriteLine($"[InstallSpecificVersion] Platform settings read failed: {ex}");
                     installResult = ModInstallResult.Failed(
-                        InstallTransactionFailureMessage(transaction, target, installFailureCode,
-                            MapDownloadVerificationMessage(installFailureCode) ?? installResult?.ErrorMessage),
-                        details,
-                        transaction.Code ?? installFailureCode);
+                        _localizationService.Get("Updates.PlatformUnknown"),
+                        new[] { ex.ToString() });
                 }
 
-                if (success)
+                if (platform is null)
                 {
-                    bool installedOlderThanLatest = !string.Equals(
-                        selectedVersion.ModVersion,
-                        modConfig.ModVersion,
-                        StringComparison.OrdinalIgnoreCase);
+                    // Pomiń cel i transakcję: nieznana platforma nie może wybrać folderu ani nic zapisać.
+                }
+                else
+                {
+                    // Cel liczony dokładnie tak jak w ścieżce aktualizacji: transakcja zabezpiecza ten katalog,
+                    // a instalator dostaje go jako PreparedInstallTarget, więc nie wolno mu skasować innego.
+                    string target = ModInstallTargetResolver.Resolve(platform, tempModConfig);
 
-                    // 3.1-11: świadoma instalacja bety jest jednorazowa — nie pozwalamy
-                    // auto-aktualizacji cicho podmienić jej na stabilną ani na kolejną betę.
-                    bool pinInstalledVersion = selectedVersion.IsBeta || installedOlderThanLatest;
+                    // Kod błędu instalatora: odmowa straży celu (mod_target_mismatch) musi mieć własne zdanie,
+                    // inaczej użytkownik dostaje ogólne „spróbuj ponownie" bez wskazania, co sprawdzić.
+                    string? installFailureCode = null;
+                    var transactionLog = new BufferingDiagnosticsOutput(new DebugDiagnosticsOutput());
 
-                    await PersistInstalledVersionStateAsync(
-                        modItem.Id,
-                        selectedVersion.ModVersion,
-                        disableAutoUpdatePrompt: pinInstalledVersion,
-                        pinnedInstallVersion: pinInstalledVersion ? selectedVersion.ModVersion : null,
-                        installedIsBeta: selectedVersion.IsBeta);
+                    var transaction = await new ModInstallTransaction(transactionLog).RunAsync(target, async () =>
+                    {
+                        ModInstallResult installed = platform.Equals("epic", StringComparison.OrdinalIgnoreCase)
+                            ? await InstallEpicModAsync(modItem, tempModConfig, target)
+                            : await InstallSteamModAsync(modItem, tempModConfig, allConfigs, target);
 
-                    await RefreshModsListAsync(checkUpdates: false);
-                    SelectedMod = Mods.FirstOrDefault(m => m.Id == modItem.Id);
+                        installResult = installed;
+                        installFailureCode = installed.ErrorCode;
+                        return installed.Success;
+                    }, new ModInstallTransaction.ExpectedOwner(modItem.Id, modItem.Name));
+
+                    success = transaction.Outcome == ModInstallTransaction.Outcome.Success;
+                    if (!success)
+                    {
+                        // Decyduje wynik transakcji (co się stało z folderem moda), a nie surowy komunikat Core.
+                        var details = new List<string>();
+                        if (installResult != null) details.AddRange(installResult.LogLines);
+                        details.AddRange(transactionLog.Lines);
+                        if (transaction.ErrorMessage != null) details.Add(transaction.ErrorMessage);
+
+                        installResult = ModInstallResult.Failed(
+                            InstallTransactionFailureMessage(transaction, target, installFailureCode,
+                                MapDownloadVerificationMessage(installFailureCode) ?? installResult?.ErrorMessage),
+                            details,
+                            transaction.Code ?? installFailureCode);
+                    }
+
+                    if (success)
+                    {
+                        bool installedOlderThanLatest = !string.Equals(
+                            selectedVersion.ModVersion,
+                            modConfig.ModVersion,
+                            StringComparison.OrdinalIgnoreCase);
+
+                        // 3.1-11: świadoma instalacja bety jest jednorazowa — nie pozwalamy
+                        // auto-aktualizacji cicho podmienić jej na stabilną ani na kolejną betę.
+                        bool pinInstalledVersion = selectedVersion.IsBeta || installedOlderThanLatest;
+
+                        await PersistInstalledVersionStateAsync(
+                            modItem.Id,
+                            selectedVersion.ModVersion,
+                            disableAutoUpdatePrompt: pinInstalledVersion,
+                            pinnedInstallVersion: pinInstalledVersion ? selectedVersion.ModVersion : null,
+                            installedIsBeta: selectedVersion.IsBeta);
+
+                        await RefreshModsListAsync(checkUpdates: false);
+                        SelectedMod = Mods.FirstOrDefault(m => m.Id == modItem.Id);
+                    }
                 }
             }
             catch (Exception ex)

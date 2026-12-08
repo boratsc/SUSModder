@@ -184,6 +184,145 @@ public sealed class VersionChangeTransactionTests : IDisposable
         Assert.Equal(Path.Combine(_root, "Nowy Mod", "AmongUs"), ModInstallTargetResolver.Resolve("epic", config));
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("unknown")]
+    [InlineData(" ")]
+    [InlineData("steam-epic")]
+    [InlineData("steam2")]
+    public void UnknownPlatform_IsRefusedInsteadOfChoosingSteam(string platform)
+    {
+        var config = new ModConfiguration { ModName = "Mod", InstallPath = Path.Combine(_root, "Epic", "AmongUs") };
+
+        // SUS-44: brak lub nieznany tryb nie może po cichu wybrać Steam i zastąpić złego folderu.
+        Assert.Throws<InvalidOperationException>(() => ModInstallTargetResolver.Resolve(platform, config));
+        Assert.Null(ModInstallTargetResolver.TryNormalizePlatform(platform));
+    }
+
+    [Fact]
+    public void NullPlatform_IsRefused()
+    {
+        var config = new ModConfiguration { ModName = "Mod", InstallPath = Path.Combine(_root, "Epic", "AmongUs") };
+
+        Assert.Throws<InvalidOperationException>(() => ModInstallTargetResolver.Resolve(null!, config));
+        Assert.Null(ModInstallTargetResolver.TryNormalizePlatform(null));
+    }
+
+    [Theory]
+    [InlineData("steam", "steam")]
+    [InlineData("Steam", "steam")]
+    [InlineData("EPIC", "epic")]
+    [InlineData(" epic ", "epic")]
+    public void PlatformModesAreAcceptedInAnyLetterCase(string raw, string expected)
+    {
+        Assert.Equal(expected, ModInstallTargetResolver.TryNormalizePlatform(raw));
+        Assert.Equal(expected, ModInstallTargetResolver.ReadPlatform(() => raw));
+    }
+
+    [Fact]
+    public void UnreadablePlatformSettingsAreRefusedWithoutReplacingTheError()
+    {
+        var thrown = new IOException("real path leaked");
+
+        // Wyjątek odczytu ustawień nie może zostać zamieniony na domyślny Steam; wołający go loguje
+        // i pokazuje neutralny komunikat, więc surowy wyjątek nie trafia do UI.
+        var ex = Assert.Throws<IOException>(() => ModInstallTargetResolver.ReadPlatform(() => throw thrown));
+        Assert.Same(thrown, ex);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("unknown")]
+    [InlineData(" ")]
+    public void MissingOrUnknownPlatformModeIsRefusedWithValidationError(string raw)
+    {
+        // Błąd walidacji (InvalidOperationException) też jest wyjątkiem od ReadPlatform: oba wołające
+        // miejsca łapią każdy wyjątek, żeby odmówić przed jakimkolwiek zapisem (SUS-44).
+        Assert.Throws<InvalidOperationException>(() => ModInstallTargetResolver.ReadPlatform(() => raw));
+        Assert.Throws<InvalidOperationException>(() => ModInstallTargetResolver.ReadPlatform(() => null));
+    }
+
+    private static string Method(string file, string start, string end) =>
+        Slice(Source(file), start, end);
+
+    [Fact]
+    public void UpdateRefusesUnreadablePlatformThroughFailAsyncWithoutOwnModal()
+    {
+        var method = Method("MainWindowViewModel.Updates.cs",
+            "private async Task<bool> UpdateSingleModWithDialogAsync(", "private void UpdateModProgress(");
+
+        var read = method.IndexOf("ModInstallTargetResolver.ReadPlatform(", StringComparison.Ordinal);
+        int touched = method.IndexOf("configTouched = true;", StringComparison.Ordinal);
+        int save = method.IndexOf("UpdateSingleModConfigAsync(updatedModConfig)", StringComparison.Ordinal);
+        int run = method.IndexOf(".RunAsync(target,", StringComparison.Ordinal);
+
+        Assert.True(read >= 0, "Aktualizacja musi sprawdzić platformę");
+        Assert.True(read < touched, "Sprawdzenie platformy przed zmianą konfiguracji");
+        Assert.True(read < save, "Sprawdzenie platformy przed zapisem konfiguracji");
+        Assert.True(read < run, "Sprawdzenie platformy przed transakcją");
+        Assert.Contains("Updates.PlatformUnknown", method);
+
+        // Odmowa idzie przez istniejący FailAsync: zapisuje powód dla podsumowania (_updateFailureDetails)
+        // i woła onFailure. Bez własnego modala, żeby przepływ zbiorczy/cichy nie dostał okienka na każdy mod.
+        int fail = method.IndexOf("await FailAsync(_localizationService.Get(\"Updates.PlatformUnknown\"));", StringComparison.Ordinal);
+        Assert.True(fail > read && fail < touched,
+            "Odmowa platformy musi iść przez FailAsync przed zapisem konfiguracji");
+        Assert.DoesNotContain("ShowPostInstallFailureFlowAsync", method);
+        Assert.Contains("finally", method);
+        // Platforma czytana bezpośrednio z ustawień, wzorem ścieżki aktualizacji: DeterminePlatform
+        // połyka błąd odczytu i zwraca steam, więc nie wolno go tu użyć (SUS-44).
+        Assert.Contains("_userSettingsService.LoadUserSettings().Mode", method);
+        Assert.DoesNotContain("DeterminePlatform", method);
+        // Platforma nie może być czytana drugi raz po walidacji (między walidacją i transakcją).
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(
+            method, @"LoadUserSettings\(\)").Count);
+    }
+
+    [Fact]
+    public void VersionChangeRefusesUnknownPlatformBeforeTargetAndStillShowsFailureFlow()
+    {
+        var method = Method("MainWindowViewModel.ModOperations.cs",
+            "private async Task InstallSpecificVersionAsync(", "private string InstallTransactionFailureMessage(");
+
+        var read = method.IndexOf("ModInstallTargetResolver.ReadPlatform(", StringComparison.Ordinal);
+        int resolve = method.IndexOf("ModInstallTargetResolver.Resolve(platform, tempModConfig)", StringComparison.Ordinal);
+        int run = method.IndexOf(".RunAsync(target,", StringComparison.Ordinal);
+        int finallyIndex = method.IndexOf("finally", StringComparison.Ordinal);
+        int failureFlow = method.IndexOf("await ShowPostInstallFailureFlowAsync(modItem, installResult,", StringComparison.Ordinal);
+
+        Assert.True(read >= 0, "Zmiana wersji musi sprawdzić platformę");
+        Assert.True(read < resolve, "Sprawdzenie platformy przed wyliczeniem celu");
+        Assert.True(resolve < run, "Cel przed transakcją");
+        Assert.Contains("Updates.PlatformUnknown", method);
+        Assert.Contains("finally", method);
+        Assert.Contains("if (counted)", method);
+        // Czytamy ustawienia bezpośrednio (nie przez DeterminePlatform, który maskuje błąd jako steam)
+        // i tylko raz — dokładnie ta sprawdzona wartość trafia dalej.
+        Assert.Contains("_userSettingsService.LoadUserSettings().Mode", method);
+        Assert.DoesNotContain("DeterminePlatform", method);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(
+            method, @"LoadUserSettings\(\)").Count);
+        // Z celu nie liczymy już Steam po cichu: ta sama sprawdzona wartość trafia do Resolve i transakcji.
+        Assert.Contains("ModInstallTargetResolver.Resolve(platform, tempModConfig)", method);
+        Assert.Contains("platform.Equals(\"epic\", StringComparison.OrdinalIgnoreCase)", method);
+
+        // Odmowa NIE może kończyć się return w catch: C# wykonałby finally, ale pominął flow błędu po nim,
+        // więc błąd nigdy nie dotarłby do użytkownika. Catch tylko zapisuje installResult, cel i transakcja
+        // są pomijane strażnikiem, a wspólny flow po finally dalej się uruchamia.
+        int platformCatch = method.IndexOf("[InstallSpecificVersion] Platform settings read failed", StringComparison.Ordinal);
+        Assert.True(platformCatch > read, "Brak obsługi błędu odczytu platformy");
+        var catchBlock = method[platformCatch..method.IndexOf("if (platform is null)", platformCatch, StringComparison.Ordinal)];
+        Assert.DoesNotContain("return", catchBlock);
+        // A guard skips the target/transaction when the platform is unknown; failure flow is after finally.
+        Assert.Contains("if (platform is null)", method);
+        Assert.True(failureFlow > finallyIndex, "Flow błędu musi być PO finally, nie w catch");
+        Assert.DoesNotContain("ShowPostInstallFailureFlowAsync(str", method);
+
+        // No silent write for an unknown platform: Resolve/transaction live in the else branch only.
+        int guard = method.IndexOf("if (platform is null)", StringComparison.Ordinal);
+        Assert.True(guard < resolve && resolve < failureFlow, "Nieznana platforma nie może dojść do celu");
+    }
+
     [Fact]
     public void SteamTargetIgnoresSavedPathBecauseTheInstallerIgnoresIt()
     {

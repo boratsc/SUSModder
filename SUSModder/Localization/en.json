@@ -1363,6 +1363,7 @@
     "TransactionBlockedBackup": "The previous version of the mod could not be secured. Close Among Us and try again.\nFolder: {0}",
     "TransactionBlocked": "The mod folder could not be prepared. Check that this folder exists and try again.\nFolder: {0}",
     "TransactionNotStarted": "The mod could not be updated. Please try again.",
+    "PlatformUnknown": "We cannot tell where you have Among Us (Steam or Epic). Check it in Settings, save, and try again. Nothing was changed.",
     "TransactionStateUncertain": "Not all mod information could be restored; please ask for help.",
     "OrphanedBackups": "We found copies of previous mod versions: {0}. They remain from an interrupted update; your files are safe.\n\nOpen the folder with the first copy?",
     "DllDowngradeTitle": "Confirm DLL downgrade",
