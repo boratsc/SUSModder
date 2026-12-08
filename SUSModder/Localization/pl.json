@@ -1161,6 +1161,8 @@
       "CloseButton": "Zamknij"
     },
     "FactoryReset": {
+      "ErrorTitle": "Reset nie zakończył się",
+      "ErrorMessage": "Reset aplikacji nie zakończył się prawidłowo. Niektóre pliki mogły zostać już usunięte. Szczegóły: {0}",
       "WindowTitle": "Potwierdzenie resetu fabrycznego",
       "Title": "Reset do ustawień fabrycznych",
       "Message": "Ta operacja usunie WSZYSTKIE mody oraz przywróci ustawienia fabryczne aplikacji. Kontynuować?",

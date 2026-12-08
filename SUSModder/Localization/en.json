@@ -1161,6 +1161,8 @@
       "CloseButton": "Close"
     },
     "FactoryReset": {
+      "ErrorTitle": "Reset did not finish",
+      "ErrorMessage": "The app reset did not finish correctly. Some files may have already been removed. Details: {0}",
       "WindowTitle": "Factory reset confirmation",
       "Title": "Reset to factory settings",
       "Message": "This operation will remove ALL mods and restore application factory settings. Continue?",

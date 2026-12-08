@@ -1252,7 +1252,11 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                await ShowErrorAsync("Błąd resetu", $"Wystąpił błąd podczas resetowania aplikacji:\n{ex.Message}");
+                await ShowErrorAsync(
+                    _localizationService?.Get("Tools.FactoryReset.ErrorTitle") ?? "Reset nie zakończył się",
+                    _localizationService?.GetFormatted(
+                        "Tools.FactoryReset.ErrorMessage",
+                        ex.Message) ?? $"Reset aplikacji nie zakończył się prawidłowo. Niektóre pliki mogły zostać już usunięte. Szczegóły: {ex.Message}");
             }
         }
     }
