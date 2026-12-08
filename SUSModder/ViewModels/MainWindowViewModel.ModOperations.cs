@@ -1071,8 +1071,8 @@ namespace SUSModder.ViewModels
                         currentSelectedMod.InstallProgress = 100;
                         currentSelectedMod.InstallStatusMessage = _localizationService.Get("ModOperations.UpdateComplete");
                         updateSuccessful = true;
-                        successMessage = _localizationService.GetFormatted("ModOperations.ModUpdatedSuccess", currentSelectedMod.Name, updatedModConfig.ModVersion);
-                        ToastService.ShowSuccess(_localizationService.GetFormatted("Toast.ModUpdated", currentSelectedMod.Name, updatedModConfig.ModVersion));
+                        successMessage = _localizationService.GetFormatted("ModOperations.ModUpdatedSuccess", currentSelectedMod.Name, currentSelectedMod.ModVersion);
+                        ToastService.ShowSuccess(_localizationService.GetFormatted("Toast.ModUpdated", currentSelectedMod.Name, currentSelectedMod.ModVersion));
                         RefreshModsSortingKeepSelection(currentSelectedMod);
                     }
                     else if (failureMessage != null)

@@ -79,14 +79,26 @@ public sealed class ModInstallTransaction
             Directory.CreateDirectory(target);
             if (await install())
             {
-                if (backup != null)
+                if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any())
                 {
-                    try { Directory.Delete(backup, true); }
-                    catch (Exception ex) { Log($"mod_backup_cleanup_failed: backup={backup}; {ex.Message}"); }
+                    if (backup != null)
+                    {
+                        try { Directory.Delete(backup, true); }
+                        catch (Exception ex) { Log($"mod_backup_cleanup_failed: backup={backup}; {ex.Message}"); }
+                    }
+                    return new(Outcome.Success, null, backup, null, null);
                 }
-                return new(Outcome.Success, null, backup, null, null);
+
+                // Instalator zgłosił sukces, ale katalog docelowy jest pusty, czyli nic nie zostało
+                // zainstalowane (np. katalog modów zmieniono w trakcie pobierania i instalator pisał
+                // gdzie indziej). Backup jest wtedy jedyną kopią danych i nie wolno go skasować.
+                cause = "install reported success but the target directory is empty";
+                Log(cause);
             }
-            cause = "install returned false";
+            else
+            {
+                cause = "install returned false";
+            }
         }
         catch (Exception ex) { cause = ex.Message; }
 
@@ -146,8 +158,13 @@ public sealed class ModInstallTransaction
         var map = await InstallationMapManager.LoadInstallationMapAsync(target);
         if (map?.FullMod == null)
             return false;
-        if (owner.ModId > 0 && map.FullMod.ModId == owner.ModId)
-            return true;
+
+        // Gdy oba identyfikatory są znane, rozstrzyga id — sama zgodność nazw to za mało,
+        // bo dwa różne mody mogą mieć tę samą nazwę katalogu po zmianie katalogu modów.
+        if (owner.ModId > 0 && map.FullMod.ModId > 0)
+            return map.FullMod.ModId == owner.ModId;
+
+        // Jedno z id nieznane (legacy mapa bez id albo wpis katalogu bez id) -> dopasowanie po nazwie.
         return !string.IsNullOrWhiteSpace(owner.ModName)
             && string.Equals(map.FullMod.ModName, owner.ModName, StringComparison.OrdinalIgnoreCase);
     }

@@ -55,7 +55,11 @@ public class ModInstallTransactionTests : IDisposable
     [Fact]
     public async Task MissingTarget_CreatesWithoutBackup()
     {
-        var result = await new ModInstallTransaction().RunAsync(Target, () => Task.FromResult(true));
+        var result = await new ModInstallTransaction().RunAsync(Target, () =>
+        {
+            File.WriteAllText(Path.Combine(Target, "new.txt"), "new");
+            return Task.FromResult(true);
+        });
         Assert.Equal(ModInstallTransaction.Outcome.Success, result.Outcome);
         Assert.Null(result.BackupPath);
         Assert.True(Directory.Exists(Target));
@@ -187,9 +191,44 @@ public class ModInstallTransactionTests : IDisposable
 
         var result = await new ModInstallTransaction().RunAsync(
             Target,
-            () => Task.FromResult(true),
+            () =>
+            {
+                File.WriteAllText(Path.Combine(Target, "new.txt"), "new");
+                return Task.FromResult(true);
+            },
             new ModInstallTransaction.ExpectedOwner(7, "ToU"));
 
         Assert.Equal(ModInstallTransaction.Outcome.Success, result.Outcome);
+    }
+
+    [Fact]
+    public async Task SuccessReportedButEmptyTarget_RollsBackAndKeepsOldData()
+    {
+        // Instalator zgłosił sukces, ale nic nie zapisał (np. katalog modów zmieniono w trakcie
+        // pobierania i instalacja poszła gdzie indziej) — kopia musi przetrwać, nie wolno jej skasować.
+        CreateOld();
+
+        var result = await new ModInstallTransaction().RunAsync(Target, () => Task.FromResult(true));
+
+        Assert.Equal(ModInstallTransaction.Outcome.RolledBack, result.Outcome);
+        Assert.Contains("target directory is empty", result.ErrorMessage);
+        Assert.Equal("old", File.ReadAllText(Path.Combine(Target, "old.txt")));
+        Assert.Empty(Directory.GetDirectories(_root, "*.backup-*"));
+    }
+
+    [Fact]
+    public async Task ConflictingIdsAreNotOwnedEvenWhenNamesMatch()
+    {
+        await WriteMapAsync(5, "ToU");
+        File.WriteAllText(Path.Combine(Target, "stranger.txt"), "user data");
+
+        var result = await new ModInstallTransaction().RunAsync(
+            Target,
+            () => Task.FromResult(true),
+            new ModInstallTransaction.ExpectedOwner(7, "ToU"));
+
+        Assert.Equal(ModInstallTransaction.Outcome.Blocked, result.Outcome);
+        Assert.Equal("mod_target_not_owned", result.Code);
+        Assert.Equal("user data", File.ReadAllText(Path.Combine(Target, "stranger.txt")));
     }
 }

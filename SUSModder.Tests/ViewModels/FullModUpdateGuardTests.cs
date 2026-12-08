@@ -34,7 +34,15 @@ public sealed class FullModUpdateGuardTests
         var capture = shared.IndexOf("CaptureFromInstallationMapAsync", StringComparison.Ordinal);
         var transaction = shared.IndexOf(".RunAsync(target,", StringComparison.Ordinal);
         Assert.True(capture >= 0 && transaction > capture);
-        Assert.DoesNotContain("InstallPath = string.Empty", Source("MainWindowViewModel.Updates.cs"));
+        // Niezmiennik: między zapisem nowej konfiguracji a transakcją nie wolno wyzerować InstallPath,
+        // bo resolver Epic policzyłby katalog domyślny zamiast zapisanego i transakcja chroniłaby inny
+        // katalog niż kasowany. Sprawdzenie zawężone do tego fragmentu — w ścieżce przywracania stanu
+        // zerowanie InstallPath jest poprawne, więc test całego pliku dawałby fałszywe alarmy.
+        var configWrite = shared.IndexOf("UpdateSingleModConfigAsync", StringComparison.Ordinal);
+        Assert.True(configWrite >= 0 && transaction > configWrite);
+        var between = shared[configWrite..transaction];
+        Assert.DoesNotContain("InstallPath = string.Empty", between);
+        Assert.DoesNotContain("InstallPath = \"\"", between);
         Assert.Contains("repo.SaveAllMods(new List<ModConfiguration> { entry })", shared);
 
     }

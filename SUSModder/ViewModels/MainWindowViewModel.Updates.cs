@@ -604,11 +604,22 @@ namespace SUSModder.ViewModels
                 {
                     try
                     {
-                        var entry = previousEntry ?? updatedModConfig?.Copy();
+                        ModConfiguration? entry = previousEntry;
+                        if (entry == null && updatedModConfig != null)
+                        {
+                            // Mod nie miał wpisu przed aktualizacją: wiersza katalogu NIE usuwamy
+                            // (tabela mods to katalog), tylko zdejmujemy InstallPath. Id musi pochodzić
+                            // z ISTNIEJĄCEGO wiersza, bo upsert ON CONFLICT(Id) z Id <= 0 nadpisałby
+                            // obcy wpis katalogu danymi innego moda.
+                            var current = configService.LoadConfig().FirstOrDefault(c => c.ModName == updatedModConfig.ModName);
+                            if (current != null && current.Id > 0)
+                            {
+                                current.InstallPath = "";
+                                entry = current;
+                            }
+                        }
                         if (entry != null)
                         {
-                            if (previousEntry == null)
-                                entry.InstallPath = "";
                             var repo = App.GetService<IModRepository>();
                             if (repo != null)
                                 repo.SaveAllMods(new List<ModConfiguration> { entry });
@@ -761,7 +772,8 @@ namespace SUSModder.ViewModels
                         {
                             ModInstallTransaction.Outcome.RollbackPartial => _localizationService.GetFormatted("Updates.TransactionPartial", result.RecoveryPath ?? result.BackupPath ?? target),
                             ModInstallTransaction.Outcome.Blocked when result.Code == "mod_target_not_owned" => _localizationService.GetFormatted("Updates.TransactionNotOwned", target),
-                            ModInstallTransaction.Outcome.Blocked => _localizationService.GetFormatted("Updates.TransactionBlocked", result.Code ?? "", target),
+                            ModInstallTransaction.Outcome.Blocked when result.Code == "mod_backup_failed" => _localizationService.GetFormatted("Updates.TransactionBlockedBackup", target),
+                            ModInstallTransaction.Outcome.Blocked => _localizationService.GetFormatted("Updates.TransactionBlocked", target),
                             _ => _localizationService.Get("Updates.TransactionRolledBack")
                         };
                         await FailAsync(message);
