@@ -273,7 +273,7 @@ public abstract class LaunchSupervisor
         if (string.IsNullOrWhiteSpace(attempt.InstallPath))
             return;
 
-        var modPath = GetActualModPathStatic(attempt.InstallPath);
+        var modPath = SUSModder.Core.Utilities.PathSettings.GetActualModPath(attempt.InstallPath);
         var bepInExDir = Path.Combine(modPath, "BepInEx");
 
         if (!Directory.Exists(bepInExDir))
@@ -305,14 +305,6 @@ public abstract class LaunchSupervisor
         foreach (var code in errorResult.DiagnosisCodes)
             result.DiagnosisCodes.Add(code);
         result.BepInExCriticalLines.AddRange(errorResult.CriticalLines);
-    }
-
-    private static string GetActualModPathStatic(string installPath)
-    {
-        var epicSubDir = Path.Combine(installPath, "AmongUs");
-        if (Directory.Exists(epicSubDir))
-            return epicSubDir;
-        return installPath;
     }
 
     /// <summary>
