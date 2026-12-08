@@ -7,6 +7,7 @@ using SUSModder.Core.Data;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Tests.Support;
 
 namespace SUSModder.Core.Tests.Services;
 
@@ -17,13 +18,7 @@ namespace SUSModder.Core.Tests.Services;
 /// </summary>
 public class CatalogIconSyncTests : IDisposable
 {
-    private readonly string _tempDir;
-
-    public CatalogIconSyncTests()
-    {
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
-    }
+    private readonly TempDirectory _tempDirectory = new();
 
     [Fact]
     public async Task Schema1_CommitsModAndGlobalAssignments()
@@ -54,7 +49,7 @@ public class CatalogIconSyncTests : IDisposable
     [Fact]
     public async Task ExplicitNull_CreatesDurableTombstone_NotDeletion()
     {
-        var dbPath = Path.Combine(_tempDir, "tombstone.db");
+        var dbPath = Path.Combine(_tempDirectory.Path, "tombstone.db");
         await using var db = await CreateDatabaseAsync(dbPath);
         var icons = new IconAssignmentRepository(db);
         var api = new FakeIconApiClient
@@ -467,8 +462,7 @@ public class CatalogIconSyncTests : IDisposable
     {
         try
         {
-            if (Directory.Exists(_tempDir))
-                Directory.Delete(_tempDir, recursive: true);
+            _tempDirectory.Dispose();
         }
         catch
         {
@@ -489,7 +483,7 @@ public class CatalogIconSyncTests : IDisposable
 
     private async Task<DatabaseService> CreateDatabaseAsync(string? dbPath = null)
     {
-        var db = new DatabaseService(dbPath ?? Path.Combine(_tempDir, Guid.NewGuid().ToString("N"), "susmodder.db"));
+        var db = new DatabaseService(dbPath ?? Path.Combine(_tempDirectory.Path, Guid.NewGuid().ToString("N"), "susmodder.db"));
         await db.InitializeAsync();
         return db;
     }

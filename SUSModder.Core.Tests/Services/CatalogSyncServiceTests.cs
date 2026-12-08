@@ -5,19 +5,14 @@ using SUSModder.Core.Data;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Tests.Support;
 using Xunit;
 
 namespace SUSModder.Core.Tests.Services;
 
 public class CatalogSyncServiceTests : IDisposable
 {
-    private readonly string _tempDir;
-
-    public CatalogSyncServiceTests()
-    {
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
-    }
+    private readonly TempDirectory _tempDirectory = new();
 
     [Fact]
     public async Task RefreshCatalogIfDueAsync_304_DoesNotModifyRepository()
@@ -661,7 +656,7 @@ public class CatalogSyncServiceTests : IDisposable
 
     private async Task<DatabaseService> CreateDatabaseAsync()
     {
-        var dbPath = Path.Combine(_tempDir, $"{Guid.NewGuid():N}.db");
+        var dbPath = Path.Combine(_tempDirectory.Path, $"{Guid.NewGuid():N}.db");
         var db = new DatabaseService(dbPath);
         await db.InitializeAsync();
         return db;
@@ -671,8 +666,7 @@ public class CatalogSyncServiceTests : IDisposable
     {
         try
         {
-            if (Directory.Exists(_tempDir))
-                Directory.Delete(_tempDir, recursive: true);
+            _tempDirectory.Dispose();
         }
         catch
         {
