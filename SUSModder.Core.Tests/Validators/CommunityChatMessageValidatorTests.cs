@@ -63,28 +63,14 @@ public class CommunityChatMessageValidatorTests
         Assert.Null(errorCode);
     }
 
-    [Fact]
-    public void Validate_OnlyWhitespace_ReturnsTooShort()
+    [Theory]
+    [InlineData("        ")]
+    [InlineData("")]
+    [InlineData(null)]
+    [InlineData("     ")]
+    public void Validate_EmptyContent_ReturnsTooShort(string? content)
     {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("        ");
-
-        Assert.False(isValid);
-        Assert.Equal(CommunityChatErrorCodes.ContentTooShort, errorCode);
-    }
-
-    [Fact]
-    public void Validate_EmptyString_ReturnsTooShort()
-    {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate(string.Empty);
-
-        Assert.False(isValid);
-        Assert.Equal(CommunityChatErrorCodes.ContentTooShort, errorCode);
-    }
-
-    [Fact]
-    public void Validate_Null_ReturnsTooShort()
-    {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate(null);
+        var (isValid, errorCode) = CommunityChatMessageValidator.Validate(content);
 
         Assert.False(isValid);
         Assert.Equal(CommunityChatErrorCodes.ContentTooShort, errorCode);
@@ -307,15 +293,6 @@ public class CommunityChatMessageValidatorTests
 
         Assert.False(isValid);
         Assert.Equal(CommunityChatErrorCodes.ContentContainsNewline, errorCode);
-    }
-
-    [Fact]
-    public void Validate_WhitespaceOnly_ReturnsTooShort()
-    {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("     ");
-
-        Assert.False(isValid);
-        Assert.Equal(CommunityChatErrorCodes.ContentTooShort, errorCode);
     }
 
     [Fact]
