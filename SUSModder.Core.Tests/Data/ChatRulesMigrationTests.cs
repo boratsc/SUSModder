@@ -1,6 +1,8 @@
 using Microsoft.Data.Sqlite;
 using SUSModder.Core.Data;
 
+using SUSModder.Core.Tests.Support;
+
 namespace SUSModder.Core.Tests.Data;
 
 /// <summary>
@@ -10,18 +12,12 @@ public class ChatRulesMigrationTests : IDisposable
 {
     private const int ExpectedSchemaVersion = 24;
 
-    private readonly string _tempDir;
-
-    public ChatRulesMigrationTests()
-    {
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
-    }
+    private readonly TempDirectory _tempDir = new();
 
     [Fact]
     public async Task NewDatabase_HasChatRulesColumn_AndLatestSchemaVersion()
     {
-        var dbPath = Path.Combine(_tempDir, "new.db");
+        var dbPath = Path.Combine(_tempDir.Path, "new.db");
 
         await using var db = new DatabaseService(dbPath);
         await db.InitializeAsync();
@@ -33,7 +29,7 @@ public class ChatRulesMigrationTests : IDisposable
     [Fact]
     public async Task ExistingV16Database_GainsChatRulesColumn_WithoutLosingSettings()
     {
-        var dbPath = Path.Combine(_tempDir, "legacy-v16.db");
+        var dbPath = Path.Combine(_tempDir.Path, "legacy-v16.db");
         CreateLegacyV16Database(dbPath);
 
         await using var db = new DatabaseService(dbPath);
@@ -47,7 +43,7 @@ public class ChatRulesMigrationTests : IDisposable
     [Fact]
     public async Task UserSettingsRepository_RoundTripsChatRulesVersion()
     {
-        var dbPath = Path.Combine(_tempDir, "roundtrip.db");
+        var dbPath = Path.Combine(_tempDir.Path, "roundtrip.db");
 
         await using var db = new DatabaseService(dbPath);
         await db.InitializeAsync();
@@ -63,15 +59,7 @@ public class ChatRulesMigrationTests : IDisposable
 
     public void Dispose()
     {
-        try
-        {
-            if (Directory.Exists(_tempDir))
-                Directory.Delete(_tempDir, recursive: true);
-        }
-        catch
-        {
-            // best-effort cleanup
-        }
+        try { _tempDir.Dispose(); } catch { }
     }
 
     private static void CreateLegacyV16Database(string dbPath)
