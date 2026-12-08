@@ -61,7 +61,7 @@ namespace SUSModder.Core.GameIntegration
                 return existing;
             }
 
-            return SaveVanillaMod(modConfigs, configuration, userSettingsService, userMode, normalizedPath);
+            return SaveVanillaMod(modConfigs, userSettingsService, userMode, normalizedPath);
         }
 
         /// <summary>
@@ -78,8 +78,7 @@ namespace SUSModder.Core.GameIntegration
         /// </summary>
         public static async Task<ModConfiguration?> CheckAndSetupVanillaModAsync(
             System.Collections.Generic.List<ModConfiguration> modConfigs,
-            IConfiguration configuration,
-            IUserInteraction? userInteraction = null)
+            IConfiguration configuration)
         {
             var existingConfig = modConfigs.FirstOrDefault(IsVanillaConfig);
 
@@ -101,11 +100,11 @@ namespace SUSModder.Core.GameIntegration
 
             if (string.Equals(userMode, "epic", StringComparison.OrdinalIgnoreCase))
             {
-                return await SetupEpicVanillaAsync(modConfigs, configuration, userSettingsService, userMode);
+                return await SetupEpicVanillaAsync(modConfigs, userSettingsService, userMode);
             }
             else
             {
-                return SetupSteamVanilla(modConfigs, configuration, userSettingsService, userMode);
+                return SetupSteamVanilla(modConfigs, userSettingsService, userMode);
             }
         }
 
@@ -114,7 +113,6 @@ namespace SUSModder.Core.GameIntegration
         /// </summary>
         private static ModConfiguration? SetupSteamVanilla(
             System.Collections.Generic.List<ModConfiguration> modConfigs,
-            IConfiguration configuration,
             UserSettingsService userSettingsService,
             string userMode)
         {
@@ -127,7 +125,7 @@ namespace SUSModder.Core.GameIntegration
             }
 
             Console.WriteLine($"[Steam Vanilla] Wykryto Among Us: {foundPath}");
-            return SaveVanillaMod(modConfigs, configuration, userSettingsService, userMode, foundPath);
+            return SaveVanillaMod(modConfigs, userSettingsService, userMode, foundPath);
         }
 
         /// <summary>
@@ -138,7 +136,6 @@ namespace SUSModder.Core.GameIntegration
         /// </summary>
         private static async Task<ModConfiguration?> SetupEpicVanillaAsync(
             System.Collections.Generic.List<ModConfiguration> modConfigs,
-            IConfiguration configuration,
             UserSettingsService userSettingsService,
             string userMode)
         {
@@ -176,7 +173,7 @@ namespace SUSModder.Core.GameIntegration
             string installPath = Path.GetDirectoryName(EpicInstallPathResolver.GetVanillaExpectedExePath(PathSettings.ModsInstallPath))!;
             Console.WriteLine($"[Epic Vanilla] Among Us znaleziony na koncie Epic. InstallPath: {installPath}");
 
-            return SaveVanillaMod(modConfigs, configuration, userSettingsService, userMode, installPath);
+            return SaveVanillaMod(modConfigs, userSettingsService, userMode, installPath);
         }
 
         /// <summary>
@@ -184,7 +181,6 @@ namespace SUSModder.Core.GameIntegration
         /// </summary>
         private static ModConfiguration SaveVanillaMod(
             System.Collections.Generic.List<ModConfiguration> modConfigs,
-            IConfiguration configuration,
             UserSettingsService userSettingsService,
             string userMode,
             string installPath)

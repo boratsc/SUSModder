@@ -149,8 +149,7 @@ namespace SUSModder.ViewModels
 
                 var vanillaMod = await GameLocator.CheckAndSetupVanillaModAsync(
                     _loadedConfigs,
-                    _configuration!,
-                    userInteraction: null);
+                    _configuration!);
 
                 if (vanillaMod != null)
                     _loadedConfigs.Add(vanillaMod);

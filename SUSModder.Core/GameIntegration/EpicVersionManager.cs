@@ -2528,7 +2528,7 @@ namespace SUSModder.Core.GameIntegration
                 {
                     // Jeśli to już druga próba (po reinstalacji), wywala błąd
                     string logContent = GetLegendaryLogContent();
-                    string modName = ExtractModNameFromLaunchCommand(commandArguments);
+                    string modName = ExtractModNameFromLaunchCommand();
                     Write($"Błąd uruchamiania po reinstalacji dla moda: {modName}");
                     EpicLaunchError?.Invoke(modName, logContent);
                 }
@@ -3147,7 +3147,7 @@ namespace SUSModder.Core.GameIntegration
             }
         }
 
-        private string ExtractModNameFromLaunchCommand(string commandArguments)
+        private string ExtractModNameFromLaunchCommand()
         {
             // Dla launch command argumenty wyglądają jak: "launch 963137e4c29d4c79a81323b8fab03a40 --skip-version-check"
             // Możemy spróbować wyciągnąć nazwę z kontekstu lub użyć domyślnej

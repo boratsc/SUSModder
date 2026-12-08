@@ -903,7 +903,7 @@ namespace SUSModder.ViewModels
                     .Where(c => c.ModType == "full" && !string.IsNullOrEmpty(c.InstallPath))
                     .ToList();
 
-                var (autoUpdates, manualUpdates) = await dllUpdateManager.FilterAutoUpdateDllsAsync(updates, installedFullMods);
+                var (autoUpdates, manualUpdates) = await dllUpdateManager.FilterAutoUpdateDllsAsync(updates);
 
                 // ── Wykonaj ciche auto-update ──
                 if (autoUpdates.Any())

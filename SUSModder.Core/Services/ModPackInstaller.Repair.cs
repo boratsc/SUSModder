@@ -1448,9 +1448,6 @@ public sealed partial class ModPackInstaller
             : null;
     }
 
-    /// <summary>Katalog manifestów przypiętej gry — jeśli aplikacja przekazała własny manager, jego katalog.</summary>
-    private string PlanManifestDirectory(RepairPlan plan) => _epicVersionManager?.ManifestDirectory ?? AppDomain.CurrentDomain.BaseDirectory;
-
     private static bool PathsEqual(string? left, string? right)
     {
         try

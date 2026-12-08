@@ -159,19 +159,19 @@ namespace SUSModder.Core.Services
                 ? channelElement.GetString() ?? "release"
                 : "release";
 
-            UpdateDownloadBaseUri(root, logger, channel);
+            UpdateDownloadBaseUri(root, logger);
 
             if (root.TryGetProperty("manifest", out var manifestElement) && manifestElement.ValueKind == JsonValueKind.Object)
             {
                 // Convert custom "Releases" format to Velopack "Assets" format
-                var convertedManifest = ConvertCustomManifestToVelopackFormat(manifestElement, channel);
+                var convertedManifest = ConvertCustomManifestToVelopackFormat(manifestElement);
                 return VelopackAssetFeed.FromJson(convertedManifest);
             }
 
             return VelopackAssetFeed.FromJson(payload);
         }
 
-        private string ConvertCustomManifestToVelopackFormat(JsonElement manifestElement, string channel = "release")
+        private string ConvertCustomManifestToVelopackFormat(JsonElement manifestElement)
         {
             var assets = new List<Dictionary<string, object>>();
 
@@ -275,7 +275,7 @@ namespace SUSModder.Core.Services
             return builder.Uri;
         }
 
-        private void UpdateDownloadBaseUri(JsonElement root, IVelopackLogger logger, string channel = "release")
+        private void UpdateDownloadBaseUri(JsonElement root, IVelopackLogger logger)
         {
             if (TryReadUri(root, "downloadBaseUrl", out var baseUri) || TryReadUri(root, "downloadBaseURL", out baseUri))
             {

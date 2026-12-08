@@ -89,7 +89,6 @@ namespace SUSModder.Core.Services
                 if (UseSqlite)
                 {
                     _cachedSettings = _repository!.LoadSettings().Copy();
-                    DetectAndUpdateChannelIfNeeded(_cachedSettings);
                     RunMigrations(_cachedSettings);
                     if (SanitizeModsInstallPathIfNeeded(_cachedSettings))
                         SaveUserSettings(_cachedSettings);
@@ -104,7 +103,6 @@ namespace SUSModder.Core.Services
                         _cachedSettings = JsonSerializer.Deserialize<UserSettings>(json)
                             ?? throw new JsonException("User settings cannot be null.");
 
-                        DetectAndUpdateChannelIfNeeded(_cachedSettings);
                         RunMigrations(_cachedSettings);
                         if (SanitizeModsInstallPathIfNeeded(_cachedSettings))
                             SaveUserSettings(_cachedSettings);
@@ -112,7 +110,6 @@ namespace SUSModder.Core.Services
                     else
                     {
                         _cachedSettings = MigrateFromAppSettings() ?? new UserSettings();
-                        DetectAndUpdateChannelIfNeeded(_cachedSettings);
                         SaveUserSettings(_cachedSettings);
                     }
                 }
@@ -281,15 +278,6 @@ namespace SUSModder.Core.Services
             {
                 _repository!.ClearCache();
             }
-        }
-
-        /// <summary>
-        /// Wykrywa kanał z aktualnej wersji aplikacji i aktualizuje ustawienia jeśli potrzeba.
-        /// WYŁĄCZONE: Użytkownik powinien mieć pełną kontrolę nad kanałem aktualizacji.
-        /// </summary>
-        private void DetectAndUpdateChannelIfNeeded(UserSettings settings)
-        {
-            // DISABLED: Auto-detection prevents manual channel switching
         }
 
         /// <summary>

@@ -246,7 +246,7 @@ namespace SUSModder.Core.Services
         /// i ręczne (DLL bez flagi). Skanuje InstallationMap dla każdego DLL.
         /// </summary>
         public async Task<(List<DllUpdateInfo> AutoUpdates, List<DllUpdateInfo> ManualUpdates)>
-            FilterAutoUpdateDllsAsync(List<DllUpdateInfo> allUpdates, List<ModConfiguration> installedFullMods)
+            FilterAutoUpdateDllsAsync(List<DllUpdateInfo> allUpdates)
         {
             var autoUpdates = new List<DllUpdateInfo>();
             var manualUpdates = new List<DllUpdateInfo>();

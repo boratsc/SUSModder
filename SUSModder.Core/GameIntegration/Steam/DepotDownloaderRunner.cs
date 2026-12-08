@@ -135,7 +135,6 @@ public sealed partial class DepotDownloaderRunner
             stderrReader,
             outputLog,
             pumpState,
-            log,
             ct,
             timeout ?? TimeSpan.FromMinutes(45));
     }
@@ -265,7 +264,6 @@ public sealed partial class DepotDownloaderRunner
         Task stderrReader,
         StringBuilder outputLog,
         StreamPumpState state,
-        IDiagnosticsOutput? log,
         CancellationToken ct,
         TimeSpan timeout)
     {

@@ -749,7 +749,7 @@ namespace SUSModder.Core.Services
             }
 
             progress.Report(90, "map");
-            await SaveClonedInstallationMapAsync(source, clone, options, sourceMap, log);
+            await SaveClonedInstallationMapAsync(clone, options, sourceMap, log);
 
             log.Write($"[ModInstanceInstaller] Sklonowano instancję {clone.InstanceId} ({clone.DisplayName}).");
             progress.Report(100, "done");
@@ -757,7 +757,6 @@ namespace SUSModder.Core.Services
         }
 
         private static async Task SaveClonedInstallationMapAsync(
-            ModInstance source,
             ModInstance clone,
             ModInstanceCloneOptions options,
             InstallationMap? sourceMap,
