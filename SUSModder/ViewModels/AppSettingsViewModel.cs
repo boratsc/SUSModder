@@ -937,8 +937,8 @@ namespace SUSModder.ViewModels
                 // Walidacja ścieżki
                 if (string.IsNullOrWhiteSpace(ModsInstallPath))
                 {
-                    var title = _localizationService?.Get("AppSettings.ValidationError") ?? "Validation error";
-                    var message = _localizationService?.Get("Settings.Paths.ModsInstallPath.Empty") ?? "Mods install path cannot be empty.";
+                    var title = _localizationService?.Get("AppSettings.ValidationError") ?? "Błąd walidacji";
+                    var message = _localizationService?.Get("Settings.Paths.ModsInstallPath.Empty") ?? "Ścieżka instalacji modów nie może być pusta";
                     await ShowErrorAsync(title, message);
                     return;
                 }
@@ -946,7 +946,7 @@ namespace SUSModder.ViewModels
                 var modsPathValidation = ModsInstallPathGuard.Validate(ModsInstallPath);
                 if (!modsPathValidation.IsValid)
                 {
-                    var title = _localizationService?.Get("AppSettings.ValidationError") ?? "Validation error";
+                    var title = _localizationService?.Get("AppSettings.ValidationError") ?? "Błąd walidacji";
                     var message = GetLocalizedValidationMessage(modsPathValidation.ErrorCode);
                     await ShowErrorAsync(title, message);
                     return;
@@ -964,8 +964,8 @@ namespace SUSModder.ViewModels
                 }
                 catch (Exception ex)
                 {
-                    var title = _localizationService?.Get("AppSettings.AccessError") ?? "Access error";
-                    var messageTemplate = _localizationService?.Get("AppSettings.CannotAccessDirectory") ?? "Cannot create or access directory:\n{0}\n\nError: {1}";
+                    var title = _localizationService?.Get("AppSettings.AccessError") ?? "Błąd dostępu";
+                    var messageTemplate = _localizationService?.Get("AppSettings.CannotAccessDirectory") ?? "Nie można utworzyć lub uzyskać dostępu do katalogu:\n{0}\n\nBłąd: {1}";
                     var message = string.Format(messageTemplate, ModsInstallPath, ex.Message);
                     await ShowErrorAsync(title, message);
                     return;
@@ -1066,16 +1066,16 @@ namespace SUSModder.ViewModels
             return errorCode switch
             {
                 ModsInstallPathGuard.ErrorEmpty =>
-                    _localizationService?.Get("Settings.Paths.ModsInstallPath.Empty") ?? "Mods install path cannot be empty.",
+                    _localizationService?.Get("Settings.Paths.ModsInstallPath.Empty") ?? "Ścieżka instalacji modów nie może być pusta",
                 ModsInstallPathGuard.ErrorInvalidPath =>
-                    _localizationService?.Get("Settings.Paths.ModsInstallPath.Invalid") ?? "Invalid path.",
+                    _localizationService?.Get("Settings.Paths.ModsInstallPath.Invalid") ?? "Nieprawidłowa ścieżka",
                 ModsInstallPathGuard.ErrorProgramFiles or
                 ModsInstallPathGuard.ErrorSteamGameInstall or
                 ModsInstallPathGuard.ErrorGameInstallDirectory =>
-                    _localizationService?.Get("Settings.Paths.ModsInstallPath.ProtectedLocation") ?? "The mods install folder cannot be under Program Files, a Steam game folder, or an Among Us installation.",
+                    _localizationService?.Get("Settings.Paths.ModsInstallPath.ProtectedLocation") ?? "Katalog instalacji modów nie może znajdować się w Program Files, folderze gry Steam ani w instalacji Among Us.",
                 ModsInstallPathGuard.ErrorNotWritable =>
-                    _localizationService?.Get("Settings.Paths.ModsInstallPath.NotWritable") ?? "The selected folder is not writable. Choose a folder in your user profile.",
-                _ => "Unknown validation error."
+                    _localizationService?.Get("Settings.Paths.ModsInstallPath.NotWritable") ?? "Brak uprawnień zapisu w wybranym katalogu. Wybierz folder w profilu użytkownika (np. %APPDATA%\\Among Us - Mody).",
+                _ => "Nie udało się sprawdzić folderu."
             };
         }
 
