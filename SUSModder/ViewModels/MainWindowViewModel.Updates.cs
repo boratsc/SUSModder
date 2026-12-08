@@ -727,6 +727,10 @@ namespace SUSModder.ViewModels
                 string target = platform.Equals("epic", StringComparison.OrdinalIgnoreCase)
                     ? Path.GetDirectoryName(EpicInstallPathResolver.GetExpectedGameExePath(EpicInstallPathResolver.GetBaseInstallDirectory(updatedConfig.InstallPath, PathSettings.ModsInstallPath, updatedConfig.ModName)))!
                     : ModManager.ResolveDefaultInstallDirectory(updatedConfig.ModName);
+                // Cel zwalidowany i zbackupowany przez transakcję jest jedynym katalogiem, jaki instalator
+                // może wyczyścić; bez tego dowiązania instalator liczy ścieżkę osobno i mógłby skasować
+                // cudze dane, a transakcja i tak zgłosiłaby sukces (SUS-20).
+                modManager.PreparedInstallTarget = target;
                 var dllModificationService = new DllModificationService(configService, diagnosticsOutput);
                 var addonPreservationService = new FullModAddonPreservationService(configService, dllModificationService, diagnosticsOutput);
                 var snapshotPath = string.IsNullOrEmpty(previousCard.InstallPath) ? target : previousCard.InstallPath;
@@ -758,6 +762,7 @@ namespace SUSModder.ViewModels
                     {
                         if (_userInteractionService == null) return false;
                         var epicManager = new EpicVersionManager(diagnosticsOutput, new EpicUserInteractionAdapter(_userInteractionService));
+                        epicManager.PreparedInstallTarget = target;
                         epicManager.SpeedChanged += speed => Dispatcher.UIThread.Post(() => modItem.DownloadSpeed = speed);
                         if (!await epicManager.ModifyEpicAsync(updatedConfig)) return false;
                     }

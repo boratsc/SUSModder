@@ -38,6 +38,15 @@ public sealed class FullModUpdateGuardTests
         var capture = shared.IndexOf("CaptureFromInstallationMapAsync", StringComparison.Ordinal);
         var transaction = shared.IndexOf(".RunAsync(target,", StringComparison.Ordinal);
         Assert.True(capture >= 0 && transaction > capture);
+        // Niezmiennik SUS-20: cel zwalidowany i zbackupowany przez transakcję musi być dowiązany do obu
+        // instalatorów, zanim cokolwiek policzą i skasują. Bez tego instalator liczy katalog osobno
+        // (globalny PathSettings.ModsInstallPath + modConfig) i mógłby usunąć dane, których transakcja
+        // nigdy nie widziała, a mimo to zaraportować sukces.
+        var steamBinding = shared.IndexOf("modManager.PreparedInstallTarget = target;", StringComparison.Ordinal);
+        var epicBinding = shared.IndexOf("epicManager.PreparedInstallTarget = target;", StringComparison.Ordinal);
+        var epicInstall = shared.IndexOf("ModifyEpicAsync(updatedConfig)", StringComparison.Ordinal);
+        Assert.True(steamBinding >= 0 && steamBinding < transaction);
+        Assert.True(epicBinding >= 0 && epicInstall > epicBinding);
         // Niezmiennik: między zapisem nowej konfiguracji a transakcją nie wolno wyzerować InstallPath,
         // bo resolver Epic policzyłby katalog domyślny zamiast zapisanego i transakcja chroniłaby inny
         // katalog niż kasowany. Sprawdzenie zawężone do tego fragmentu — w ścieżce przywracania stanu

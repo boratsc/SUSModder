@@ -123,6 +123,14 @@ namespace SUSModder.Core.GameIntegration
         public string? LastFailureCode { get; protected set; }
 
         /// <summary>
+        /// Katalog zwalidowany, zbackupowany i opróżniony przez <see cref="ModInstallTransaction"/>.
+        /// Gdy ustawiony, instalator wolno czyścić wyłącznie ten katalog — inna liczona ścieżka to
+        /// odmowa (<c>mod_target_mismatch</c>) przed jakimkolwiek usunięciem. Domyślnie null = zachowanie
+        /// bez wiązania (instalacja pierwsza, modpack, ścieżka wywołania bez transakcji).
+        /// </summary>
+        public string? PreparedInstallTarget { get; set; }
+
+        /// <summary>
         /// Wywoływane tuż przed <c>legendary launch</c> — sygnał do startu obserwacji procesu gry.
         /// </summary>
         public event Action? GameLaunchStarting;
@@ -500,7 +508,20 @@ namespace SUSModder.Core.GameIntegration
 
             // Verify-before-replace: only delete target AmongUs after successful download (+ hash when available).
             string gameBasePath = Path.GetDirectoryName(EpicInstallPathResolver.GetExpectedGameExePath(ResolveEpicBaseInstallDirectory(modConfig)))!;
-            if (Directory.Exists(gameBasePath))
+
+            // Ścieżka jest liczona z globalnego PathSettings.ModsInstallPath (przechwyconego też w
+            // konstruktorze) i z modConfig, a transakcja zwalidowała inny katalog we wcześniejszej
+            // chwili. Rozjazd = kasowanie danych, których transakcja nie widziała i nie zbackupowała.
+            var targetAction = InstallTargetBinding.Decide(PreparedInstallTarget, gameBasePath);
+            if (targetAction == InstallTargetBinding.TargetAction.Refuse)
+            {
+                Write($"[mod_target_mismatch] Odmowa czyszczenia: instalator policzył katalog '{gameBasePath}', " +
+                      $"a transakcja przygotowała '{PreparedInstallTarget}' — nic nie usunięto.");
+                LastFailureCode = "mod_target_mismatch";
+                return false;
+            }
+
+            if (Directory.Exists(gameBasePath) && targetAction == InstallTargetBinding.TargetAction.Unbound)
             {
                 Write($"Usuwam istniejący katalog: {gameBasePath}");
                 Directory.Delete(gameBasePath, true);
@@ -2211,19 +2232,7 @@ namespace SUSModder.Core.GameIntegration
         }
 
         private static bool PathsEqual(string left, string right)
-        {
-            try
-            {
-                return string.Equals(
-                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(left)),
-                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(right)),
-                    StringComparison.OrdinalIgnoreCase);
-            }
-            catch
-            {
-                return false;
-            }
-        }
+            => InstallTargetBinding.Matches(left, right);
 
         /// <summary>
         /// Instaluje przypiętą wersję gry do wskazanego katalogu na osobnej konfiguracji legendary

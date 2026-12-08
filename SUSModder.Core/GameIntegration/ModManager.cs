@@ -28,6 +28,14 @@ namespace SUSModder.Core.GameIntegration
         private readonly SteamVanillaProvider _steamVanillaProvider;
         private IDiagnosticsOutput? log;
 
+        /// <summary>
+        /// Katalog zwalidowany, zbackupowany i opróżniony przez <see cref="ModInstallTransaction"/>.
+        /// Gdy ustawiony, instalator wolno czyścić wyłącznie ten katalog — inna liczona ścieżka to odmowa
+        /// (<c>mod_target_mismatch</c>) przed jakimkolwiek usunięciem. Domyślnie null = zachowanie bez
+        /// wiązania (instalacja pierwsza, modpack, ścieżka wywołania bez transakcji).
+        /// </summary>
+        public string? PreparedInstallTarget { get; set; }
+
         public ModManager(IConfiguration configuration)
         {
             _steamVanillaProvider = new SteamVanillaProvider(configuration);
@@ -184,6 +192,22 @@ namespace SUSModder.Core.GameIntegration
 
             // Przygotuj katalog moda
             progress.Report(50, "Przygotowywanie katalogu...");
+
+            // modFolderPath jest liczony z globalnego PathSettings.ModsInstallPath (albo z targetInstallPath
+            // przekazanego przez wołającego) w chwili instalacji, a transakcja zwalidowała swój katalog
+            // wcześniej — rozjazd oznaczałby skasowanie danych, których transakcja nie widziała.
+            var targetAction = InstallTargetBinding.Decide(PreparedInstallTarget, modFolderPath);
+            if (targetAction == InstallTargetBinding.TargetAction.Refuse)
+            {
+                log.Write($"[mod_target_mismatch] Odrzucono instalację: katalog liczony przez instalator to '{modFolderPath}', " +
+                          $"a transakcja przygotowała '{PreparedInstallTarget}' — nic nie usunięto.");
+                return ModInstallResult.Failed(
+                    $"Nie można zainstalować moda: instalator policzył katalog\n{modFolderPath}\n\n" +
+                    $"a transakcja instalacji zwalidowała inny katalog:\n{PreparedInstallTarget}\n\n" +
+                    "Żaden katalog nie został usunięty. Zamknij inne okna SUSModder i spróbuj ponownie; " +
+                    "jeśli problem wraca, sprawdź katalog modów w ustawieniach przed aktualizacją moda.");
+            }
+
             if (Directory.Exists(modFolderPath))
             {
                 if (!allowReplaceExistingTarget)
@@ -193,7 +217,7 @@ namespace SUSModder.Core.GameIntegration
                         throw new IOException($"Target instance directory already exists and is not empty: {modFolderPath}");
                     }
                 }
-                else
+                else if (targetAction == InstallTargetBinding.TargetAction.Unbound)
                 {
                     log.Write($"Usuwam istniejący katalog moda: {modFolderPath}");
                     try
