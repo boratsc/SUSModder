@@ -325,35 +325,8 @@ namespace SUSModder.ViewModels
             return compatibility;
         }
 
-        /// <summary>
-        /// Zwraca emoji statusu kompatybilności dla danego moda DLL
-        /// </summary>
-        public string GetCompatibilityEmoji(ModConfiguration dllMod)
-        {
-            if (dllMod?.Id == null || !_compatibilityCache.TryGetValue(dllMod.Id, out var compat))
-                return CompatibilityStatus.NotTested.GetEmoji();
-            return CompatibilityDisplayHelper.GetEmoji(compat);
-        }
 
-        /// <summary>
-        /// Zwraca opis kompatybilności dla danego moda DLL
-        /// </summary>
-        public string GetCompatibilityDescription(ModConfiguration dllMod)
-        {
-            if (dllMod?.Id == null || !_compatibilityCache.TryGetValue(dllMod.Id, out var compat))
-                return _localizationService.Get("DllModSelection.UnknownCompatibility");
-            return CompatibilityDisplayHelper.GetStatusLabel(compat, _localizationService);
-        }
 
-        /// <summary>
-        /// Zwraca ostrzeżenie o kompatybilności jeśli potrzebne
-        /// </summary>
-        public string? GetCompatibilityWarning(ModConfiguration dllMod)
-        {
-            if (dllMod?.Id == null || !_compatibilityCache.TryGetValue(dllMod.Id, out var compat))
-                return null;
-            return CompatibilityDisplayHelper.GetWarning(compat, _localizationService);
-        }
 
         /// <summary>
         /// Ładuje kompatybilność dla wszystkich modów DLL w tle

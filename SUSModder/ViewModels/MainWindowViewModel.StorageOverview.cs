@@ -61,7 +61,6 @@ namespace SUSModder.ViewModels
             _showStorageOverviewCommand ??= ReactiveCommand.CreateFromTask(ShowStorageOverviewAsync);
 
         /// <summary>Stabilna aliasowa nazwa polecenia dla bindingów w MainWindow (główny plik decyduje, której użyć).</summary>
-        public ReactiveCommand<Unit, Unit> StorageOverviewCommand => ShowStorageOverviewCommand;
 
         /// <summary>
         /// Otwiera modalne okno podsumowania i inicjuje podsystem pomiarów.

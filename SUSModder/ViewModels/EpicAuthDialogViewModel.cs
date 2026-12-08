@@ -75,7 +75,6 @@ namespace SUSModder.ViewModels
             if (runtimePath != null)
             {
                 Debug.WriteLine($"[EpicAuthDialog] NativeWebView Runtime znaleziony na dysku: {runtimePath}");
-                _NativeWebViewBrowserExecutableFolder = runtimePath;
                 return true;
             }
 
@@ -127,8 +126,6 @@ namespace SUSModder.ViewModels
         /// Ścieżka do NativeWebView Runtime znaleziona na dysku (gdy rejestr nie ma wpisów).
         /// Null jeśli runtime wykryty przez rejestr (standardowa ścieżka).
         /// </summary>
-        internal string? NativeWebViewBrowserExecutableFolder => _NativeWebViewBrowserExecutableFolder;
-        private string? _NativeWebViewBrowserExecutableFolder;
 
         /// <summary>
         /// Czy dialog działa w trybie NativeWebView (embedded przeglądarka).

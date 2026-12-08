@@ -82,7 +82,6 @@ namespace SUSModder.ViewModels
                 this.RaisePropertyChanged(nameof(ShowBrowserNoResults));
                 this.RaisePropertyChanged(nameof(ShowDllAddonsEmptyState));
                 ApplyBrowserSearchFilter();
-                this.RaisePropertyChanged(nameof(IsBulkChipVisible));
                 this.RaisePropertyChanged(nameof(IsModPanelVisible));
                 this.RaisePropertyChanged(nameof(IsPackInstancePanelVisible));
                 this.RaisePropertyChanged(nameof(IsDllPanelVisible));
@@ -189,7 +188,6 @@ namespace SUSModder.ViewModels
             IsMyPacksTab && !IsModsLoading && HasPackInstances && !ShowBrowserNoResults;
         public bool IsBrowserGridVisible =>
             IsCatalogTab && !IsModsLoading && !ShowBrowserNoResults;
-        public bool IsBulkChipVisible => !IsModsLoading;
         public bool HasPackInstances => PackInstances.Count > 0;
         public bool ShowPackInstancesEmptyState =>
             IsMyPacksTab && !IsModsLoading && !HasPackInstances && !ShowBrowserNoResults;

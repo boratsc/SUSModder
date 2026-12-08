@@ -140,11 +140,6 @@ namespace SUSModder.ViewModels
             this.RaisePropertyChanged(nameof(IsBrowserDetailPanelVisible));
         }
 
-        private void ShowDllModifications()
-        {
-            ActiveBrowserTab = ModBrowserTab.DllAddons;
-        }
-
         private void SelectDllMod(ModItem? dllMod)
         {
             if (dllMod == null)
@@ -454,7 +449,6 @@ namespace SUSModder.ViewModels
             this.RaisePropertyChanged(nameof(IsDllPanelVisible));
             this.RaisePropertyChanged(nameof(IsBrowserDetailPanelVisible));
             this.RaisePropertyChanged(nameof(SelectedDllModName));
-            this.RaisePropertyChanged(nameof(SelectedDllModPngFileName));
             this.RaisePropertyChanged(nameof(SelectedDllModVersion));
             this.RaisePropertyChanged(nameof(SelectedDllDescription));
             this.RaisePropertyChanged(nameof(SelectedDllInstalledInText));

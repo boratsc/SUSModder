@@ -770,29 +770,6 @@ namespace SUSModder.ViewModels
             }
         }
 
-        private void LoadGameModeFromAppSettings()
-        {
-            // Ta metoda jest już nieużywana - GameMode jest wczytywany z UserSettings
-            try
-            {
-                var userSettings = _userSettingsService.LoadUserSettings();
-                _gameMode = userSettings.Mode;
-                _originalGameMode = _gameMode;
-
-                // Powiadom o zmianie właściwości radio buttonów
-                this.RaisePropertyChanged(nameof(IsSteamMode));
-                this.RaisePropertyChanged(nameof(IsEpicMode));
-
-                System.Diagnostics.Debug.WriteLine($"Loaded GameMode: {_gameMode}");
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Error loading GameMode: {ex.Message}");
-                _gameMode = "steam";
-                _originalGameMode = "steam";
-            }
-        }
-
         private void CheckForChanges()
         {
             HasUnsavedChanges = !string.Equals(_modsInstallPath, _originalModsInstallPath, StringComparison.OrdinalIgnoreCase) ||
@@ -1060,79 +1037,6 @@ namespace SUSModder.ViewModels
                     _localizationService?.Get("Settings.Paths.ModsInstallPath.NotWritable") ?? "The selected folder is not writable. Choose a folder in your user profile.",
                 _ => "Unknown validation error."
             };
-        }
-
-        private async Task SaveAllSettingsToAppSettings()
-        {
-            try
-            {
-                string exeDir = Path.GetDirectoryName(Environment.ProcessPath) ?? Environment.CurrentDirectory;
-                string appSettingsPath = Path.Combine(exeDir, "appsettings.json");
-
-                // Wczytaj istniejący plik
-                string jsonContent = await File.ReadAllTextAsync(appSettingsPath);
-                var jsonDocument = JsonDocument.Parse(jsonContent);
-                var root = jsonDocument.RootElement;
-
-                // Stwórz nowy obiekt z zaktualizowanymi ustawieniami
-                var updatedSettings = new Dictionary<string, object>();
-
-                foreach (var property in root.EnumerateObject())
-                {
-                    if (property.Name == "AppSettings")
-                    {
-                        var appSettings = new Dictionary<string, object>();
-
-                        foreach (var appProperty in property.Value.EnumerateObject())
-                        {
-                            if (appProperty.Name == "ModsInstallPath")
-                            {
-                                appSettings[appProperty.Name] = ModsInstallPath;
-                            }
-                            else
-                            {
-                                appSettings[appProperty.Name] = GetJsonValue(appProperty.Value);
-                            }
-                        }
-
-                        updatedSettings[property.Name] = appSettings;
-                    }
-                    else if (property.Name == "Configuration")
-                    {
-                        var configuration = new Dictionary<string, object>();
-
-                        foreach (var configProperty in property.Value.EnumerateObject())
-                        {
-                            if (configProperty.Name == "Mode")
-                            {
-                                configuration[configProperty.Name] = GameMode;
-                            }
-                            else
-                            {
-                                configuration[configProperty.Name] = GetJsonValue(configProperty.Value);
-                            }
-                        }
-
-                        updatedSettings[property.Name] = configuration;
-                    }
-                    else
-                    {
-                        updatedSettings[property.Name] = GetJsonValue(property.Value);
-                    }
-                }
-
-                // Zapisz zaktualizowany plik
-                var options = new JsonSerializerOptions { WriteIndented = true };
-                string updatedJson = JsonSerializer.Serialize(updatedSettings, options);
-                await File.WriteAllTextAsync(appSettingsPath, updatedJson);
-
-                System.Diagnostics.Debug.WriteLine($"Updated appsettings.json with ModsInstallPath: {ModsInstallPath} and GameMode: {GameMode}");
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Error updating appsettings.json: {ex.Message}");
-                throw;
-            }
         }
 
         private object GetJsonValue(JsonElement element)

@@ -615,9 +615,6 @@ public sealed class ModPackWizardEngine
     public bool ExecutionStarted { get; private set; }
     public bool ExecutionFinished { get; private set; }
 
-    /// <summary>Wykonanie zatrzymanie/powodziło się częściowo — primary = ponów lub wznowij.</summary>
-    public bool ExecutionNeedsRetry => ExecutionStarted && !IsExecuting && Stages.Any(s =>
-        s.State is ModPackWizardStageState.Failed or ModPackWizardStageState.Stopped or ModPackWizardStageState.Pending);
 
     public bool ExecutionAllDone => Stages.Count > 0 && Stages.All(s =>
         s.State is ModPackWizardStageState.Done or ModPackWizardStageState.Skipped);
@@ -662,7 +659,6 @@ public sealed class ModPackWizardEngine
 
     public string? ResultPackCode { get; set; }
     public string? ResultShareUrl { get; set; }
-    public string? ResultErrorCode { get; set; }
 
     /// <summary>
     /// Nieodwracalna utrata tokenu właściciela (OWNER_TOKEN_STORE_FAILED albo brak tokenu w trakcie
@@ -749,7 +745,6 @@ public sealed class ModPackWizardEngine
         }
         ExecutionStarted = true;
         ExecutionFinished = false;
-        ResultErrorCode = null;
         OwnerTokenWriteLost = false;
         RaiseChanged();
     }

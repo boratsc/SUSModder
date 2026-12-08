@@ -50,11 +50,9 @@ namespace SUSModder.ViewModels
             {
                 this.RaiseAndSetIfChanged(ref _isBulkQueueRunning, value);
                 this.RaisePropertyChanged(nameof(IsBulkActionBarVisible));
-                this.RaisePropertyChanged(nameof(IsBulkQueueBannerVisible));
             }
         }
 
-        public bool IsBulkQueueBannerVisible => IsBulkQueueRunning;
 
         public bool IsBulkActionBarVisible => IsBulkSelectionMode || IsBulkQueueRunning;
 

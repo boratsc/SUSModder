@@ -365,7 +365,6 @@ namespace SUSModder.ViewModels
         }
 
         public string SelectedDllModName => SelectedDllMod?.Name ?? string.Empty;
-        public string SelectedDllModPngFileName => SelectedDllMod?.PngFileName ?? string.Empty;
 
         public ObservableCollection<ModItem> AvailableFullMods
         {
@@ -595,7 +594,6 @@ namespace SUSModder.ViewModels
         public ReactiveCommand<Unit, Unit> CheckDllUpdatesCommand { get; }
         public ICommand OpenFolderCommand { get; }
         public ICommand CreateShortcutCommand { get; }
-    public ReactiveCommand<Unit, Unit> ShowDllModificationsCommand { get; }
     public ReactiveCommand<ModItem, Unit> SelectDllModCommand { get; }
     public ReactiveCommand<ModItem, Unit> InstallDllToModCommand { get; }
     public ReactiveCommand<ModItem, Unit> UninstallDllFromModCommand { get; }
@@ -712,7 +710,6 @@ public ReactiveCommand<Unit, Unit> CreateLocalPackCommand { get; } = null!;
             ShowAdditionalActionsCommand = ReactiveCommand.Create(ShowAdditionalActions);
             OpenFolderCommand = ReactiveCommand.Create(OpenFolder);
             CreateShortcutCommand = ReactiveCommand.Create(CreateShortcut);
-            ShowDllModificationsCommand = ReactiveCommand.Create(ShowDllModifications);
             SelectDllModCommand = ReactiveCommand.Create<ModItem>(SelectDllMod);
             InstallDllToModCommand = ReactiveCommand.CreateFromTask<ModItem>(InstallDllToMod);
             UninstallDllFromModCommand = ReactiveCommand.CreateFromTask<ModItem>(UninstallDllFromMod);

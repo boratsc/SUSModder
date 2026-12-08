@@ -32,7 +32,6 @@ public sealed class ModPackWizardCustomFullDraft
     public string GithubUrl { get; set; } = string.Empty;
 
     /// <summary>Nazwa wśród wersji Among Us pobierana przez widok z manifestu; silnik tylko przechowuje wybór.</summary>
-    public IReadOnlyList<string> AmongVersionOptions { get; set; } = Array.Empty<string>();
 }
 
 /// <summary>Stan przeglądu dodatka po zmianie moda głównego — nigdy nie usuwamy po cichu.</summary>

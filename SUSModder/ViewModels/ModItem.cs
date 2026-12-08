@@ -372,7 +372,6 @@ namespace SUSModder.ViewModels
                 this.RaisePropertyChanged(nameof(ShowBetaInstall));
                 this.RaisePropertyChanged(nameof(ShowNormalInstall));
                 this.RaisePropertyChanged(nameof(CanInstall));
-                this.RaisePropertyChanged(nameof(CanUninstall));
                 this.RaisePropertyChanged(nameof(IsPinnedVersionInstall));
                 this.RaisePropertyChanged(nameof(IsAutoUpdateToggleVisible));
                 this.RaisePropertyChanged(nameof(ShowStatusInstalled));
@@ -492,7 +491,6 @@ namespace SUSModder.ViewModels
                 this.RaisePropertyChanged(nameof(CanInstall));
                 this.RaisePropertyChanged(nameof(ShowBetaInstall));
                 this.RaisePropertyChanged(nameof(ShowNormalInstall));
-                this.RaisePropertyChanged(nameof(CanUninstall));
                 this.RaisePropertyChanged(nameof(ShowStatusBusy));
             }
         }
@@ -856,7 +854,6 @@ namespace SUSModder.ViewModels
 
         // Nowe właściwości dla kontroli przycisków
         public bool CanInstall => !IsInstalled && !IsInstalling;
-        public bool CanUninstall => IsInstalled && !IsInstalling;
 
         // ── VirusTotal / Security Scan (z configu / DB) ──
         private string? _vtScanStatus;

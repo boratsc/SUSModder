@@ -151,7 +151,6 @@ public sealed class SharedModPacksViewModel : ViewModelBase
         private set
         {
             this.RaiseAndSetIfChanged(ref _activeCount, value);
-            this.RaisePropertyChanged(nameof(HasPacks));
             this.RaisePropertyChanged(nameof(HeaderText));
             this.RaisePropertyChanged(nameof(ShowSharedPacksEmptyState));
             this.RaisePropertyChanged(nameof(IsSharedPacksGridVisible));
@@ -169,7 +168,6 @@ public sealed class SharedModPacksViewModel : ViewModelBase
         }
     }
 
-    public bool HasPacks => ActiveCount > 0;
     public bool IsAtLimit => MaxAllowed > 0 && ActiveCount >= MaxAllowed;
 
     public bool IsSharedPacksGridVisible => !IsLoading;
