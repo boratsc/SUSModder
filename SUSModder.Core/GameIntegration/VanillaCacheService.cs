@@ -1,5 +1,6 @@
 using System.Text.Json;
 using SUSModder.Core.Models;
+using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.GameIntegration;
 
@@ -71,7 +72,7 @@ public sealed class VanillaCacheService
             FetchedAt = DateTimeOffset.UtcNow
         };
 
-        var json = JsonSerializer.Serialize(marker, new JsonSerializerOptions { WriteIndented = true });
+        var json = JsonSerializer.Serialize(marker, JsonPresets.Indented);
         File.WriteAllText(Path.Combine(extractedPath, CacheMarkerFileName), json);
     }
 

@@ -1,6 +1,5 @@
 ﻿using System;
 using System.IO;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace SUSModder.Core.Utilities
@@ -87,7 +86,7 @@ namespace SUSModder.Core.Utilities
                     string updatedNormalHostOptions = $"{normalHostOptions.Substring(0, 8)}{customCode}{normalHostOptions.Substring(12)}";
                     multiplayer["normalHostOptions"] = updatedNormalHostOptions;
 
-                    string updatedJsonContent = root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+                    string updatedJsonContent = root.ToJsonString(JsonPresets.Indented);
                     File.WriteAllText(filePath, updatedJsonContent);
 
                     anyFileProcessed = true;

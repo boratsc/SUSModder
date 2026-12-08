@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using SUSModder.Core.Diagnostics.Launch;
+using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.Diagnostics;
 
@@ -113,7 +114,7 @@ public sealed class SupportBundleService
             installPath = anonymize ? RedactPath(result.Attempt.InstallPath) : result.Attempt.InstallPath
         };
 
-        return JsonSerializer.Serialize(obj, new JsonSerializerOptions { WriteIndented = true });
+        return JsonSerializer.Serialize(obj, JsonPresets.Indented);
     }
 
     private string BuildLogExcerpt(List<string> lines, bool anonymize)

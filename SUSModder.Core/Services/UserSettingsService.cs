@@ -188,8 +188,7 @@ namespace SUSModder.Core.Services
         {
             try
             {
-                var options = new JsonSerializerOptions { WriteIndented = true };
-                var json = JsonSerializer.Serialize(version, options);
+                var json = JsonSerializer.Serialize(version, JsonPresets.Indented);
                 File.WriteAllText(VersionFilePath, json);
 
                 _cachedVersion = version;

@@ -50,10 +50,7 @@ namespace SUSModder.Core.Services
                 }
 
                 var json = await response.Content.ReadAsStringAsync();
-                var release = JsonSerializer.Deserialize<GitHubReleaseResponse>(json, new JsonSerializerOptions
-                {
-                    PropertyNameCaseInsensitive = true
-                });
+                var release = JsonSerializer.Deserialize<GitHubReleaseResponse>(json, JsonPresets.CaseInsensitive);
 
                 if (release == null || string.IsNullOrWhiteSpace(release.Body))
                 {

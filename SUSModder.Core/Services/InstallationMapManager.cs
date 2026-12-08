@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
+using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.Services
 {
@@ -45,7 +46,7 @@ namespace SUSModder.Core.Services
             string json;
             try { json = await File.ReadAllTextAsync(Path.Combine(path, MapFileName)); }
             catch (FileNotFoundException) { return null; }
-            return JsonSerializer.Deserialize<InstallationMap>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+            return JsonSerializer.Deserialize<InstallationMap>(json, JsonPresets.CaseInsensitive)
                 ?? throw new JsonException("Installation map must not be null.");
         }
 
@@ -173,12 +174,8 @@ namespace SUSModder.Core.Services
             try
             {
                 var json = await File.ReadAllTextAsync(mapFilePath);
-                var options = new JsonSerializerOptions
-                {
-                    PropertyNameCaseInsensitive = true
-                };
 
-                var map = JsonSerializer.Deserialize<InstallationMap>(json, options);
+                var map = JsonSerializer.Deserialize<InstallationMap>(json, JsonPresets.CaseInsensitive);
                 return map;
             }
             catch (Exception)

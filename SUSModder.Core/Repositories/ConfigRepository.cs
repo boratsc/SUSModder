@@ -37,7 +37,7 @@ namespace SUSModder.Core.Repositories
 
         public void SaveAppSettings(Dictionary<string, object> settings)
         {
-            var json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
+            var json = JsonSerializer.Serialize(settings, JsonPresets.Indented);
             File.WriteAllText(appSettingsFilePath, json);
         }
 

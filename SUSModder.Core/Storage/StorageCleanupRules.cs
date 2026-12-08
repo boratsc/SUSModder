@@ -1,5 +1,6 @@
 using System.Text.Json;
 using SUSModder.Core.GameIntegration;
+using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.Storage;
 
@@ -156,10 +157,7 @@ public static class StorageCleanupRules
                 return false;
 
             var json = File.ReadAllText(markerPath);
-            var marker = JsonSerializer.Deserialize<VanillaCacheMarker>(json, new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true
-            });
+            var marker = JsonSerializer.Deserialize<VanillaCacheMarker>(json, JsonPresets.CaseInsensitive);
 
             if (marker is null)
                 return false;

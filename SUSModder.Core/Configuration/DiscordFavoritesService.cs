@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using SUSModder.Core.Api;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
+using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.Configuration
 {
@@ -63,7 +64,7 @@ namespace SUSModder.Core.Configuration
 
         private List<DiscordServerData> ParseDiscordFavorites(JsonElement data)
         {
-            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+            var options = JsonPresets.CaseInsensitive;
 
             if (data.ValueKind == JsonValueKind.Array)
             {
