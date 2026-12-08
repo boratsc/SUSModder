@@ -63,8 +63,7 @@
       "StatusUnavailable": "Rozmiar niedostępny",
       "StatusPartial": "{0} (pomiar częściowy)",
       "StatusSummary": "{0} / {1} wolne",
-      "StatusTooltip": "Biblioteka: {0}\nWolne miejsce: {1}\nŚcieżka: {2}",
-      "LogicalSizeHint": "Logiczny rozmiar katalogu wraz z dodatkami i konfiguracją; nie jest rozmiarem pobierania ani gwarancją odzyskania miejsca."
+      "StatusTooltip": "Biblioteka: {0}\nWolne miejsce: {1}\nŚcieżka: {2}"
     },
     "Buttons": {
       "Install": "Instaluj",
@@ -75,18 +74,11 @@
       "OK": "OK",
       "Yes": "Tak",
       "No": "Nie",
-      "Browse": "Przeglądaj...",
       "OpenFolder": "Otwórz folder",
       "CreateShortcut": "Stwórz skrót",
       "Close": "Zamknij",
       "Save": "Zapisz",
-      "Apply": "Zastosuj",
-      "Reset": "Resetuj",
-      "Retry": "Ponów",
-      "Skip": "Pomiń",
       "Select": "Wybierz",
-      "InstallLatest": "Instaluj (najnowsza wersja)",
-      "SelectVersion": "📦 Wybierz wersję...",
       "AddDll": "Dodaj DLL",
       "Roles": "Role",
       "FirewallRules": "Reguły firewalla"
@@ -95,7 +87,6 @@
       "SelectMode": "Zaznacz",
       "SelectModeHint": "Zaznacz wiele modów do instalacji, aktualizacji lub odinstalowania",
       "Done": "Gotowe",
-      "CancelSelection": "Anuluj",
       "SelectedCount": "Zaznaczono: {0}",
       "InstallSelected": "Zainstaluj ({0})",
       "UpdateSelected": "Aktualizuj ({0})",
@@ -123,8 +114,6 @@
     },
     "Browser": {
       "SearchPlaceholder": "Szukaj…",
-      "SelectMode": "Zaznacz",
-      "ExitSelectMode": "Gotowe",
       "NoResults": "Brak wyników dla podanego filtra",
       "CatalogSubtitle": "Wybierz mod i zainstaluj jednym kliknięciem.",
       "MyPacksSubtitle": "Twoje gotowe konfiguracje do gry.",
@@ -199,16 +188,9 @@
     },
     "Inspector": {
       "Details": "Szczegóły",
-      "Contents": "Zawartość",
-      "Compatibility": "Kompatybilność",
       "InstalledIn": "Zainstalowany w",
       "CompatibleDlls": "Kompatybilne DLL",
       "AddToTargets": "Dodaj / usuń z",
-      "QuickActions": "Szybkie akcje",
-      "Configuration": "Konfiguracja",
-      "Sharing": "Udostępnianie",
-      "DangerZone": "Niebezpieczne",
-      "Tools": "Narzędzia",
       "ShowMore": "Pokaż więcej ({0})",
       "ShowLess": "Pokaż mniej",
       "MoreActions": "Dodatkowe akcje",
@@ -225,21 +207,14 @@
         "Loading": "Ładowanie kompatybilności…"
       },
       "ActionTiles": {
-        "Dll": "DLL",
-        "Roles": "Role",
-        "Folder": "Folder",
-        "Shortcut": "Skrót",
         "Pack": "Zestaw",
         "Share": "Udostępnij",
-        "Delete": "Usuń",
         "SelectVersion": "Wybierz wersję…",
         "LatestBadge": "najnowsza",
         "VersionsHint": "Kliknij wersję, aby zainstalować"
       }
     },
     "Actions": {
-      "CreatePack": "Utwórz zestaw",
-      "InstallClassic": "Instaluj klasycznie",
       "AddTo": "Dodaj do…",
       "ApplyChanges": "Zastosuj zmiany"
     },
@@ -248,7 +223,6 @@
       "CreateAndShare": "Utwórz i udostępnij",
       "CreateAndShareTitle": "Utwórz i udostępnij zestaw",
       "CreateLocalTitle": "Nowy lokalny zestaw",
-      "CreateLocalButton": "Utwórz i zainstaluj",
       "CreateLocalSuccess": "Zestaw został utworzony w „Moje zestawy”.",
       "CreateLocalPartial": "Zestaw został utworzony w „Moje zestawy”, ale nie udało się zainstalować części DLL: {0}",
       "LocalDisplayNameLabel": "Nazwa lokalnego zestawu",
@@ -364,8 +338,6 @@
     },
     "Beta": {
       "Badge": "BETA",
-      "StableBadge": "STABLE",
-      "InstalledVersion": "Zainstalowana:",
       "InstallStable": "Instaluj stabilną",
       "InstallBeta": "Instaluj beta",
       "Available": "Dostępna beta: {0}",
@@ -374,8 +346,6 @@
       "InstallHint": "Instalacja bety jest świadomym wyborem. Kolejne bety i powrót do stabilnej wymagają osobnej decyzji; auto-aktualizacja nie przełączy wersji w tle."
     },
     "Labels": {
-      "InstalledMods": "Zainstalowanych modów",
-      "InstalledIn": "Zainstalowano w",
       "Version": "Wersja",
       "ModVersion": "Wersja moda",
       "PinnedVersionInfo": "📌 Wersja przypięta",
@@ -383,18 +353,8 @@
       "GameVersion": "Wersja gry",
       "InstalledGameVersion": "Zainstalowana wersja gry",
       "RequiredGameVersion": "Wymagana wersja gry",
-      "ModVersionFormat": "Wersja moda: {0}",
-      "GameVersionFormat": "Wersja AmongUs: {0}",
-      "NoMods": "Brak zainteresowanych modów",
-      "SpaceDetails": "Szczegóły przestrzeni",
-      "SpaceDetailsHeader": "Szczegóły przestrzeni:",
-      "Author": "Autor",
       "Description": "Opis",
-      "ReleaseDate": "Data wydania",
-      "Size": "Rozmiar",
       "Status": "Status",
-      "Name": "Nazwa",
-      "Path": "Ścieżka",
       "Type": "Typ",
       "GameCompatibility": "Zgodność",
       "LastUpdated": "Ostatnia aktualizacja",
@@ -408,9 +368,6 @@
       "RepairGame": "Napraw Among Us",
       "Settings": "Ustawienia aplikacji",
       "CheckAppUpdates": "Sprawdź aktualizacje aplikacji",
-      "About": "O programie",
-      "Help": "Pomoc",
-      "Exit": "Wyjdź",
       "RecommendedDiscords": "Polecane Discordy",
       "Info": "Informacje",
       "CheckModUpdates": "Sprawdź aktualizacje modów"
@@ -423,7 +380,6 @@
         "SingleTitle": "Nowa wiadomość",
         "GroupHint": "Kliknij, aby zobaczyć nieprzeczytane wiadomości"
       },
-      "Subtitle": "Wspólny dla wszystkich modów",
       "Placeholder": "Napisz wiadomość…",
       "Send": "Wyślij",
       "Refresh": "Odśwież",
@@ -441,7 +397,6 @@
         "DaysAgo": "{0} dni temu",
         "NoDate": "—"
       },
-      "PublicHint": "Wiadomości są publiczne i wygasają po czasie.",
       "Rules": {
         "Button": "Zasady czatu",
         "Title": "Zasady czatu",
@@ -492,36 +447,10 @@
     "Fab": {
       "UpdatesBadgeTooltip": "{0} dostępnych aktualizacji"
     },
-    "ModDetails": {
-      "Header": "Szczegóły moda:",
-      "Name": "Nazwa:",
-      "Version": "Wersja:",
-      "InstalledIn": "Zainstalowano w:",
-      "Author": "Autor:",
-      "Description": "Opis:",
-      "Links": "Linki:",
-      "Discord": "Discord",
-      "GitHub": "GitHub",
-      "Website": "Strona WWW"
-    },
-    "Search": {
-      "Placeholder": "Wpisz nazwę moda...",
-      "NoResults": "Nie znaleziono modów",
-      "Searching": "Wyszukiwanie..."
-    },
-    "Filter": {
-      "All": "Wszystkie",
-      "Installed": "Zainstalowane",
-      "NotInstalled": "Niezainstalowane",
-      "UpdateAvailable": "Dostępna aktualizacja"
-    },
     "ModStatus": {
       "Installed": "Zainstalowany",
       "NotInstalled": "Niezainstalowany",
-      "UpdateAvailable": "Dostępna aktualizacja",
-      "Installing": "Instalowanie...",
-      "Updating": "Aktualizowanie...",
-      "Deleting": "Usuwanie..."
+      "UpdateAvailable": "Dostępna aktualizacja"
     },
     "StatusBar": {
       "InstalledMods": "Zainstalowanych modów: ",
@@ -530,33 +459,15 @@
       "InstalledModsList": "📦 Zainstalowane mody:",
       "UpdatesRequiredList": "⚠️ Wymagają aktualizacji:",
       "API": "API",
-      "ServerStatus": "Status serwera API",
-      "URL": "URL: ",
-      "LastCheck": "Ostatnie sprawdzenie: ",
-      "Latency": "Opóźnienie: ",
-      "Ms": "ms",
       "AvailableUpdates": "Dostępne aktualizacje -",
-      "ModsFolder": "Folder modów: {0:F2} GB",
-      "FreeSpace": "Wolne miejsce na dysku: {0:F2} GB",
-      "TotalSpace": "Całkowita przestrzeń: {0:F2} GB",
-      "Path": "Ścieżka: {0}",
-      "ModsFolderNotExist": "Folder modów nie istnieje",
-      "Error": "Błąd: {0}",
       "ApiOnline": "Online ({0}ms)",
       "ApiOffline": "Offline",
       "ApiChecking": "Sprawdzanie...",
       "ApiUnknown": "Nieznany",
       "OnlineUsers": "Użytkownicy: {0}",
-      "AndMoreMods": "...i {0} więcej",
-      "SwitchToSystemStatus": "Pokaż status systemu"
-    },
-    "DeveloperMenu": {
-      "RemoveSingleInstance": "Usuń SingleInstance",
-      "LaunchMultiple": "Uruchom wybraną ilość instancji"
+      "AndMoreMods": "...i {0} więcej"
     },
     "DllManager": {
-      "Title": "Modyfikacje DLL",
-      "SelectModification": "Wybierz modyfikację do zainstalowania",
       "ManageInstallation": "Zarządzaj instalacją modyfikacji",
       "InstallIn": "📥 Zainstaluj w:",
       "UninstallFrom": "🗑️ Odinstaluj z:",
@@ -565,11 +476,6 @@
       "CompatibleMods": "Zgodne mody",
       "InstallFullModFirst": "Zainstaluj najpierw jakiś mod typu 'full'",
       "BackToList": "← Powrót do listy DLL",
-      "VersionFormat": "Wersja: {0}",
-      "ViewTitle": "Modyfikacje DLL",
-      "ViewSubtitle": "Wybierz modyfikacje DLL (zaznaczone = zainstalowane)",
-      "StatusInstalled": "[ZAINSTALOWANY]",
-      "VersionLabel": "Wersja: {0}",
       "NotInstalledAnywhere": "Niezainstalowany w żadnym zestawie",
       "InstalledInCount": "Zainstalowany w {0} zestawach",
       "InstallTitle": "Instalacja DLL",
@@ -584,9 +490,7 @@
       "AutoUpdateEnabled": "✓ Auto-update: ON",
       "AutoUpdateDisabled": "Auto-update: OFF",
       "AutoUpdateMixed": "⚠ Auto-update: mieszany",
-      "AutoUpdateNotInstalled": "Zainstaluj DLL, aby włączyć auto-update",
-      "AutoUpdateFailedOldPreserved": "Nie udało się zaktualizować {0} — stara wersja zachowana",
-      "AutoUpdateNextRetry": "Ponowna próba przy następnym sprawdzeniu"
+      "AutoUpdateNotInstalled": "Zainstaluj DLL, aby włączyć auto-update"
     },
     "Repair": {
       "DialogTitle": "Napraw grę",
@@ -599,7 +503,6 @@
       "Certificates": {
         "Title": "Napraw certyfikaty",
         "Description": "Importuje certyfikaty Windows Update do magazynu systemowego. Może pomóc przy problemach z połączeniem.",
-        "AdminRequired": "Administrator",
         "ConfirmMessage": "Ta operacja wymaga uprawnień administratora. Czy chcesz kontynuować?",
         "Success": "Certyfikaty zostały zaimportowane pomyślnie.",
         "Error": "Błąd podczas naprawy certyfikatów:\n\n{0}",
@@ -654,7 +557,6 @@
         "LogoutSuccess": "Pomyślnie wylogowano z konta Epic Games.",
         "LogoutError": "Nie udało się wylogować z konta Epic Games.",
         "LoginSuccess": "Pomyślnie zalogowano do konta Epic Games.",
-        "LoginError": "Nie udało się zalogować do konta Epic Games.",
         "Error": "Wystąpił błąd podczas operacji Epic Games: {0}"
       },
       "SteamLoginCheck": {
@@ -793,20 +695,8 @@
     }
   },
   "DllManager": {
-    "Title": "Zarządzanie modyfikacjami DLL",
-    "SelectTargetMod": "Wybierz mod docelowy",
-    "InstallDll": "Instaluj DLL",
-    "RemoveDll": "Usuń DLL",
-    "InstalledDlls": "Zainstalowane DLL",
-    "AvailableDlls": "Dostępne DLL",
-    "NoDllsInstalled": "Brak zainstalowanych DLL",
-    "DllInstalled": "DLL {0} został zainstalowany do {1}",
-    "DllRemoved": "DLL {0} został usunięty z {1}",
-    "CompatibilityWarning": "Sprawdź kompatybilność DLL z modem docelowym",
     "ViewTitle": "Modyfikacje DLL",
-    "ViewSubtitle": "Wybierz modyfikacje DLL (zaznaczone = zainstalowane)",
     "StatusInstalled": "[ZAINSTALOWANY]",
-    "VersionLabel": "Wersja: {0}",
     "ApplyChangesHint": "Zaznacz/odznacz modyfikacje aby zastosować zmiany",
     "NoAvailableMods": "Brak dostępnych modyfikacji DLL",
     "CheckConnection": "Sprawdź połączenie internetowe lub konfigurację repozytoriów",
@@ -862,30 +752,11 @@
     },
     "Error": {
       "Title": "Błąd",
-      "Header": "Wystąpił błąd:",
-      "InstallFailed": "Nie udało się zainstalować moda",
-      "UpdateFailed": "Nie udało się zaktualizować moda",
-      "DeleteFailed": "Nie udało się usunąć moda",
-      "ConfigNotFound": "Nie znaleziono konfiguracji moda",
-      "NetworkError": "Błąd połączenia sieciowego",
-      "FileAccessError": "Błąd dostępu do pliku",
-      "DiskSpaceError": "Brak miejsca na dysku",
-      "GameNotFound": "Nie znaleziono gry Among Us",
-      "InstallFailedWithDetails": "Błąd podczas instalacji: {0}",
-      "UpdateFailedWithDetails": "Błąd podczas aktualizacji: {0}",
-      "NetworkErrorDetails": "Nie można połączyć się z serwerem. Szczegóły: {0}",
-      "InvalidPath": "Nieprawidłowa ścieżka instalacji",
-      "PermissionDenied": "Brak uprawnień do zapisu w tym folderze"
+      "InstallFailed": "Nie udało się zainstalować moda"
     },
     "Confirm": {
       "Title": "Potwierdzenie",
-      "UninstallMessage": "Czy na pewno chcesz odinstalować {0}?",
-      "UninstallPath": "Ścieżka: {0}",
-      "DeleteMessage": "Ta operacja jest nieodwracalna. Kontynuować?",
-      "RestartApp": "Czy chcesz teraz uruchomić ponownie aplikację?",
-      "OverwriteFiles": "Niektóre pliki zostaną nadpisane. Kontynuować?",
-      "ResetSettings": "Czy na pewno chcesz przywrócić domyślne ustawienia?",
-      "CancelInstallation": "Czy na pewno chcesz anulować instalację?"
+      "DeleteMessage": "Ta operacja jest nieodwracalna. Kontynuować?"
     },
     "Uninstall": {
       "Title": "Potwierdź odinstalowanie",
@@ -926,31 +797,9 @@
       }
     },
     "Info": {
-      "Title": "Informacja",
-      "UpdateAvailable": "Dostępna jest nowa wersja",
-      "RestartRequired": "Restart wymagany. Zmiana wymaga ponownego uruchomienia aplikacji.",
-      "InstallSuccess": "Instalacja zakończona pomyślnie",
-      "UpdateSuccess": "Aktualizacja zakończona pomyślnie",
-      "DeleteSuccess": "Mod został usunięty",
-      "NoUpdatesAvailable": "Wszystkie mody są aktualne",
-      "CheckingForUpdates": "Sprawdzanie aktualizacji...",
-      "DownloadComplete": "Pobieranie zakończone",
-      "AlreadyInstalled": "Ten mod jest już zainstalowany",
-      "GameRepaired": "Gra została naprawiona pomyślnie"
-    },
-    "Warning": {
-      "Title": "Ostrzeżenie",
-      "LowDiskSpace": "Mało miejsca na dysku. Wymagane: {0} MB, dostępne: {1} MB",
-      "OldGameVersion": "Ta wersja moda może nie być kompatybilna z Twoją wersją gry",
-      "BetaVersion": "To jest wersja beta. Mogą wystąpić błędy.",
-      "ModConflict": "Ten mod może kolidować z innymi zainstalowanymi modami"
+      "Title": "Informacja"
     },
     "Progress": {
-      "Title": "Trwa operacja...",
-      "Downloading": "Pobieranie: {0}%",
-      "Extracting": "Rozpakowywanie...",
-      "Installing": "Instalowanie...",
-      "PleaseWait": "Proszę czekać...",
       "WindowTitle": "Aktualizacja moda",
       "UpdateLabel": "Aktualizacja: {0}"
     },
@@ -961,16 +810,8 @@
       "SingleRecommendation": "Zalecamy odinstalowanie tego programu lub dodanie wyjątku dla katalogu modów:\n{0}",
       "MultipleRecommendation": "Wykryto więcej niż jedno oprogramowanie antywirusowe. Warto odinstalować zbędne programy, ponieważ mogą dodatkowo powodować konflikty z modami.",
       "Acknowledge": "Zapoznałem się z informacją",
-      "SecurityTitle": "Bezpieczeństwo pobierania i antywirusy",
       "SecurityBody": "SUSModder pobiera i rozpakowuje mody do Among Us, dlatego pojedyncze silniki antywirusowe mogą czasem zgłosić fałszywy alarm. Przed instalacją aplikacja weryfikuje integralność obsługiwanych paczek za pomocą SHA256. Kanał release docelowo będzie podpisany Authenticode; wydania beta mogą być niepodpisane.",
       "UnsignedNote": "Bieżące wydanie może być niepodpisane Authenticode (szczególnie kanał beta). To nie oznacza, że plik pochodzi spoza oficjalnego pipeline SUSModder."
-    },
-    "Security": {
-      "DownloadHashMismatch": "Suma kontrolna SHA256 pobranego pliku moda nie zgadza się z oczekiwaną. Instalacja została przerwana, a podejrzany plik usunięty.",
-      "DownloadHashMissing": "Backend nie dostarczył sumy SHA256 dla tego pliku. Instalacja kontynuowana z obniżoną pewnością integralności.",
-      "ToolHashMismatch": "Suma kontrolna pobranego narzędzia (np. legendary) nie zgadza się z zapisaną wartością. Plik został odrzucony.",
-      "ToolDownloadFailed": "Nie udało się pobrać wymaganego narzędzia zewnętrznego.",
-      "ArtifactVerificationFailed": "Weryfikacja integralności artefaktu nie powiodła się."
     },
     "PostInstallSuccess": {
       "Title": "Mod zainstalowany",
@@ -1058,9 +899,6 @@
     "Prompt": {
       "Placeholder": "Wklej JSON, URL lub kod..."
     },
-    "UpdateSuccess": {
-      "ChangelogExpander": "Co się zmieniło?"
-    },
     "ModUpdatesAutoUpdated": "Auto-zaktualizowano {0} modów"
   },
   "Toast": {
@@ -1072,14 +910,10 @@
     "ModUpdated": "{0} zaktualizowany do wersji {1}",
     "ModUpdateStarted": "Aktualizuję {0}...",
     "ModDeleted": "{0} został usunięty",
-    "UpdateAvailable": "Dostępna aktualizacja: {0}",
-    "DownloadError": "Błąd pobierania – sprawdź połączenie",
-    "GameLaunchError": "Nie udało się uruchomić gry",
     "DllInstalled": "DLL {0} zainstalowany",
     "DllInstalledIn": "Zainstalowano w: {0}",
     "DllRemoved": "DLL {0} usunięty",
     "DllRemovedFrom": "Usunięto z: {0}",
-    "GenericInfo": "{0}",
     "ModUpdatesFound": "Znaleziono {0} aktualizacji modów",
     "ModUpdatesAutoUpdated": "Auto-zaktualizowano {0} modów",
     "AllModsUpToDate": "Wszystkie mody są aktualne",
@@ -1093,19 +927,6 @@
         "Title": "Folder biblioteki modów",
         "Description": "Katalog biblioteki modów — kopie gry z zainstalowanymi modami.",
         "Browse": "Wybierz folder"
-      },
-      "Updates": {
-        "Title": "Aktualizacje",
-        "Description": "Pobieraj nowe wersje automatycznie.",
-        "State": "Przy starcie"
-      },
-      "Appearance": {
-        "Title": "Wygląd",
-        "Description": "Motyw ciemny, grafitowo-złoty.",
-        "State": "Minimalistyczny"
-      },
-      "Chat": {
-        "Description": "Czat jako nakładka; powiadomienia, gdy jest zamknięty."
       },
       "Advanced": "Zaawansowane"
     },
@@ -1128,11 +949,7 @@
       }
     },
     "Paths": {
-      "Title": "Ścieżki instalacji",
       "ModsInstallPath": {
-        "Label": "Katalog instalacji modów:",
-        "Description": "Tutaj będą instalowane wszystkie mody Among Us",
-        "Browse": "Przeglądaj...",
         "Reset": "Przywróć domyślną",
         "Invalid": "Nieprawidłowa ścieżka",
         "ProtectedLocation": "Katalog instalacji modów nie może znajdować się w Program Files, folderze gry Steam ani w instalacji Among Us.",
@@ -1156,7 +973,6 @@
       "Description": "Wybierz kanał z którego mają być pobierane aktualizacje aplikacji",
       "CurrentTitle": "Bieżący kanał aktualizacji",
       "CurrentSummary": "Kanał: {0}",
-      "CurrentDescription": "To ustawienie decyduje, czy aplikacja pobiera stabilne wydania czy wersje testowe.",
       "Channels": {
         "Release": "Stabilna",
         "Beta": "Testowa"
@@ -1237,70 +1053,12 @@
       "Button": "Resetuj"
     }
   },
-  "Messages": {
-    "RestartRequired": "Restart wymagany",
-    "RestartRequiredForChange": "Zmiana {0} wymaga ponownego uruchomienia aplikacji. Czy chcesz uruchomić ponownie teraz?",
-    "UpdateAvailable": "Dostępna aktualizacja",
-    "InstallComplete": "Instalacja zakończona",
-    "UpdateComplete": "Aktualizacja zakończona",
-    "DeleteComplete": "Usuwanie zakończone",
-    "ModInstalled": "Zainstalowano mod: {0}",
-    "ModUpdated": "Zaktualizowano mod: {0}",
-    "ModDeleted": "Usunięto mod: {0}",
-    "ModRequirements": "Mod {0} (wersja {1}) wymaga {2} MB",
-    "DownloadingMod": "Pobieranie moda {0}...",
-    "InstallingMod": "Instalowanie moda {0}...",
-    "UpdatingMod": "Aktualizowanie moda {0}...",
-    "NoInternetConnection": "Brak połączenia z Internetem",
-    "ConfigurationSaved": "Konfiguracja została zapisana",
-    "SettingsSaved": "Ustawienia zostały zapisane"
-  },
-  "Status": {
-    "Ready": "Gotowe",
-    "Loading": "Ładowanie...",
-    "FetchingMods": "Pobieranie listy modów...",
-    "Installing": "Instalowanie...",
-    "Updating": "Aktualizowanie...",
-    "Downloading": "Pobieranie...",
-    "Extracting": "Rozpakowywanie...",
-    "Deleting": "Usuwanie...",
-    "CheckingUpdates": "Sprawdzanie aktualizacji...",
-    "ConnectingToServer": "Łączenie z serwerem...",
-    "InitializingApp": "Inicjalizacja aplikacji...",
-    "LoadingConfiguration": "Ładowanie konfiguracji..."
-  },
-  "Tooltips": {
-    "InstallMod": "Kliknij aby zainstalować mod",
-    "LaunchMod": "Uruchom mod",
-    "UpdateMod": "Aktualizuj mod do najnowszej wersji",
-    "DeleteMod": "Odinstaluj mod",
-    "OpenModFolder": "Otwórz folder moda",
-    "CreateDesktopShortcut": "Stwórz skrót na pulpicie",
-    "ViewModDetails": "Zobacz szczegóły moda",
-    "RefreshModList": "Odśwież listę modów",
-    "OpenSettings": "Otwórz ustawienia",
-    "OpenDiscord": "Otwórz serwer Discord",
-    "OpenGitHub": "Otwórz repozytorium GitHub",
-    "CopyPath": "Skopiuj ścieżkę"
-  },
   "Errors": {
-    "Generic": "Wystąpił nieoczekiwany błąd",
     "StartupFailedWithLog": "Nie udało się uruchomić SUSModder. Poproś o pomoc i prześlij plik ze szczegółami: {0}",
     "StartupPartialWithLog": "Niektóre kroki uruchamiania nie powiodły się, ale SUSModder działa. Poproś o pomoc i prześlij plik ze szczegółami: {0}",
     "StartupPartialNoLog": "Niektóre kroki uruchamiania nie powiodły się, ale SUSModder działa. Poproś o pomoc.",
     "StartupFailedNoLog": "Nie udało się uruchomić SUSModder ani zapisać szczegółów. Poproś o pomoc.",
-    "NetworkTimeout": "Przekroczono limit czasu połączenia",
     "FileNotFound": "Nie znaleziono pliku: {0}",
-    "DirectoryNotFound": "Nie znaleziono folderu: {0}",
-    "AccessDenied": "Brak uprawnień dostępu do: {0}",
-    "DiskFull": "Brak miejsca na dysku",
-    "DownloadFailed": "Nie udało się pobrać pliku",
-    "ExtractionFailed": "Nie udało się rozpakować archiwum",
-    "ExtractionAccessDenied": "Nie udało się rozpakować archiwum moda — brak dostępu do zapisu.",
-    "ExtractionAccessDeniedHints": "Zamknij Among Us, usuń folder temp, dodaj wykluczenie antywirusa lub sprawdź Controlled Folder Access.",
-    "InvalidConfiguration": "Nieprawidłowa konfiguracja",
-    "GameNotRunning": "Gra nie jest uruchomiona",
-    "ModNotCompatible": "Mod nie jest kompatybilny z tą wersją gry",
     "EpicLaunchError": {
       "Title": "Błąd uruchamiania gry Epic",
       "Header": "Wystąpił błąd podczas uruchamiania gry przez Epic Games",
@@ -1312,28 +1070,15 @@
   },
   "ModTypes": {
     "Full": "Pełny mod",
-    "Dll": "Modyfikacja DLL",
-    "Vanilla": "Wersja waniliowa",
-    "Game": "Gra",
-    "Unknown": "Nieznany typ"
+    "Game": "Gra"
   },
   "About": {
-    "WindowTitle": "O programie",
     "AppName": "SUSModder",
     "Version": "Wersja: {0}",
-    "Description": "Menedżer modów dla Among Us",
-    "Developer": "Deweloper: {0}",
-    "License": "Licencja: MIT",
-    "Website": "Strona WWW",
-    "GitHub": "Repozytorium GitHub",
     "Discord": "Serwer Discord",
-    "Credits": "Podziękowania",
-    "ThirdPartyLibraries": "Biblioteki zewnętrzne",
     "CreatorLabel": "TWÓRCA APLIKACJI",
     "GraphicsLabel": "GRAFIKI",
     "FirstCommunityLabel": "PIERWSZY WSPÓŁTWÓRCA ZE SPOŁECZNOŚCI",
-    "TestersLabel": "TESTERZY",
-    "TestersCommunity": "Społeczność Psychopatyczna",
     "SpecialThanksLabel": "SPECJALNE PODZIĘKOWANIA",
     "SpecialThanksMessage": "Dzięki za pomoc przy testach, feedbacku i rozwoju projektu.",
     "CreatorAndGraphicsHeader": "TWÓRCY I WSPÓŁTWÓRCY",
@@ -1343,16 +1088,12 @@
     "Copyright": "© 2026 SUSModder - Oprogramowanie na licencji GPLv3. Wszelkie prawa zastrzeżone."
   },
   "Support": {
-    "BannerMessage": "Projekt jest darmowy i open source. Jeśli chcesz podziękować za pracę — możesz postawić wirtualną kawę.",
-    "BannerLink": "suppi.pl →",
-    "BannerDismissTooltip": "Ukryj na 7 dni",
     "CardTitle": "Wesprzyj projekt",
     "CardMessage": "SUSModder jest darmowy i open source. Jeśli chcesz podziękować za włożoną pracę, możesz postawić wirtualną kawę — całkowicie dobrowolnie.",
     "CardLink": "Otwórz suppi.pl →",
     "SettingsFooter": "☕ Postaw kawę · suppi.pl"
   },
   "Tools": {
-    "TownOfUsTools": "Narzędzia dla TownOfUs",
     "TownOfUsDescription": "Możesz tutaj zarządzać rzeczami związanymi z modami opartymi na Town Of Us (ToU, Syzyf, Edited itd)",
     "Toolkit": "Toolkit",
     "SetLobbySize": "Ustaw ilość osób w Lobby",
@@ -1404,7 +1145,6 @@
       "ErrorTitle": "Błąd",
       "SelectPrompt": "Wybierz wersję do zainstalowania:",
       "VersionLabel": "Wersja:",
-      "AmongVersion": "Among Us: {0}",
       "SelectedLabel": "Wybrano:",
       "CancelButton": "Anuluj",
       "InstallButton": "Instaluj wybraną wersję"
@@ -1466,7 +1206,6 @@
     "Header": "Statystyki SUStats",
     "Subtitle": "Czy chcesz zapisywać statystyki gry?",
     "DetectedConfig": "Wykryto konfigurację serwera SUStats:",
-    "ServerNamePlaceholder": "[Nazwa serwera]",
     "Question": "Czy chcesz uruchomić grę z zapisywaniem statystyk na tym serwerze?",
     "YesButton": "✅ Tak - uruchom",
     "NoButton": "🗑️ Skasuj i uruchom",
@@ -1476,12 +1215,7 @@
     "Loading": "Ładowanie..."
   },
   "LanguageSelection": {
-    "WindowTitle": "Wybór języka",
-    "Header": "Wybierz język",
-    "Subtitle": "Choose language",
-    "PolishLabel": "Polski",
-    "EnglishLabel": "English",
-    "Footer": "Możesz zmienić język później w ustawieniach / You can change language later in settings"
+    "WindowTitle": "Wybór języka"
   },
   "VersionSelection": {
     "UnknownVersion": "Nieznana",
@@ -1490,39 +1224,9 @@
     "FetchError": "Błąd podczas pobierania wersji: {0}"
   },
   "SUStatsConfig": {
-    "Header": "Konfiguracja SUStats",
-    "Subtitle": "Zarządzanie zapisywaniem statystyk gry",
-    "SetupGuideTitle": "Jak to działa?",
-    "SetupGuideIntro": "Aby prowadzić rankingi i przesyłać dane na serwer Discord, wykonaj poniższe kroki:",
-    "SetupGuideStep1": "1. Na swoim serwerze Discord dodaj bota Clair (link poniżej).",
-    "SetupGuideStep2": "2. W hubie wygeneruj klucz połączenia (link poniżej): Integracje -> Generuj token.",
-    "SetupGuideStep3": "3. Skopiuj wygenerowany secret i wklej go tutaj w polu hasła.",
-    "SetupGuideStep4": "4. Skonfiguruj kanały Discord, na których mają pojawiać się wyniki.",
-    "SetupGuideStep5": "5. Zbieranie statystyk działa na modach: Syzyfowy Town of Us oraz ToU: Mira (po doinstalowaniu DLL Mira - Stats Exporter).",
-    "SetupGuideStep6": "6. Wystarczy, że host lub jedna osoba z lobby ma to włączone.",
-    "PasswordSection": "Logowanie do serwera",
-    "PasswordPrompt": "Wprowadź hasło serwera, aby połączyć się z systemem statystyk:",
-    "PasswordPlaceholder": "Wpisz hasło serwera...",
-    "CheckButton": "Sprawdź",
-    "RememberLogin": "Zapamiętaj logowanie",
-    "ServerConnected": "Połączono z serwerem:",
     "EnableStats": "Włącz rejestrowanie statystyk",
     "EnableStatsDescription": "Gra będzie zapisywać statystyki na serwerze SUStats",
-    "LogoutButton": "Wyloguj",
-    "CloseButton": "Zamknij",
-    "PasswordCorrectFromSession": "✅ Hasło poprawne (z zapisanej sesji)",
-    "StatsEnabled": "Rejestrowanie wyników jest włączone",
-    "StatsDisabled": "Rejestrowanie wyników jest wyłączone",
-    "CheckingPassword": "Sprawdzanie hasła...",
-    "EnterPassword": "❌ Wprowadź hasło",
-    "PasswordCorrect": "✅ Hasło poprawne",
-    "PasswordIncorrect": "❌ Niepoprawne hasło",
-    "PasswordCheckError": "❌ Błąd podczas sprawdzania hasła",
-    "StatsEnabledForServer": "Rejestrowanie włączone dla serwera: {0}",
-    "StatsDisabledMessage": "Rejestrowanie wyników zostało wyłączone",
-    "SettingsChangeError": "Błąd podczas zmiany ustawień",
-    "TestServerName": "Testowy serwer SUStats",
-    "TestServerOffline": "Serwer testowy (offline)"
+    "CloseButton": "Zamknij"
     },
   "DiscordAuth": {
     "LoginButton": "Zaloguj przez Discord",
@@ -1530,15 +1234,11 @@
     "LogoutButton": "Wyloguj",
     "SelectGuild": "Wybierz serwer Discord",
     "NoGuilds": "Brak serwerów z aktywnym SUStats",
-    "NoPermission": "Nie masz uprawnień na tym serwerze",
     "LoadingGuilds": "Pobieranie serwerów...",
     "LoginError": "Błąd logowania: {0}",
-    "BrowserOpened": "Otworzono przeglądarkę — zaloguj się przez Discord",
     "SessionExpired": "Sesja Discord wygasła. Zaloguj się ponownie.",
     "LoginPrompt": "Aby korzystać ze statystyk, zaloguj się przez Discord.",
     "LoginDescription": "SUSModder uzyska dostęp do Twojego identyfikatora Discord i listy serwerów, aby pobrać dane logowania SUStats.",
-    "StatsEnabled": "Statystyki włączone",
-    "SavedServer": "Zapisane dla serwera: {0}",
     "RefreshGuilds": "Odśwież listę serwerów",
     "SelectGuildPlaceholder": "Wybierz serwer...",
     "NoGuildsHint": "Upewnij się, że posiadasz aktywny SUStats na jednym ze swoich serwerów Discord.",
@@ -1546,12 +1246,9 @@
     "DpapiUnprotectFailed": "Nie udało się odczytać zapisanych danych logowania (DPAPI). Wyloguj się i zaloguj ponownie przez Discord."
   },
   "RecommendedDiscords": {
-    "WindowTitle": "Polecane Discordy",
     "Header": "Polecane Discordy",
     "Subtitle": "Dołącz do społeczności Among Us i modów",
-    "MemberCountLabel": "👥 {0} użytkowników",
     "JoinButton": "Dołącz",
-    "CloseButton": "Zamknij",
     "LoadingServers": "Ładowanie serwerów Discord...",
     "ServersLoaded": "Załadowano {0} serwerów Discord",
     "FetchingServers": "Pobieranie listy serwerów Discord...",
@@ -1571,9 +1268,7 @@
       "Eyebrow": "Oficjalna społeczność",
       "Title": "SUSModder Hub",
       "Description": "Wsparcie, lobby, wspólna gra i rozmowy o modach.",
-      "PromoDescription": "Oficjalny Discord: wsparcie, lobby i rozmowy o modach.",
       "JoinButton": "Dołącz",
-      "OfficialBadge": "Oficjalny Hub",
       "Tags": {
         "Support": "Support",
         "Lobby": "Lobby",
@@ -1584,63 +1279,21 @@
       "PostInstallCtaDescription": "Dołącz do SUSModder Hub po wsparcie, lobby i rozmowy o modach.",
       "HelpTitle": "Pomoc i społeczność",
       "HelpDescription": "SUSModder Hub to oficjalny Discord aplikacji: support, feedback, lobby i modding chat."
-    },
-    "SampleServers": {
-      "AmongUsPolska": {
-        "Name": "Among Us Polska",
-        "Description": "Największa polska społeczność Among Us. Znajdziesz tu graczy, turnieje i najnowsze informacje o grze."
-      },
-      "TownOfUs": {
-        "Name": "Town of Us Community",
-        "Description": "Oficjalny serwer moda Town of Us. Wsparcie techniczne, aktualizacje i społeczność."
-      },
-      "TheOtherRoles": {
-        "Name": "The Other Roles",
-        "Description": "Społeczność moda The Other Roles. Dyskusje o nowych rolach i strategiach gry."
-      },
-      "SUSModderSupport": {
-        "Name": "SUSModder Support",
-        "Description": "Oficjalny serwer wsparcia dla SUSModder. Pomoc techniczna i zgłaszanie błędów."
-      }
     }
   },
   "DllModSelection": {
     "UnknownCompatibility": "Kompatybilność nieznana",
-    "CompatibilityWarning": "Ten mod może nie działać poprawnie.",
-    "InstallSuccess": "✅ Zainstalowano: {0}",
-    "InstallError": "❌ Błąd instalacji: {0}",
-    "UninstallSuccess": "✅ Usunięto: {0}",
-    "UninstallError": "❌ Błąd usuwania: {0}",
-    "OperationsSummary": "{0} Operacje zakończone\n\n{1}"
+    "CompatibilityWarning": "Ten mod może nie działać poprawnie."
   },
   "AppSettings": {
-    "WindowTitleUnsaved": "Ustawienia aplikacji *",
-    "BrowseFolderTitle": "Wybierz katalog instalacji modów",
-    "BrowseError": "Błąd podczas wybierania folderu",
     "InstallInProgress": "Trwa instalacja lub aktualizacja. Poczekaj na jej zakończenie, a potem zmień folder.",
     "ValidationError": "Błąd walidacji",
-    "PathCannotBeEmpty": "Ścieżka instalacji modów nie może być pusta.",
     "AccessError": "Błąd dostępu",
     "CannotAccessDirectory": "Nie można utworzyć lub uzyskać dostępu do katalogu:\n{0}\n\nBłąd: {1}",
-    "RestartRequired": "Restart wymagany",
-    "GameModeRestartMessage": "Zmiana trybu gry wymaga restartu aplikacji.\n\nAplikacja zostanie zrestartowana automatycznie.",
-    "Success": "Sukces",
-    "SettingsSavedSuccess": "Ustawienia zostały zapisane pomyślnie.\n\nZmiany będą widoczne przy następnych operacjach.",
     "SaveError": "Błąd zapisu",
-    "SaveErrorMessage": "Nie udało się zapisać ustawień:\n{0}",
-    "ResetError": "Błąd resetu",
-    "ResetErrorMessage": "Wystąpił błąd podczas resetowania aplikacji:\n{0}"
+    "SaveErrorMessage": "Nie udało się zapisać ustawień:\n{0}"
   },
   "MainWindow": {
-    "SelectAmongUsExe": "Wybierz plik Among Us.exe",
-    "ErrorDetails": {
-      "Message": "Komunikat: {0}\n\n",
-      "Type": "Typ błędu: {0}\n\n",
-      "InnerException": "Błąd wewnętrzny: {0}\n\n",
-      "StackTrace": "Stack Trace:\n{0}"
-    },
-    "DllModsWindowTitle": "Dodatkowe modyfikacje DLL dla {0}",
-    "GenericError": "Wystąpił błąd: {0}",
     "ErrorTitle": "Błąd",
     "DeveloperMenu": {
       "RemoveSingleInstance": "Usuń SingleInstance",
@@ -1659,19 +1312,13 @@
     "UninstallFailed": "Nie udało się odinstalować moda {0}. Zamknij grę i spróbuj ponownie. Jeśli problem wróci, napisz do wsparcia.",
     "InstallError": "Błąd podczas instalacji: {0}",
     "NoUpdatesAvailable": "Brak dostępnych aktualizacji",
-    "UpdatingConfiguration": "Aktualizowanie konfiguracji...",
-    "UpdateConfigFailed": "Nie udało się zaktualizować konfiguracji moda.",
     "UpdateConfigError": "Błąd aktualizacji",
-    "ReloadingConfiguration": "Przeładowywanie konfiguracji...",
     "UpdateComplete": "Aktualizacja zakończona",
     "ModUpdatedSuccess": "Mod '{0}' został pomyślnie zaktualizowany do wersji {1}.",
     "UpdateError": "Błąd podczas aktualizacji: {0}",
     "InfoTitle": "Informacja",
     "AlreadyLatestVersion": "Mod '{0}' jest już w najnowszej wersji.",
     "SuccessTitle": "Sukces",
-    "UninstallingOldVersion": "Odinstalowywanie starej wersji...",
-    "InstallingNewVersion": "Instalowanie nowej wersji...",
-    "InstallingProgress": "Instalowanie: {0}",
     "StartingUninstall": "Rozpoczynanie odinstalowywania...",
     "DeletingFiles": "Usuwanie plików...",
     "IncompleteUninstall": "Nie udało się całkowicie usunąć katalogu moda '{0}'.\n\nKatalog: {1}\n\nNiektóre pliki mogą nadal istnieć. Spróbuj usunąć je ręcznie lub zrestartować komputer i spróbować ponownie.",
@@ -1684,12 +1331,10 @@
     "NoVersionSelected": "Brak wybranej wersji do uruchomienia.",
     "ModNotInstalled": "Wybrany mod nie jest zainstalowany.",
     "LaunchError": "Błąd podczas uruchamiania gry: {0}",
-    "LaunchErrorTitle": "Błąd uruchamiania",
     "LaunchingEpic": "Uruchamianie Epic...",
     "LaunchingSteam": "Uruchamiam Steam...",
     "LaunchingGame": "Uruchamiam grę...",
     "GameLaunched": "Gra uruchomiona",
-    "AmongUsExeNotFound": "Nie znaleziono pliku Among Us.exe w wybranej ścieżce.",
     "SteamAppIdError": "Problem z utworzeniem pliku steam_appid.txt: {0}. Próba uruchomienia przez Steam URI.",
     "LaunchingViaSteamUri": "Uruchamiam przez Steam URI...",
     "LaunchedViaSteam": "Uruchomiono przez Steam",
@@ -1710,26 +1355,10 @@
     "DllDowngradeTitle": "Potwierdź obniżenie wersji DLL",
     "DllDowngradeMessage": "Serwer wskazał starszą wersję dla poniższych lokalizacji. Może to zastąpić nowszą wersję beta. Czy chcesz kontynuować?\n\n{0}",
     "TargetDrift": "Docelowa wersja zmieniła się — aktualizacja wstrzymana.",
-    "CheckError": "Błąd podczas sprawdzania aktualizacji: {0}",
     "CheckFailed": "Błąd podczas sprawdzania aktualizacji: {0}",
     "CheckFailedWithoutDetails": "Nie udało się sprawdzić aktualizacji.",
-    "UpdateSummaryTitle": "📊 Podsumowanie aktualizacji\n",
-    "SuccessfulUpdates": "✅ Pomyślnie zaktualizowano ({0}):",
     "FailedUpdates": "❌ Nie udało się zaktualizować ({0}):",
-    "SkippedUpdates": "⏭️ Pominięto ({0}):",
-    "UpdateCompletedTitle": "Aktualizacja zakończona",
-    "UpdateCompletedMessage": "🎉 Aktualizacja zakończona!",
-    "CloseMessage": "Możesz teraz zamknąć to okno.",
-    "FetchingNewConfig": "Pobieranie nowej konfiguracji...",
-    "UpdatingConfig": "Aktualizowanie konfiguracji...",
-    "PreparingReinstall": "Przygotowywanie do reinstalacji...",
-    "UninstallingOld": "Odinstalowywanie starej wersji...",
-    "UninstallFailed": "Nie udało się usunąć starej wersji moda '{0}'. Aktualizacja została przerwana.",
-    "StartingInstall": "Rozpoczynanie instalacji nowej wersji...",
-    "Installing": "Instalowanie: {0}",
-    "RestoringDlls": "Przywracanie {0} modów DLL...",
     "UpdateCompleted": "Aktualizacja zakończona",
-    "UpdateError": "Błąd: {0}",
     "DllUpdateSuccess": "✅ Pomyślnie zaktualizowano {0} w {1} lokalizacjach",
     "DllUpdateFailed": "Nie udało się zaktualizować {0} w żadnej lokalizacji.\n\nNieudane lokalizacje:\n• {1}",
     "DllUpdateFailedTitle": "Błąd aktualizacji",
@@ -1737,13 +1366,8 @@
     "DllCheckError": "Błąd podczas sprawdzania aktualizacji DLL: {0}",
     "FullMod": {
       "RestoringDllAddons": "Przywracanie {0} addonów DLL...",
-      "DllRestorePartialSuccess": "Mod zaktualizowany, ale część addonów DLL wymaga uwagi: przywrócono {0}, pominięto {1}, błędy {2}.",
-      "DllRestoreFailed": "Nie udało się przywrócić addonu DLL: {0}",
-      "DllRestoreSkippedMissingCatalog": "Addon DLL jest niedostępny w katalogu: {0}",
-      "DllRestoreSummary": "Przywracanie DLL: przywrócono {0}, pominięto {1}, błędy {2}."
+      "DllRestorePartialSuccess": "Mod zaktualizowany, ale część addonów DLL wymaga uwagi: przywrócono {0}, pominięto {1}, błędy {2}."
     },
-    "DownloadingAndInstalling": "Pobieranie i instalacja...",
-    "ErrorInMod": "Błąd w {0}",
     "NewVersionAvailable": "Dostępna aktualizacja",
     "DownloadAndInstallQuestion": "Czy chcesz pobrać i zainstalować aktualizację?",
     "CurrentVersion": "Obecna wersja:",
@@ -1751,57 +1375,19 @@
     "YesUpdate": "Aktualizuj",
     "NoLater": "Później",
     "DownloadingUpdate": "Pobieranie aktualizacji...",
-    "NoUpdatesAvailable": "Brak dostępnych aktualizacji",
     "UpToDate": "Masz najnowszą wersję aplikacji",
     "UpdateAvailable": "Aktualizacja aplikacji",
     "NoUpdatesMessage": "Korzystasz już z najnowszej wersji aplikacji. Nie ma dostępnych aktualizacji."
   },
-  "Initialization": {
-    "LoadingModsConfig": "Ładowanie konfiguracji modów...",
-    "DetectingAmongUs": "Wykrywanie Among Us...",
-    "UpdatingConfig": "Aktualizacja konfiguracji...",
-    "RefreshingModsList": "Odświeżanie listy modów...",
-    "LoadingResources": "Ładowanie zasobów...",
-    "Finalizing": "Finalizacja...",
-    "StartingServices": "Uruchamianie usług...",
-    "Ready": "Gotowe!",
-    "InitializationError": "Błąd podczas inicjalizacji aplikacji",
-    "AmongUsNotSelected": "Nie wybrano pliku Among Us.exe",
-    "SelectAmongUsMessage": "Nie udało się wykryć poprawnej instalacji gry Among Us. Wybierz poprawny plik Among Us.exe lub zamknij aplikację.",
-    "TryAgain": "Spróbuj ponownie",
-    "CloseApp": "Zamknij",
-    "LatestVersionFallback": "You're on the latest version",
-    "CheckFailedFallback": "Failed to check for updates.",
-    "CheckFailedWithDetailsFallback": "Failed to check for updates: {0}",
-    "AppUpdateTitleFallback": "Application update"
-  },
   "PromptDialog": {
     "EnterNamePlaceholder": "Wpisz nazwę..."
   },
-  "AppUpdateDialog": {
-    "CurrentVersionPlaceholder": "Obecna wersja: 1.0.0",
-    "NewVersionPlaceholder": "Nowa wersja: 1.1.0"
-  },
-  "VelopackUpdateDialog": {
-    "CurrentVersionExample": "2.1.4",
-    "NewVersionExample": "2.1.5"
-  },
   "Changelog": {
     "WindowTitle": "Co nowego w SUSModder?",
-    "Subtitle": "Co nowego w SUSModder {version}?",
     "CloseButton": "Zamknij",
     "GitHubButton": "Pełny changelog na GitHub →",
     "VersionDate": "Wersja {version} — {date}",
-    "SectionFeatures": "Nowe funkcje",
-    "SectionFixes": "Poprawki",
-    "SectionImprovements": "Usprawnienia"
-  },
-  "StringFormats": {
-    "CurrentVersion": "Obecna: {0}",
-    "NewVersion": "Nowa: {0}",
-    "UpdatingMod": "Aktualizowanie: {0}",
-    "DllModVersion": "Wersja: {0}",
-    "ServerNamePlaceholder": "[Nazwa serwera]"
+    "SectionFeatures": "Nowe funkcje"
   },
   "SystemTray": {
     "ContextMenu": {
@@ -1810,8 +1396,7 @@
     },
     "FirstMinimize": {
       "Title": "SUSModder",
-      "Message": "Aplikacja została zminimalizowana do zasobnika systemowego.\n\nKliknij ikonkę w zasobniku, aby przywrócić okno.\nMożesz zmienić to zachowanie w Ustawieniach → Zachowanie okna.",
-      "DontShowAgain": "Nie pokazuj więcej"
+      "Message": "Aplikacja została zminimalizowana do zasobnika systemowego.\n\nKliknij ikonkę w zasobniku, aby przywrócić okno.\nMożesz zmienić to zachowanie w Ustawieniach → Zachowanie okna."
     }
   },
   "ModPacks": {
@@ -1841,7 +1426,6 @@
       "Main": {
         "Selected": "✓ Wybrano: {0}",
         "SelectPrompt": "Wybierz mod z listy.",
-        "AddFromGithub": "Nie ma tutaj Twojego moda? Dodaj z GitHuba",
         "UrlExample": "Wklej bezpośredni link do pliku wydania, np. https://github.com/owner/repo/releases/download/v1.0/Mod.zip",
         "AmongVersionWhy": "Podaj wersję Among Us, na której działa ten mod — nie zgadujemy zgodności.",
         "ConfirmRequired": "Najpierw potwierdź dane własnego moda głównego w podkroku powyżej.",
@@ -1902,19 +1486,15 @@
     "DllModsLabel": "Mody DLL",
     "TouConfigLabel": "Dołącz config Town of Us",
     "DiscordLabel": "Serwer Discord",
-    "CreateButton": "Utwórz zestaw",
     "CreatedTitle": "Zestaw utworzony!",
     "CopyCode": "Kopiuj kod",
     "CopyLink": "Kopiuj link",
-    "ShareDiscord": "Udostępnij na Discord",
     "PreviewTitle": "Podgląd zestawu",
-    "InstallButton": "Zainstaluj zestaw",
     "ExternalDllWarning": "Ten zestaw zawiera zewnętrzne mody DLL, które mogą być niebezpieczne!",
     "ExternalDllCaution": "Zachowaj szczególną ostrożność. Instalujesz na własne ryzyko.",
     "RiskConsent": "Rozumiem ryzyko i chcę kontynuować",
     "VirusTotalClean": "Przeskanowano przez VirusTotal: Bezpieczny",
     "VirusTotalSuspicious": "Przeskanowano przez VirusTotal: Podejrzany — instalacja zablokowana",
-    "VirusTotalUnknown": "Nie przeskanowano przez VirusTotal",
     "CodeEntryTitle": "Kod zestawu modów",
     "CodeEntryPrompt": "Wklej kod otrzymany od znajomego:",
     "CodeEntryPlaceholder": "XXXX-XXXX-XXXX",
@@ -1922,8 +1502,6 @@
     "InstallSuccess": "Zestaw zainstalowany pomyślnie!",
     "InstallPartial": "Zestaw zainstalowany częściowo (niektóre elementy pominięte)",
     "InstallFailed": "Nie udało się zainstalować zestawu",
-    "InstallProgress": "Trwa instalacja zestawu modów…",
-    "InstallProgressTitle": "Instalacja zestawu modów",
     "PreviewEmptyFallback": "Brak szczegółowych metadanych — zestaw zawiera tylko kod paczki.",
     "TtlDaysSuffix": "dni",
     "TtlLabel": "Czas trwania",
@@ -1942,20 +1520,16 @@
     "SelectFullMod": "Wybierz mod główny.",
     "CreateFailed": "Nie udało się utworzyć zestawu.",
     "InvalidCreatorHash": "Nieprawidłowy identyfikator urządzenia (creatorHash). Zrestartuj aplikację lub zaktualizuj do najnowszej wersji. Jeśli problem wraca, napisz na Discordzie SUSModder.",
-    "ResumeFinalize": "Dokańczanie udostępniania…",
     "FinalizeRetryHint": "Paczka została już utworzona na serwerze. Kliknij ponownie „Utwórz”, aby dokończyć walidację — nie powstanie kolejna kopia.",
     "OwnerTokenStoreFailed": "Paczka powstała, ale nie można jej już zmienić z tego urządzenia. Wygaśnie zgodnie z ustawionym terminem. Nie musisz nic robić.",
     "OwnerTokenStoreFailedWithDate": "Paczka powstała, ale nie można jej już zmienić z tego urządzenia. Wygaśnie {0}. Nie musisz nic robić.",
     "OwnerTokenStoreFailedDetails": "Problem dotyczy tego urządzenia. Restart aplikacji może pomóc.",
     "NotManageable": "Nie masz uprawnień do zmiany tej paczki.",
     "Shared": {
-      "TabTitle": "Udostępnione",
       "HeaderCount": "Aktywne paczki: {0}/{1}",
       "Empty": "Nie udostępniasz jeszcze żadnych paczek.",
       "EmptyHint": "Kliknij „Udostępnij zestaw modów” aby utworzyć pierwszą paczkę.",
       "Refresh": "Odśwież",
-      "CopyCode": "Kopiuj kod",
-      "CopyLink": "Kopiuj link",
       "Delete": "Usuń paczkę",
       "DeleteTitle": "Usuń paczkę",
       "DeleteConfirm": "Usunąć paczkę {0} ({1})? Tej operacji nie można cofnąć.",
@@ -1975,10 +1549,6 @@
       "VtPending": "VT: skanowanie",
       "VtSuspicious": "VT: podejrzana",
       "VtUnknown": "VT: brak danych",
-      "ModVersionLabel": "Wersja: {0}",
-      "DllsLabel": "DLL: {0}",
-      "ExternalDllsLabel": "Zewnętrzne DLL: {0}",
-      "ManageFromLimitTitle": "Limit paczek osiągnięty",
       "ManageFromLimit": "Zarządzaj paczkami"
     },
     "PlatformVariantUnavailable": "Wariant moda {modName} ({version}) dla platformy {platform} nie jest dostępny.",
@@ -1990,7 +1560,6 @@
     "FullModNoFiles": "Pobrany mod główny nie zawiera plików.",
     "PlatformNotSupported": "Platforma {platform} nie jest obsługiwana przez ten zestaw.",
     "PlatformVariantLabel": "Wariant dla Twojej platformy: {platform}",
-    "TouConfigNotSupportedYet": "Dołączanie configu ToU z tego okna będzie dostępne wkrótce — na razie utwórz paczkę bez configu.",
     "CustomDlls": {
       "Title": "Własne pliki DLL",
       "AddFiles": "Dodaj własne pliki DLL…",
@@ -2001,10 +1570,8 @@
       "CreateAndShareNotice": "Własne pliki DLL zostaną skopiowane do lokalnego zestawu, a następnie przesłane na serwer SUSModder i sprawdzone przez VirusTotal przed udostępnieniem.",
       "FilePickerUnavailable": "Wybór plików jest niedostępny w tym oknie.",
       "FileTypeDll": "Pliki DLL",
-      "SelectedCount": "Wybrano plików DLL: {0}",
       "Uploading": "Przesyłanie…",
       "Scanning": "Skanowanie…",
-      "Finalizing": "Finalizacja zestawu…",
       "ScanPending": "oczekuje",
       "ScanClean": "bezpieczny",
       "ScanSuspicious": "podejrzany",
@@ -2018,17 +1585,14 @@
       "Title": "Własny DLL z GitHuba",
       "Toggle": "Dodaj własny DLL z GitHuba",
       "AddDll": "Dodaj DLL z GitHuba",
-      "SelectedCount": "Wybrano DLL z GitHuba: {0}",
       "NameLabel": "Nazwa DLL",
       "NamePlaceholder": "np. MyCustomRoles",
       "NameRequired": "Podaj nazwę własnego DLL z GitHuba.",
       "NameRequiredFor": "GitHub DLL #{0}: podaj nazwę.",
       "VersionLabel": "Wersja/tag",
       "VersionPlaceholder": "np. v1.2.3",
-      "UrlLabel": "URL GitHub release asset",
       "UrlPlaceholder": "https://github.com/owner/repo/releases/download/tag/mod.dll",
       "UrlRequiredFor": "GitHub DLL #{0}: podaj URL release asset.",
-      "DllInstallPathLabel": "Ścieżka instalacji DLL",
       "GitHubOnlyWarning": "Podaj publiczny link do GitHub release asset. SUSModder nie pobiera go bezpośrednio u użytkownika — backend pobierze artefakt, sprawdzi strukturę i uruchomi skan VirusTotal.",
       "ReleaseAssetRequired": "Link musi wskazywać publiczny GitHub release asset (`/releases/download/...`).",
       "DllInstallPathInvalid": "Ścieżka instalacji DLL musi znajdować się pod BepInEx/plugins.",
@@ -2049,8 +1613,6 @@
       "AmongVersionPlaceholder": "Wybierz wersję gry pod overlay",
       "AmongVersionRequired": "Wybierz wersję Among Us, z którą działa własny mod główny.",
       "AmongVersionLoadFailed": "Nie udało się pobrać listy wersji Among Us. Sprawdź połączenie i spróbuj ponownie.",
-      "UrlLabel": "URL GitHub release asset (ZIP overlay)",
-      "UrlPlaceholder": "https://github.com/owner/repo/releases/download/tag/ModOverlay.zip",
       "GitHubOnlyWarning": "Podaj publiczny link do GitHub release asset z ZIP overlayem moda. SUSModder nie pobiera go bezpośrednio u użytkownika — backend pobierze artefakt, sprawdzi strukturę (BepInEx, doorstop) i uruchomi skan VirusTotal. Musisz też wskazać wersję Among Us, na którą nakładany jest overlay.",
       "ReleaseAssetRequired": "Link musi wskazywać publiczny GitHub release asset (`/releases/download/...`).",
       "UrlRequired": "Podaj URL GitHub release asset dla własnego moda głównego.",
@@ -2066,15 +1628,8 @@
     },
     "UpdateAvailable": "Dostępna aktualizacja paczki",
     "CheckUpdates": "Sprawdź aktualizacje",
-    "UpdateManualOnly": "Aktualizacje paczek wymagają ręcznego potwierdzenia",
-    "NoUpdateAvailable": "Brak dostępnych aktualizacji paczki",
-    "UpdateCheckFailed": "Nie udało się sprawdzić aktualizacji paczki",
     "UpdateChanges": "Zmiany w paczce",
     "WhatChanged": "Co się zmieniło?",
-    "FullModChange": "Mod główny: {0} → {1}",
-    "DllChange": "DLL {0}: {1} → {2}",
-    "ExternalDllChange": "Zewnętrzny DLL {0}: zmieniony plik",
-    "ConfigMayChange": "Konfiguracja mogła ulec zmianie",
     "UpdateAvailableCount": "Dostępne aktualizacje dla {0} zestawów",
     "Change": {
       "FullMod": "Mod główny {0}: {1} → {2}",
@@ -2092,14 +1647,12 @@
     "Empty": "Brak changeloga dla tego moda.",
     "Error": "Nie udało się pobrać changeloga. Spróbuj ponownie później.",
     "OpenRelease": "Otwórz release na GitHub",
-    "FallbackLanguageNotice": "Tłumaczenie po polsku nie jest jeszcze gotowe — pokazujemy wersję angielską.",
-    "WhatChanged": "Co się zmieniło?"
+    "FallbackLanguageNotice": "Tłumaczenie po polsku nie jest jeszcze gotowe — pokazujemy wersję angielską."
   },
   "LaunchDiagnostics": {
     "TitleSuccess": "Diagnostyka uruchomienia",
     "TitleFailure": "Diagnostyka uruchomienia – wykryto problem",
     "Progress.Starting": "Uruchamianie...",
-    "Progress.Observing": "Obserwacja procesu...",
     "Progress.WaitingForGame": "Oczekiwanie na start gry (może potrwać kilka minut)...",
     "Summary.ProcessStartFailed": "Nie udało się uruchomić procesu gry.",
     "Summary.ExitedEarly": "Gra zamknęła się przedwcześnie.",
@@ -2117,14 +1670,10 @@
     "Severity.Info": "Informacja",
     "Actions.OpenModFolder": "Otwórz folder moda",
     "Actions.OpenLogs": "Otwórz logi BepInEx",
-    "Actions.CopyDiagnosis": "Kopiuj diagnozę",
     "Actions.CreateSupportBundle": "Utwórz pakiet wsparcia",
-    "Actions.ReinstallMod": "Przeinstaluj moda",
     "Actions.OpenAiSupport": "Pomoc SUSModder",
     "Actions.OpenFirewallTool": "Narzędzie firewalla",
-    "Actions.Close": "Zamknij",
-    "Privacy.SupportBundleNotice": "Pakiet wsparcia zawiera zanonimizowane logi i metadane. Nie wysyłamy go automatycznie.",
-    "AdminConsent.Explanation": "Ta operacja wymaga uprawnień administratora. Zostaniesz poproszony o zgodę przez kontrolę konta użytkownika (UAC)."
+    "Actions.Close": "Zamknij"
   },
   "AiSupport": {
     "Title": "Pomoc SUSModder",
@@ -2137,27 +1686,18 @@
     "Result.Confidence": "Pewność",
     "Result.Steps": "Kroki naprawy",
     "Result.RequiresAdmin": "Wymaga administratora",
-    "Result.Warnings": "Ostrzeżenia",
-    "Result.SafetyNotice": "Zasady bezpieczeństwa",
     "Actions.Helped": "Pomogło",
     "Actions.NotHelped": "Problem nadal występuje",
     "Actions.AcceptPrivacy": "Rozumiem i akceptuję",
     "Actions.GenerateReport": "Wygeneruj raport diagnostyczny",
-    "Actions.JoinDiscord": "Dołącz do Discorda",
-    "Actions.OpenFirewallRepair": "Narzędzie firewalla",
-    "Actions.OpenDefenderInstructions": "Instrukcja Defender",
     "Actions.Dismiss": "Zamknij",
     "Errors.Validation": "Opis problemu musi mieć co najmniej 20 znaków.",
-    "Errors.RateLimited": "Zbyt wiele zapytań. Spróbuj ponownie za minutę.",
     "Errors.ServiceUnavailable": "Usługa pomocy jest niedostępna. Spróbuj ponownie później lub wygeneruj raport diagnostyczny.",
-    "Errors.Timeout": "Zapytanie przekroczyło limit czasu. Sprawdź połączenie internetowe.",
-    "Errors.UnknownActionIgnored": "Nieznana akcja pominięta."
+    "Errors.Timeout": "Zapytanie przekroczyło limit czasu. Sprawdź połączenie internetowe."
   },
   "GameLaunch": {
     "NoInstallPath": "Brak ścieżki instalacji moda.",
-    "GameStarted": "Gra uruchomiona",
-    "AmongUsExeNotFound": "Nie znaleziono pliku Among Us.exe w folderze moda.",
-    "LaunchErrorTitle": "Błąd uruchamiania"
+    "GameStarted": "Gra uruchomiona"
   },
   "Security": {
     "DownloadHashMismatch": "Suma kontrolna SHA256 pobranego pliku moda nie zgadza się z oczekiwaną. Instalacja została przerwana, a podejrzany plik usunięty.",
@@ -2168,14 +1708,6 @@
   },
   "SecurityScan": {
     "ScannedByVirusTotal": "Bezpieczeństwo – VirusTotal",
-    "Clean": "Czysty",
-    "Suspicious": "Podejrzany",
-    "Malicious": "Złośliwy",
-    "Pending": "Oczekuje na skan",
-    "Unknown": "Brak danych",
-    "Error": "Błąd skanowania",
-    "DetectionStats": "Wykrycia",
-    "AiReview": "Dodatkowa analiza AI",
     "LastChecked": "Ostatnie sprawdzenie",
     "OpenReport": "Otwórz raport VirusTotal",
     "NoReportAvailable": "Raport bezpieczeństwa nie jest dostępny dla tego moda.",
@@ -2184,7 +1716,6 @@
     "WarningIntro": "Mod \"{0}\" (wersja {1}) został oznaczony jako podejrzany przez VirusTotal.\n\nPrzed instalacją zapoznaj się z poniższymi informacjami:",
     "WarningStatus": "Status skanu: {0}",
     "WarningAiReview": "Analiza AI: {0}",
-    "WarningAiReviewStatus": "Status analizy AI: {0}",
     "WarningPermalink": "Pełny raport: {0}",
     "BulkWarningTitle": "Ostrzeżenie bezpieczeństwa – wiele modów",
     "BulkWarningIntro": "Następujące mody mają ostrzeżenia bezpieczeństwa od VirusTotal:",
