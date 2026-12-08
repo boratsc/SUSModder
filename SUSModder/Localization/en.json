@@ -1353,7 +1353,6 @@
     "TransactionBlocked": "The mod folder could not be prepared. Check that this folder exists and try again.\nFolder: {0}",
     "TransactionNotStarted": "The mod could not be updated. Please try again.",
     "TransactionStateUncertain": "Not all mod information could be restored; please ask for help.",
-    "FullModTemporarilyUnavailable": "Updating this mod is temporarily unavailable. Existing files remain unchanged. Please try again later.",
     "OrphanedBackups": "We found copies of previous mod versions: {0}. They remain from an interrupted update; your files are safe.\n\nOpen the folder with the first copy?",
     "DllDowngradeTitle": "Confirm DLL downgrade",
     "DllDowngradeMessage": "The server selected an older version for the locations below. This may replace a newer beta version. Continue?\n\n{0}",
