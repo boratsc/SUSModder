@@ -1617,6 +1617,7 @@
     "WindowTitleUnsaved": "Ustawienia aplikacji *",
     "BrowseFolderTitle": "Wybierz katalog instalacji modów",
     "BrowseError": "Błąd podczas wybierania folderu",
+    "InstallInProgress": "Trwa instalacja lub aktualizacja. Poczekaj na jej zakończenie, a potem zmień folder.",
     "ValidationError": "Błąd walidacji",
     "PathCannotBeEmpty": "Ścieżka instalacji modów nie może być pusta.",
     "AccessError": "Błąd dostępu",

@@ -390,7 +390,7 @@ namespace SUSModder.ViewModels
                     {
                         ModName = item.ModName,
                         Success = success,
-                        ErrorMessage = success ? null : "Update failed"
+                        ErrorMessage = success ? null : (_updateFailureDetails.TryGetValue(item.ModName, out var detail) ? detail : "Update failed")
                     };
                 });
 

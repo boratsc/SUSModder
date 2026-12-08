@@ -1617,6 +1617,7 @@
     "WindowTitleUnsaved": "Application Settings *",
     "BrowseFolderTitle": "Select mods installation directory",
     "BrowseError": "Error selecting folder",
+    "InstallInProgress": "An installation or update is in progress. Wait for it to finish, then change the folder.",
     "ValidationError": "Validation error",
     "PathCannotBeEmpty": "Mods installation path cannot be empty.",
     "AccessError": "Access error",

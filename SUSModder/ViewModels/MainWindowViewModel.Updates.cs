@@ -25,6 +25,8 @@ namespace SUSModder.ViewModels
     /// </summary>
     public partial class MainWindowViewModel
     {
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _updateFailureDetails = new();
+
         private sealed record CompletedModUpdate(
             int ModId,
             string ModName,
@@ -526,6 +528,8 @@ namespace SUSModder.ViewModels
                 foreach (var failure in failed)
                 {
                     messageBuilder.AppendLine($"   • {failure}");
+                    if (_updateFailureDetails.TryRemove(failure, out var detail))
+                        messageBuilder.AppendLine($"      {detail}");
                 }
                 messageBuilder.AppendLine();
             }
@@ -597,7 +601,7 @@ namespace SUSModder.ViewModels
                 modItem.GitHubRepoOrLink, modItem.EpicGitHubRepoOrLink, modItem.InstallPath);
             bool configTouched = false;
 
-            async Task FailAsync(string message)
+            async Task FailAsync(string message, bool dataAtRisk = false)
             {
                 bool restoreFailed = false;
                 if (configTouched)
@@ -657,6 +661,9 @@ namespace SUSModder.ViewModels
                 }
                 if (restoreFailed)
                     message += "\n" + _localizationService.Get("Updates.TransactionStateUncertain");
+                _updateFailureDetails[modItem.Name] = message;
+                if (dataAtRisk)
+                    Dispatcher.UIThread.Post(() => ToastService.ShowWarning(message));
                 onFailure?.Invoke(message);
             }
 
@@ -664,6 +671,7 @@ namespace SUSModder.ViewModels
             {
                 System.Threading.Interlocked.Increment(ref _activeInstallationsCount);
                 counted = true;
+                InstallActivity.Enter();
                 SyncIsAnyModInstalling();
                 if (progressDialog == null)
                     await Dispatcher.UIThread.InvokeAsync(() =>
@@ -709,78 +717,90 @@ namespace SUSModder.ViewModels
                     modItem.EpicGitHubRepoOrLink = updatedModConfig.EpicGitHubRepoOrLink;
                 });
 
-                if (!string.IsNullOrEmpty(previousCard.InstallPath))
+                var updatedConfigs = configService.LoadConfig();
+                var updatedConfig = updatedConfigs.FirstOrDefault(c => c.Id == modItem.Id && modItem.Id > 0)
+                    ?? updatedConfigs.FirstOrDefault(c => c.ModName == modItem.Name)
+                    ?? throw new InvalidOperationException("Updated mod configuration is missing.");
+                string platform = _userSettingsService.LoadUserSettings().Mode;
+                var configuration = _configuration ?? App.GetService<IConfiguration>();
+                var modManager = new ModManager(configuration);
+                string target = platform.Equals("epic", StringComparison.OrdinalIgnoreCase)
+                    ? Path.GetDirectoryName(EpicInstallPathResolver.GetExpectedGameExePath(EpicInstallPathResolver.GetBaseInstallDirectory(updatedConfig.InstallPath, PathSettings.ModsInstallPath, updatedConfig.ModName)))!
+                    : ModManager.ResolveDefaultInstallDirectory(updatedConfig.ModName);
+                var dllModificationService = new DllModificationService(configService, diagnosticsOutput);
+                var addonPreservationService = new FullModAddonPreservationService(configService, dllModificationService, diagnosticsOutput);
+                var snapshotPath = string.IsNullOrEmpty(previousCard.InstallPath) ? target : previousCard.InstallPath;
+                FullModAddonSnapshot addonSnapshot;
+                try
                 {
-                    var dllModificationService = new DllModificationService(configService, diagnosticsOutput);
-                    var addonPreservationService = new FullModAddonPreservationService(configService, dllModificationService, diagnosticsOutput);
-                    var addonSnapshot = await addonPreservationService.CaptureFromInstallationMapAsync(new ModConfiguration
-                    {
-                        Id = modItem.Id, ModName = modItem.Name, ModType = "full",
-                        ModVersion = previousCard.ModVersion, InstallPath = previousCard.InstallPath
+                    addonSnapshot = await addonPreservationService.CaptureFromInstallationMapAsync(new ModConfiguration
+                {
+                    Id = modItem.Id, ModName = modItem.Name, ModType = "full",
+                    ModVersion = previousCard.ModVersion, InstallPath = snapshotPath
                     });
-                    var updatedConfigs = configService.LoadConfig();
-                    var updatedConfig = updatedConfigs.FirstOrDefault(c => c.Id == modItem.Id && modItem.Id > 0)
-                        ?? updatedConfigs.FirstOrDefault(c => c.ModName == modItem.Name)
-                        ?? throw new InvalidOperationException("Updated mod configuration is missing.");
-                    string platform = _userSettingsService.LoadUserSettings().Mode;
-                    var configuration = _configuration ?? App.GetService<IConfiguration>();
-                    var modManager = new ModManager(configuration);
-                    string target = platform.Equals("epic", StringComparison.OrdinalIgnoreCase)
-                        ? Path.GetDirectoryName(EpicInstallPathResolver.GetExpectedGameExePath(EpicInstallPathResolver.GetBaseInstallDirectory(updatedConfig.InstallPath, PathSettings.ModsInstallPath, updatedConfig.ModName)))!
-                        : ModManager.ResolveDefaultInstallDirectory(updatedConfig.ModName);
-                    ModConfiguration? installedConfig = null;
-                    var result = await new ModInstallTransaction(diagnosticsOutput).RunAsync(target, async () =>
-                    {
-                        var progressReporter = new UIProgressReporter((percentage, message) =>
-                            UpdateModProgress(modItem, progressDialog, 50 + percentage / 2, message));
-                        if (platform.Equals("epic", StringComparison.OrdinalIgnoreCase))
-                        {
-                            if (_userInteractionService == null) return false;
-                            var epicManager = new EpicVersionManager(diagnosticsOutput, new EpicUserInteractionAdapter(_userInteractionService));
-                            epicManager.SpeedChanged += speed => Dispatcher.UIThread.Post(() => modItem.DownloadSpeed = speed);
-                            if (!await epicManager.ModifyEpicAsync(updatedConfig)) return false;
-                        }
-                        else
-                        {
-                            var silent = new InstallationSilentUserInteraction();
-                            var callbacks = new ModManagerUserCallbacks
-                            {
-                                ConfirmAsync = silent.ShowConfirmAsync, ShowErrorAsync = silent.ShowErrorAsync,
-                                ShowInfoAsync = silent.ShowInfoAsync, RunSteamQrDownloadAsync = _userInteractionService.RunSteamQrDownloadAsync
-                            };
-                            var installResult = await modManager.ModifyAsync(updatedConfig, updatedConfigs, progressReporter,
-                                diagnosticsOutput, callbacks, "steam", onSpeedUpdate: speed =>
-                                    Dispatcher.UIThread.Post(() => modItem.DownloadSpeed = speed));
-                            if (!installResult.Success) return false;
-                        }
-                        var reloaded = configService.LoadConfig();
-                        installedConfig = reloaded.FirstOrDefault(c => c.Id == modItem.Id && modItem.Id > 0)
-                            ?? reloaded.FirstOrDefault(c => c.ModName == modItem.Name)
-                            ?? throw new InvalidOperationException("Installed mod configuration is missing.");
-                        if (!addonSnapshot.IsEmpty)
-                            UpdateModProgress(modItem, progressDialog, 90, _localizationService.GetFormatted("Updates.FullMod.RestoringDllAddons", addonSnapshot.DllAddons.Count));
-                        var restoreResult = await addonPreservationService.RestoreToFullModAsync(installedConfig, addonSnapshot, platform);
-                        if (restoreResult.HasProblems)
-                            await Dispatcher.UIThread.InvokeAsync(() => ToastService.ShowWarning(_localizationService.GetFormatted(
-                                "Updates.FullMod.DllRestorePartialSuccess", restoreResult.RestoredCount, restoreResult.SkippedCount, restoreResult.FailedCount)));
-                        return true;
-                    }, new ModInstallTransaction.ExpectedOwner(modItem.Id, modItem.Name));
-
-                    if (result.Outcome != ModInstallTransaction.Outcome.Success)
-                    {
-                        string message = result.Outcome switch
-                        {
-                            ModInstallTransaction.Outcome.RollbackPartial => _localizationService.GetFormatted("Updates.TransactionPartial", result.RecoveryPath ?? result.BackupPath ?? target),
-                            ModInstallTransaction.Outcome.Blocked when result.Code == "mod_target_not_owned" => _localizationService.GetFormatted("Updates.TransactionNotOwned", target),
-                            ModInstallTransaction.Outcome.Blocked when result.Code == "mod_backup_failed" => _localizationService.GetFormatted("Updates.TransactionBlockedBackup", target),
-                            ModInstallTransaction.Outcome.Blocked => _localizationService.GetFormatted("Updates.TransactionBlocked", target),
-                            _ => _localizationService.Get("Updates.TransactionRolledBack")
-                        };
-                        await FailAsync(message);
-                        return false;
-                    }
-                    await Dispatcher.UIThread.InvokeAsync(() => modItem.InstallPath = string.IsNullOrEmpty(installedConfig?.InstallPath) ? target : installedConfig.InstallPath);
                 }
+                catch (FileNotFoundException ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[Update] Installation map not found: {ex.Message}");
+                    addonSnapshot = FullModAddonSnapshot.Empty(modItem.Id, modItem.Name, snapshotPath);
+                }
+                catch (DirectoryNotFoundException ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[Update] Installation directory not found: {ex.Message}");
+                    addonSnapshot = FullModAddonSnapshot.Empty(modItem.Id, modItem.Name, snapshotPath);
+                }
+                ModConfiguration? installedConfig = null;
+                var result = await new ModInstallTransaction(diagnosticsOutput).RunAsync(target, async () =>
+                {
+                    var progressReporter = new UIProgressReporter((percentage, message) =>
+                        UpdateModProgress(modItem, progressDialog, 50 + percentage / 2, message));
+                    if (platform.Equals("epic", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (_userInteractionService == null) return false;
+                        var epicManager = new EpicVersionManager(diagnosticsOutput, new EpicUserInteractionAdapter(_userInteractionService));
+                        epicManager.SpeedChanged += speed => Dispatcher.UIThread.Post(() => modItem.DownloadSpeed = speed);
+                        if (!await epicManager.ModifyEpicAsync(updatedConfig)) return false;
+                    }
+                    else
+                    {
+                        var silent = new InstallationSilentUserInteraction();
+                        var callbacks = new ModManagerUserCallbacks
+                        {
+                            ConfirmAsync = silent.ShowConfirmAsync, ShowErrorAsync = silent.ShowErrorAsync,
+                            ShowInfoAsync = silent.ShowInfoAsync, RunSteamQrDownloadAsync = _userInteractionService.RunSteamQrDownloadAsync
+                        };
+                        var installResult = await modManager.ModifyAsync(updatedConfig, updatedConfigs, progressReporter,
+                            diagnosticsOutput, callbacks, "steam", onSpeedUpdate: speed =>
+                                Dispatcher.UIThread.Post(() => modItem.DownloadSpeed = speed));
+                        if (!installResult.Success) return false;
+                    }
+                    var reloaded = configService.LoadConfig();
+                    installedConfig = reloaded.FirstOrDefault(c => c.Id == modItem.Id && modItem.Id > 0)
+                        ?? reloaded.FirstOrDefault(c => c.ModName == modItem.Name)
+                        ?? throw new InvalidOperationException("Installed mod configuration is missing.");
+                    if (!addonSnapshot.IsEmpty)
+                        UpdateModProgress(modItem, progressDialog, 90, _localizationService.GetFormatted("Updates.FullMod.RestoringDllAddons", addonSnapshot.DllAddons.Count));
+                    var restoreResult = await addonPreservationService.RestoreToFullModAsync(installedConfig, addonSnapshot, platform);
+                    if (restoreResult.HasProblems)
+                        await Dispatcher.UIThread.InvokeAsync(() => ToastService.ShowWarning(_localizationService.GetFormatted(
+                            "Updates.FullMod.DllRestorePartialSuccess", restoreResult.RestoredCount, restoreResult.SkippedCount, restoreResult.FailedCount)));
+                    return true;
+                }, new ModInstallTransaction.ExpectedOwner(modItem.Id, modItem.Name));
+
+                if (result.Outcome != ModInstallTransaction.Outcome.Success)
+                {
+                    string message = result.Outcome switch
+                    {
+                        ModInstallTransaction.Outcome.RollbackPartial => _localizationService.GetFormatted("Updates.TransactionPartial", result.RecoveryPath ?? result.BackupPath ?? target),
+                        ModInstallTransaction.Outcome.Blocked when result.Code == "mod_target_not_owned" => _localizationService.GetFormatted("Updates.TransactionNotOwned", target),
+                        ModInstallTransaction.Outcome.Blocked when result.Code == "mod_backup_failed" => _localizationService.GetFormatted("Updates.TransactionBlockedBackup", target),
+                        ModInstallTransaction.Outcome.Blocked => _localizationService.GetFormatted("Updates.TransactionBlocked", target),
+                        _ => _localizationService.Get("Updates.TransactionRolledBack")
+                    };
+                    await FailAsync(message, result.Outcome == ModInstallTransaction.Outcome.RollbackPartial);
+                    return false;
+                }
+                await Dispatcher.UIThread.InvokeAsync(() => modItem.InstallPath = string.IsNullOrEmpty(installedConfig?.InstallPath) ? target : installedConfig.InstallPath);
                 UpdateModProgress(modItem, progressDialog, 100, _localizationService.Get("ModOperations.UpdateComplete"));
                 await Task.Delay(500);
                 return true;
@@ -795,6 +815,7 @@ namespace SUSModder.ViewModels
             {
                 if (counted)
                 {
+                    InstallActivity.Exit();
                     System.Threading.Interlocked.Decrement(ref _activeInstallationsCount);
                     SyncIsAnyModInstalling();
                 }

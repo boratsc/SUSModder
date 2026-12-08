@@ -18,6 +18,7 @@ using SUSModder.Core.Configuration;
 using SUSModder.Core.Services.Localization;
 using SUSModder.Views;
 using SUSModder.Services;
+using SUSModder.ViewModels.Helpers;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Threading;
@@ -899,6 +900,12 @@ namespace SUSModder.ViewModels
 
         private async Task SaveSettings()
         {
+            if (InstallActivity.IsBusy)
+            {
+                await ShowErrorAsync(_localizationService?.Get("AppSettings.ValidationError") ?? "Błąd",
+                    _localizationService?.Get("AppSettings.InstallInProgress") ?? "Trwa instalacja lub aktualizacja. Poczekaj na jej zakończenie, a potem zmień folder.");
+                return;
+            }
             try
             {
                 // Walidacja ścieżki
