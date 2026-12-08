@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -27,8 +26,6 @@ namespace SUSModder.Core.Data
         private readonly object _cacheLock = new();
         private readonly object _catalogLock = new();
         private readonly SemaphoreSlim _refreshLock = new(1, 1);
-        private static readonly HttpClient _legacyConfigHttp = new() { Timeout = TimeSpan.FromSeconds(15) };
-        private const string LegacyConfigUrl = "https://susmodder.app/api/susmodder-config";
 
         public ModRepository(DatabaseService db, ISUSModderApiClient apiClient)
         {
@@ -223,8 +220,6 @@ namespace SUSModder.Core.Data
             {
                 EnsureVanillaConfigPresent(apiMods);
             }
-
-            await MergeLegacyIconsFromV1Async(apiMods);
 
             if (AreConfigsEquivalent(localMods, apiMods))
                 return false;
@@ -600,40 +595,6 @@ namespace SUSModder.Core.Data
             }
 
             return true;
-        }
-
-        private async Task MergeLegacyIconsFromV1Async(List<ModConfiguration> apiMods)
-        {
-            try
-            {
-                using var response = await _legacyConfigHttp.GetAsync(LegacyConfigUrl);
-                if (!response.IsSuccessStatusCode)
-                    return;
-
-                var json = await response.Content.ReadAsStringAsync();
-                var legacyMods = JsonSerializer.Deserialize<List<ModConfiguration>>(json, new JsonSerializerOptions
-                {
-                    PropertyNameCaseInsensitive = true
-                });
-                if (legacyMods == null || legacyMods.Count == 0)
-                    return;
-
-                foreach (var apiMod in apiMods)
-                {
-                    if (!string.IsNullOrWhiteSpace(apiMod.PngFileName))
-                        continue;
-
-                    var legacy = legacyMods.FirstOrDefault(m => m.Id == apiMod.Id);
-                    if (legacy == null || string.IsNullOrWhiteSpace(legacy.PngFileName))
-                        continue;
-
-                    apiMod.PngFileName = ResolveIconReference(legacy.PngFileName);
-                }
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[ModRepository] Legacy icon merge failed: {ex.Message}");
-            }
         }
 
         private string ResolveIconReference(string pngFileName, ModConfiguration? mod = null)

@@ -103,7 +103,6 @@ namespace SUSModder.Core.GameIntegration
         private readonly string installDirectory;
         private const string EpicAppId = "963137e4c29d4c79a81323b8fab03a40";
         private const string NoBaseUrlsErrorMarker = "No base URLs found";
-        private readonly string appSettingsFilePath;
         private readonly string logFilePath;
         private readonly string legendaryLogFilePath;
         public event Action<string>? LegendaryOutput;
@@ -204,7 +203,6 @@ namespace SUSModder.Core.GameIntegration
             legendaryPath = LegendaryToolPaths.ExecutablePath;
             this.manifestDirectory = ResolveManifestDirectory(manifestDirectory);
             installDirectory = PathSettings.ModsInstallPath;
-            appSettingsFilePath = Path.Combine(appDir, "appsettings.json");
 
             logFilePath = Path.Combine(logsDir, "epic.log.txt");
             legendaryLogFilePath = Path.Combine(logsDir, "legendary.log.txt");
@@ -3091,33 +3089,6 @@ namespace SUSModder.Core.GameIntegration
                 Write($"Nie udało się odczytać LastLaunchId z user settings: {ex.Message}");
             }
 
-            // Legacy fallback: appsettings.json obok exe / BaseDirectory
-            foreach (var path in GetLegacyAppSettingsCandidates())
-            {
-                try
-                {
-                    if (!File.Exists(path))
-                        continue;
-
-                    var json = File.ReadAllText(path);
-                    var jsonObj = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, JsonElement>>>(json);
-                    if (jsonObj != null
-                        && jsonObj.TryGetValue("Configuration", out var config)
-                        && config.TryGetValue("lastLaunchId", out var idElement))
-                    {
-                        if (idElement.ValueKind == JsonValueKind.Number && idElement.TryGetInt32(out var id))
-                            return id;
-                        if (idElement.ValueKind == JsonValueKind.String
-                            && int.TryParse(idElement.GetString(), out var parsed))
-                            return parsed;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Write($"Legacy GetLastLaunchId ({path}) nieudane: {ex.Message}");
-                }
-            }
-
             return -1;
         }
 
@@ -3132,54 +3103,6 @@ namespace SUSModder.Core.GameIntegration
             {
                 Write($"Nie udało się zapisać LastLaunchId do user settings: {ex.Message}");
             }
-
-            // Legacy: utrzymuj też appsettings jeśli plik istnieje (stare narzędzia/logi)
-            foreach (var path in GetLegacyAppSettingsCandidates())
-            {
-                try
-                {
-                    if (!File.Exists(path))
-                        continue;
-
-                    var json = File.ReadAllText(path);
-                    var jsonObj = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, object>>>(json);
-                    if (jsonObj == null || !jsonObj.ContainsKey("Configuration"))
-                        continue;
-
-                    var config = jsonObj["Configuration"];
-                    config["lastLaunchId"] = id;
-                    jsonObj["Configuration"] = config;
-                    var updatedJson = JsonSerializer.Serialize(jsonObj, new JsonSerializerOptions { WriteIndented = true });
-                    File.WriteAllText(path, updatedJson);
-                    return;
-                }
-                catch (Exception ex)
-                {
-                    Write($"Legacy SaveLastLaunchId ({path}) nieudane: {ex.Message}");
-                }
-            }
-        }
-
-        private IEnumerable<string> GetLegacyAppSettingsCandidates()
-        {
-            var list = new List<string>();
-            void TryAdd(string? path)
-            {
-                if (string.IsNullOrWhiteSpace(path))
-                    return;
-                try { path = Path.GetFullPath(path); }
-                catch { return; }
-                if (list.Exists(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase)))
-                    return;
-                list.Add(path);
-            }
-
-            TryAdd(appSettingsFilePath);
-            TryAdd(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "appsettings.json"));
-            TryAdd(Path.Combine(AppContext.BaseDirectory, "appsettings.json"));
-            // ProcessPath pomijamy gdy to dotnet.exe (Program Files\dotnet)
-
-            return list;
         }
 
         private string GetLegendaryLogContent()

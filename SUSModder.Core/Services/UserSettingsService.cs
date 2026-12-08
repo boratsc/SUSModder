@@ -8,9 +8,7 @@ using SUSModder.Core.Utilities;
 namespace SUSModder.Core.Services
 {
     /// <summary>
-    /// Zarządza ustawieniami użytkownika.
-    /// Preferuje SQLite (przez IUserSettingsRepository) gdy dostępne.
-    /// Fallback do user-settings.json dla backward compatibility.
+    /// Zarządza ustawieniami użytkownika przechowywanymi w SQLite (przez IUserSettingsRepository).
     /// Te ustawienia NIE są nadpisywane podczas aktualizacji aplikacji.
     /// </summary>
     public class UserSettingsService
@@ -20,7 +18,6 @@ namespace SUSModder.Core.Services
             "SUSModder"
         );
 
-        private static readonly string UserSettingsPath = Path.Combine(AppDataFolder, "user-settings.json");
         private static readonly string VersionFilePath = Path.Combine(AppContext.BaseDirectory, "version.json");
 
         private readonly IUserSettingsRepository? _repository;
@@ -48,17 +45,16 @@ namespace SUSModder.Core.Services
         internal static void ResetDefaultRepositoryForTests() => _defaultRepository = null;
 
         /// <summary>
-        /// Konstruktor bezparametrowy - używa domyślnego repozytorium (SQLite) jeśli ustawione,
-        /// w przeciwnym razie fallback do JSON.
+        /// Konstruktor bezparametrowy - używa repozytorium SQLite ustawionego przez <see cref="SetDefaultRepository"/>.
         /// </summary>
         public UserSettingsService() : this(_defaultRepository)
         {
         }
 
         /// <summary>
-        /// Konstruktor z repozytorium SQLite - preferowana ścieżka.
+        /// Konstruktor z repozytorium SQLite.
         /// </summary>
-        /// <param name="repository">Repozytorium ustawień (null = fallback do JSON).</param>
+        /// <param name="repository">Repozytorium ustawień (null = brak trwałego magazynu).</param>
         public UserSettingsService(IUserSettingsRepository? repository)
         {
             _repository = repository;
@@ -75,9 +71,7 @@ namespace SUSModder.Core.Services
         public static string GetAppDataFolder() => AppDataFolder;
 
         /// <summary>
-        /// Wczytuje ustawienia użytkownika.
-        /// SQLite: z bazy danych.
-        /// JSON: z pliku user-settings.json (fallback).
+        /// Wczytuje ustawienia użytkownika z SQLite.
         /// </summary>
         public UserSettings LoadUserSettings()
         {
@@ -95,23 +89,9 @@ namespace SUSModder.Core.Services
                 }
                 else
                 {
-                    EnsureAppDataFolderExists();
-
-                    if (File.Exists(UserSettingsPath))
-                    {
-                        var json = File.ReadAllText(UserSettingsPath);
-                        _cachedSettings = JsonSerializer.Deserialize<UserSettings>(json)
-                            ?? throw new JsonException("User settings cannot be null.");
-
-                        RunMigrations(_cachedSettings);
-                        if (SanitizeModsInstallPathIfNeeded(_cachedSettings))
-                            SaveUserSettings(_cachedSettings);
-                    }
-                    else
-                    {
-                        _cachedSettings = MigrateFromAppSettings() ?? new UserSettings();
-                        SaveUserSettings(_cachedSettings);
-                    }
+                    // Zawsze ustawiane przez SetDefaultRepository w starcie aplikacji (App). Bez repozytorium
+                    // nie ma trwałego magazynu — czytamy domyślne, ale nie zapisujemy do %APPDATA%.
+                    _cachedSettings = new UserSettings();
                 }
 
                 return _cachedSettings.Copy();
@@ -125,9 +105,7 @@ namespace SUSModder.Core.Services
         }
 
         /// <summary>
-        /// Zapisuje ustawienia użytkownika.
-        /// SQLite: do bazy danych.
-        /// JSON: do pliku user-settings.json (fallback).
+        /// Zapisuje ustawienia użytkownika do SQLite.
         /// </summary>
         public void SaveUserSettings(UserSettings settings)
         {
@@ -152,21 +130,8 @@ namespace SUSModder.Core.Services
                 }
                 else
                 {
-                    EnsureAppDataFolderExists();
-
-                    var toSave = settings.Copy();
-                    if (!updateTelemetry && File.Exists(UserSettingsPath))
-                    {
-                        var current = JsonSerializer.Deserialize<UserSettings>(File.ReadAllText(UserSettingsPath));
-                        if (current != null)
-                            toSave.TelemetryEnabled = current.TelemetryEnabled;
-                    }
-                    var options = new JsonSerializerOptions { WriteIndented = true };
-                    var json = JsonSerializer.Serialize(toSave, options);
-                    File.WriteAllText(UserSettingsPath, json);
-                    _cachedSettings = toSave.Copy();
-
-                    System.Diagnostics.Debug.WriteLine($"[UserSettingsService] Zapisano ustawienia do JSON: {UserSettingsPath}");
+                    // Brak trwałego magazynu (poza startem aplikacji) — tylko cache w pamięci.
+                    _cachedSettings = settings.Copy();
                 }
 
             }
@@ -350,45 +315,6 @@ namespace SUSModder.Core.Services
             settings.ModsInstallPath = correctedPath;
             PathSettings.RefreshSettings();
             return true;
-        }
-
-        /// <summary>
-        /// Migruje ustawienia z appsettings.json przy pierwszym uruchomieniu.
-        /// </summary>
-        private UserSettings? MigrateFromAppSettings()
-        {
-            try
-            {
-                var appSettingsPath = Path.Combine(AppContext.BaseDirectory, "appsettings.json");
-                if (!File.Exists(appSettingsPath))
-                    return null;
-
-                var json = File.ReadAllText(appSettingsPath);
-                using var doc = JsonDocument.Parse(json);
-                var root = doc.RootElement;
-
-                var settings = new UserSettings();
-
-                if (root.TryGetProperty("AppSettings", out var appSettings))
-                {
-                    if (appSettings.TryGetProperty("DefaultModsPath", out var pathProp))
-                        settings.ModsInstallPath = Environment.ExpandEnvironmentVariables(pathProp.GetString() ?? string.Empty);
-                }
-
-                System.Diagnostics.Debug.WriteLine("[UserSettingsService] Zmigrowano ustawienia z appsettings.json");
-                return settings;
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[UserSettingsService] Błąd migracji z appsettings: {ex.Message}");
-                throw;
-            }
-        }
-
-        private void EnsureAppDataFolderExists()
-        {
-            if (!Directory.Exists(AppDataFolder))
-                Directory.CreateDirectory(AppDataFolder);
         }
 
         /// <summary>

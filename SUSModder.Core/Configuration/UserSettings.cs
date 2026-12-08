@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace SUSModder.Core.Configuration
 {
     /// <summary>
-    /// Ustawienia użytkownika przechowywane w %APPDATA%/SUSModder/user-settings.json.
+    /// Ustawienia użytkownika przechowywane w SQLite (tabela user_settings).
     /// Te ustawienia NIE są nadpisywane podczas aktualizacji aplikacji.
     /// </summary>
     public class UserSettings
