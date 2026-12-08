@@ -4,10 +4,11 @@ using SUSModder.Core.Api;
 using SUSModder.Core.Api.Models;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Data;
-using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
 using SUSModder.Core.Tests.Support;
+
+using NullDiagnosticsOutput = SUSModder.Core.Tests.Support.NullDiagnosticsOutput;
 
 namespace SUSModder.Core.Tests.Services;
 
@@ -351,7 +352,7 @@ public class CatalogIconSyncTests : IDisposable
             new RecordingModRepository(),
             new CatalogSyncStateRepository(db),
             new CompatibilityCacheRepository(db),
-            new NullDiagnostics());
+            new NullDiagnosticsOutput());
 
         var result = await service.RefreshCatalogIfDueAsync(force: true, cancellationToken: TestContext.Current.CancellationToken);
 
@@ -478,7 +479,7 @@ public class CatalogIconSyncTests : IDisposable
             new RecordingModRepository(),
             new CatalogSyncStateRepository(db),
             new CompatibilityCacheRepository(db),
-            new NullDiagnostics(),
+            new NullDiagnosticsOutput(),
             icons);
 
     private async Task<DatabaseService> CreateDatabaseAsync(string? dbPath = null)
@@ -539,11 +540,6 @@ public class CatalogIconSyncTests : IDisposable
         ETag = "etag-meta",
         Data = meta
     };
-
-    private sealed class NullDiagnostics : IDiagnosticsOutput
-    {
-        public void Write(string message) { }
-    }
 
     private sealed class RecordingModRepository : IModRepository
     {

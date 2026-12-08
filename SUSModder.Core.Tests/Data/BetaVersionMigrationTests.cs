@@ -3,7 +3,6 @@ using Microsoft.Extensions.Configuration;
 using SUSModder.Core.Api;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Data;
-using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 
 using SUSModder.Core.Tests.Support;
@@ -118,7 +117,7 @@ public class BetaVersionMigrationTests : IDisposable
             })
             .Build();
 
-        return new SUSModderApiClient(configuration, new NullDiagnostics());
+        return new SUSModderApiClient(configuration, new NullDiagnosticsOutput());
     }
 
     private static void CreateLegacyV15Database(string dbPath)
@@ -167,10 +166,5 @@ public class BetaVersionMigrationTests : IDisposable
         cmd.CommandText = "SELECT COUNT(*) FROM mods WHERE Id = @id;";
         cmd.Parameters.AddWithValue("@id", modId);
         return Convert.ToInt32(cmd.ExecuteScalar() ?? 0);
-    }
-
-    private sealed class NullDiagnostics : IDiagnosticsOutput
-    {
-        public void Write(string message) { }
     }
 }

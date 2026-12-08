@@ -2,11 +2,12 @@ using SUSModder.Core.Api;
 using SUSModder.Core.Api.Models;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Data;
-using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
 using SUSModder.Core.Tests.Support;
 using Xunit;
+
+using NullDiagnosticsOutput = SUSModder.Core.Tests.Support.NullDiagnosticsOutput;
 
 namespace SUSModder.Core.Tests.Services;
 
@@ -652,7 +653,7 @@ public class CatalogSyncServiceTests : IDisposable
         CatalogSyncStateRepository syncState,
         CompatibilityCacheRepository compatCache,
         IconAssignmentRepository? iconAssignments = null) =>
-        new(api, modRepo, syncState, compatCache, new NullDiagnostics(), iconAssignments);
+        new(api, modRepo, syncState, compatCache, new NullDiagnosticsOutput(), iconAssignments);
 
     private async Task<DatabaseService> CreateDatabaseAsync()
     {
@@ -672,11 +673,6 @@ public class CatalogSyncServiceTests : IDisposable
         {
             // ignore cleanup errors in tests
         }
-    }
-
-    private sealed class NullDiagnostics : IDiagnosticsOutput
-    {
-        public void Write(string message) { }
     }
 
     private sealed class RecordingModRepository : IModRepository

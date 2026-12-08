@@ -1,8 +1,8 @@
 using System.Reflection;
 using Microsoft.Extensions.Configuration;
-using SUSModder.Core.Diagnostics;
 using SUSModder.Core.GameIntegration;
 using SUSModder.Core.Models;
+using SUSModder.Core.Tests.Support;
 using SUSModder.Core.Utilities;
 using Xunit;
 
@@ -55,7 +55,7 @@ public sealed class VanillaCacheSafetyTests : IDisposable
         var method = typeof(SteamVanillaProvider).GetMethod("AcquireViaFallback7zAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
         var task = (Task<VanillaAcquireResult>)method.Invoke(provider, new object?[]
         {
-            "test", "test", _root, source, target, null, new ProgressReporter(), new Diagnostics(), callbacks, CancellationToken.None
+            "test", "test", _root, source, target, null, new ProgressReporter(), new NullDiagnosticsOutput(), callbacks, CancellationToken.None
         })!;
 
         await Assert.ThrowsAsync<IOException>(() => task);
@@ -77,7 +77,7 @@ public sealed class VanillaCacheSafetyTests : IDisposable
         using var locked = new FileStream(Path.Combine(source, "Among Us.exe"), FileMode.Open, FileAccess.Read, FileShare.None);
         var task = (Task<VanillaAcquireResult>)method.Invoke(provider, new object?[]
         {
-            "test", "test", _root, source, target, null, new ProgressReporter(), new Diagnostics(), new ModManagerUserCallbacks(), CancellationToken.None
+            "test", "test", _root, source, target, null, new ProgressReporter(), new NullDiagnosticsOutput(), new ModManagerUserCallbacks(), CancellationToken.None
         })!;
 
         await Assert.ThrowsAsync<IOException>(() => task);
@@ -101,10 +101,5 @@ public sealed class VanillaCacheSafetyTests : IDisposable
     private sealed class ProgressReporter : IProgressReporter
     {
         public void Report(int percent, string? message = null) { }
-    }
-
-    private sealed class Diagnostics : IDiagnosticsOutput
-    {
-        public void Write(string message) { }
     }
 }
