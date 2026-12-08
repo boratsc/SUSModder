@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using SUSModder.Core.Data;
 
 using SUSModder.Core.Tests.Support;
+using static SUSModder.Core.Tests.Support.MigrationTestQueries;
 
 namespace SUSModder.Core.Tests.Data;
 
@@ -153,23 +154,6 @@ public class IconAssignmentMigrationTests : IDisposable
         using var versionCmd = conn.CreateCommand();
         versionCmd.CommandText = $"PRAGMA user_version = {userVersion};";
         versionCmd.ExecuteNonQuery();
-    }
-
-    private static int GetUserVersion(DatabaseService db)
-    {
-        var conn = db.GetConnection();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = "PRAGMA user_version;";
-        return Convert.ToInt32(cmd.ExecuteScalar() ?? 0);
-    }
-
-    private static bool TableExists(DatabaseService db, string tableName)
-    {
-        var conn = db.GetConnection();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = @name;";
-        cmd.Parameters.AddWithValue("@name", tableName);
-        return Convert.ToInt32(cmd.ExecuteScalar() ?? 0) > 0;
     }
 
     private static bool ColumnExists(DatabaseService db, string table, string column)

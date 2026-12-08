@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using SUSModder.Core.Data;
 
 using SUSModder.Core.Tests.Support;
+using static SUSModder.Core.Tests.Support.MigrationTestQueries;
 
 namespace SUSModder.Core.Tests.Data;
 
@@ -86,14 +87,6 @@ public class ChatRulesMigrationTests : IDisposable
         using var versionCmd = conn.CreateCommand();
         versionCmd.CommandText = "PRAGMA user_version = 16;";
         versionCmd.ExecuteNonQuery();
-    }
-
-    private static int GetUserVersion(DatabaseService db)
-    {
-        var conn = db.GetConnection();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = "PRAGMA user_version;";
-        return Convert.ToInt32(cmd.ExecuteScalar() ?? 0);
     }
 
     private static bool ColumnExists(DatabaseService db, string table, string column)
