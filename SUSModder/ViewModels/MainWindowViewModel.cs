@@ -698,7 +698,7 @@ public ReactiveCommand<Unit, Unit> CreateLocalPackCommand { get; } = null!;
             InstallWithVersionSelectionCommand = ReactiveCommand.CreateFromTask(InstallWithVersionSelection);
             UninstallCommand = ReactiveCommand.Create(Uninstall);
             LaunchCommand = ReactiveCommand.Create(Launch);
-            UpdateCommand = ReactiveCommand.Create(Update);
+            UpdateCommand = ReactiveCommand.CreateFromTask(UpdateSelectedModAsync);
             CheckDllUpdatesCommand = ReactiveCommand.CreateFromTask(CheckDllUpdates);
             CheckForAppUpdatesCommand = ReactiveCommand.CreateFromTask(CheckForAppUpdatesManuallyAsync);
                         CheckForModUpdatesFromMenuCommand = ReactiveCommand.CreateFromTask(async () =>

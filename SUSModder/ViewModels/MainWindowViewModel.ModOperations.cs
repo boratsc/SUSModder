@@ -1029,7 +1029,7 @@ namespace SUSModder.ViewModels
 
         #region Update
 
-        private async void Update()
+        private async Task UpdateSelectedModAsync()
         {
             if (_isInitializing)
                 return;
@@ -1047,86 +1047,40 @@ namespace SUSModder.ViewModels
 
             try
             {
-                // Pokaż progress bar
                 currentSelectedMod.ShowProgress = true;
                 currentSelectedMod.IsInstalling = true;
                 currentSelectedMod.InstallStatusMessage = "Sprawdzanie aktualizacji...";
                 currentSelectedMod.InstallProgress = 10;
 
-                // 1. Sprawdź czy jest dostępna aktualizacja
                 var configService = new ConfigService();
                 var updatedModConfig = await configService.CheckSingleModUpdateAsync(currentSelectedMod.Name);
-
                 if (updatedModConfig == null)
                 {
                     currentSelectedMod.InstallStatusMessage = _localizationService.Get("ModOperations.NoUpdatesAvailable");
                     currentSelectedMod.InstallProgress = 100;
                     await Task.Delay(1500);
                     showNoUpdateMessage = true;
-
-                    // Powiadomienie toast
-                    ToastService.ShowInfo(
-                        _localizationService.Get("Toast.AllModsUpToDate"));
-                    return;
+                    ToastService.ShowInfo(_localizationService.Get("Toast.AllModsUpToDate"));
                 }
-
-                // 2. Rozpocznij aktualizację bez potwierdzenia (ręczna akcja użytkownika)
-                currentSelectedMod.InstallProgress = 20;
-
-                // 3. Aktualizuj konfigurację w pliku
-                currentSelectedMod.InstallStatusMessage = _localizationService.Get("ModOperations.UpdatingConfiguration");
-                bool configUpdated = await configService.UpdateSingleModConfigAsync(updatedModConfig);
-
-                if (!configUpdated)
+                else
                 {
-                    await ShowErrorDialogAsync(
-                        _localizationService.Get("ModOperations.UpdateConfigFailed"),
-                        _localizationService.Get("ModOperations.UpdateConfigError"));
-                    return;
+                    bool success = await UpdateSingleModWithDialogAsync(currentSelectedMod, null!, null);
+                    if (success)
+                    {
+                        currentSelectedMod.InstallProgress = 100;
+                        currentSelectedMod.InstallStatusMessage = _localizationService.Get("ModOperations.UpdateComplete");
+                        updateSuccessful = true;
+                        successMessage = _localizationService.GetFormatted("ModOperations.ModUpdatedSuccess", currentSelectedMod.Name, updatedModConfig.ModVersion);
+                        ToastService.ShowSuccess(_localizationService.GetFormatted("Toast.ModUpdated", currentSelectedMod.Name, updatedModConfig.ModVersion));
+                        RefreshModsSortingKeepSelection(currentSelectedMod);
+                    }
+                    else
+                    {
+                        await ShowErrorDialogAsync(
+                            _localizationService.GetFormatted("ModOperations.UpdateError", _localizationService.Get("ModOperations.UpdateConfigFailed")),
+                            _localizationService.Get("ModOperations.UpdateConfigError"));
+                    }
                 }
-
-                currentSelectedMod.InstallProgress = 30;
-
-                // 4. Przeładuj konfigurację i zaktualizuj UI
-                currentSelectedMod.InstallStatusMessage = "Przeładowywanie konfiguracji...";
-                await Task.Run(() =>
-                {
-                    var configs = configService.LoadConfig();
-                    _loadedConfigs = configs;
-                });
-
-                // Zaktualizuj właściwości ModItem z nową konfiguracją
-                await Dispatcher.UIThread.InvokeAsync(() =>
-                {
-                    currentSelectedMod.ModVersion = updatedModConfig.ModVersion;
-                    currentSelectedMod.AmongVersion = updatedModConfig.AmongVersion;
-                    currentSelectedMod.Description = updatedModConfig.Description;
-                    currentSelectedMod.GitHubRepoOrLink = updatedModConfig.GitHubRepoOrLink;
-                    currentSelectedMod.EpicGitHubRepoOrLink = updatedModConfig.EpicGitHubRepoOrLink;
-                });
-
-                currentSelectedMod.InstallProgress = 40;
-
-                // 5. Jeżeli mod jest zainstalowany - wykonaj reinstalację
-                if (!string.IsNullOrEmpty(currentSelectedMod.InstallPath))
-                {
-                    await ReinstallModAsync(currentSelectedMod, configService, updatedModConfig);
-                }
-
-                // 6. Finalizacja
-                currentSelectedMod.InstallProgress = 100;
-                currentSelectedMod.InstallStatusMessage = _localizationService.Get("ModOperations.UpdateComplete");
-
-                // Odśwież sortowanie zachowując zaznaczenie
-                RefreshModsSortingKeepSelection(currentSelectedMod);
-
-                await Task.Delay(1500);
-                updateSuccessful = true;
-                successMessage = _localizationService.GetFormatted("ModOperations.ModUpdatedSuccess", currentSelectedMod.Name, updatedModConfig.ModVersion);
-
-                // Powiadomienie toast
-                ToastService.ShowSuccess(
-                    _localizationService.GetFormatted("Toast.ModUpdated", currentSelectedMod.Name, updatedModConfig.ModVersion));
             }
             catch (Exception ex)
             {
@@ -1137,24 +1091,15 @@ namespace SUSModder.ViewModels
             }
             finally
             {
-                // Ukryj progress bar
                 currentSelectedMod.ShowProgress = false;
                 currentSelectedMod.InstallProgress = 0;
                 currentSelectedMod.InstallStatusMessage = string.Empty;
                 currentSelectedMod.IsInstalling = false;
-
-                // Odśwież statystyki status bara
                 await RefreshStatusBarAsync();
-
-                // Natychmiast wyzeruj licznik dostępnych aktualizacji – mod został zaktualizowany
-                System.Diagnostics.Debug.WriteLine("[FAB-DEBUG] UpdateMod finally: setting AvailableUpdatesCount = 0");
                 AvailableUpdatesCount = 0;
-                
-                // Odśwież natychmiastowo status dostępnych aktualizacji w status barze (force = true, pomija rate-limit)
                 await CheckForModUpdatesForStatusBarAsync(force: true);
             }
 
-            // Pokaż komunikaty po zakończeniu finally (poza blokiem try-finally)
             if (showNoUpdateMessage)
             {
                 await ShowMessageAsync(
@@ -1164,102 +1109,6 @@ namespace SUSModder.ViewModels
             else if (updateSuccessful && successMessage != null)
             {
                 await ShowMessageAsync(_localizationService.Get("ModOperations.SuccessTitle"), successMessage);
-            }
-        }
-
-        private async Task ReinstallModAsync(ModItem currentSelectedMod, ConfigService configService, ModConfiguration updatedModConfig)
-        {
-            // UNINSTALL
-            currentSelectedMod.InstallStatusMessage = _localizationService.Get("ModOperations.UninstallingOldVersion");
-
-            if (Directory.Exists(currentSelectedMod.InstallPath))
-            {
-                Directory.Delete(currentSelectedMod.InstallPath, true);
-                System.Diagnostics.Debug.WriteLine($"Usunięto katalog: {currentSelectedMod.InstallPath}");
-            }
-
-            // Aktualizuj konfigurację - usuń ścieżkę instalacji
-            var configs = configService.LoadConfig();
-            var modConfig = configs.FirstOrDefault(c => c.ModName == currentSelectedMod.Name);
-            if (modConfig != null)
-            {
-                modConfig.InstallPath = string.Empty;
-                ConfigManager.SaveConfig(configs);
-            }
-
-            currentSelectedMod.InstallPath = string.Empty;
-            currentSelectedMod.InstallProgress = 60;
-
-            // INSTALL
-            currentSelectedMod.InstallStatusMessage = _localizationService.Get("ModOperations.InstallingNewVersion");
-
-            // Pobierz zaktualizowaną konfigurację
-            var updatedConfigs = configService.LoadConfig();
-            var updatedConfig = updatedConfigs.FirstOrDefault(c => c.ModName == currentSelectedMod.Name);
-
-            if (updatedConfig != null)
-            {
-                // Progress reporter
-                var progressReporter = new UIProgressReporter((percentage, message) =>
-                {
-                    // Mapuj progress 60-100% dla install
-                    currentSelectedMod.InstallProgress = 60 + (percentage * 40 / 100);
-                    currentSelectedMod.InstallStatusMessage = _localizationService.GetFormatted("ModOperations.InstallingProgress", message);
-                });
-
-                // Diagnostics output
-                var diagnosticsOutput = new UIDiagnosticsOutput((message) =>
-                {
-                    System.Diagnostics.Debug.WriteLine($"[Update-Install] {message}");
-                });
-
-                // Silent user interaction
-                var silentUserInteraction = new InstallationSilentUserInteraction();
-
-                // Sprawdź platformę
-                var userSettings = _userSettingsService.LoadUserSettings();
-                string platform = userSettings.Mode;
-
-                if (platform.Equals("epic", StringComparison.OrdinalIgnoreCase))
-                {
-                    // Epic installation
-                    var epicUserInteraction = new EpicUserInteractionAdapter(_userInteractionService);
-                    var epicManager = new EpicVersionManager(diagnosticsOutput, epicUserInteraction);
-
-                    await epicManager.ModifyEpicAsync(updatedConfig);
-                }
-                else
-                {
-                    // Steam installation
-                    var configuration = _configuration ?? App.GetService<IConfiguration>();
-                    
-                    var modManager = new ModManager(configuration);
-                    var callbacks = new ModManagerUserCallbacks
-                    {
-                        ConfirmAsync = silentUserInteraction.ShowConfirmAsync,
-                        ShowErrorAsync = silentUserInteraction.ShowErrorAsync,
-                        ShowInfoAsync = silentUserInteraction.ShowInfoAsync,
-                        RunSteamQrDownloadAsync = _userInteractionService.RunSteamQrDownloadAsync
-                    };
-
-                    var installResult = await modManager.ModifyAsync(
-                        updatedConfig,
-                        updatedConfigs,
-                        progressReporter,
-                        diagnosticsOutput,
-                        callbacks,
-                        "steam"
-                    );
-
-                    if (!installResult.Success)
-                        throw new InvalidOperationException(installResult.ErrorMessage ?? "Update failed");
-                }
-
-                // Aktualizuj ścieżkę instalacji w UI
-                await Dispatcher.UIThread.InvokeAsync(() =>
-                {
-                    currentSelectedMod.InstallPath = updatedConfig.InstallPath;
-                });
             }
         }
 

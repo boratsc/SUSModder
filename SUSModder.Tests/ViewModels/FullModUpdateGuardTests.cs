@@ -19,7 +19,9 @@ public sealed class FullModUpdateGuardTests
     public void GuardPrecedesManualAndSharedUpdateWork()
     {
         var manual = Source("MainWindowViewModel.ModOperations.cs");
-        manual = manual[manual.IndexOf("private async void Update()", StringComparison.Ordinal)..];
+        Assert.DoesNotContain("ReinstallModAsync", manual);
+        Assert.DoesNotContain("Directory.Delete(", manual);
+        manual = manual[manual.IndexOf("private async Task UpdateSelectedModAsync()", StringComparison.Ordinal)..];
         Assert.True(manual.IndexOf("BlockInstalledModUpdate()", StringComparison.Ordinal) < manual.IndexOf("new ConfigService()", StringComparison.Ordinal));
         Assert.Contains("if (BlockInstalledModUpdate())\n                return;", manual.Replace("\r\n", "\n"));
 
