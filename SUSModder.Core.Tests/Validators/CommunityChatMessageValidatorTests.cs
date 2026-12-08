@@ -163,7 +163,7 @@ public class CommunityChatMessageValidatorTests
     [Fact]
     public void Validate_HttpsDiscordInvite_ReturnsValid()
     {
-        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("join discord.gg/abc123 now");
+        var (isValid, errorCode) = CommunityChatMessageValidator.Validate("join https://discord.gg/abc123 now");
 
         Assert.True(isValid);
         Assert.Null(errorCode);
@@ -251,22 +251,13 @@ public class CommunityChatMessageValidatorTests
         Assert.True(CommunityChatMessageValidator.IsDiscordInviteLink(links[0]));
     }
 
-    [Fact]
-    public void IsDiscordInviteLink_RejectsUserInfoPrefix()
+    [Theory]
+    [InlineData("https://user@discord.gg/abc123")]
+    [InlineData("https://discord.gg:443/abc123")]
+    [InlineData("ftp://discord.gg/abc123")]
+    public void IsDiscordInviteLink_RejectsUnsafeUrls(string url)
     {
-        Assert.False(CommunityChatMessageValidator.IsDiscordInviteLink("https://user@discord.gg/abc123"));
-    }
-
-    [Fact]
-    public void IsDiscordInviteLink_RejectsPortInHost()
-    {
-        Assert.False(CommunityChatMessageValidator.IsDiscordInviteLink("https://discord.gg:443/abc123"));
-    }
-
-    [Fact]
-    public void IsDiscordInviteLink_RejectsNonHttpScheme()
-    {
-        Assert.False(CommunityChatMessageValidator.IsDiscordInviteLink("ftp://discord.gg/abc123"));
+        Assert.False(CommunityChatMessageValidator.IsDiscordInviteLink(url));
     }
 
     // ── Znaki sterujące sprawdzane w oryginalnej treści (przed trimem) ──────
