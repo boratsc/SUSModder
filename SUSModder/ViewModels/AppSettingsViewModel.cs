@@ -1055,8 +1055,8 @@ namespace SUSModder.ViewModels
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Error saving settings: {ex.Message}");
-                var title = _localizationService?.Get("AppSettings.SaveError") ?? "Save error";
-                var message = _localizationService?.Get("AppSettings.SaveErrorMessage") ?? "Failed to save settings.";
+                var title = _localizationService?.Get("AppSettings.SaveError") ?? "Błąd zapisu";
+                var message = _localizationService?.Get("AppSettings.SaveErrorMessage") ?? "Nie udało się zapisać ustawień:\n{0}";
                 await ShowErrorAsync(title, string.Format(message, ex.Message));
             }
         }
