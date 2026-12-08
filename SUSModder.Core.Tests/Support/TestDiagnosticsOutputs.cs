@@ -21,5 +21,10 @@ public sealed class RecordingDiagnosticsOutput : IDiagnosticsOutput
 {
     public List<string> Lines { get; } = new();
 
+    /// <summary>
+    /// Zgodność ze starszymi asercjami testów, które czytały nagrane wpisy jako <c>Messages</c>.
+    /// </summary>
+    public IReadOnlyList<string> Messages => Lines;
+
     public void Write(string line) => Lines.Add(line);
 }

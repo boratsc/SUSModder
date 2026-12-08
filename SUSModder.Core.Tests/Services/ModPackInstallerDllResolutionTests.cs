@@ -58,7 +58,7 @@ public class ModPackInstallerDllResolutionTests
             var fakeDll = new ModInstanceInstallerTestsHelpers.FakeDllInstaller();
             var instanceInstaller = new ModInstanceInstaller(repo, new FakeFullModInstaller(), fakeDll);
             var configService = new ConfigService();
-            var log = new TestDiagnosticsOutput();
+            var log = new RecordingDiagnosticsOutput();
             var installer = new ModPackInstaller(new ConfigurationBuilder().Build(), configService,
                 new DllModificationService(configService, log), log, instanceInstaller, repo, null,
                 dllResolver: new DllReleaseResolver(api.Object));
@@ -114,7 +114,7 @@ public class ModPackInstallerDllResolutionTests
             var fakeDll = new MapWritingDllInstaller();
             var instanceInstaller = new ModInstanceInstaller(repo, new FakeFullModInstaller(), fakeDll);
             var config = new ConfigService();
-            var log = new TestDiagnosticsOutput();
+            var log = new RecordingDiagnosticsOutput();
             var installer = new ModPackInstaller(new ConfigurationBuilder().Build(), config,
                 new DllModificationService(config, log), log, instanceInstaller, repo, null,
                 dllResolver: new DllReleaseResolver(api.Object));
@@ -160,7 +160,7 @@ public class ModPackInstallerDllResolutionTests
             var fakeDll = new ModInstanceInstallerTestsHelpers.FakeDllInstaller();
             var instanceInstaller = new ModInstanceInstaller(repo, new FakeFullModInstaller(), fakeDll);
             var config = new ConfigService();
-            var log = new TestDiagnosticsOutput();
+            var log = new RecordingDiagnosticsOutput();
             var installer = new ModPackInstaller(new ConfigurationBuilder().Build(), config,
                 new DllModificationService(config, log), log, instanceInstaller, repo, null,
                 dllResolver: new DllReleaseResolver(api.Object));
@@ -206,7 +206,7 @@ public class ModPackInstallerDllResolutionTests
             var instanceInstaller = new ModInstanceInstaller(repo, new FakeFullModInstaller(),
                 new ModInstanceInstallerTestsHelpers.FakeDllInstaller());
             var config = new ConfigService();
-            var log = new TestDiagnosticsOutput();
+            var log = new RecordingDiagnosticsOutput();
             var installer = new ModPackInstaller(new ConfigurationBuilder().Build(), config,
                 new DllModificationService(config, log), log, instanceInstaller, repo, null,
                 dllResolver: new DllReleaseResolver(api.Object));

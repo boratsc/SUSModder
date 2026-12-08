@@ -4,6 +4,7 @@ using SUSModder.Core.Api;
 using SUSModder.Core.Api.Models;
 using SUSModder.Core.Diagnostics;
 using Xunit;
+using SUSModder.Core.Tests.Support;
 
 namespace SUSModder.Core.Tests.Services;
 
@@ -23,7 +24,7 @@ public class ModPackBackendIntegrationTests
                 ["Configuration:ApiV2BaseUrl"] = "https://susmodder.app/api/v2"
             })
             .Build();
-        return new SUSModderApiClient(config, new TestDiagnosticsOutput());
+        return new SUSModderApiClient(config, new RecordingDiagnosticsOutput());
     }
 
 

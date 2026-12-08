@@ -40,7 +40,7 @@ public class EpicModInstallerTests : IDisposable
         {
             var installer = new EpicModInstaller();
             var progress = new TestProgressReporter();
-            var log = new TestDiagnosticsOutput();
+            var log = new RecordingDiagnosticsOutput();
             var mod = new ModConfiguration
             {
                 Id = 10,
@@ -80,7 +80,7 @@ public class EpicModInstallerTests : IDisposable
         {
             var installer = new EpicModInstaller();
             var progress = new TestProgressReporter();
-            var log = new TestDiagnosticsOutput();
+            var log = new RecordingDiagnosticsOutput();
             var mod = new ModConfiguration { Id = 10, ModName = "Town of Us", ModVersion = "5.5.0" };
 
             var result = await installer.InstallAsync(mod, targetPath, progress, log, TestContext.Current.CancellationToken);
@@ -111,7 +111,7 @@ public class EpicModInstallerTests : IDisposable
         {
             var installer = new EpicModInstaller();
             var progress = new TestProgressReporter();
-            var log = new TestDiagnosticsOutput();
+            var log = new RecordingDiagnosticsOutput();
             var mod = new ModConfiguration { Id = 10, ModName = "Town of Us", ModVersion = "5.5.0" };
 
             var result = await installer.InstallAsync(mod, targetPath, progress, log, TestContext.Current.CancellationToken);
@@ -143,7 +143,7 @@ public class EpicModInstallerTests : IDisposable
         {
             var installer = new EpicModInstaller();
             var progress = new TestProgressReporter();
-            var log = new TestDiagnosticsOutput();
+            var log = new RecordingDiagnosticsOutput();
             var mod = new ModConfiguration { Id = 10, ModName = "Town of Us", ModVersion = "5.5.0" };
 
             var result = await installer.InstallAsync(mod, targetPath, progress, log, TestContext.Current.CancellationToken);
@@ -183,7 +183,7 @@ public class EpicModInstallerTests : IDisposable
         {
             var installer = new EpicModInstaller();
             var progress = new TestProgressReporter();
-            var log = new TestDiagnosticsOutput();
+            var log = new RecordingDiagnosticsOutput();
             var mod = new ModConfiguration { Id = 13, ModName = "Town of Us Mira", ModVersion = "1.7.9-beta2" };
 
             var result = await installer.InstallAsync(mod, targetPath, progress, log, TestContext.Current.CancellationToken);

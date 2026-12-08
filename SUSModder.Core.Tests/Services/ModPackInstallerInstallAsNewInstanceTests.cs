@@ -49,7 +49,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
                 ["Configuration:ApiV2BaseUrl"] = "https://susmodder.app/api/v2"
             })
             .Build();
-        var apiClient = new SUSModderApiClient(testConfig, new TestDiagnosticsOutput());
+        var apiClient = new SUSModderApiClient(testConfig, new RecordingDiagnosticsOutput());
         var modRepo = new ModRepository(db, apiClient);
         ConfigManager.SetRepository(modRepo);
         modRepo.SaveAllMods(new List<ModConfiguration>
@@ -73,7 +73,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
             .Build();
 
         var configService = new ConfigService();
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var dllService = new DllModificationService(configService, log);
         var installer = new ModPackInstaller(
             configuration,
@@ -126,7 +126,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
                 ["Configuration:ApiV2BaseUrl"] = "https://susmodder.app/api/v2"
             })
             .Build();
-        var apiClient = new SUSModderApiClient(testConfig, new TestDiagnosticsOutput());
+        var apiClient = new SUSModderApiClient(testConfig, new RecordingDiagnosticsOutput());
         var modRepo = new ModRepository(db, apiClient);
         ConfigManager.SetRepository(modRepo);
         modRepo.SaveAllMods(new List<ModConfiguration>
@@ -150,7 +150,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
             .Build();
 
         var configService = new ConfigService();
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var dllService = new DllModificationService(configService, log);
         var installer = new ModPackInstaller(
             configuration,
@@ -206,7 +206,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
                 ["Configuration:ApiV2BaseUrl"] = "https://susmodder.app/api/v2"
             })
             .Build();
-        var apiClient = new SUSModderApiClient(testConfig, new TestDiagnosticsOutput());
+        var apiClient = new SUSModderApiClient(testConfig, new RecordingDiagnosticsOutput());
         var modRepo = new ModRepository(db, apiClient);
         ConfigManager.SetRepository(modRepo);
         modRepo.SaveAllMods(new List<ModConfiguration>
@@ -230,7 +230,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
             .Build();
 
         var configService = new ConfigService();
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var dllService = new DllModificationService(configService, log);
         var installer = new ModPackInstaller(
             configuration,
@@ -274,7 +274,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
                 ["Configuration:ApiV2BaseUrl"] = "https://susmodder.app/api/v2"
             })
             .Build();
-        var apiClient = new SUSModderApiClient(testConfig, new TestDiagnosticsOutput());
+        var apiClient = new SUSModderApiClient(testConfig, new RecordingDiagnosticsOutput());
         var modRepo = new ModRepository(db, apiClient);
         ConfigManager.SetRepository(modRepo);
         modRepo.SaveAllMods(new List<ModConfiguration>
@@ -294,7 +294,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
             new ModInstanceInstallerTestsHelpers.FakeDllInstaller());
         var configuration = new ConfigurationBuilder().Build();
         var configService = new ConfigService();
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var installer = new ModPackInstaller(
             configuration,
             configService,
@@ -801,7 +801,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
             : null;
         var configuration = new ConfigurationBuilder().Build();
         var configService = new ConfigService();
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var versionService = new ModVersionService(log, api.Object);
         versionService.ClearCache(catalogMod.Id);
         var installer = new ModPackInstaller(

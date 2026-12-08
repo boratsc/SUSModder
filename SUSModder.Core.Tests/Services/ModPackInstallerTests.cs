@@ -192,21 +192,6 @@ public class ModPackInstallerTests
 }
 
 /// <summary>
-/// Helper - zbiera ostatni log z IDiagnosticsOutput do assercji.
-/// </summary>
-internal class TestDiagnosticsOutput : IDiagnosticsOutput
-{
-    public string? LastMessage { get; private set; }
-    public List<string> Messages { get; } = new();
-
-    public void Write(string message)
-    {
-        LastMessage = message;
-        Messages.Add(message);
-    }
-}
-
-/// <summary>
 /// Testowy reporter postępu używany w testach instalatora.
 /// </summary>
 internal class PrivateSimpleProgressReporter : IProgressReporter

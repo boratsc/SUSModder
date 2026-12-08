@@ -2,6 +2,7 @@ using SUSModder.Core.Configuration;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Tests.Support;
 
 namespace SUSModder.Core.Tests.Services;
 
@@ -42,7 +43,7 @@ public class InstallationMapManagerTests
         var imported = InstallationMapManager.ImportDiscoveredMods(
             discoveredMaps,
             existingConfigs,
-            new TestDiagnosticsOutput());
+            new RecordingDiagnosticsOutput());
 
         Assert.Empty(imported);
         var crowdedMod = Assert.Single(existingConfigs);
@@ -88,7 +89,7 @@ public class InstallationMapManagerTests
         var imported = InstallationMapManager.ImportDiscoveredMods(
             discoveredMaps,
             existingConfigs,
-            new TestDiagnosticsOutput());
+            new RecordingDiagnosticsOutput());
 
         var importedMod = Assert.Single(imported);
         Assert.Equal("Town of Us", importedMod.ModName);
@@ -119,7 +120,7 @@ public class InstallationMapManagerTests
         var imported = InstallationMapManager.ImportDiscoveredMods(
             discoveredMaps,
             existingConfigs,
-            new TestDiagnosticsOutput());
+            new RecordingDiagnosticsOutput());
 
         Assert.Empty(imported);
         Assert.Empty(existingConfigs);
@@ -289,7 +290,7 @@ public class InstallationMapManagerTests
         {
             await InstallationMapManager.SaveInstallationMapAsync(directory, new InstallationMap { DisplayName = "preserved" });
             var mods = new List<ModConfiguration> { new() { Id = 1, ModName = "Existing", ModType = "full", InstallPath = directory } };
-            Assert.Equal(0, await InstallationMapManager.MigrateExistingInstallationsAsync(mods, "steam", new TestDiagnosticsOutput()));
+            Assert.Equal(0, await InstallationMapManager.MigrateExistingInstallationsAsync(mods, "steam", new RecordingDiagnosticsOutput()));
             Assert.Equal("preserved", (await InstallationMapManager.LoadInstallationMapAsync(directory))?.DisplayName);
         }
         finally { Directory.Delete(directory, recursive: true); }

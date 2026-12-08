@@ -6,6 +6,7 @@ using SUSModder.Core.Data;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Tests.Support;
 
 namespace SUSModder.Core.Tests.Services;
 
@@ -50,7 +51,7 @@ public class ModPackUpdateCheckerTests
         var packService = new Mock<IModPackService>();
         packService.Setup(s => s.GetPackAsync("pack", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ModPack { PackCode = "pack" });
-        var checker = new ModPackUpdateChecker(packService.Object, repository.Object, new TestDiagnosticsOutput(), new ConfigService());
+        var checker = new ModPackUpdateChecker(packService.Object, repository.Object, new RecordingDiagnosticsOutput(), new ConfigService());
 
         var results = await checker.CheckAllInstancesAsync(TestContext.Current.CancellationToken);
 
@@ -72,7 +73,7 @@ public class ModPackUpdateCheckerTests
         var packService = new Mock<IModPackService>();
         packService.Setup(s => s.GetPackAsync("pack", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ModPack { PackCode = "pack", DllMods = [new ModPackDllMod { DllModId = 20, DllModVersion = remoteVersion }] });
-        var checker = new ModPackUpdateChecker(packService.Object, repository.Object, new TestDiagnosticsOutput(), new ConfigService());
+        var checker = new ModPackUpdateChecker(packService.Object, repository.Object, new RecordingDiagnosticsOutput(), new ConfigService());
 
         var result = await checker.CheckInstanceAsync(CreateInstance(), TestContext.Current.CancellationToken);
 
@@ -84,7 +85,7 @@ public class ModPackUpdateCheckerTests
         var packService = new Mock<IModPackService>();
         packService.Setup(s => s.GetPackAsync("pack", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ModPack { PackCode = "pack", TouConfig = touConfig });
-        return new ModPackUpdateChecker(packService.Object, repository.Object, new TestDiagnosticsOutput(), new ConfigService());
+        return new ModPackUpdateChecker(packService.Object, repository.Object, new RecordingDiagnosticsOutput(), new ConfigService());
     }
 
     private static ModInstance CreateInstance() => CreateInstance(ModInstanceOrigins.SharedPack, "pack", "instance");

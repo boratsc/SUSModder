@@ -5,6 +5,7 @@ using SUSModder.Core.Configuration;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Tests.Support;
 
 namespace SUSModder.Core.Tests.Services;
 
@@ -301,7 +302,7 @@ public sealed class FullModAddonPreservationServiceTests : IDisposable
         Func<ModConfiguration, ModConfiguration, string, Task<string?>>? installer = null) => new(
             () => catalog.ToList(),
             installer ?? ((_, _, _) => Task.FromResult<string?>("installed.dll")),
-            new TestDiagnosticsOutput(),
+            new RecordingDiagnosticsOutput(),
             CreateResolver());
 
     private static DllReleaseResolver CreateResolver()

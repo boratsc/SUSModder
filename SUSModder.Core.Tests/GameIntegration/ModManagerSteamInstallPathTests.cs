@@ -58,7 +58,7 @@ public sealed class ModManagerSteamInstallPathTests : IDisposable
         Directory.CreateDirectory(defaultGame);
         File.WriteAllText(Path.Combine(custom, "old.txt"), "custom");
         File.WriteAllText(Path.Combine(defaultGame, "old.txt"), "default");
-        var manager = new EpicVersionManager(new TestDiagnosticsOutput(), new NullEpicUserInteraction());
+        var manager = new EpicVersionManager(new RecordingDiagnosticsOutput(), new NullEpicUserInteraction());
         manager.ContentFetcher = _ => Task.FromResult<Stream>(new MemoryStream(new byte[] { 1, 2, 3 }));
         var mod = new ModConfiguration { Id = 0, ModName = "Example", InstallPath = custom, GitHubRepoOrLink = "https://example.invalid/mod.zip" };
 
@@ -119,7 +119,7 @@ public sealed class ModManagerSteamInstallPathTests : IDisposable
         Assert.True(File.Exists(Path.Combine(target, "Among Us.exe")));
     }
 
-    private async Task<(ModInstallResult Result, TestDiagnosticsOutput Log, string Target)> InstallAsync(
+    private async Task<(ModInstallResult Result, RecordingDiagnosticsOutput Log, string Target)> InstallAsync(
         string instanceName,
         byte[] zipBytes)
     {
@@ -127,7 +127,7 @@ public sealed class ModManagerSteamInstallPathTests : IDisposable
         UseApiClient();
 
         var target = Path.Combine(_modsRoot, "instances", instanceName);
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
 
         var mod = new ModConfiguration
         {
@@ -182,7 +182,7 @@ public sealed class ModManagerSteamInstallPathTests : IDisposable
         File.WriteAllText(Path.Combine(extracted, "Among Us.exe"), "vanilla");
     }
 
-    private static string Failure(ModInstallResult result, TestDiagnosticsOutput log) =>
+    private static string Failure(ModInstallResult result, RecordingDiagnosticsOutput log) =>
         $"{result.ErrorMessage}{Environment.NewLine}{string.Join(Environment.NewLine, log.Messages)}";
 
     private static byte[] CreateZip(params (string Path, string Content)[] entries)

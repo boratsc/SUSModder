@@ -401,7 +401,7 @@ public sealed class ModPackInstallerProseRepairTests : IDisposable
         public string Library { get; }
         public string InstallPath { get; }
         public string InstanceId { get; private set; } = string.Empty;
-        public TestDiagnosticsOutput Log { get; } = new();
+        public RecordingDiagnosticsOutput Log { get; } = new();
         public ProseFakeFullModInstaller FullInstaller { get; } = new();
         public ProseFakeLegendary Legendary { get; } = new();
         public FakeHttpMessageHandler HttpHandler { get; } = new(request =>

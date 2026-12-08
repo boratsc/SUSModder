@@ -30,7 +30,7 @@ public sealed class InstallationMapDiscoveryTests
                 });
             }
 
-            var discovered = await InstallationMapManager.DiscoverInstalledModsAsync(root, new TestDiagnosticsOutput());
+            var discovered = await InstallationMapManager.DiscoverInstalledModsAsync(root, new RecordingDiagnosticsOutput());
 
             Assert.Single(discovered);
             Assert.Equal(real, discovered[0].FullMod.InstallPath);
@@ -61,7 +61,7 @@ public sealed class InstallationMapDiscoveryTests
                 });
             }
 
-            var discovered = await InstallationMapManager.DiscoverInstalledModsAsync(root, new TestDiagnosticsOutput());
+            var discovered = await InstallationMapManager.DiscoverInstalledModsAsync(root, new RecordingDiagnosticsOutput());
 
             Assert.Single(discovered);
             Assert.Equal(epicMod, discovered[0].FullMod.InstallPath);

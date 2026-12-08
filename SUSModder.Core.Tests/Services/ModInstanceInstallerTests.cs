@@ -598,7 +598,7 @@ public class ModInstanceInstallerTests : IDisposable
         var dll = new Mock<IDllModInstanceInstaller>();
         dll.Setup(x => x.InstallAsync(It.IsAny<ModConfiguration>(), It.IsAny<ModConfiguration>(), "steam"))
             .ThrowsAsync(new IOException("download failed"));
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var service = new ModInstanceInstaller(repo, new FakeFullModInstaller(), dll.Object,
             InstallationMapManager.SaveInstallationMapAsync, new DllReleaseResolver(api.Object));
 
@@ -667,7 +667,7 @@ public class ModInstanceInstallerTests : IDisposable
         var clone = await service.CloneInstanceAsync(
             source.InstanceId,
             new ModInstanceCloneOptions { NewDisplayName = "Epic copy", CopyDlls = false },
-            log: new TestDiagnosticsOutput());
+            log: new RecordingDiagnosticsOutput());
 
         var cloneGamePath = Path.Combine(clone.InstallPath, "AmongUs");
         Assert.True(File.Exists(Path.Combine(cloneGamePath, "Among Us.exe")));

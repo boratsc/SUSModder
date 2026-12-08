@@ -74,7 +74,7 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
         // Instalator Epic czyści podkatalog "AmongUs" katalogu instancji.
         var computed = PrepareInstance(Path.Combine("drifted", "AmongUs"));
 
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var manager = CreateEpicManager(log);
         manager.PreparedInstallTarget = prepared;
 
@@ -97,7 +97,7 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
         var computed = PrepareInstance(Path.Combine("bound", "AmongUs"));
         var prepared = Path.Combine(Path.Combine(_root, "BOUND"), "AmongUs") + Path.DirectorySeparatorChar;
 
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var manager = CreateEpicManager(log);
         manager.PreparedInstallTarget = prepared;
 
@@ -114,7 +114,7 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
     public async Task ModifyEpicAsync_WithoutPreparedTarget_StillClearsComputedPath()
     {
         var computed = PrepareInstance(Path.Combine("legacy", "AmongUs"));
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var manager = CreateEpicManager(log);
 
         Assert.False(await manager.ModifyEpicAsync(CreateEpicMod(computed)));
@@ -143,7 +143,7 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
         Directory.CreateDirectory(stray);
         File.WriteAllText(Path.Combine(stray, "winhttp.dll"), "payload");
 
-        CreateEpicManager(new TestDiagnosticsOutput()).EnsureEpicPayloadInsideGameDirectory(baseDirectory);
+        CreateEpicManager(new RecordingDiagnosticsOutput()).EnsureEpicPayloadInsideGameDirectory(baseDirectory);
 
         // Zwykły payload nadal jest przenoszony do katalogu gry...
         Assert.Equal("payload", File.ReadAllText(Path.Combine(gameDirectory, "payload", "winhttp.dll")));
@@ -162,7 +162,7 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
         Directory.CreateDirectory(prepared);
         var computed = PrepareInstance("SteamMod");
 
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var result = await InstallSteamAsync(computed, log, preparedTarget: prepared);
 
         Assert.False(result.Success);
@@ -183,7 +183,7 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
     public async Task ModifyAsync_SteamPreparedTargetMatches_ComputedPathSkipsDelete()
     {
         var computed = PrepareInstance("SteamMod");
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var result = await InstallSteamAsync(computed, log, preparedTarget: computed + Path.DirectorySeparatorChar);
 
         // Pusta AmongVersion = instalator i tak przerywa po przygotowaniu katalogu, więc test
@@ -199,7 +199,7 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
     public async Task ModifyAsync_SteamWithoutPreparedTarget_StillClearsComputedPath()
     {
         var computed = PrepareInstance("SteamMod");
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var result = await InstallSteamAsync(computed, log, preparedTarget: null);
 
         Assert.False(result.Success);
@@ -207,7 +207,7 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
         Assert.Contains(log.Messages, line => line.Contains("Usuwam istniejący katalog moda", StringComparison.Ordinal));
     }
 
-    private static EpicVersionManager CreateEpicManager(TestDiagnosticsOutput log)
+    private static EpicVersionManager CreateEpicManager(RecordingDiagnosticsOutput log)
     {
         var manager = new EpicVersionManager(log, new NullEpicUserInteraction());
         // Transport podstawiony zamiast sieci; archiwum jest celowo bezwartościowe, bo test kończy
@@ -243,7 +243,7 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
 
     private async Task<ModInstallResult> InstallSteamAsync(
         string computedDirectory,
-        TestDiagnosticsOutput log,
+        RecordingDiagnosticsOutput log,
         string? preparedTarget)
     {
         using var server = new SingleResponseHttpServer(System.Text.Encoding.UTF8.GetBytes("mod-archive"), "/artifact.dll");

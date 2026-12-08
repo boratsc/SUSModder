@@ -15,6 +15,7 @@ using SUSModder.Core.Models;
 using SUSModder.Core.Services;
 using SUSModder.Core.Tests.Storage;
 using SUSModder.Core.Utilities;
+using SUSModder.Core.Tests.Support;
 
 namespace SUSModder.Core.Tests.Services;
 
@@ -1917,7 +1918,7 @@ public sealed class ModPackInstallerRepairTests : IDisposable
                 ["Configuration:ApiV2BaseUrl"] = "https://api.example.test/v2"
             })
             .Build();
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var versionService = new ModVersionService(log, api.Object);
         versionService.ClearCache(catalogMod.Id);
         var installer = new ModPackInstaller(
@@ -2564,7 +2565,7 @@ public sealed class ModPackInstallerRepairTests : IDisposable
                 ["Configuration:ApiV2BaseUrl"] = "https://api.example.test/v2"
             })
             .Build();
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var versionService = new ModVersionService(log, api.Object);
         versionService.ClearCache(13);
         var handler = new RepairHttpHandler();
@@ -2749,7 +2750,7 @@ public sealed class ModPackInstallerRepairTests : IDisposable
         /// <summary>Testowy katalog manifestów (poza sandboxem, sprzątany razem z kontekstem).</summary>
         public string SandboxManifestDirectory { get; init; } = string.Empty;
 
-        public TestDiagnosticsOutput Log { get; init; } = null!;
+        public RecordingDiagnosticsOutput Log { get; init; } = null!;
         public RepairHttpHandler? ExternalHandler { get; init; }
         public HttpClient? HttpClient { get; init; }
         public ModInstanceInstaller InstanceInstaller { get; init; } = null!;
