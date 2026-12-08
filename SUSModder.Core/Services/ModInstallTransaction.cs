@@ -8,10 +8,13 @@ public sealed class ModInstallTransaction
     public enum Outcome { Success, RolledBack, RollbackPartial, Blocked }
     public sealed record Result(Outcome Outcome, string? Code, string? BackupPath, string? RecoveryPath, string? ErrorMessage);
 
+    /// <summary>Tożsamość moda, do którego ma należeć katalog docelowy.</summary>
+    public sealed record ExpectedOwner(int ModId, string ModName);
+
     private readonly IDiagnosticsOutput? _log;
     public ModInstallTransaction(IDiagnosticsOutput? log = null) => _log = log;
 
-    public async Task<Result> RunAsync(string targetDirectory, Func<Task<bool>> install)
+    public async Task<Result> RunAsync(string targetDirectory, Func<Task<bool>> install, ExpectedOwner? expectedOwner = null)
     {
         ArgumentNullException.ThrowIfNull(install);
         string target;
@@ -28,6 +31,29 @@ public sealed class ModInstallTransaction
         catch (Exception ex)
         {
             return new(Outcome.Blocked, "mod_target_path_invalid", null, null, ex.Message);
+        }
+
+        // Cel istnieje i nie jest pusty: bez dowodu własności nie wolno go zastąpić, bo po udanej
+        // instalacji kopia zapasowa zostałaby skasowana razem z cudzymi danymi. Brak mapy albo
+        // mapa uszkodzona = brak dowodu = odmowa (fail closed).
+        if (expectedOwner != null)
+        {
+            try
+            {
+                if (Directory.Exists(target)
+                    && Directory.EnumerateFileSystemEntries(target).Any()
+                    && !await IsOwnedByAsync(target, expectedOwner))
+                {
+                    var detail = $"Target directory is not empty and its installation map does not match mod '{expectedOwner.ModName}' (id {expectedOwner.ModId}): {target}";
+                    Log(detail);
+                    return new(Outcome.Blocked, "mod_target_not_owned", null, null, detail);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log(ex.Message);
+                return new(Outcome.Blocked, "mod_target_not_owned", null, null, ex.Message);
+            }
         }
 
         string? backup = null;
@@ -113,6 +139,17 @@ public sealed class ModInstallTransaction
             catch (Exception) { }
         }
         return results;
+    }
+
+    private static async Task<bool> IsOwnedByAsync(string target, ExpectedOwner owner)
+    {
+        var map = await InstallationMapManager.LoadInstallationMapAsync(target);
+        if (map?.FullMod == null)
+            return false;
+        if (owner.ModId > 0 && map.FullMod.ModId == owner.ModId)
+            return true;
+        return !string.IsNullOrWhiteSpace(owner.ModName)
+            && string.Equals(map.FullMod.ModName, owner.ModName, StringComparison.OrdinalIgnoreCase);
     }
 
     private void Log(string message)

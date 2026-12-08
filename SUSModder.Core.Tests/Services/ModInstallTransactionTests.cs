@@ -1,3 +1,4 @@
+using SUSModder.Core.Models;
 using SUSModder.Core.Services;
 
 namespace SUSModder.Core.Tests.Services;
@@ -115,5 +116,80 @@ public class ModInstallTransactionTests : IDisposable
         Assert.Equal(2, result.Count);
         Assert.Contains(backup, result); Assert.Contains(recovery, result);
         Assert.True(Directory.Exists(backup)); Assert.True(Directory.Exists(recovery));
+    }
+
+    private async Task WriteMapAsync(int modId, string modName)
+    {
+        Directory.CreateDirectory(Target);
+        await InstallationMapManager.SaveInstallationMapAsync(Target, new InstallationMap
+        {
+            FullMod = new FullModInstallation { ModId = modId, ModName = modName }
+        });
+    }
+
+    [Fact]
+    public async Task NonEmptyUnownedTarget_IsBlockedWithoutChanges()
+    {
+        await WriteMapAsync(999, "SomeOtherMod");
+        File.WriteAllText(Path.Combine(Target, "stranger.txt"), "user data");
+        var installRan = false;
+
+        var result = await new ModInstallTransaction().RunAsync(
+            Target,
+            () => { installRan = true; return Task.FromResult(true); },
+            new ModInstallTransaction.ExpectedOwner(7, "ToU"));
+
+        Assert.Equal(ModInstallTransaction.Outcome.Blocked, result.Outcome);
+        Assert.Equal("mod_target_not_owned", result.Code);
+        Assert.False(installRan);
+        // cudze dane nienaruszone i żadna kopia nie powstała
+        Assert.Equal("user data", File.ReadAllText(Path.Combine(Target, "stranger.txt")));
+        Assert.Empty(Directory.GetDirectories(_root, "*.backup-*"));
+    }
+
+    [Fact]
+    public async Task NonEmptyTargetWithoutMap_IsBlocked()
+    {
+        Directory.CreateDirectory(Target);
+        File.WriteAllText(Path.Combine(Target, "stranger.txt"), "user data");
+
+        var result = await new ModInstallTransaction().RunAsync(
+            Target,
+            () => Task.FromResult(true),
+            new ModInstallTransaction.ExpectedOwner(7, "ToU"));
+
+        Assert.Equal(ModInstallTransaction.Outcome.Blocked, result.Outcome);
+        Assert.Equal("mod_target_not_owned", result.Code);
+        Assert.True(File.Exists(Path.Combine(Target, "stranger.txt")));
+    }
+
+    [Fact]
+    public async Task OwnedTarget_IsReplacedEvenWhenIdDiffers()
+    {
+        CreateOld();
+        await WriteMapAsync(0, "tou"); // dopasowanie po nazwie, case-insensitive
+
+        var result = await new ModInstallTransaction().RunAsync(
+            Target,
+            () => { File.WriteAllText(Path.Combine(Target, "new.txt"), "new"); return Task.FromResult(true); },
+            new ModInstallTransaction.ExpectedOwner(7, "ToU"));
+
+        Assert.Equal(ModInstallTransaction.Outcome.Success, result.Outcome);
+        Assert.False(File.Exists(Path.Combine(Target, "old.txt")));
+        Assert.True(File.Exists(Path.Combine(Target, "new.txt")));
+        Assert.Empty(Directory.GetDirectories(_root, "*.backup-*"));
+    }
+
+    [Fact]
+    public async Task EmptyExistingTarget_NeedsNoOwnerProof()
+    {
+        Directory.CreateDirectory(Target);
+
+        var result = await new ModInstallTransaction().RunAsync(
+            Target,
+            () => Task.FromResult(true),
+            new ModInstallTransaction.ExpectedOwner(7, "ToU"));
+
+        Assert.Equal(ModInstallTransaction.Outcome.Success, result.Outcome);
     }
 }
