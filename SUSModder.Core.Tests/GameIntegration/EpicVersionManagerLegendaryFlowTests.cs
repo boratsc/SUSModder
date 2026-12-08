@@ -952,18 +952,6 @@ public class EpicVersionManagerLegendaryFlowTests
             => RunAsync(arguments, timeout, onOutput, null);
     }
 
-    private sealed class NullDiagnosticsOutput : IDiagnosticsOutput
-    {
-        public void Write(string line) { }
-    }
-
-    private sealed class RecordingDiagnosticsOutput : IDiagnosticsOutput
-    {
-        public List<string> Lines { get; } = new();
-
-        public void Write(string line) => Lines.Add(line);
-    }
-
     private sealed class NullEpicUserInteraction : IEpicUserInteraction
     {
         public bool Confirm(string message) => false;

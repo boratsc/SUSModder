@@ -1,5 +1,6 @@
 using SUSModder.Core.Data;
 using SUSModder.Core.Models;
+using SUSModder.Core.Tests.Support;
 
 namespace SUSModder.Core.Tests.Data;
 
@@ -10,13 +11,8 @@ namespace SUSModder.Core.Tests.Data;
 /// </summary>
 public class FavoriteModsRepositoryTests : IDisposable
 {
-    private readonly string _tempDir;
-
-    public FavoriteModsRepositoryTests()
-    {
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
-    }
+    private readonly TempDirectory _temp = new("favorite-mods-repo");
+    private string _tempDir => _temp.Path;
 
     [Fact]
     public async Task NewDatabase_HasNoFavoritesByDefault()
@@ -203,18 +199,7 @@ public class FavoriteModsRepositoryTests : IDisposable
         Assert.False(repo.IsFavorite(42)); // po czyszczeniu stan pochodzi z bazy
     }
 
-    public void Dispose()
-    {
-        try
-        {
-            if (Directory.Exists(_tempDir))
-                Directory.Delete(_tempDir, recursive: true);
-        }
-        catch
-        {
-            // best-effort cleanup; test assertions should not depend on temp deletion
-        }
-    }
+    public void Dispose() => _temp.Dispose();
 
     private async Task<DatabaseService> CreateInitializedDatabaseAsync(string? dbPath = null)
     {

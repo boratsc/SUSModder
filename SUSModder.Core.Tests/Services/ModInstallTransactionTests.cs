@@ -1,21 +1,23 @@
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Tests.Support;
 
 namespace SUSModder.Core.Tests.Services;
 
 public class ModInstallTransactionTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
+    private readonly TempDirectory _temp = new("transaction");
+    private string _root => _temp.Path;
     private string Target => Path.Combine(_root, "Mod");
-    public ModInstallTransactionTests() => Directory.CreateDirectory(_root);
 
     public void Dispose()
     {
-        if (!Directory.Exists(_root)) return;
-        // test RollbackPartial zostawia plik read-only, który zablokowałby kasowanie
-        foreach (var file in Directory.GetFiles(_root, "*", SearchOption.AllDirectories))
-            File.SetAttributes(file, FileAttributes.Normal);
-        Directory.Delete(_root, true);
+        if (Directory.Exists(_root))
+        {
+            foreach (var file in Directory.GetFiles(_root, "*", SearchOption.AllDirectories))
+                File.SetAttributes(file, FileAttributes.Normal);
+            Directory.Delete(_root, recursive: true);
+        }
     }
 
     private void CreateOld() { Directory.CreateDirectory(Target); File.WriteAllText(Path.Combine(Target, "old.txt"), "old"); }

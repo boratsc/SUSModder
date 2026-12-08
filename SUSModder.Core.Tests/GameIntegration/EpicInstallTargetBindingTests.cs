@@ -16,8 +16,9 @@ namespace SUSModder.Core.Tests.GameIntegration;
 /// </summary>
 public sealed class EpicInstallTargetBindingTests : IDisposable
 {
-    private readonly string _root;
+    private readonly TempDirectory _temp = new("target-binding");
     private readonly string _previousModsInstallPath;
+    private string _root => _temp.Path;
 
     public EpicInstallTargetBindingTests()
     {
@@ -26,8 +27,6 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
         UserSettingsService.SetDefaultRepository(new InMemorySettingsRepository());
 
         _previousModsInstallPath = PathSettings.ModsInstallPath;
-        _root = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_root);
         PathSettings.SetCustomPath(_root);
     }
 
@@ -284,15 +283,6 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
     {
         PathSettings.SetCustomPath(_previousModsInstallPath);
         UserSettingsService.ResetDefaultRepositoryForTests();
-
-        try
-        {
-            if (Directory.Exists(_root))
-                Directory.Delete(_root, recursive: true);
-        }
-        catch (IOException)
-        {
-            // pozostałość w katalogu tymczasowym testów
-        }
+        _temp.Dispose();
     }
 }

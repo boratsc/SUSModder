@@ -2,18 +2,14 @@ using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using SUSModder.Core.Data;
 using SUSModder.Core.Models;
+using SUSModder.Core.Tests.Support;
 
 namespace SUSModder.Core.Tests.Data;
 
 public class ModInstanceRepositoryTests : IDisposable
 {
-    private readonly string _tempDir;
-
-    public ModInstanceRepositoryTests()
-    {
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
-    }
+    private readonly TempDirectory _temp = new("mod-instance-repo");
+    private string _tempDir => _temp.Path;
 
     [Fact]
     public async Task Repository_AllowsTwoInstancesForSameBaseMod()
@@ -223,18 +219,7 @@ public class ModInstanceRepositoryTests : IDisposable
         Assert.Empty(repo.GetConfigs("pack-a"));
     }
 
-    public void Dispose()
-    {
-        try
-        {
-            if (Directory.Exists(_tempDir))
-                Directory.Delete(_tempDir, recursive: true);
-        }
-        catch
-        {
-            // best-effort cleanup; test assertions should not depend on temp deletion
-        }
-    }
+    public void Dispose() => _temp.Dispose();
 
     private async Task<DatabaseService> CreateInitializedDatabaseAsync()
     {

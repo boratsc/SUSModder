@@ -599,11 +599,6 @@ public sealed class LegendaryVersionSafetyTests : IDisposable
             Task.FromResult(new LegendaryToolInspection(LegendaryToolTrust.Untrusted, "deadbeef", false));
     }
 
-    private sealed class NullDiagnosticsOutput : IDiagnosticsOutput
-    {
-        public void Write(string message) { }
-    }
-
     private sealed class NullEpicUserInteraction : IEpicUserInteraction
     {
         public bool Confirm(string message) => false;

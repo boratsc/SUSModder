@@ -367,10 +367,4 @@ public sealed class FullModAddonPreservationServiceTests : IDisposable
         }
     };
 
-    private sealed class TestDiagnosticsOutput : IDiagnosticsOutput
-    {
-        public void Write(string line)
-        {
-        }
-    }
 }

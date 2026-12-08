@@ -320,10 +320,4 @@ public class InstallationMapManagerTests
         finally { Directory.Delete(directory, recursive: true); }
     }
 
-    private sealed class TestDiagnosticsOutput : IDiagnosticsOutput
-    {
-        public void Write(string line)
-        {
-        }
-    }
 }
