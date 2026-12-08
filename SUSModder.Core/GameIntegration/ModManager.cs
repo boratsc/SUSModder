@@ -57,7 +57,8 @@ namespace SUSModder.Core.GameIntegration
             IDiagnosticsOutput log,
             ModManagerUserCallbacks userCallbacks,
             string mode,
-            Action<string>? onSpeedUpdate = null)
+            Action<string>? onSpeedUpdate = null,
+            CancellationToken ct = default)
         {
             this.log = log;
 
@@ -75,7 +76,8 @@ namespace SUSModder.Core.GameIntegration
                     onSpeedUpdate,
                     targetInstallPath: null,
                     updateCatalogInstallPath: true,
-                    allowReplaceExistingTarget: true);
+                    allowReplaceExistingTarget: true,
+                    ct: ct);
             }
 
             const string epicMessage = "Instalacja modów Epic obsługiwana jest przez EpicVersionManager.";
@@ -96,7 +98,8 @@ namespace SUSModder.Core.GameIntegration
             IDiagnosticsOutput log,
             ModManagerUserCallbacks userCallbacks,
             string mode,
-            Action<string>? onSpeedUpdate = null)
+            Action<string>? onSpeedUpdate = null,
+            CancellationToken ct = default)
         {
             if (string.IsNullOrWhiteSpace(targetInstallPath))
                 throw new ArgumentException("Target install path cannot be empty.", nameof(targetInstallPath));
@@ -117,7 +120,8 @@ namespace SUSModder.Core.GameIntegration
                     onSpeedUpdate,
                     targetInstallPath,
                     updateCatalogInstallPath: false,
-                    allowReplaceExistingTarget: false);
+                    allowReplaceExistingTarget: false,
+                    ct: ct);
             }
 
             throw new NotSupportedException("Local instance installation currently supports Steam full mods only.");
@@ -132,7 +136,8 @@ namespace SUSModder.Core.GameIntegration
             Action<string>? onSpeedUpdate = null,
             string? targetInstallPath = null,
             bool updateCatalogInstallPath = true,
-            bool allowReplaceExistingTarget = true)
+            bool allowReplaceExistingTarget = true,
+            CancellationToken ct = default)
         {
             var modsPathValidation = ModsInstallPathGuard.Validate(PathSettings.ModsInstallPath);
             if (!modsPathValidation.IsValid)
@@ -271,7 +276,8 @@ namespace SUSModder.Core.GameIntegration
                 modFolderPath,
                 progress,
                 log,
-                userCallbacks);
+                userCallbacks,
+                ct);
 
             if (!vanillaResult.Success)
             {

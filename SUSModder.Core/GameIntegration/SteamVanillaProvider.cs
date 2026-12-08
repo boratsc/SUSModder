@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Linq;
 using System.Net.Http.Headers;
 using Microsoft.Extensions.Configuration;
 using SUSModder.Core.Configuration;
@@ -196,6 +197,10 @@ public sealed class SteamVanillaProvider
                 VanillaAcquireSource.DepotDownloader, manifest.ManifestId, manifest.BuildId);
 
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             log.Write($"[Vanilla] DepotDownloader failed: {ex.Message}");
@@ -282,7 +287,7 @@ public sealed class SteamVanillaProvider
                 progress.Report(50 + pct * 5 / 100, $"Rozpakowywanie vanilla: {pct}%");
             });
 
-            await extractor.ExtractAsync(archivePath, extractedPath, password, extractionProgress);
+            await extractor.ExtractAsync(archivePath, extractedPath, password, extractionProgress, ct);
 
             _cacheService.WriteMarker(
                 extractedPath,
@@ -292,6 +297,11 @@ public sealed class SteamVanillaProvider
                 manifest?.ManifestId,
                 manifest?.BuildId);
 
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Anulowanie nie jest błędem rozpakowywania — archiwum zostaje do ponownego użycia.
+            throw;
         }
         catch (Exception ex)
         {
@@ -345,31 +355,66 @@ public sealed class SteamVanillaProvider
                 using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
                 response.EnsureSuccessStatusCode();
 
+                var headerSha256 = response.Headers.TryGetValues("X-SUSModder-SHA256", out var shaValues)
+                    ? shaValues.FirstOrDefault()?.Trim().ToLowerInvariant()
+                    : null;
+                var expectedHash = Sha256Verifier.IsWellFormedHash(headerSha256) ? headerSha256 : null;
+
                 var totalBytes = response.Content.Headers.ContentLength ?? 0;
                 var downloadedBytes = 0L;
 
-                await using var contentStream = await response.Content.ReadAsStreamAsync(ct);
-                await using var fileStream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None);
-
-                var buffer = new byte[8192];
-                int bytesRead;
-                while ((bytesRead = await contentStream.ReadAsync(buffer, ct)) > 0)
+                await using (var contentStream = await response.Content.ReadAsStreamAsync(ct))
+                await using (var fileStream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None))
                 {
-                    await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead), ct);
-                    downloadedBytes += bytesRead;
-
-                    if (totalBytes > 0)
+                    var buffer = new byte[8192];
+                    int bytesRead;
+                    while ((bytesRead = await contentStream.ReadAsync(buffer, ct)) > 0)
                     {
-                        var pct = (int)(downloadedBytes * 100 / totalBytes);
-                        progress.Report(10 + pct * 35 / 100, "Pobieranie vanilla (7z)...");
+                        await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead), ct);
+                        downloadedBytes += bytesRead;
+
+                        if (totalBytes > 0)
+                        {
+                            var pct = (int)(downloadedBytes * 100 / totalBytes);
+                            progress.Report(10 + pct * 35 / 100, "Pobieranie vanilla (7z)...");
+                        }
                     }
+                }
+
+                if (expectedHash is not null)
+                {
+                    var actualHash = await Sha256Verifier.ComputeFileHexAsync(filePath, ct);
+                    if (!string.Equals(actualHash, expectedHash, StringComparison.OrdinalIgnoreCase))
+                    {
+                        // Niezgodny hash = uszkodzony/usunięty po stronie serwera plik; ponowne pobranie nic nie da.
+                        log.Write($"[Vanilla] Niezgodny SHA256 archiwum 7z: oczekiwano {expectedHash}, otrzymano {actualHash} — usuwam plik.");
+                        try { File.Delete(filePath); } catch { }
+                        return false;
+                    }
+
+                    log.Write($"[Vanilla] SHA256 archiwum 7z OK: {actualHash}");
                 }
 
                 return true;
             }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                // Anulowanie w trakcie pobierania nie zostawia częściowego pliku (jak przy błędzie):
+                // krótki plik przeszedłby kontrolę istnienia i zablokował kolejne próby na stałe.
+                try { if (File.Exists(filePath)) File.Delete(filePath); } catch { }
+                throw;
+            }
             catch (Exception ex)
             {
                 log.Write($"[Vanilla] Błąd pobierania 7z: {ex.Message}");
+
+                // Usuń częściowo pobrany plik — niepełny plik nie może trafić do cache jako poprawny.
+                try
+                {
+                    if (File.Exists(filePath))
+                        File.Delete(filePath);
+                }
+                catch { }
 
                 if (userCallbacks.ConfirmAsync is null)
                     return false;
