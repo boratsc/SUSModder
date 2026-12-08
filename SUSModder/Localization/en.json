@@ -1345,6 +1345,7 @@
   "Updates": {
     "CheckingUpdate": "Checking for updates...",
     "TransactionRolledBack": "The mod could not be updated, but its previous version was restored. Please try again.",
+    "TargetMismatch": "The mod could not be updated. Your files are safe.\n\nCheck in settings that the mods folder is the same as before, then try again.",
     "TransactionPartial": "The previous version could not be fully restored. Keep the indicated folder and ask for help.\nFolder: {0}",
     "TransactionNotOwned": "The folder for this mod contains files that are not recognized. The mod was not updated, so nothing was deleted. Ask for help and show this folder.\nFolder: {0}",
     "TransactionBlockedBackup": "The previous version of the mod could not be secured. Close Among Us and try again.\nFolder: {0}",

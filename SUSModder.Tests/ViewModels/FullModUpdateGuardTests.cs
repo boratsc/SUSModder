@@ -47,6 +47,11 @@ public sealed class FullModUpdateGuardTests
         var epicInstall = shared.IndexOf("ModifyEpicAsync(updatedConfig)", StringComparison.Ordinal);
         Assert.True(steamBinding >= 0 && steamBinding < transaction);
         Assert.True(epicBinding >= 0 && epicInstall > epicBinding);
+        // Odmowa straży musi być rozpoznawalna w UI i mieć własny zlokalizowany komunikat:
+        // Core zwraca kod, nie prozę, bo ogólny „spróbuj ponownie" wysłałby użytkownika w pętlę.
+        Assert.Contains("installFailureCode = epicManager.LastFailureCode;", shared);
+        Assert.Contains("installFailureCode = installResult.ErrorCode;", shared);
+        Assert.Contains("Updates.TargetMismatch", shared);
         // Niezmiennik: między zapisem nowej konfiguracji a transakcją nie wolno wyzerować InstallPath,
         // bo resolver Epic policzyłby katalog domyślny zamiast zapisanego i transakcja chroniłaby inny
         // katalog niż kasowany. Sprawdzenie zawężone do tego fragmentu — w ścieżce przywracania stanu

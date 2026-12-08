@@ -1345,6 +1345,7 @@
   "Updates": {
     "CheckingUpdate": "Sprawdzanie aktualizacji...",
     "TransactionRolledBack": "Nie udało się zaktualizować moda, ale przywrócono poprzednią wersję. Spróbuj ponownie.",
+    "TargetMismatch": "Nie udało się zaktualizować moda. Twoje pliki są bezpieczne.\n\nSprawdź w ustawieniach, czy folder z modami jest ten sam co wcześniej, a potem spróbuj ponownie.",
     "TransactionPartial": "Nie udało się w pełni przywrócić poprzedniej wersji. Zachowaj wskazany folder i poproś o pomoc.\nFolder: {0}",
     "TransactionNotOwned": "W folderze tego moda są pliki, których nie rozpoznaję. Nie zaktualizowałem moda, żeby niczego nie skasować. Poproś o pomoc i pokaż ten folder.\nFolder: {0}",
     "TransactionBlockedBackup": "Nie udało się zabezpieczyć starej wersji moda. Zamknij Among Us i spróbuj ponownie.\nFolder: {0}",

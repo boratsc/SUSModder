@@ -754,6 +754,9 @@ namespace SUSModder.ViewModels
                     addonSnapshot = FullModAddonSnapshot.Empty(modItem.Id, modItem.Name, snapshotPath);
                 }
                 ModConfiguration? installedConfig = null;
+                // Kod błędu instalatora, żeby odmowa straży celu (mod_target_mismatch) miała własny,
+                // zrozumiały komunikat zamiast ogólnego „spróbuj ponownie" w pętli.
+                string? installFailureCode = null;
                 var result = await new ModInstallTransaction(diagnosticsOutput).RunAsync(target, async () =>
                 {
                     var progressReporter = new UIProgressReporter((percentage, message) =>
@@ -764,7 +767,11 @@ namespace SUSModder.ViewModels
                         var epicManager = new EpicVersionManager(diagnosticsOutput, new EpicUserInteractionAdapter(_userInteractionService));
                         epicManager.PreparedInstallTarget = target;
                         epicManager.SpeedChanged += speed => Dispatcher.UIThread.Post(() => modItem.DownloadSpeed = speed);
-                        if (!await epicManager.ModifyEpicAsync(updatedConfig)) return false;
+                        if (!await epicManager.ModifyEpicAsync(updatedConfig))
+                        {
+                            installFailureCode = epicManager.LastFailureCode;
+                            return false;
+                        }
                     }
                     else
                     {
@@ -777,7 +784,11 @@ namespace SUSModder.ViewModels
                         var installResult = await modManager.ModifyAsync(updatedConfig, updatedConfigs, progressReporter,
                             diagnosticsOutput, callbacks, "steam", onSpeedUpdate: speed =>
                                 Dispatcher.UIThread.Post(() => modItem.DownloadSpeed = speed));
-                        if (!installResult.Success) return false;
+                        if (!installResult.Success)
+                        {
+                            installFailureCode = installResult.ErrorCode;
+                            return false;
+                        }
                     }
                     var reloaded = configService.LoadConfig();
                     installedConfig = reloaded.FirstOrDefault(c => c.Id == modItem.Id && modItem.Id > 0)
@@ -800,6 +811,10 @@ namespace SUSModder.ViewModels
                         ModInstallTransaction.Outcome.Blocked when result.Code == "mod_target_not_owned" => _localizationService.GetFormatted("Updates.TransactionNotOwned", target),
                         ModInstallTransaction.Outcome.Blocked when result.Code == "mod_backup_failed" => _localizationService.GetFormatted("Updates.TransactionBlockedBackup", target),
                         ModInstallTransaction.Outcome.Blocked => _localizationService.GetFormatted("Updates.TransactionBlocked", target),
+                        // Straż celu odmówiła kasowania, bo instalator policzył inny katalog: dane zostały
+                        // przywrócone, ale ogólny komunikat wysłałby użytkownika w pętlę „spróbuj ponownie"
+                        // bez wskazania, co sprawdzić.
+                        _ when installFailureCode == DownloadVerificationCodes.TargetMismatch => _localizationService.Get("Updates.TargetMismatch"),
                         _ => _localizationService.Get("Updates.TransactionRolledBack")
                     };
                     await FailAsync(message, result.Outcome == ModInstallTransaction.Outcome.RollbackPartial);

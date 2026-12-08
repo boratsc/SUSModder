@@ -81,7 +81,7 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
 
         Assert.False(await manager.ModifyEpicAsync(CreateEpicMod(computed)));
 
-        Assert.Equal("mod_target_mismatch", manager.LastFailureCode);
+        Assert.Equal(DownloadVerificationCodes.TargetMismatch, manager.LastFailureCode);
         Assert.True(File.Exists(Marker(computed)), "Katalog liczony przez instalator nie wolno skasować.");
         Assert.Empty(Directory.EnumerateFileSystemEntries(prepared));
         Assert.Contains(log.Messages, line =>
@@ -138,12 +138,15 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
         var result = await InstallSteamAsync(computed, log, preparedTarget: prepared);
 
         Assert.False(result.Success);
+        Assert.Equal(DownloadVerificationCodes.TargetMismatch, result.ErrorCode);
         Assert.True(File.Exists(Marker(computed)), "Katalog liczony przez instalator nie wolno skasować.");
-        Assert.True(result.ErrorMessage?.Contains(computed, StringComparison.Ordinal) == true,
-            $"Komunikat musi zawierać obie ścieżki: {result.ErrorMessage}");
-        Assert.True(result.ErrorMessage?.Contains(prepared, StringComparison.Ordinal) == true,
-            $"Komunikat musi zawierać obie ścieżki: {result.ErrorMessage}");
-        Assert.Contains(log.Messages, line => line.Contains("mod_target_mismatch", StringComparison.Ordinal));
+        // Ścieżki to szczegół techniczny: należą do loga, a nie do komunikatu dla użytkownika
+        // (komunikat PL/EN mapuje UI z ErrorCode).
+        Assert.DoesNotContain(computed, result.ErrorMessage);
+        Assert.Contains(log.Messages, line =>
+            line.Contains(DownloadVerificationCodes.TargetMismatch, StringComparison.Ordinal)
+            && line.Contains(computed, StringComparison.Ordinal)
+            && line.Contains(prepared, StringComparison.Ordinal));
         // Odmowa zatrzymała instalację przed dalszymi krokami.
         Assert.DoesNotContain(log.Messages, line => line.Contains("[Vanilla] AmongVersion jest puste", StringComparison.Ordinal));
     }

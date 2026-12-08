@@ -13,6 +13,12 @@ public static class DownloadVerificationCodes
     public const string GameRegistered = "mod_pack_repair_vanilla_registered";
 
     /// <summary>
+    /// Instalator policzył inny katalog docelowy niż ten, który zwalidowała i zbackupowała transakcja.
+    /// Nic nie zostało usunięte; dane użytkownika są bezpieczne (SUS-20).
+    /// </summary>
+    public const string TargetMismatch = "mod_target_mismatch";
+
+    /// <summary>
     /// Izolowana konfiguracja legendary nie ma metadanych gry z adresami CDN — instalacja przypiętej wersji
     /// nie może pobrać buildów bez zmiany stanu konfiguracji użytkownika.
     /// </summary>

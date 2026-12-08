@@ -515,9 +515,11 @@ namespace SUSModder.Core.GameIntegration
             var targetAction = InstallTargetBinding.Decide(PreparedInstallTarget, gameBasePath);
             if (targetAction == InstallTargetBinding.TargetAction.Refuse)
             {
-                Write($"[mod_target_mismatch] Odmowa czyszczenia: instalator policzył katalog '{gameBasePath}', " +
+                // Write() zapisuje też do epic.log.txt, więc obie ścieżki zostają w śladzie dla wsparcia;
+                // komunikat dla użytkownika mapuje UI z LastFailureCode.
+                Write($"[{DownloadVerificationCodes.TargetMismatch}] Odmowa czyszczenia: instalator policzył katalog '{gameBasePath}', " +
                       $"a transakcja przygotowała '{PreparedInstallTarget}' — nic nie usunięto.");
-                LastFailureCode = "mod_target_mismatch";
+                LastFailureCode = DownloadVerificationCodes.TargetMismatch;
                 return false;
             }
 

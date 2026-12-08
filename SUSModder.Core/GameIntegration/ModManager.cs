@@ -199,13 +199,14 @@ namespace SUSModder.Core.GameIntegration
             var targetAction = InstallTargetBinding.Decide(PreparedInstallTarget, modFolderPath);
             if (targetAction == InstallTargetBinding.TargetAction.Refuse)
             {
-                log.Write($"[mod_target_mismatch] Odrzucono instalację: katalog liczony przez instalator to '{modFolderPath}', " +
+                // Szczegóły (obie ścieżki) idą tylko do loga; komunikat dla użytkownika mapuje UI z ErrorCode.
+                // shortcut: w ścieżce aktualizacji sink loga to Debug.WriteLine, więc ten ślad nie jest trwały
+                // (Epic pisze do epic.log.txt); podłączyć log plikowy UI, gdy taki powstanie.
+                log.Write($"[{DownloadVerificationCodes.TargetMismatch}] Odrzucono instalację: katalog liczony przez instalator to '{modFolderPath}', " +
                           $"a transakcja przygotowała '{PreparedInstallTarget}' — nic nie usunięto.");
                 return ModInstallResult.Failed(
-                    $"Nie można zainstalować moda: instalator policzył katalog\n{modFolderPath}\n\n" +
-                    $"a transakcja instalacji zwalidowała inny katalog:\n{PreparedInstallTarget}\n\n" +
-                    "Żaden katalog nie został usunięty. Zamknij inne okna SUSModder i spróbuj ponownie; " +
-                    "jeśli problem wraca, sprawdź katalog modów w ustawieniach przed aktualizacją moda.");
+                    "Katalog instalacji zmienił się w trakcie instalacji. Żaden katalog nie został usunięty.",
+                    errorCode: DownloadVerificationCodes.TargetMismatch);
             }
 
             if (Directory.Exists(modFolderPath))
