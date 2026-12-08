@@ -20,6 +20,12 @@ namespace SUSModder.Core.Utilities
         /// <returns>true jeśli sukces, false jeśli błąd</returns>
         public static bool SetLobbyPlayers(int numPlayers, out string errorMessage)
         {
+            string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            return SetLobbyPlayers(numPlayers, userProfile, out errorMessage);
+        }
+
+        internal static bool SetLobbyPlayers(int numPlayers, string userProfileBase, out string errorMessage)
+        {
             errorMessage = string.Empty;
             if (numPlayers < 4 || numPlayers > 255)
             {
@@ -27,7 +33,6 @@ namespace SUSModder.Core.Utilities
                 return false;
             }
 
-            string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             string[] fileNames = new[]
             {
                 @"AppData\LocalLow\Innersloth\Among Us\settings.amogus_TOU",
@@ -37,7 +42,7 @@ namespace SUSModder.Core.Utilities
             bool anyFileProcessed = false;
             foreach (var relativePath in fileNames)
             {
-                string filePath = Path.Combine(userProfile, relativePath);
+                string filePath = Path.Combine(userProfileBase, relativePath);
                 if (!File.Exists(filePath))
                     continue;
 
