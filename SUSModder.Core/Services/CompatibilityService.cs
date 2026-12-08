@@ -200,7 +200,7 @@ namespace SUSModder.Core.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CompatibilityService] Error: {ex.Message}");
+                _log.Write($"[CompatibilityService] Error: {ex.Message}");
                 return sqliteMatrix;
             }
         }

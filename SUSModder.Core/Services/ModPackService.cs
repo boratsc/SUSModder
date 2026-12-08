@@ -247,6 +247,9 @@ namespace SUSModder.Core.Services
                 if (pack != null)
                     _log.Write($"[ModPack] GET {normalized}: mod={pack.ModName}, fullMod={pack.FullMod?.Id}, dlls={pack.DllMods.Count}");
 
+                if (pack == null)
+                    _log.Write($"[ModPack] GET {normalized}: nie rozpoznano formatu odpowiedzi.");
+
                 return pack;
             }
             catch (Exception ex)
@@ -982,9 +985,9 @@ namespace SUSModder.Core.Services
                 if (root.TryGetProperty("pack", out var packEl))
                     return ParsePackElement(packEl);
             }
-            catch (Exception ex)
+            catch
             {
-                System.Diagnostics.Debug.WriteLine($"[ModPack] ParsePackFromJson: {ex.Message}");
+                // Nieprawidłowy JSON: wołający loguje pusty wynik przez _log (ParsePackFromJson nie ma sinka).
             }
 
             return null;

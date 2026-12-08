@@ -287,7 +287,7 @@ public sealed class UpdatePreviewService
             }
         }
 
-        foreach (var customFile in FindUntrackedDllFiles(installPath, map))
+        foreach (var customFile in FindUntrackedDllFiles(installPath, map, _log))
         {
             addons.Add(new UpdateAddonPreview
             {
@@ -433,7 +433,7 @@ public sealed class UpdatePreviewService
     /// Znajduje pliki DLL w katalogu dodatków moda, których nie ma w mapie instalacji.
     /// Takich plików aktualizacja nie odtwarza — katalog moda jest zastępowany.
     /// </summary>
-    private static IReadOnlyList<string> FindUntrackedDllFiles(string installPath, InstallationMap? map)
+    private static IReadOnlyList<string> FindUntrackedDllFiles(string installPath, InstallationMap? map, IDiagnosticsOutput? log = null)
     {
         var results = new List<string>();
 
@@ -486,8 +486,7 @@ public sealed class UpdatePreviewService
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine(
-                $"[UpdatePreview] Skanowanie plików DLL nie powiodło się: {ex.Message}");
+            log?.Write($"[UpdatePreview] Skanowanie plików DLL nie powiodło się: {ex.Message}");
         }
 
         results.Sort(StringComparer.OrdinalIgnoreCase);

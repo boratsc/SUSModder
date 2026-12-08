@@ -701,12 +701,9 @@ namespace SUSModder.Core.GameIntegration
 
             // DODAJ DEBUGOWANIE
             Write($"🔍 DEBUG: ModifyEpicAsync kończy się - przed GC.Collect()");
-            System.Diagnostics.Debug.WriteLine($"🔍 DEBUG: ModifyEpicAsync COMPLETED for mod: {modConfig.ModName}");
 
             GC.Collect();
             GC.WaitForPendingFinalizers();
-
-            System.Diagnostics.Debug.WriteLine($"🔍 DEBUG: ModifyEpicAsync FULLY COMPLETED for mod: {modConfig.ModName}");
             InstallationCompleted?.Invoke(modConfig);
             return true;
             }
