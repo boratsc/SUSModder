@@ -389,13 +389,16 @@ public sealed class UpdatePreviewServiceTests : IDisposable
 
     public void Dispose()
     {
-        try
+        if (Directory.Exists(_tempDir))
         {
-            _tempDirectory.Dispose();
-        }
-        catch (IOException)
-        {
-            // best effort
+            try
+            {
+                Directory.Delete(_tempDir, recursive: true);
+            }
+            catch (IOException)
+            {
+                // best effort
+            }
         }
     }
 

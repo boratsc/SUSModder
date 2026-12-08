@@ -286,7 +286,11 @@ public sealed class FullModAddonPreservationServiceTests : IDisposable
         Assert.False(Assert.Single(result.InstalledDlls).AutoUpdateEnabled);
     }
 
-    public void Dispose() => _tempDirectory.Dispose();
+    public void Dispose()
+    {
+        if (Directory.Exists(_tempDir))
+            Directory.Delete(_tempDir, recursive: true);
+    }
 
     private static FullModAddonPreservationService CreateService(
         IEnumerable<ModConfiguration> catalog,
