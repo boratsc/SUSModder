@@ -1697,6 +1697,13 @@
     "EpicErrorTitle": "Epic Games Error"
   },
   "Updates": {
+    "CheckingUpdate": "Checking for updates...",
+    "TransactionRolledBack": "The mod could not be updated, but its previous version was restored. Please try again.",
+    "TransactionPartial": "The previous version could not be fully restored. Keep the indicated folder and ask for help.\nFolder: {0}",
+    "TransactionNotOwned": "The folder contains files that cannot safely be replaced. Choose another folder or ask for help.\nFolder: {0}",
+    "TransactionBlocked": "The folder could not be prepared safely. Check the folder and try again.\nCode: {0}; folder: {1}",
+    "TransactionNotStarted": "The mod could not be updated. Please try again.",
+    "TransactionStateUncertain": "Not all mod information could be restored; please ask for help.",
     "FullModTemporarilyUnavailable": "Updating this mod is temporarily unavailable. Existing files remain unchanged. Please try again later.",
     "DllDowngradeTitle": "Confirm DLL downgrade",
     "DllDowngradeMessage": "The server selected an older version for the locations below. This may replace a newer beta version. Continue?\n\n{0}",

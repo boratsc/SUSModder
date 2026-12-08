@@ -382,7 +382,6 @@ namespace SUSModder.ViewModels
                     // 3.1-06: instalacja dokładnie zatwierdzonej pary (wersja moda, wersja gry).
                     var success = await UpdateSingleModWithDialogAsync(
                         mod,
-                        approved.UpdateInfo,
                         progressDialog: null,
                         approvedTarget: approved,
                         onTargetDrift: () => skippedUpdates.Add(item.ModName));

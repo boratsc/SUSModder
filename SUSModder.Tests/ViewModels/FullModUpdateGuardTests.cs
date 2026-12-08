@@ -29,6 +29,14 @@ public sealed class FullModUpdateGuardTests
         shared = shared[shared.IndexOf("private async Task<bool> UpdateSingleModWithDialogAsync(", StringComparison.Ordinal)..];
         Assert.Contains("if (BlockInstalledModUpdate())\n                return false;", shared.Replace("\r\n", "\n"));
         Assert.True(shared.IndexOf("BlockInstalledModUpdate(", StringComparison.Ordinal) < shared.IndexOf("new ConfigService()", StringComparison.Ordinal));
+        Assert.Contains("new ModInstallTransaction.ExpectedOwner(modItem.Id, modItem.Name)", shared);
+        Assert.Contains(".RunAsync(target,", shared);
+        var capture = shared.IndexOf("CaptureFromInstallationMapAsync", StringComparison.Ordinal);
+        var transaction = shared.IndexOf(".RunAsync(target,", StringComparison.Ordinal);
+        Assert.True(capture >= 0 && transaction > capture);
+        Assert.DoesNotContain("InstallPath = string.Empty", Source("MainWindowViewModel.Updates.cs"));
+        Assert.Contains("repo.SaveAllMods(new List<ModConfiguration> { entry })", shared);
+
     }
 
     [Fact]

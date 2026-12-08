@@ -1049,7 +1049,7 @@ namespace SUSModder.ViewModels
             {
                 currentSelectedMod.ShowProgress = true;
                 currentSelectedMod.IsInstalling = true;
-                currentSelectedMod.InstallStatusMessage = "Sprawdzanie aktualizacji...";
+                currentSelectedMod.InstallStatusMessage = _localizationService.Get("Updates.CheckingUpdate");
                 currentSelectedMod.InstallProgress = 10;
 
                 var configService = new ConfigService();
@@ -1064,7 +1064,8 @@ namespace SUSModder.ViewModels
                 }
                 else
                 {
-                    bool success = await UpdateSingleModWithDialogAsync(currentSelectedMod, null!, null);
+                    string? failureMessage = null;
+                    bool success = await UpdateSingleModWithDialogAsync(currentSelectedMod, null, onFailure: message => failureMessage = message);
                     if (success)
                     {
                         currentSelectedMod.InstallProgress = 100;
@@ -1074,11 +1075,9 @@ namespace SUSModder.ViewModels
                         ToastService.ShowSuccess(_localizationService.GetFormatted("Toast.ModUpdated", currentSelectedMod.Name, updatedModConfig.ModVersion));
                         RefreshModsSortingKeepSelection(currentSelectedMod);
                     }
-                    else
+                    else if (failureMessage != null)
                     {
-                        await ShowErrorDialogAsync(
-                            _localizationService.GetFormatted("ModOperations.UpdateError", _localizationService.Get("ModOperations.UpdateConfigFailed")),
-                            _localizationService.Get("ModOperations.UpdateConfigError"));
+                        await ShowErrorDialogAsync(failureMessage, _localizationService.Get("ModOperations.UpdateConfigError"));
                     }
                 }
             }
