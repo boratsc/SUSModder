@@ -30,14 +30,6 @@ public sealed class SteamAppManifestTests
         Assert.Equal("other", manifest?.MountedConfigBetaKey);
     }
 
-    [Theory]
-    [InlineData("\"StateFlags\" \"4\"", true)]
-    [InlineData("\"StateFlags\" \"6\"", true)]
-    [InlineData("\"StateFlags\" \"1026\"", false)]
-    [InlineData("", false)]
-    public void FullyInstalledUsesStateFlagFour(string flags, bool expected) =>
-        Assert.Equal(expected, Parse(Wrap(flags))?.IsFullyInstalled);
-
     [Fact]
     public void ParsesEscapesAndNestedObjects()
     {

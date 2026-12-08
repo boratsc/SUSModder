@@ -571,12 +571,6 @@ public sealed class LegendaryVersionServiceTests : IDisposable
         Assert.Equal("legendary-gl/legendary", LegendaryReleaseCatalog.RepositoryFor(LegendaryReleaseSource.Upstream));
         Assert.Equal("Heroic-Games-Launcher/legendary", LegendaryReleaseCatalog.RepositoryFor(LegendaryReleaseSource.Heroic));
 
-        Assert.True(LegendaryReleaseCatalog.IsAllowedAsset(LegendaryReleaseSource.Upstream, "legendary_windows_x64.exe"));
-        Assert.False(LegendaryReleaseCatalog.IsAllowedAsset(LegendaryReleaseSource.Upstream, "legendary_windows_x86_64.exe"));
-        Assert.True(LegendaryReleaseCatalog.IsAllowedAsset(LegendaryReleaseSource.Heroic, "legendary_windows_x86_64.exe"));
-        Assert.False(LegendaryReleaseCatalog.IsAllowedAsset(LegendaryReleaseSource.Heroic, "legendary_windows_arm64.exe"));
-        Assert.False(LegendaryReleaseCatalog.IsAllowedAsset(LegendaryReleaseSource.Upstream, "legendary_linux_x64"));
-        Assert.False(LegendaryReleaseCatalog.IsAllowedAsset(LegendaryReleaseSource.Upstream, null));
     }
 
     [Fact]

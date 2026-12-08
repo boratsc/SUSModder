@@ -166,26 +166,3 @@ public sealed class SupportFeedbackRequest
     public string? OptionalComment { get; set; }
 }
 
-
-
-// ── Action codes (allowlist) ──────────────────────────────
-
-/// <summary>Mapowanie actionCode z API na akcje klienta.</summary>
-public static class SupportActionCode
-{
-    public const string None = "none";
-    public const string OpenLogs = "open_logs";
-    public const string OpenModFolder = "open_mod_folder";
-    public const string OpenFirewallRepair = "open_firewall_repair";
-    public const string OpenDefenderInstructions = "open_defender_instructions";
-    public const string GenerateReport = "generate_report";
-    public const string OpenDiscord = "open_discord";
-
-    public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
-    {
-        None, OpenLogs, OpenModFolder, OpenFirewallRepair,
-        OpenDefenderInstructions, GenerateReport, OpenDiscord
-    };
-
-    public static bool IsValid(string code) => All.Contains(code);
-}
