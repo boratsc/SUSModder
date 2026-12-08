@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.Extensions.Configuration;
 using SUSModder.Core.GameIntegration;
 using SUSModder.Core.Models;
+using SUSModder.Core.Tests.Storage;
 using SUSModder.Core.Tests.Support;
 using SUSModder.Core.Utilities;
 using Xunit;
@@ -36,6 +37,70 @@ public sealed class VanillaCacheSafetyTests : IDisposable
         _cache.CopyExtractedToTarget(source, target);
 
         Assert.Equal("game", File.ReadAllText(Path.Combine(target, "Among Us.exe")));
+    }
+
+    [Fact]
+    public void CopyDirectory_ExistingFileCollision_DoesNotOverwriteUserData()
+    {
+        var source = CreateCache();
+        var target = Path.Combine(_root, "collision");
+        Directory.CreateDirectory(target);
+        var userFile = Path.Combine(target, "Among Us.exe");
+        File.WriteAllText(userFile, "user data");
+
+        Assert.Throws<IOException>(() => VanillaCacheService.CopyDirectory(source, target));
+        Assert.Equal("user data", File.ReadAllText(userFile));
+    }
+
+    [Fact]
+    public void CopyDirectory_TargetJunction_DoesNotWriteOutsideTarget()
+    {
+        var source = CreateCache();
+        var outside = Path.Combine(_root, "outside");
+        Directory.CreateDirectory(outside);
+        var target = Path.Combine(_root, "target-link");
+        if (!StorageSizeMeasurementServiceTests.TryCreateJunction(outside, target))
+        {
+            Assert.Skip("System nie pozwala utworzyć junctiona w środowisku testowym.");
+            return;
+        }
+
+        try
+        {
+            Assert.Throws<IOException>(() => VanillaCacheService.CopyDirectory(source, target));
+            Assert.False(File.Exists(Path.Combine(outside, "Among Us.exe")));
+        }
+        finally
+        {
+            StorageSizeMeasurementServiceTests.TryDeleteJunction(target);
+        }
+    }
+
+    [Fact]
+    public void CopyDirectory_AncestorJunction_DoesNotWriteOutsideTarget()
+    {
+        var source = CreateCache();
+        var outside = Path.Combine(_root, "outside-parent");
+        Directory.CreateDirectory(outside);
+        var link = Path.Combine(_root, "parent-link");
+        if (!StorageSizeMeasurementServiceTests.TryCreateJunction(outside, link))
+        {
+            Assert.Skip("System nie pozwala utworzyć junctiona w środowisku testowym.");
+            return;
+        }
+
+        try
+        {
+            var target = Path.Combine(link, "new-target");
+            var error = Record.Exception(() => VanillaCacheService.CopyDirectory(source, target));
+            Assert.False(File.Exists(Path.Combine(outside, "new-target", "Among Us.exe")),
+                "Copying through an ancestor junction must not write outside the target.");
+            Assert.IsAssignableFrom<IOException>(error);
+        }
+        finally
+        {
+            StorageSizeMeasurementServiceTests.TryDeleteJunction(link);
+        }
     }
 
     [Fact]

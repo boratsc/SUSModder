@@ -19,6 +19,12 @@ public static class DownloadVerificationCodes
     public const string TargetMismatch = "mod_target_mismatch";
 
     /// <summary>
+    /// Instalacja bez przygotowanej transakcji (puste wiązanie celu) trafiła na niepusty lub nieczytelny
+    /// katalog docelowy. Nic nie zostało usunięte (SUS-27); pierwszy, pusty cel jest nadal dozwolony.
+    /// </summary>
+    public const string TargetUndeclared = "mod_target_undeclared";
+
+    /// <summary>
     /// Izolowana konfiguracja legendary nie ma metadanych gry z adresami CDN — instalacja przypiętej wersji
     /// nie może pobrać buildów bez zmiany stanu konfiguracji użytkownika.
     /// </summary>

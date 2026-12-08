@@ -116,6 +116,12 @@ public sealed class VanillaCacheService
 
     public static void CopyDirectory(string sourceDir, string destDir)
     {
+        // shortcut: kontrola atrybutu nie blokuje podmiany ścieżki; bezpieczne uchwyty są wymagane dla ochrony przed wyścigiem.
+        if (SUSModder.Core.Utilities.FileSystemUtilities.IsReparsePoint(sourceDir) ||
+            SUSModder.Core.Utilities.FileSystemUtilities.IsReparsePoint(destDir) ||
+            HasReparsePointInAncestors(sourceDir) ||
+            HasReparsePointInAncestors(destDir))
+            throw new IOException("Katalog kopiowania jest dowiązaniem lub nie można go sprawdzić.");
         Directory.CreateDirectory(destDir);
 
         foreach (var file in Directory.GetFiles(sourceDir))
@@ -123,11 +129,34 @@ public sealed class VanillaCacheService
             if (string.Equals(Path.GetFileName(file), CacheMarkerFileName, StringComparison.Ordinal))
                 continue;
 
-            File.Copy(file, Path.Combine(destDir, Path.GetFileName(file)), overwrite: true);
+            File.Copy(file, Path.Combine(destDir, Path.GetFileName(file)), overwrite: false);
         }
 
         foreach (var dir in Directory.GetDirectories(sourceDir))
             CopyDirectory(dir, Path.Combine(destDir, Path.GetFileName(dir)));
+    }
+
+    private static bool HasReparsePointInAncestors(string path)
+    {
+        try
+        {
+            var current = Path.GetDirectoryName(Path.GetFullPath(path));
+            while (!string.IsNullOrEmpty(current))
+            {
+                if (SUSModder.Core.Utilities.FileSystemUtilities.IsReparsePoint(current))
+                    return true;
+                var parent = Path.GetDirectoryName(current);
+                if (string.IsNullOrEmpty(parent) || string.Equals(parent, current, StringComparison.OrdinalIgnoreCase))
+                    break;
+                current = parent;
+            }
+        }
+        catch
+        {
+            return true;
+        }
+
+        return false;
     }
 
     private sealed class VanillaCacheMarker

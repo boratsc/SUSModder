@@ -111,16 +111,64 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
     }
 
     [Fact]
-    public async Task ModifyEpicAsync_WithoutPreparedTarget_StillClearsComputedPath()
+    public async Task ModifyEpicAsync_WithoutPreparedTarget_EmptyTargetAllowed()
     {
-        var computed = PrepareInstance(Path.Combine("legacy", "AmongUs"));
+        // Cel jest pusty: to instalacja pierwszy raz w tym folderze, więc fail closed (SUS-27) jej nie blokuje.
+        var computed = PrepareEmptyInstance(Path.Combine("legacy", "AmongUs"));
+        var log = new RecordingDiagnosticsOutput();
+        var manager = CreateEpicManager(log);
+
+        Assert.False(await manager.ModifyEpicAsync(CreateEpicMod(computed))); // błędne archiwum
+
+        Assert.NotEqual(DownloadVerificationCodes.TargetMismatch, manager.LastFailureCode);
+        Assert.NotEqual(DownloadVerificationCodes.TargetUndeclared, manager.LastFailureCode);
+        Assert.True(Directory.Exists(computed));
+    }
+
+    [Fact]
+    public async Task ModifyEpicAsync_WithoutPreparedTarget_NonEmptyTargetRefusedBeforeDeleting()
+    {
+        // SUS-27: bez transakcji nie ma kopii, więc niepusty cel nie może zostać wyczyszczony.
+        var computed = PrepareInstance(Path.Combine("undeclared", "AmongUs"));
         var log = new RecordingDiagnosticsOutput();
         var manager = CreateEpicManager(log);
 
         Assert.False(await manager.ModifyEpicAsync(CreateEpicMod(computed)));
 
-        Assert.NotEqual(DownloadVerificationCodes.TargetMismatch, manager.LastFailureCode);
-        Assert.False(File.Exists(Marker(computed)), "Bez wiązania instalator czyści cel dokładnie jak wcześniej.");
+        Assert.Equal(DownloadVerificationCodes.TargetUndeclared, manager.LastFailureCode);
+        Assert.Equal("dane użytkownika", File.ReadAllText(Marker(computed)));
+        // Odmowa zatrzymała instalację przed jakimkolwiek usunięciem i przed rozpakowaniem.
+        Assert.DoesNotContain(log.Messages, line => line.Contains("Usuwam istniejący katalog", StringComparison.Ordinal));
+        Assert.DoesNotContain(log.Messages, line => line.Contains("Rozpakowuję archiwum moda", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ModifyEpicAsync_WithoutPreparedTarget_FileInPlaceRefused()
+    {
+        // Plik w miejscu celu: instalator odmawia z TargetUndeclared zamiast rzucać z CreateDirectory.
+        var computed = Path.Combine(_root, "file-target", "AmongUs");
+        Directory.CreateDirectory(Path.GetDirectoryName(computed)!);
+        File.WriteAllText(computed, "nie katalog");
+        var log = new RecordingDiagnosticsOutput();
+        var manager = CreateEpicManager(log);
+
+        Assert.False(await manager.ModifyEpicAsync(CreateEpicMod(computed)));
+
+        Assert.Equal(DownloadVerificationCodes.TargetUndeclared, manager.LastFailureCode);
+        Assert.Equal("nie katalog", File.ReadAllText(computed));
+    }
+
+    [Fact]
+    public async Task ModifyEpicAsync_WithoutPreparedTarget_MissingTargetIsCreated()
+    {
+        // Nieistniejący cel = pierwsza instalacja; fail closed nie może jej zablokować.
+        var computed = Path.Combine(_root, "fresh", "AmongUs");
+        var log = new RecordingDiagnosticsOutput();
+        var manager = CreateEpicManager(log);
+
+        Assert.False(await manager.ModifyEpicAsync(CreateEpicMod(computed))); // błędne archiwum
+
+        Assert.NotEqual(DownloadVerificationCodes.TargetUndeclared, manager.LastFailureCode);
         Assert.True(Directory.Exists(computed));
     }
 
@@ -154,7 +202,6 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
     }
 
     // --- Steam: InstallSteamAsync z archiwum z lokalnego serwera (bez sieci) ---
-
     [Fact]
     public async Task ModifyAsync_SteamPreparedTargetDiffers_RefusesBeforeDeleting()
     {
@@ -196,15 +243,111 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
     }
 
     [Fact]
-    public async Task ModifyAsync_SteamWithoutPreparedTarget_StillClearsComputedPath()
+    public async Task ModifyAsync_SteamWithoutPreparedTarget_EmptyTargetAllowed()
     {
+        // Cel jest pusty: pierwsza instalacja w tym folderze jest nadal dozwolona (SUS-27).
+        var computed = PrepareEmptyInstance("SteamMod");
+        var log = new RecordingDiagnosticsOutput();
+        var result = await InstallSteamAsync(computed, log, preparedTarget: null);
+
+        // Pusta AmongVersion = instalator przerywa po przygotowaniu katalogu, więc test nie dotyka
+        // vanilli ani sieci — a to dowodzi, że fail closed przepuścił pusty cel.
+        Assert.False(result.Success);
+        Assert.NotEqual(DownloadVerificationCodes.TargetUndeclared, result.ErrorCode);
+        Assert.Contains(log.Messages, line => line.Contains("[Vanilla] AmongVersion jest puste", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ModifyAsync_SteamWithoutPreparedTarget_NonEmptyTargetRefusedBeforeDeleting()
+    {
+        // SUS-27: bez transakcji nie ma kopii, więc niepusty cel nie może zostać wyczyszczony.
         var computed = PrepareInstance("SteamMod");
         var log = new RecordingDiagnosticsOutput();
         var result = await InstallSteamAsync(computed, log, preparedTarget: null);
 
         Assert.False(result.Success);
-        Assert.False(File.Exists(Marker(computed)), "Bez wiązania instalator czyści cel dokładnie jak wcześniej.");
-        Assert.Contains(log.Messages, line => line.Contains("Usuwam istniejący katalog moda", StringComparison.Ordinal));
+        Assert.Equal(DownloadVerificationCodes.TargetUndeclared, result.ErrorCode);
+        Assert.Equal("dane użytkownika", File.ReadAllText(Marker(computed)));
+        // Szczegóły (ścieżka) należą do loga, a nie do komunikatu dla użytkownika.
+        Assert.DoesNotContain(computed, result.ErrorMessage);
+        Assert.Contains(log.Messages, line =>
+            line.Contains(DownloadVerificationCodes.TargetUndeclared, StringComparison.Ordinal)
+            && line.Contains(computed, StringComparison.Ordinal));
+        Assert.DoesNotContain(log.Messages, line => line.Contains("Usuwam istniejący katalog moda", StringComparison.Ordinal));
+        // Odmowa zatrzymała instalację przed dalszymi krokami.
+        Assert.DoesNotContain(log.Messages, line => line.Contains("[Vanilla] AmongVersion jest puste", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ModifyAsync_SteamWithoutPreparedTarget_FileInPlaceRefused()
+    {
+        // Plik w miejscu celu: instalator odmawia z TargetUndeclared, plik zostaje.
+        // Instalator Steam liczy cel z ModName, więc plik musi leżeć dokładnie tam, gdzie katalog.
+        var computed = Path.Combine(_root, "SteamMod");
+        File.WriteAllText(computed, "nie katalog");
+        var log = new RecordingDiagnosticsOutput();
+        var result = await InstallSteamAsync(computed, log, preparedTarget: null);
+
+        Assert.False(result.Success);
+        Assert.Equal(DownloadVerificationCodes.TargetUndeclared, result.ErrorCode);
+        Assert.Equal("nie katalog", File.ReadAllText(computed));
+    }
+
+    [Fact]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public async Task ModifyEpicAsync_WithoutPreparedTarget_UnreadableTargetRefused()
+    {
+        // Nieczytelny katalog: straż łapie błąd wyliczenia i odmawia z TargetUndeclared.
+        var computed = PrepareInstance(Path.Combine("unreadable", "AmongUs"));
+        if (!TryDenyListDirectory(computed))
+        {
+            Assert.Skip("System nie pozwala odebrać prawa odczytu katalogu w środowisku testowym.");
+            return;
+        }
+
+        try
+        {
+            if (CanEnumerate(computed))
+            {
+                Assert.Skip("Odmowa ACL nie blokuje wyliczenia w tym środowisku.");
+                return;
+            }
+
+            var log = new RecordingDiagnosticsOutput();
+            var manager = CreateEpicManager(log);
+
+            Assert.False(await manager.ModifyEpicAsync(CreateEpicMod(computed)));
+
+            Assert.Equal(DownloadVerificationCodes.TargetUndeclared, manager.LastFailureCode);
+            Assert.True(Directory.Exists(computed));
+        }
+        finally
+        {
+            TryAllowListDirectory(computed);
+        }
+    }
+
+    [Fact]
+    public async Task ModifyAsync_SteamWithoutPreparedTarget_MissingTargetIsCreated()
+    {
+        // Nieistniejący cel = pierwsza instalacja; fail closed nie może jej zablokować.
+        var computed = Path.Combine(_root, "fresh-steam", "SteamMod");
+        var log = new RecordingDiagnosticsOutput();
+        var result = await InstallSteamAsync(computed, log, preparedTarget: null);
+
+        Assert.False(result.Success);
+        Assert.NotEqual(DownloadVerificationCodes.TargetUndeclared, result.ErrorCode);
+        Assert.Contains(log.Messages, line => line.Contains("[Vanilla] AmongVersion jest puste", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ModifyAsync_SteamWithoutPreparedTarget_FailedInstallPreservesExistingFiles()
+    {
+        var computed = PrepareInstance("SteamMod");
+        var result = await InstallSteamAsync(computed, new RecordingDiagnosticsOutput(), preparedTarget: null);
+
+        Assert.False(result.Success);
+        Assert.Equal("dane użytkownika", File.ReadAllText(Marker(computed)));
     }
 
     private static EpicVersionManager CreateEpicManager(RecordingDiagnosticsOutput log)
@@ -228,8 +371,15 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
         return instance;
     }
 
-    private static string Marker(string instanceDirectory) => Path.Combine(instanceDirectory, "marker.txt");
+    /// <summary>Pusty katalog docelowy = pierwsza instalacja w tym folderze (dozwolona bez transakcji).</summary>
+    private string PrepareEmptyInstance(string relativeDirectory)
+    {
+        var instance = Path.Combine(_root, relativeDirectory);
+        Directory.CreateDirectory(instance);
+        return instance;
+    }
 
+    private static string Marker(string instanceDirectory) => Path.Combine(instanceDirectory, "marker.txt");
     private static ModConfiguration CreateEpicMod(string gameDirectory) => new()
     {
         Id = 0,
@@ -271,6 +421,62 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
         return result;
     }
 
+    private static bool CanEnumerate(string directory)
+    {
+        try
+        {
+            _ = Directory.EnumerateFileSystemEntries(directory).FirstOrDefault();
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static bool TryDenyListDirectory(string directory)
+    {
+        if (!OperatingSystem.IsWindows())
+            return false;
+
+        try
+        {
+            var everyone = new System.Security.Principal.SecurityIdentifier(
+                System.Security.Principal.WellKnownSidType.WorldSid, null);
+            var security = new DirectoryInfo(directory).GetAccessControl();
+            security.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(
+                everyone,
+                System.Security.AccessControl.FileSystemRights.ListDirectory,
+                System.Security.AccessControl.AccessControlType.Deny));
+            new DirectoryInfo(directory).SetAccessControl(security);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void TryAllowListDirectory(string directory)
+    {
+        try
+        {
+            var everyone = new System.Security.Principal.SecurityIdentifier(
+                System.Security.Principal.WellKnownSidType.WorldSid, null);
+            var security = new DirectoryInfo(directory).GetAccessControl();
+            security.RemoveAccessRule(new System.Security.AccessControl.FileSystemAccessRule(
+                everyone,
+                System.Security.AccessControl.FileSystemRights.ListDirectory,
+                System.Security.AccessControl.AccessControlType.Deny));
+            new DirectoryInfo(directory).SetAccessControl(security);
+        }
+        catch
+        {
+            // Best effort: katalog tymczasowy i tak znika w Dispose.
+        }
+    }
 
     public void Dispose()
     {

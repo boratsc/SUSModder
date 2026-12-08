@@ -209,6 +209,14 @@ namespace SUSModder.Core.GameIntegration
                     errorCode: DownloadVerificationCodes.TargetMismatch);
             }
 
+            if (targetAction == InstallTargetBinding.TargetAction.Unbound && File.Exists(modFolderPath))
+            {
+                // Plik w miejscu celu: nie tworzymy katalogu na nim, tylko odmawiamy z kodem dla UI.
+                log.Write($"[{DownloadVerificationCodes.TargetUndeclared}] Odmowa instalacji: w miejscu katalogu '{modFolderPath}' jest plik — nic nie usunięto.");
+                return ModInstallResult.Failed(
+                    "W miejscu folderu moda jest plik. Żaden katalog nie został usunięty.",
+                    errorCode: DownloadVerificationCodes.TargetUndeclared);
+            }
             if (Directory.Exists(modFolderPath))
             {
                 if (!allowReplaceExistingTarget)
@@ -220,23 +228,31 @@ namespace SUSModder.Core.GameIntegration
                 }
                 else if (targetAction == InstallTargetBinding.TargetAction.Unbound)
                 {
-                    log.Write($"Usuwam istniejący katalog moda: {modFolderPath}");
+                    // Bez transakcji nie wolno zastąpić istniejących danych użytkownika.
+                    // shortcut: kontrola-jest-przed-działaniem, więc podmiana katalogu między nimi omija straż; pełny staging z uchwytami poza zakresem.
+                    bool empty;
                     try
                     {
-                        Directory.Delete(modFolderPath, true);
+                        empty = !Directory.EnumerateFileSystemEntries(modFolderPath).Any();
                     }
-                    catch (UnauthorizedAccessException ex)
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
                     {
-                        log.Write($"[ERROR] Brak dostępu do katalogu: {modFolderPath} - {ex.Message}");
+                        log.Write($"[{DownloadVerificationCodes.TargetUndeclared}] Odmowa instalacji w nieczytelnym katalogu '{modFolderPath}': {ex.Message} — nic nie usunięto.");
                         return ModInstallResult.Failed(
-                            $"Nie można usunąć katalogu:\n{modFolderPath}\n\n" +
-                            $"Dostęp został zabroniony. Upewnij się, że:\n" +
-                            $"- Gra Among Us NIE jest uruchomiona\n" +
-                            $"- Żaden plik z tego folderu nie jest otwarty\n" +
-                            $"- Folder nie jest tylko do odczytu\n" +
-                            $"- Masz uprawnienia administratora\n\n" +
-                            $"Szczegóły: {ex.Message}");
+                            "Nie można sprawdzić folderu moda. Żaden katalog nie został usunięty.",
+                            errorCode: DownloadVerificationCodes.TargetUndeclared);
                     }
+
+                    if (!empty)
+                    {
+                        // Szczegóły (ścieżka) idą tylko do loga; komunikat dla użytkownika mapuje UI z ErrorCode.
+                        log.Write($"[{DownloadVerificationCodes.TargetUndeclared}] Odmowa czyszczenia: w katalogu '{modFolderPath}' " +
+                                  "są już pliki, a żadna transakcja nie przygotowała tego celu — nic nie usunięto.");
+                        return ModInstallResult.Failed(
+                            "W folderze, do którego chcieliśmy zainstalować moda, są już pliki. Żaden katalog nie został usunięty.",
+                            errorCode: DownloadVerificationCodes.TargetUndeclared);
+                    }
+
                 }
             }
             Directory.CreateDirectory(modFolderPath);

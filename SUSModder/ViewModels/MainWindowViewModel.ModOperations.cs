@@ -613,6 +613,8 @@ namespace SUSModder.ViewModels
                 // Straż celu: instalator policzył inny folder niż przygotowany, więc nic nie usunął.
                 DownloadVerificationCodes.TargetMismatch =>
                     _localizationService.Get("Updates.TargetMismatch"),
+                DownloadVerificationCodes.TargetUndeclared =>
+                    _localizationService.Get("Updates.TargetUndeclared"),
                 _ => null
             };
         }

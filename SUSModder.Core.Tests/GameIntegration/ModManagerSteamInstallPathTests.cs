@@ -54,19 +54,34 @@ public sealed class ModManagerSteamInstallPathTests : IDisposable
     {
         var custom = Path.Combine(_modsRoot, "custom", "AmongUs");
         var defaultGame = Path.Combine(_modsRoot, "Example", "AmongUs");
-        Directory.CreateDirectory(custom);
         Directory.CreateDirectory(defaultGame);
-        File.WriteAllText(Path.Combine(custom, "old.txt"), "custom");
         File.WriteAllText(Path.Combine(defaultGame, "old.txt"), "default");
         var manager = new EpicVersionManager(new RecordingDiagnosticsOutput(), new NullEpicUserInteraction());
         manager.ContentFetcher = _ => Task.FromResult<Stream>(new MemoryStream(new byte[] { 1, 2, 3 }));
         var mod = new ModConfiguration { Id = 0, ModName = "Example", InstallPath = custom, GitHubRepoOrLink = "https://example.invalid/mod.zip" };
 
         Assert.False(await manager.ModifyEpicAsync(mod)); // invalid archive stops before configuration writes
-        Assert.False(File.Exists(Path.Combine(custom, "old.txt")));
+        // SUS-27: pierwszy, pusty cel (custom) jest dozwolony — instalator go nie kasuje, a archiwum
+        // jest błędne, więc katalog zostaje pusty. Katalog domyślny nie jest dotykany.
+        Assert.Empty(Directory.EnumerateFileSystemEntries(custom));
         Assert.Equal("default", File.ReadAllText(Path.Combine(defaultGame, "old.txt")));
     }
 
+
+    [Fact]
+    public async Task ModifyEpicAsync_InvalidArchive_PreservesExistingInstallation()
+    {
+        var gameDirectory = Path.Combine(_modsRoot, "preserve", "AmongUs");
+        Directory.CreateDirectory(gameDirectory);
+        var marker = Path.Combine(gameDirectory, "user-data.txt");
+        File.WriteAllText(marker, "preserve me");
+        var manager = new EpicVersionManager(new RecordingDiagnosticsOutput(), new NullEpicUserInteraction());
+        manager.ContentFetcher = _ => Task.FromResult<Stream>(new MemoryStream(new byte[] { 1, 2, 3 }));
+        var mod = new ModConfiguration { Id = 0, ModName = "Example", InstallPath = gameDirectory, GitHubRepoOrLink = "https://example.invalid/mod.zip" };
+
+        Assert.False(await manager.ModifyEpicAsync(mod));
+        Assert.Equal("preserve me", File.ReadAllText(marker));
+    }
 
     [Fact]
     public async Task InstallFullModToPathAsync_LoaderNestedUnderBepInExX64_CopiesLoaderNextToGameExecutable()

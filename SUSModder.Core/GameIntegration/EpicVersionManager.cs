@@ -523,12 +523,49 @@ namespace SUSModder.Core.GameIntegration
                 return false;
             }
 
-            if (Directory.Exists(gameBasePath) && targetAction == InstallTargetBinding.TargetAction.Unbound)
+            if (targetAction == InstallTargetBinding.TargetAction.Unbound)
             {
-                Write($"Usuwam istniejący katalog: {gameBasePath}");
-                Directory.Delete(gameBasePath, true);
+                // Bez transakcji nie wolno zastąpić istniejących danych użytkownika.
+                // shortcut: kontrola-jest-przed-działaniem, więc podmiana katalogu między nimi omija straż; pełny staging z uchwytami poza zakresem.
+                if (File.Exists(gameBasePath))
+                {
+                    Write($"[{DownloadVerificationCodes.TargetUndeclared}] Odmowa instalacji: w miejscu katalogu '{gameBasePath}' jest plik — nic nie usunięto.");
+                    LastFailureCode = DownloadVerificationCodes.TargetUndeclared;
+                    return false;
+                }
+                if (Directory.Exists(gameBasePath))
+                {
+                    bool empty;
+                    try
+                    {
+                        empty = !Directory.EnumerateFileSystemEntries(gameBasePath).Any();
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+                    {
+                        // Szczegóły (ścieżka, wyjątek) tylko do loga; komunikat dla użytkownika mapuje UI z LastFailureCode.
+                        Write($"[{DownloadVerificationCodes.TargetUndeclared}] Odmowa instalacji w nieczytelnym katalogu '{gameBasePath}': {ex.Message} — nic nie usunięto.");
+                        LastFailureCode = DownloadVerificationCodes.TargetUndeclared;
+                        return false;
+                    }
+
+                    if (!empty)
+                    {
+                        Write($"[{DownloadVerificationCodes.TargetUndeclared}] Odmowa czyszczenia: w katalogu '{gameBasePath}' " +
+                              "są już pliki, a żadna transakcja nie przygotowała tego celu — nic nie usunięto.");
+                        LastFailureCode = DownloadVerificationCodes.TargetUndeclared;
+                        return false;
+                    }
+                }
+
+                if (!Directory.Exists(gameBasePath))
+                {
+                    Directory.CreateDirectory(gameBasePath);
+                }
             }
-            Directory.CreateDirectory(gameBasePath);
+            else
+            {
+                Directory.CreateDirectory(gameBasePath);
+            }
             string tempExtractPath = Path.Combine(tempDirectory, "extractMod");
 
             ProgressChanged?.Invoke(50, "Rozpakowywanie archiwum...");

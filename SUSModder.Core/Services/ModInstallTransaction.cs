@@ -105,8 +105,9 @@ public sealed class ModInstallTransaction
         var errors = new List<string>();
         try
         {
-            if (Directory.Exists(target)) Directory.Delete(target, true);
-            else if (File.Exists(target)) File.Delete(target);
+            // Nie znamy właściciela plików powstałych podczas instalacji; zachowaj niepusty cel.
+            if (Directory.Exists(target)) Directory.Delete(target, false);
+            else if (File.Exists(target)) throw new IOException("Rollback target is a file and was preserved.");
         }
         catch (Exception ex) { errors.Add(ex.Message); }
 

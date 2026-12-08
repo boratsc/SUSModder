@@ -45,6 +45,39 @@ public class ModInstallTransactionTests : IDisposable
     }
 
     [Fact]
+    public async Task FailedInstall_ConcurrentFileIsNotDeleted()
+    {
+        var foreignFile = Path.Combine(Target, "foreign.txt");
+        var result = await new ModInstallTransaction().RunAsync(Target, () =>
+        {
+            File.WriteAllText(foreignFile, "foreign data");
+            return Task.FromResult(false);
+        });
+
+        Assert.NotEqual(ModInstallTransaction.Outcome.Success, result.Outcome);
+        Assert.True(File.Exists(foreignFile), "Rollback must not delete a file created by another actor.");
+        Assert.Equal("foreign data", File.ReadAllText(foreignFile));
+    }
+
+    [Fact]
+    public async Task FailedInstall_WithConcurrentFile_PreservesFileAndBackupForRecovery()
+    {
+        CreateOld();
+        var foreignFile = Path.Combine(Target, "foreign.txt");
+        var result = await new ModInstallTransaction().RunAsync(Target, () =>
+        {
+            File.WriteAllText(foreignFile, "foreign data");
+            return Task.FromResult(false);
+        });
+
+        Assert.Equal(ModInstallTransaction.Outcome.RollbackPartial, result.Outcome);
+        Assert.Equal("mod_restore_partial", result.Code);
+        Assert.Equal("foreign data", File.ReadAllText(foreignFile));
+        Assert.NotNull(result.RecoveryPath);
+        Assert.Equal("old", File.ReadAllText(Path.Combine(result.RecoveryPath!, "old.txt")));
+    }
+
+    [Fact]
     public async Task Exception_RestoresOriginalAndReportsCause()
     {
         CreateOld();

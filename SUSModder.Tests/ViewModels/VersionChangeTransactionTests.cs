@@ -135,6 +135,8 @@ public sealed class VersionChangeTransactionTests : IDisposable
         var map = Slice(source, "private string? MapDownloadVerificationMessage(", "private async Task<ModInstallResult> InstallSteamModAsync(");
         Assert.Contains("DownloadVerificationCodes.TargetMismatch =>", map);
         Assert.Contains("_localizationService.Get(\"Updates.TargetMismatch\")", map);
+        Assert.Contains("DownloadVerificationCodes.TargetUndeclared =>", map);
+        Assert.Contains("_localizationService.Get(\"Updates.TargetUndeclared\")", map);
     }
 
     [Fact]
