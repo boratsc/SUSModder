@@ -1,0 +1,119 @@
+using SUSModder.Core.Services;
+
+namespace SUSModder.Core.Tests.Services;
+
+public class ModInstallTransactionTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
+    private string Target => Path.Combine(_root, "Mod");
+    public ModInstallTransactionTests() => Directory.CreateDirectory(_root);
+
+    public void Dispose()
+    {
+        if (!Directory.Exists(_root)) return;
+        // test RollbackPartial zostawia plik read-only, który zablokowałby kasowanie
+        foreach (var file in Directory.GetFiles(_root, "*", SearchOption.AllDirectories))
+            File.SetAttributes(file, FileAttributes.Normal);
+        Directory.Delete(_root, true);
+    }
+
+    private void CreateOld() { Directory.CreateDirectory(Target); File.WriteAllText(Path.Combine(Target, "old.txt"), "old"); }
+
+    [Fact]
+    public async Task Success_ReplacesAndRemovesBackup()
+    {
+        CreateOld();
+        var result = await new ModInstallTransaction().RunAsync(Target, () => { File.WriteAllText(Path.Combine(Target, "new.txt"), "new"); return Task.FromResult(true); });
+        Assert.Equal(ModInstallTransaction.Outcome.Success, result.Outcome);
+        Assert.False(File.Exists(Path.Combine(Target, "old.txt")));
+        Assert.True(File.Exists(Path.Combine(Target, "new.txt")));
+        Assert.Empty(Directory.GetDirectories(_root, "*.backup-*"));
+    }
+
+    [Fact]
+    public async Task False_RestoresOriginal()
+    {
+        CreateOld();
+        var result = await new ModInstallTransaction().RunAsync(Target, () => Task.FromResult(false));
+        Assert.Equal(ModInstallTransaction.Outcome.RolledBack, result.Outcome);
+        Assert.Equal("install returned false", result.ErrorMessage);
+        Assert.True(File.Exists(Path.Combine(Target, "old.txt")));
+        Assert.Empty(Directory.GetDirectories(_root, "*.backup-*"));
+    }
+
+    [Fact]
+    public async Task Exception_RestoresOriginalAndReportsCause()
+    {
+        CreateOld();
+        var result = await new ModInstallTransaction().RunAsync(Target, () => throw new InvalidOperationException("installation failed"));
+        Assert.Equal(ModInstallTransaction.Outcome.RolledBack, result.Outcome);
+        Assert.Contains("installation failed", result.ErrorMessage);
+        Assert.True(File.Exists(Path.Combine(Target, "old.txt")));
+    }
+
+    [Fact]
+    public async Task MissingTarget_CreatesWithoutBackup()
+    {
+        var result = await new ModInstallTransaction().RunAsync(Target, () => Task.FromResult(true));
+        Assert.Equal(ModInstallTransaction.Outcome.Success, result.Outcome);
+        Assert.Null(result.BackupPath);
+        Assert.True(Directory.Exists(Target));
+    }
+
+    [Fact]
+    public async Task FileTarget_IsBlockedWithoutChanges()
+    {
+        File.WriteAllText(Target, "original");
+        var result = await new ModInstallTransaction().RunAsync(Target, () => throw new Exception("must not run"));
+        Assert.Equal(ModInstallTransaction.Outcome.Blocked, result.Outcome);
+        Assert.Equal("mod_target_is_file", result.Code);
+        Assert.Equal("original", File.ReadAllText(Target));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("relative/path")]
+    public async Task InvalidPath_IsBlockedWithoutChanges(string path)
+    {
+        var result = await new ModInstallTransaction().RunAsync(path, () => throw new Exception("must not run"));
+        Assert.Equal(ModInstallTransaction.Outcome.Blocked, result.Outcome);
+        Assert.Equal("mod_target_path_invalid", result.Code);
+        Assert.Empty(Directory.GetFileSystemEntries(_root));
+    }
+
+    [Fact]
+    public async Task UndeletablePartialInstall_KeepsUserDataInRecoveryDirectory()
+    {
+        CreateOld();
+        var result = await new ModInstallTransaction().RunAsync(Target, () =>
+        {
+            var locked = Path.Combine(Target, "locked.txt");
+            File.WriteAllText(locked, "partial");
+            // read-only blokuje Directory.Delete(recursive) na Windows -> rollback nie moze przywrocic celu
+            File.SetAttributes(locked, FileAttributes.ReadOnly);
+            return Task.FromResult(false);
+        });
+
+        Assert.Equal(ModInstallTransaction.Outcome.RollbackPartial, result.Outcome);
+        Assert.Equal("mod_restore_partial", result.Code);
+        Assert.NotNull(result.RecoveryPath);
+        // najwazniejsze: poprzednia (dzialajaca) wersja moda przetrwala w katalogu odzyskiwania
+        Assert.Equal("old", File.ReadAllText(Path.Combine(result.RecoveryPath!, "old.txt")));
+        // komunikat musi zawierac sciezke backupu, zeby dalo sie dane odnalezc recznie
+        Assert.Contains("backup=", result.ErrorMessage);
+    }
+
+    [Fact]
+    public void OrphanScan_ReportsWithoutDeleting()
+    {
+        var backup = Path.Combine(_root, "Mod.backup-" + Guid.NewGuid().ToString("N"));
+        var recovery = Path.Combine(_root, "Mod.recovery-20260101010101");
+        var empty = Path.Combine(_root, "empty");
+        Directory.CreateDirectory(backup); Directory.CreateDirectory(recovery); Directory.CreateDirectory(empty);
+        Assert.Empty(ModInstallTransaction.FindOrphanedBackups(new[] { empty }));
+        var result = ModInstallTransaction.FindOrphanedBackups(new[] { _root });
+        Assert.Equal(2, result.Count);
+        Assert.Contains(backup, result); Assert.Contains(recovery, result);
+        Assert.True(Directory.Exists(backup)); Assert.True(Directory.Exists(recovery));
+    }
+}
