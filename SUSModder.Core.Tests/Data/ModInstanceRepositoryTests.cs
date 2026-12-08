@@ -317,13 +317,4 @@ public class ModInstanceRepositoryTests : IDisposable
         cmd.ExecuteNonQuery();
     }
 
-    private static bool ColumnExists(DatabaseService db, string table, string column)
-    {
-        var conn = db.GetConnection();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = $"SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name = @column;";
-        cmd.Parameters.AddWithValue("@column", column);
-        return Convert.ToInt32(cmd.ExecuteScalar() ?? 0) > 0;
-    }
-
 }
