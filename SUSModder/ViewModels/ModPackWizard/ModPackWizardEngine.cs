@@ -975,23 +975,4 @@ public sealed class ModPackWizardEngine
     }
 
     private void RaiseChanged() => Changed?.Invoke();
-
-    public ModPackWizardSummary BuildSummary()
-    {
-        return new ModPackWizardSummary
-        {
-            MainLine = SummaryMainLine,
-            AddonLines = SummaryAddonLines,
-            OutOfCatalogLines = SummaryOutOfCatalogLines,
-            SharesOnline = SharesOnline,
-            CreatesLocalInstance = CreatesLocalInstance,
-            IncludesTouConfig = IsTouConfigAvailable && IncludeTouConfig,
-            TtlDays = TtlDays,
-            CreatorName = CreatorName,
-            DiscordInvite = DiscordInvite,
-            UploadScope = SharesOnline
-                ? "ModPacks.Wizard.Summary.UploadNotice"
-                : null
-        };
-    }
 }

@@ -38,39 +38,4 @@ public static class ModPackWizardCreateGuard
     /// <summary>Czy ponowienie musi najpierw zweryfikować, czy serwer już utworzył zestaw.</summary>
     public static bool RequiresProbeBeforeRetry(string? errorCode) => !IsDefiniteRejection(errorCode);
 
-    /// <summary>
-    /// Szuka świeżego zestawu odpowiadającego właśnie wysłanemu żądaniu (nazwa + pełny mod + wersja,
-    /// aktywny, utworzony w oknie czasowym). Zwraca null, gdy dopasowanie jest niepewne —
-    /// wtedy UI nie odpytuje ponownie POST-a automatycznie.
-    /// </summary>
-    public static SUSModder.Core.Models.ModPackListEntry? TryMatchExistingPack(
-        IEnumerable<SUSModder.Core.Models.ModPackListEntry>? packs,
-        string? modName,
-        int fullModId,
-        string? fullModVersion,
-        DateTimeOffset nowUtc,
-        TimeSpan? maxAge = null)
-    {
-        if (packs == null || string.IsNullOrWhiteSpace(modName))
-            return null;
-
-        var window = maxAge ?? TimeSpan.FromMinutes(10);
-
-        return packs
-            .Where(p => p.Active)
-            .Where(p => p.CreatedAt.HasValue)
-            .Where(p => nowUtc - p.CreatedAt!.Value >= TimeSpan.Zero && nowUtc - p.CreatedAt.Value <= window)
-            .Where(p => string.Equals((p.ModName ?? string.Empty).Trim(), modName.Trim(), StringComparison.OrdinalIgnoreCase))
-            .Where(p => fullModId <= 0 || p.FullModId == fullModId)
-            .Where(p =>
-                string.IsNullOrWhiteSpace(fullModVersion) ||
-                string.Equals(p.FullModVersion, fullModVersion, StringComparison.OrdinalIgnoreCase) ||
-                fullModVersion.Equals("latest", StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(p => p.CreatedAt!.Value)
-            .FirstOrDefault();
-    }
-
-    /// <summary>Czy wynik listowania jest na tyle niepewny (błąd), że nie wolno automatycznie ponawiać POST.</summary>
-    public static bool IsProbeInconclusive(SUSModder.Core.Models.ModPackListResult? probeResult) =>
-        probeResult == null || !probeResult.Success;
 }

@@ -108,18 +108,3 @@ public sealed class ModPackWizardStage
     /// <summary>Dodatek: tekst wyniku (np. liczba zainstalowanych dodatków lub nazwy błędów) — dane, nie klucz.</summary>
     public string? Detail { get; set; }
 }
-
-/// <summary>Zebrane dane do renderowania kroku Podsumowanie (bez zależności od kontrolek).</summary>
-public sealed class ModPackWizardSummary
-{
-    public required string MainLine { get; init; }
-    public IReadOnlyList<string> AddonLines { get; init; } = Array.Empty<string>();
-    public IReadOnlyList<string> OutOfCatalogLines { get; init; } = Array.Empty<string>();
-    public bool SharesOnline { get; init; }
-    public bool CreatesLocalInstance { get; init; }
-    public bool IncludesTouConfig { get; init; }
-    public string? UploadScope { get; init; }
-    public int TtlDays { get; init; }
-    public string? CreatorName { get; init; }
-    public string? DiscordInvite { get; init; }
-}
