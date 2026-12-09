@@ -1396,6 +1396,7 @@
     "TargetDrift": "Docelowa wersja zmieniła się — aktualizacja wstrzymana.",
     "CheckFailed": "Błąd podczas sprawdzania aktualizacji: {0}",
     "CheckFailedWithoutDetails": "Nie udało się sprawdzić aktualizacji.",
+    "UpdateCheckUnavailable": "Nie udało się sprawdzić aktualizacji w tej wersji aplikacji. Najnowszą wersję znajdziesz na oficjalnej stronie.",
     "FailedUpdates": "❌ Nie udało się zaktualizować ({0}):",
     "UpdateCompleted": "Aktualizacja zakończona",
     "DllUpdateSuccess": "✅ Pomyślnie zaktualizowano {0} w {1} lokalizacjach",

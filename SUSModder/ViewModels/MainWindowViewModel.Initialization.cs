@@ -223,7 +223,7 @@ namespace SUSModder.ViewModels
                     diagnosticsOutput.Write("[AppUpdate] Velopack not detected. Please ensure application is installed via Velopack installer.");
                     if (showErrorsToUser)
                     {
-                        await ShowErrorDialogAsync("Aplikacja nie została zainstalowana poprawnie. Pobierz najnowszą wersję z oficjalnej strony.", GetUpdateDialogTitle());
+                        await ShowErrorDialogAsync(_localizationService.Get("Updates.UpdateCheckUnavailable"), GetUpdateDialogTitle());
                     }
                     return;
                 }

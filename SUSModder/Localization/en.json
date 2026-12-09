@@ -1396,6 +1396,7 @@
     "TargetDrift": "Target version changed — update stopped.",
     "CheckFailed": "Failed to check for updates: {0}",
     "CheckFailedWithoutDetails": "Failed to check for updates.",
+    "UpdateCheckUnavailable": "We couldn't check for updates in this version of the app. You can find the latest version on the official website.",
     "FailedUpdates": "❌ Failed to update ({0}):",
     "UpdateCompleted": "Update completed",
     "DllUpdateSuccess": "✅ Successfully updated {0} in {1} locations",
