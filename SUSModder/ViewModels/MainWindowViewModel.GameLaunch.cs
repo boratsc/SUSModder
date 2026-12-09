@@ -73,7 +73,9 @@ namespace SUSModder.ViewModels
             // 1) Walidacja wyboru
             if (modItem == null)
             {
-                await ShowErrorDialogAsync("Nie wybrano wersji gry do uruchomienia.", "Błąd");
+                await ShowErrorDialogAsync(
+                    _localizationService.Get("GameLaunch.NoModSelected"),
+                    _localizationService.Get("Dialogs.Error.Title"));
                 return;
             }
 
@@ -84,7 +86,9 @@ namespace SUSModder.ViewModels
 
             if (modConfig == null)
             {
-                await ShowErrorDialogAsync("Brak wybranej wersji do uruchomienia.", "Błąd");
+                await ShowErrorDialogAsync(
+                    _localizationService.Get("GameLaunch.NoVersionSelected"),
+                    _localizationService.Get("Dialogs.Error.Title"));
                 return;
             }
 
@@ -103,7 +107,9 @@ namespace SUSModder.ViewModels
                 modConfig = configService.LoadConfig().FirstOrDefault(c => c.ModName == modItem.Name);
                 if (modConfig == null)
                 {
-                    await ShowErrorDialogAsync("Brak wybranej wersji do uruchomienia.", "Błąd");
+                    await ShowErrorDialogAsync(
+                        _localizationService.Get("GameLaunch.NoVersionSelected"),
+                        _localizationService.Get("Dialogs.Error.Title"));
                     return;
                 }
             }
@@ -111,7 +117,9 @@ namespace SUSModder.ViewModels
             // Sprawdź czy mod jest zainstalowany
             if (string.IsNullOrEmpty(modConfig.InstallPath))
             {
-                await ShowErrorDialogAsync("Wybrany mod nie jest zainstalowany.", "Błąd");
+                await ShowErrorDialogAsync(
+                    _localizationService.Get("GameLaunch.ModNotInstalled"),
+                    _localizationService.Get("Dialogs.Error.Title"));
                 return;
             }
 
