@@ -370,7 +370,7 @@ public class EpicVersionManagerLegendaryFlowTests
         LegendaryOperationGate.RegisterOperationStart();
         try
         {
-            using (var tracked = new EpicVersionManager.TrackedLegendaryProcess(process))
+            using (var tracked = new TrackedLegendaryProcess(process))
             {
                 var result = await EpicVersionManager.ReadLegendaryProcessAsync(process, TimeSpan.FromMilliseconds(300));
                 Assert.True(result.TimedOut);
