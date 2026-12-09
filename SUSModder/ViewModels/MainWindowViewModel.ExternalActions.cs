@@ -804,14 +804,14 @@ namespace SUSModder.ViewModels
                 Type? shellType = Type.GetTypeFromProgID("WScript.Shell");
                 if (shellType == null)
                 {
-                    await ShowErrorDialogAsync("Nie można uzyskać dostępu do WScript.Shell", "Błąd");
+                    await ShowShortcutCreateFailedAsync();
                     return;
                 }
 
                 dynamic? shell = Activator.CreateInstance(shellType);
                 if (shell == null)
                 {
-                    await ShowErrorDialogAsync("Nie można utworzyć instancji WScript.Shell", "Błąd");
+                    await ShowShortcutCreateFailedAsync();
                     return;
                 }
 
@@ -829,9 +829,14 @@ namespace SUSModder.ViewModels
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Error creating Windows shortcut: {ex.Message}");
-                await ShowErrorDialogAsync($"Błąd podczas tworzenia skrótu: {ex.Message}", "Błąd");
+                await ShowShortcutCreateFailedAsync();
             }
         }
+
+        private Task ShowShortcutCreateFailedAsync() =>
+            ShowErrorDialogAsync(
+                _localizationService.Get("MainWindow.Shortcuts.CreateFailed"),
+                _localizationService.Get("Dialogs.Error.Title"));
 
         #endregion
     }

@@ -13,6 +13,7 @@ public class MainWindowDialogsLocalizationTests
     [InlineData("MainWindow.Registration.SuccessMessage")]
     [InlineData("MainWindow.Shortcuts.WindowsOnlyMessage")]
     [InlineData("MainWindow.Shortcuts.CreatedMessage")]
+    [InlineData("MainWindow.Shortcuts.CreateFailed")]
     public void DialogTextsAreLocalizedWithoutJargon(string key)
     {
         var pl = Read("pl", IsDialogKey, "main-window-dialogs");
@@ -52,10 +53,49 @@ public class MainWindowDialogsLocalizationTests
         Assert.DoesNotContain("Skrót został utworzony na pulpicie", external, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void ShortcutCreateFailureUsesOneCleanMessageForEveryBranch()
+    {
+        var pl = Read("pl", IsDialogKey, "main-window-dialogs");
+        var en = Read("en", IsDialogKey, "main-window-dialogs");
+        Assert.Empty(Placeholders(pl["MainWindow.Shortcuts.CreateFailed"]));
+        Assert.Empty(Placeholders(en["MainWindow.Shortcuts.CreateFailed"]));
+
+        var external = ReadSource("MainWindowViewModel.ExternalActions.cs");
+        var methodStart = external.IndexOf("CreateWindowsShortcut(string targetPath", StringComparison.Ordinal);
+        Assert.True(methodStart >= 0);
+        var createWindowsShortcut = external[methodStart..];
+        var methodEnd = createWindowsShortcut.IndexOf("\n        #endregion", StringComparison.Ordinal);
+        Assert.True(methodEnd > 0);
+        createWindowsShortcut = createWindowsShortcut[..methodEnd];
+
+        // Trzy gałęzie błędów (brak WScript.Shell, brak instancji, wyjątek) przez jeden lokalizowany komunikat
+        // (czwarte wystąpienie to deklaracja metody).
+        Assert.Equal(4, CountOccurrences(createWindowsShortcut, "ShowShortcutCreateFailedAsync()"));
+        Assert.Equal(1, CountOccurrences(createWindowsShortcut, "MainWindow.Shortcuts.CreateFailed"));
+        Assert.Contains("Dialogs.Error.Title", createWindowsShortcut, StringComparison.Ordinal);
+        Assert.DoesNotContain("Błąd", createWindowsShortcut, StringComparison.Ordinal);
+        foreach (var line in createWindowsShortcut.Split('\n').Where(l => l.Contains("ShowErrorDialogAsync", StringComparison.Ordinal)))
+            Assert.DoesNotContain("ex.Message", line, StringComparison.Ordinal);
+    }
+
+    private static int CountOccurrences(string text, string value)
+    {
+        var count = 0;
+        var index = 0;
+        while ((index = text.IndexOf(value, index, StringComparison.Ordinal)) >= 0)
+        {
+            count++;
+            index += value.Length;
+        }
+        return count;
+    }
+
     private static bool IsDialogKey(string key) =>
         key is "MainWindow.Registration.SuccessMessage"
             or "MainWindow.Shortcuts.WindowsOnlyMessage"
-            or "MainWindow.Shortcuts.CreatedMessage";
+            or "MainWindow.Shortcuts.CreatedMessage"
+            or "MainWindow.Shortcuts.CreateFailed";
 
     private static string ReadSource(string fileName)
     {

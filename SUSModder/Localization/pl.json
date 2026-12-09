@@ -1326,7 +1326,8 @@
     },
     "Shortcuts": {
       "WindowsOnlyMessage": "Tworzenie skrótów jest dostępne tylko na Windows.",
-      "CreatedMessage": "Skrót został utworzony na pulpicie:\n{0}"
+      "CreatedMessage": "Skrót został utworzony na pulpicie:\n{0}",
+      "CreateFailed": "Nie udało się utworzyć skrótu. Spróbuj ponownie."
     }
   },
   "ModOperations": {
