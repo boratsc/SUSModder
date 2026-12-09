@@ -822,7 +822,7 @@ public sealed partial class ModPackInstaller
         }
         catch (Exception ex)
         {
-            if (ex is ModInstanceInstaller.RepairInstallationMapSaveException mapEx &&
+            if (ex is RepairInstallationMapSaveException mapEx &&
                 installStartedWithoutMap && PathsEqual(mapEx.Instance.InstallPath, plan.InstallPath))
             {
                 // Ta próba zaczęła w dokładnie pustym katalogu i zapis mapy padł po utworzeniu ID wpisu.

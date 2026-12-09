@@ -205,16 +205,6 @@ namespace SUSModder.Core.Services
             return pending;
         }
 
-        /// <summary>
-        /// Zapis mapy padł dopiero po utworzeniu/aktualizacji wpisu naprawy. Wyjątek niesie ID i katalog tej próby,
-        /// dzięki czemu wywołujący może usunąć także częściowy plik mapy, ale tylko we wcześniej pustym celu.
-        /// </summary>
-        internal sealed class RepairInstallationMapSaveException(ModInstance instance, Exception innerException)
-            : Exception(innerException.Message, innerException)
-        {
-            public ModInstance Instance { get; } = instance;
-        }
-
         private static void EnsureRepairFolderBelongsToInstance(string path, string instanceId)
         {
             if (!Directory.Exists(path))
@@ -299,10 +289,6 @@ namespace SUSModder.Core.Services
             log.Write($"[ModInstanceInstaller] DLL {row.DllName} przypisany do instancji {instance.InstanceId}.");
             return row;
         }
-
-        public enum RenameMapStatus { Updated, Missing, Failed }
-
-        public sealed record RenameInstanceResult(RenameMapStatus MapStatus, Exception? MapError = null);
 
         public async Task<RenameInstanceResult> RenameInstanceAsync(string instanceId, string displayName, IDiagnosticsOutput? log = null)
         {
