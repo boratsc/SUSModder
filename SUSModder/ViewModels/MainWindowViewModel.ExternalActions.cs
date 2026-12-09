@@ -818,7 +818,7 @@ namespace SUSModder.ViewModels
                 dynamic shortcut = shell.CreateShortcut(shortcutPath);
                 shortcut.TargetPath = targetPath;
                 shortcut.WorkingDirectory = workingDirectory;
-                shortcut.Description = $"Skrót do {Path.GetFileNameWithoutExtension(targetPath)}";
+                shortcut.Description = _localizationService.GetFormatted("MainWindow.Shortcuts.Description", Path.GetFileNameWithoutExtension(targetPath));
                 shortcut.Save();
 
                 System.Diagnostics.Debug.WriteLine($"Shortcut created: {shortcutPath}");

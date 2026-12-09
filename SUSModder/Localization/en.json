@@ -1327,6 +1327,7 @@
     "Shortcuts": {
       "WindowsOnlyMessage": "Shortcut creation is only available on Windows.",
       "CreatedMessage": "Shortcut created on the desktop:\n{0}",
+      "Description": "Shortcut to {0}",
       "CreateFailed": "Could not create the shortcut. Please try again."
     }
   },

@@ -14,6 +14,7 @@ public class MainWindowDialogsLocalizationTests
     [InlineData("MainWindow.Shortcuts.WindowsOnlyMessage")]
     [InlineData("MainWindow.Shortcuts.CreatedMessage")]
     [InlineData("MainWindow.Shortcuts.CreateFailed")]
+    [InlineData("MainWindow.Shortcuts.Description")]
     public void DialogTextsAreLocalizedWithoutJargon(string key)
     {
         var pl = Read("pl", IsDialogKey, "main-window-dialogs");
@@ -35,6 +36,20 @@ public class MainWindowDialogsLocalizationTests
         var en = Read("en", IsDialogKey, "main-window-dialogs");
 
         Assert.Equal(new[] { "0" }, Placeholders(en["MainWindow.Shortcuts.CreatedMessage"]));
+    }
+
+    [Fact]
+    public void ShortcutDescriptionUsesLocalizedKeyInsteadOfHardcodedPolish()
+    {
+        var en = Read("en", IsDialogKey, "main-window-dialogs");
+        Assert.Equal("Shortcut to {0}", en["MainWindow.Shortcuts.Description"]);
+
+        var external = ReadSource("MainWindowViewModel.ExternalActions.cs");
+        Assert.Contains(
+            "shortcut.Description = _localizationService.GetFormatted(\"MainWindow.Shortcuts.Description\", Path.GetFileNameWithoutExtension(targetPath));",
+            external,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("$\"Skrót do {", external, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -95,7 +110,8 @@ public class MainWindowDialogsLocalizationTests
         key is "MainWindow.Registration.SuccessMessage"
             or "MainWindow.Shortcuts.WindowsOnlyMessage"
             or "MainWindow.Shortcuts.CreatedMessage"
-            or "MainWindow.Shortcuts.CreateFailed";
+            or "MainWindow.Shortcuts.CreateFailed"
+            or "MainWindow.Shortcuts.Description";
 
     private static string ReadSource(string fileName)
     {
