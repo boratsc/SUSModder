@@ -110,6 +110,27 @@ namespace SUSModder.Core.Configuration
 
             string sourceDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\LocalLow\Innersloth\Among Us");
             string tempDir = Path.Combine(Path.GetTempPath(), "AmongUsMods");
+
+            return await SaveServerConfigAsync(
+                sourceDir,
+                tempDir,
+                _configRepository,
+                _userInteraction,
+                handler => new HttpClient(handler),
+                () => Path.Combine(UserSettingsService.GetAppDataFolder(), "error.log"),
+                SecretProvider.GetDownloadToken);
+        }
+
+        // SUS-38: jedna produkcyjna ścieżka; atrapy podają własne katalogi, transport i log.
+        internal static async Task<string> SaveServerConfigAsync(
+            string sourceDir,
+            string tempDir,
+            ConfigRepository configRepository,
+            IUserInteraction userInteraction,
+            Func<HttpClientHandler, HttpClient> httpClientFactory,
+            Func<string> errorLogPathProvider,
+            Func<string> downloadTokenProvider)
+        {
             if (!Directory.Exists(tempDir))
             {
                 Directory.CreateDirectory(tempDir);
@@ -146,7 +167,7 @@ namespace SUSModder.Core.Configuration
                 }
 
                 // Pobierz konfigurację z ConfigRepository
-                var appSettings = _configRepository.LoadAppSettings();
+                var appSettings = configRepository.LoadAppSettings();
 
                 string? baseUrl = null;
                 string? apiPort = null;
@@ -179,10 +200,10 @@ namespace SUSModder.Core.Configuration
 
                 var handler = new HttpClientHandler();
 
-                using var client = new HttpClient(handler);
+                using var client = httpClientFactory(handler);
                 client.Timeout = TimeSpan.FromSeconds(30);
 
-                string downloadToken = SecretProvider.GetDownloadToken();
+                string downloadToken = downloadTokenProvider();
                 client.DefaultRequestHeaders.Add("Authorization", downloadToken);
 
                 // Dodaj User-Agent
@@ -220,21 +241,21 @@ namespace SUSModder.Core.Configuration
                 catch (HttpRequestException ex)
                 {
                     string errorMessage = $"Błąd HTTP podczas zapisywania konfiguracji: {ex.Message}";
-                    LogErrorToFile(errorMessage);
+                    TryLogErrorToFile(errorMessage, errorLogPathProvider);
                     System.Diagnostics.Debug.WriteLine($"[SaveServerConfig] HttpRequestException: {ex}");
                     throw new HttpRequestException(errorMessage, ex);
                 }
                 catch (TaskCanceledException ex)
                 {
                     string errorMessage = $"Przekroczono limit czasu podczas zapisywania konfiguracji: {ex.Message}";
-                    LogErrorToFile(errorMessage);
+                    TryLogErrorToFile(errorMessage, errorLogPathProvider);
                     System.Diagnostics.Debug.WriteLine($"[SaveServerConfig] TaskCanceledException: {ex}");
                     throw new TimeoutException(errorMessage, ex);
                 }
                 catch (Exception ex)
                 {
                     string errorMessage = $"Nieoczekiwany błąd podczas zapisywania konfiguracji: {ex.Message}";
-                    LogErrorToFile(errorMessage);
+                    TryLogErrorToFile(errorMessage, errorLogPathProvider);
                     System.Diagnostics.Debug.WriteLine($"[SaveServerConfig] Exception: {ex}");
                     throw;
                 }
@@ -265,8 +286,26 @@ namespace SUSModder.Core.Configuration
             if (_configRepository == null)
                 throw new InvalidOperationException("ConfigRepository has not been initialized. Call Initialize() method first.");
 
+            await LoadServerConfigAsync(
+                hash,
+                Path.GetTempPath(),
+                _configRepository,
+                handler => new HttpClient(handler),
+                () => Path.Combine(UserSettingsService.GetAppDataFolder(), "error.log"),
+                SecretProvider.GetDownloadToken);
+        }
+
+        // Jak wyżej: produkcja używa %TEMP%, atrapy — własnego katalogu pobierania.
+        internal static async Task LoadServerConfigAsync(
+            string hash,
+            string tempDir,
+            ConfigRepository configRepository,
+            Func<HttpClientHandler, HttpClient> httpClientFactory,
+            Func<string> errorLogPathProvider,
+            Func<string> downloadTokenProvider)
+        {
             // Pobierz konfigurację z ConfigRepository
-            var appSettings = _configRepository.LoadAppSettings();
+            var appSettings = configRepository.LoadAppSettings();
 
             string? baseUrl = null;
             string? apiPort = null;
@@ -312,10 +351,10 @@ namespace SUSModder.Core.Configuration
 
             try
             {
-                using var client = new HttpClient(handler);
+                using var client = httpClientFactory(handler);
                 client.Timeout = TimeSpan.FromSeconds(30);
 
-                string downloadToken = SecretProvider.GetDownloadToken();
+                string downloadToken = downloadTokenProvider();
                 client.DefaultRequestHeaders.Add("Authorization", downloadToken);
                 client.DefaultRequestHeaders.Add("User-Agent", "SUSModder/1.0");
 
@@ -329,7 +368,7 @@ namespace SUSModder.Core.Configuration
                 if (response.IsSuccessStatusCode)
                 {
                     System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] Pobieranie pliku...");
-                    string candidate = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+                    string candidate = Path.Combine(tempDir, Path.GetRandomFileName());
                     using (var fs = new FileStream(candidate, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                     {
                         tempFilePath = candidate;
@@ -353,21 +392,21 @@ namespace SUSModder.Core.Configuration
             catch (HttpRequestException ex)
             {
                 string errorMessage = $"Błąd HTTP podczas pobierania konfiguracji: {ex.Message}";
-                LogErrorToFile(errorMessage);
+                TryLogErrorToFile(errorMessage, errorLogPathProvider);
                 System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] HttpRequestException: {ex}");
                 throw new HttpRequestException(errorMessage, ex);
             }
             catch (TaskCanceledException ex)
             {
                 string errorMessage = $"Przekroczono limit czasu podczas pobierania konfiguracji: {ex.Message}";
-                LogErrorToFile(errorMessage);
+                TryLogErrorToFile(errorMessage, errorLogPathProvider);
                 System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] TaskCanceledException: {ex}");
                 throw new TimeoutException(errorMessage, ex);
             }
             catch (Exception ex)
             {
                 string errorMessage = $"Nieoczekiwany błąd podczas pobierania konfiguracji: {ex.Message}";
-                LogErrorToFile(errorMessage);
+                TryLogErrorToFile(errorMessage, errorLogPathProvider);
                 System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] Exception: {ex}");
                 throw;
             }
@@ -490,9 +529,20 @@ namespace SUSModder.Core.Configuration
             }
         }
 
-        private static void LogErrorToFile(string message)
+        // Logowanie jest best-effort: awaria ścieżki lub zapisu nie może zastąpić pierwotnego wyjątku.
+        private static void TryLogErrorToFile(string message, Func<string> errorLogPathProvider)
         {
-            string logFilePath = Path.Combine(UserSettingsService.GetAppDataFolder(), "error.log");
+            try
+            {
+                LogErrorToFile(message, errorLogPathProvider());
+            }
+            catch
+            {
+            }
+        }
+
+        private static void LogErrorToFile(string message, string logFilePath)
+        {
             Directory.CreateDirectory(Path.GetDirectoryName(logFilePath)!);
             using (var writer = new StreamWriter(logFilePath, append: true))
             {
