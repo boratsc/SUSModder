@@ -95,6 +95,13 @@
       "UninstallTitle": "Odinstaluj zaznaczone",
       "UninstallFailed": "Nie udało się odinstalować: {1}. Zamknij grę i spróbuj ponownie. Jeśli problem wróci, napisz do wsparcia.",
       "UninstallConfirm": "Odinstalować {0} zaznaczonych modów?",
+      "InstallSummaryTitle": "Podsumowanie instalacji",
+      "InstallSummaryOne": "Po instalacji {0} modu: zainstalowano {1}, nie potwierdzono {2}.",
+      "InstallSummaryFew": "Po instalacji {0} modów: zainstalowano {1}, nie potwierdzono {2}.",
+      "InstallSummaryMany": "Po instalacji {0} modów: zainstalowano {1}, nie potwierdzono {2}.",
+      "Installed": "Zainstalowano ({0}): {1}",
+      "InstallUnconfirmed": "Nie potwierdzono instalacji ({0}): {1}",
+      "InstallUnconfirmedHint": "1. Znajdź moda na liście. 2. Sprawdź informacje o nim. 3. Zobacz, co możesz zrobić.",
       "Packs": {
         "SelectedCount": "Zaznaczono zestawów: {0}",
         "UpdateSelected": "Aktualizuj zestawy ({0})",

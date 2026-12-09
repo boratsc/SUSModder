@@ -95,6 +95,13 @@
       "UninstallTitle": "Uninstall selected",
       "UninstallFailed": "Could not uninstall: {1}. Close the game and try again. If the problem returns, contact support.",
       "UninstallConfirm": "Uninstall {0} selected mods?",
+      "InstallSummaryTitle": "Installation summary",
+      "InstallSummaryOne": "After installing {0} mod: {1} installed, {2} not confirmed.",
+      "InstallSummaryFew": "After installing {0} mods: {1} installed, {2} not confirmed.",
+      "InstallSummaryMany": "After installing {0} mods: {1} installed, {2} not confirmed.",
+      "Installed": "Installed ({0}): {1}",
+      "InstallUnconfirmed": "Installation not confirmed ({0}): {1}",
+      "InstallUnconfirmedHint": "1. Find the mod in the list. 2. Check its details. 3. See what you can do next.",
       "Packs": {
         "SelectedCount": "Selected packs: {0}",
         "UpdateSelected": "Update packs ({0})",

@@ -275,33 +275,36 @@ namespace SUSModder.ViewModels
             }
             // ── Koniec VT bulk gate ──
 
-            await RunBulkQueueAsync(
-                selected.Select(m => new ModQueueItem
-                {
-                    ModId = m.Id,
-                    ModName = m.Name,
-                    Operation = ModQueueOperation.Install
-                }).ToList(),
-                async (item, _) =>
-                {
-                    var mod = Mods.FirstOrDefault(m => m.Id == item.ModId);
-                    if (mod == null)
+            await BulkInstallSummaryFlow.RunAsync(
+                () => RunBulkQueueAsync(
+                    selected.Select(m => new ModQueueItem
                     {
+                        ModId = m.Id,
+                        ModName = m.Name,
+                        Operation = ModQueueOperation.Install
+                    }).ToList(),
+                    async (item, _) =>
+                    {
+                        var mod = Mods.FirstOrDefault(m => m.Id == item.ModId);
+                        if (mod == null)
+                        {
+                            return new ModInstallQueueItemResult
+                            {
+                                ModName = item.ModName,
+                                Success = false,
+                                ErrorMessage = "Mod not found"
+                            };
+                        }
+
+                        var success = await InstallModItemAsync(mod, showPostInstallFlow: false);
                         return new ModInstallQueueItemResult
                         {
                             ModName = item.ModName,
-                            Success = false,
-                            ErrorMessage = "Mod not found"
+                            Success = success
                         };
-                    }
-
-                    var success = await InstallModItemAsync(mod, showPostInstallFlow: false);
-                    return new ModInstallQueueItemResult
-                    {
-                        ModName = item.ModName,
-                        Success = success
-                    };
-                });
+                    }),
+                _localizationService,
+                ShowMessageAsync);
         }
 
         private async Task BulkUpdateSelectedAsync()
