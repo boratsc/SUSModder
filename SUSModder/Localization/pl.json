@@ -216,7 +216,9 @@
     },
     "Actions": {
       "AddTo": "Dodaj do…",
-      "ApplyChanges": "Zastosuj zmiany"
+      "ApplyChanges": "Zastosuj zmiany",
+      "OpenFolderFailed": "Nie udało się otworzyć folderu. Spróbuj ponownie.",
+      "OpenFolderMissing": "Nie udało się znaleźć folderu. Wybierz moda i sprawdź, czy jest zainstalowany."
     },
     "Packs": {
       "CreateLocal": "Utwórz nowy zestaw",

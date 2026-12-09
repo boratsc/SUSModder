@@ -216,7 +216,9 @@
     },
     "Actions": {
       "AddTo": "Add to…",
-      "ApplyChanges": "Apply changes"
+      "ApplyChanges": "Apply changes",
+      "OpenFolderFailed": "Couldn't open the folder. Try again.",
+      "OpenFolderMissing": "Couldn't find the folder. Select a mod and check that it's installed."
     },
     "Packs": {
       "CreateLocal": "Create new pack",

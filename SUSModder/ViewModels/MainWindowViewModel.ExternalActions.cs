@@ -714,7 +714,9 @@ namespace SUSModder.ViewModels
                 {
                     Dispatcher.UIThread.InvokeAsync(async () =>
                     {
-                        await ShowErrorDialogAsync("Nie udało się otworzyć folderu.", "Błąd");
+                        await ShowErrorDialogAsync(
+                            _localizationService.Get("UI.Actions.OpenFolderFailed"),
+                            _localizationService.Get("Dialogs.Error.Title"));
                     });
                 }
             }
@@ -722,7 +724,9 @@ namespace SUSModder.ViewModels
             {
                 Dispatcher.UIThread.InvokeAsync(async () =>
                 {
-                    await ShowErrorDialogAsync("Folder instalacji nie istnieje lub mod nie jest zainstalowany.", "Błąd");
+                    await ShowErrorDialogAsync(
+                        _localizationService.Get("UI.Actions.OpenFolderMissing"),
+                        _localizationService.Get("Dialogs.Error.Title"));
                 });
             }
         }
