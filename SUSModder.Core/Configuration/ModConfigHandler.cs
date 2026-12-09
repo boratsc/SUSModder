@@ -492,7 +492,7 @@ namespace SUSModder.Core.Configuration
 
         private static void LogErrorToFile(string message)
         {
-            string logFilePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SUSModder", "error.log");
+            string logFilePath = Path.Combine(UserSettingsService.GetAppDataFolder(), "error.log");
             Directory.CreateDirectory(Path.GetDirectoryName(logFilePath)!);
             using (var writer = new StreamWriter(logFilePath, append: true))
             {
