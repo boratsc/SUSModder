@@ -17,7 +17,7 @@ namespace SUSModder.Core.Services
     /// <summary>
     /// Tworzy i utrzymuje lokalne instancje modpacków bez nadpisywania katalogowego InstallPath moda.
     /// </summary>
-    public sealed class ModInstanceInstaller
+    public sealed partial class ModInstanceInstaller
     {
         private readonly IModInstanceRepository _instances;
         private readonly DllReleaseResolver? _resolver;
@@ -970,18 +970,6 @@ namespace SUSModder.Core.Services
             {
                 return path;
             }
-        }
-
-        private sealed class NoOpProgressReporter : IProgressReporter
-        {
-            public static readonly NoOpProgressReporter Instance = new();
-            public void Report(int percent, string? message = null) { }
-        }
-
-        private sealed class NoOpDiagnosticsOutput : IDiagnosticsOutput
-        {
-            public static readonly NoOpDiagnosticsOutput Instance = new();
-            public void Write(string line) { }
         }
     }
 }
