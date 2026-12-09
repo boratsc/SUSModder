@@ -701,12 +701,10 @@ namespace SUSModder.ViewModels
 
                 // Pokaż dialog pytając użytkownika
                 var shouldRegister = await ShowInlineConfirmAsync(
-                    "Rejestracja w systemie Windows",
-                    "SUSModder nie jest zarejestrowany w systemie Windows.\n\n" +
-                    "Czy chcesz zarejestrować aplikację w \"Dodaj/usuń programy\"?\n\n" +
-                    "Umożliwi to łatwą deinstalację przez panel Windows.",
-                    "Zarejestruj",
-                    "Pomiń");
+                    _localizationService.Get("MainWindow.Registration.ConfirmTitle"),
+                    _localizationService.Get("MainWindow.Registration.ConfirmMessage"),
+                    _localizationService.Get("MainWindow.Registration.ConfirmYes"),
+                    _localizationService.Get("MainWindow.Registration.ConfirmNo"));
 
                 if (shouldRegister)
                 {
@@ -730,7 +728,9 @@ namespace SUSModder.ViewModels
 
                         await Dispatcher.UIThread.InvokeAsync(async () =>
                         {
-                            await ShowErrorDialogAsync("Nie udało się zarejestrować aplikacji.", "Błąd rejestracji");
+                            await ShowErrorDialogAsync(
+                                _localizationService.Get("MainWindow.Registration.FailedMessage"),
+                                _localizationService.Get("Dialogs.Error.Title"));
                         });
                     }
                 }

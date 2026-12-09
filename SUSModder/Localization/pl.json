@@ -1322,7 +1322,12 @@
       "ChangelogHint": "Listę zmian dla każdego moda możesz sprawdzić w panelu szczegółów."
     },
     "Registration": {
-      "SuccessMessage": "Aplikacja została zarejestrowana w systemie Windows."
+      "SuccessMessage": "Aplikacja została zarejestrowana w systemie Windows.",
+      "ConfirmTitle": "Dodanie do listy aplikacji Windows",
+      "ConfirmMessage": "SUSModder może pojawić się na liście aplikacji w ustawieniach Windows.\n\nStamtąd możesz rozpocząć usuwanie aplikacji. W niektórych instalacjach zobaczysz instrukcję ręcznego usunięcia.\n\nDodać aplikację do tej listy?",
+      "ConfirmYes": "Dodaj",
+      "ConfirmNo": "Pomiń",
+      "FailedMessage": "Nie udało się dodać aplikacji do listy Windows. Spróbuj ponownie."
     },
     "Shortcuts": {
       "WindowsOnlyMessage": "Tworzenie skrótów jest dostępne tylko na Windows.",

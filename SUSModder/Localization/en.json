@@ -1322,7 +1322,12 @@
       "ChangelogHint": "You can view the changelog for each mod in the details panel."
     },
     "Registration": {
-      "SuccessMessage": "The app has been registered in Windows."
+      "SuccessMessage": "The app has been registered in Windows.",
+      "ConfirmTitle": "Add to the Windows apps list",
+      "ConfirmMessage": "SUSModder can appear in the apps list in Windows Settings.\n\nYou can start removing the app there. Some installations will show manual removal instructions.\n\nAdd the app to this list?",
+      "ConfirmYes": "Add",
+      "ConfirmNo": "Skip",
+      "FailedMessage": "Could not add the app to the Windows apps list. Please try again."
     },
     "Shortcuts": {
       "WindowsOnlyMessage": "Shortcut creation is only available on Windows.",

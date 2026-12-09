@@ -11,6 +11,11 @@ public class MainWindowDialogsLocalizationTests
 {
     [Theory]
     [InlineData("MainWindow.Registration.SuccessMessage")]
+    [InlineData("MainWindow.Registration.ConfirmTitle")]
+    [InlineData("MainWindow.Registration.ConfirmMessage")]
+    [InlineData("MainWindow.Registration.ConfirmYes")]
+    [InlineData("MainWindow.Registration.ConfirmNo")]
+    [InlineData("MainWindow.Registration.FailedMessage")]
     [InlineData("MainWindow.Shortcuts.WindowsOnlyMessage")]
     [InlineData("MainWindow.Shortcuts.CreatedMessage")]
     [InlineData("MainWindow.Shortcuts.CreateFailed")]
@@ -63,6 +68,14 @@ public class MainWindowDialogsLocalizationTests
         Assert.Contains("MainWindow.Shortcuts.CreatedMessage", external, StringComparison.Ordinal);
         Assert.DoesNotContain(
             "ShowMessageAsync(\"Sukces\", \"Aplikacja została zarejestrowana", init, StringComparison.Ordinal);
+        Assert.DoesNotContain("Rejestracja w systemie Windows", init, StringComparison.Ordinal);
+        Assert.DoesNotContain("Czy chcesz zarejestrować aplikację", init, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"Zarejestruj\"", init, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"Pomiń\"", init, StringComparison.Ordinal);
+        Assert.DoesNotContain("ShowErrorDialogAsync(\"Nie udało się zarejestrować aplikacji.", init, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"Błąd rejestracji\"", init, StringComparison.Ordinal);
+        Assert.Contains("MainWindow.Registration.FailedMessage", init, StringComparison.Ordinal);
+        Assert.Contains("Dialogs.Error.Title", init, StringComparison.Ordinal);
         Assert.DoesNotContain(
             "ShowMessageAsync(\"Informacja\", \"Tworzenie skrótów", external, StringComparison.Ordinal);
         Assert.DoesNotContain("Skrót został utworzony na pulpicie", external, StringComparison.Ordinal);
@@ -108,6 +121,11 @@ public class MainWindowDialogsLocalizationTests
 
     private static bool IsDialogKey(string key) =>
         key is "MainWindow.Registration.SuccessMessage"
+            or "MainWindow.Registration.ConfirmTitle"
+            or "MainWindow.Registration.ConfirmMessage"
+            or "MainWindow.Registration.ConfirmYes"
+            or "MainWindow.Registration.ConfirmNo"
+            or "MainWindow.Registration.FailedMessage"
             or "MainWindow.Shortcuts.WindowsOnlyMessage"
             or "MainWindow.Shortcuts.CreatedMessage"
             or "MainWindow.Shortcuts.CreateFailed"
