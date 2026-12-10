@@ -14,6 +14,9 @@ namespace SUSModder.Tests.ViewModels;
 /// na istniejących stanach ModInstanceItem. Każdy test jawnie ustawia polskie etykiety
 /// (polski fallback), więc wynik nie zależy od języka ustawionego przez inny test.
 /// </summary>
+// Współdzieli statyczną lokalizację ModInstanceItem (ItemLabels.Initialize), więc nie może biec
+// równolegle z innymi klasami modyfikującymi ten sam stan.
+[Collection("Pack repair view")]
 public class PackDllRedesignTests : IDisposable
 {
     public PackDllRedesignTests()
