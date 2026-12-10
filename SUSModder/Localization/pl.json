@@ -1115,6 +1115,7 @@
     "SetLobbySize": "Ustaw ilość osób w Lobby",
     "SetLobbySizeHeader": "Ustaw liczbę graczy w lobby",
     "SetLobbySizePrompt": "Wprowadź liczbę graczy (4-255):",
+    "SetLobbySizeRangeError": "Liczba graczy musi być w zakresie 4–255.",
     "TouConfigs": "Konfiguracje ToU",
     "SaveConfigPrompt": "Wpisz nazwę konfiguracji (lub zostaw puste dla domyślnej nazwy z datą):",
     "ConfigNameTitle": "Nazwa konfiguracji",

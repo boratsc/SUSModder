@@ -1115,6 +1115,7 @@
     "SetLobbySize": "Set lobby size",
     "SetLobbySizeHeader": "Set lobby player count",
     "SetLobbySizePrompt": "Enter player count (4-255):",
+    "SetLobbySizeRangeError": "The player count must be between 4 and 255.",
     "TouConfigs": "ToU Configurations",
     "SaveConfigPrompt": "Enter configuration name (or leave empty for default name with date):",
     "ConfigNameTitle": "Configuration name",

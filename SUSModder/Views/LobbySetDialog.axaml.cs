@@ -1,5 +1,6 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Interactivity;
+using SUSModder.Core.Services.Localization;
 using SUSModder.Core.Utilities;
 
 namespace SUSModder.Views
@@ -22,7 +23,7 @@ namespace SUSModder.Views
             // Walidacja
             if (PlayerCount < 4 || PlayerCount > 255)
             {
-                ErrorMessage.Text = "Liczba graczy musi być w zakresie 4-255.";
+                ErrorMessage.Text = App.GetService<ILocalizationService>().Get("Tools.SetLobbySizeRangeError");
                 ErrorMessage.IsVisible = true;
                 return;
             }
