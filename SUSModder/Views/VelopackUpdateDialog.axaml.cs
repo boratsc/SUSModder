@@ -79,7 +79,7 @@ namespace SUSModder.Views
                 var downloadResult = await _updateService.DownloadUpdateAsync(updateInfo, progress);
                 if (!downloadResult.Success)
                 {
-                    await ShowErrorAndCloseAsync(_localizationService.GetFormatted("Updates.DownloadFailed", downloadResult.ErrorMessage));
+                    await ShowErrorAndCloseAsync(_localizationService.GetFormatted("Updates.DownloadFailed", downloadResult.ErrorMessage ?? string.Empty));
                     return;
                 }
 

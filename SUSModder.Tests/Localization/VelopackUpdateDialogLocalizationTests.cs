@@ -68,6 +68,10 @@ public class VelopackUpdateDialogLocalizationTests
         Assert.DoesNotContain("Zastosowywanie aktualizacji...", source);
         Assert.DoesNotContain("Nieoczekiwany błąd", source);
 
+        Assert.Contains("GetFormatted(\"Updates.DownloadProgress\", percentage)", source);
+        Assert.Contains("GetFormatted(\"Updates.DownloadFailed\", downloadResult.ErrorMessage ?? string.Empty)", source);
+        Assert.Contains("GetFormatted(\"Updates.UnexpectedUpdateError\", ex.Message)", source);
+
         // Update process itself is untouched.
         Assert.Contains("await _updateService.DownloadUpdateAsync(updateInfo, progress);", source);
         Assert.Contains("await _updateService.ApplyUpdateAndRestartAsync(updateInfo);", source);
