@@ -58,7 +58,7 @@
 				IsVisible="{Binding HasError}"
 				Margin="0,0,0,12"
 				Padding="12,8"
-				Background="#40FF9800"
+				Background="{DynamicResource WarningBannerFillBrush}"
 				BorderBrush="{DynamicResource WarningBrush}"
 				BorderThickness="1"
 				CornerRadius="6">
