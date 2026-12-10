@@ -847,7 +847,7 @@ namespace SUSModder.ViewModels
                 }
                 finally
                 {
-                    if (result.MapStatus is RenameMapStatus.Missing or RenameMapStatus.Failed)
+                    if (result.MapStatus is ModInstanceInstaller.RenameMapStatus.Missing or ModInstanceInstaller.RenameMapStatus.Failed)
                         await ShowMessageAsync(
                             _localizationService.Get("UI.Packs.RenamePartial"),
                             _localizationService.Get("UI.Packs.Rename"));

@@ -22,7 +22,7 @@ public sealed class RenameInstanceWiringTests
         var finallyBlock = method.IndexOf("finally", StringComparison.Ordinal);
         var warning = method.IndexOf("UI.Packs.RenamePartial", StringComparison.Ordinal);
         Assert.True(rename >= 0 && rename < refresh && refresh < finallyBlock && finallyBlock < warning);
-        Assert.Contains("result.MapStatus is RenameMapStatus.Missing or RenameMapStatus.Failed", method);
+        Assert.Contains("result.MapStatus is ModInstanceInstaller.RenameMapStatus.Missing or ModInstanceInstaller.RenameMapStatus.Failed", method);
         Assert.Contains("catch (Exception ex)", method);
         Assert.Contains("ShowErrorDialogAsync(ex.Message", method);
     }

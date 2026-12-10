@@ -422,7 +422,7 @@ public class ModInstanceInstallerTests : IDisposable
 
         var result = await service.RenameInstanceAsync(instance.InstanceId, "ToU - renamed");
 
-        Assert.Equal(RenameMapStatus.Updated, result.MapStatus);
+        Assert.Equal(ModInstanceInstaller.RenameMapStatus.Updated, result.MapStatus);
         Assert.Null(result.MapError);
         var stored = repo.GetInstance(instance.InstanceId);
         var map = await InstallationMapManager.LoadInstallationMapAsync(installPath);
@@ -448,7 +448,7 @@ public class ModInstanceInstallerTests : IDisposable
 
         var result = await service.RenameInstanceAsync(instance.InstanceId, "new name");
 
-        Assert.Equal(RenameMapStatus.Failed, result.MapStatus);
+        Assert.Equal(ModInstanceInstaller.RenameMapStatus.Failed, result.MapStatus);
         Assert.IsType<System.Text.Json.JsonException>(result.MapError);
         Assert.Equal(bytes, await File.ReadAllBytesAsync(mapPath, TestContext.Current.CancellationToken));
         Assert.Equal("new name", repo.GetInstance(instance.InstanceId)?.DisplayName);
@@ -468,7 +468,7 @@ public class ModInstanceInstallerTests : IDisposable
 
         var result = await service.RenameInstanceAsync(instance.InstanceId, "new name");
 
-        Assert.Equal(RenameMapStatus.Failed, result.MapStatus);
+        Assert.Equal(ModInstanceInstaller.RenameMapStatus.Failed, result.MapStatus);
         var map = await InstallationMapManager.LoadInstallationMapAsync(path);
         Assert.Equal("other-owner", map?.InstanceId);
         Assert.Equal("preserved", map?.DisplayName);
@@ -490,10 +490,28 @@ public class ModInstanceInstallerTests : IDisposable
 
         var result = await service.RenameInstanceAsync(instance.InstanceId, "new name");
 
-        Assert.Equal(RenameMapStatus.Missing, result.MapStatus);
+        Assert.Equal(ModInstanceInstaller.RenameMapStatus.Missing, result.MapStatus);
         Assert.Null(result.MapError);
         Assert.Equal("new name", repo.GetInstance(instance.InstanceId)?.DisplayName);
         Assert.False(File.Exists(Path.Combine(path, ".susmodder-install.json")));
+    }
+
+    [Fact]
+    public void RenamePublicApi_KeepsNestedTypeIdentity()
+    {
+        var method = typeof(ModInstanceInstaller).GetMethod(
+            nameof(ModInstanceInstaller.RenameInstanceAsync),
+            new[] { typeof(string), typeof(string), typeof(IDiagnosticsOutput) });
+
+        Assert.NotNull(method);
+        Assert.Equal(typeof(Task<ModInstanceInstaller.RenameInstanceResult>), method!.ReturnType);
+        var resultType = method.ReturnType.GetGenericArguments().Single();
+        Assert.Equal(typeof(ModInstanceInstaller.RenameInstanceResult), resultType);
+        Assert.Equal("SUSModder.Core.Services.ModInstanceInstaller+RenameInstanceResult", resultType.FullName);
+        Assert.Equal("SUSModder.Core.Services.ModInstanceInstaller+RenameMapStatus", typeof(ModInstanceInstaller.RenameMapStatus).FullName);
+        Assert.Equal(new[] { "Updated", "Missing", "Failed" }, Enum.GetNames<ModInstanceInstaller.RenameMapStatus>());
+        Assert.Equal(typeof(ModInstanceInstaller.RenameMapStatus), typeof(ModInstanceInstaller.RenameInstanceResult).GetProperty("MapStatus")!.PropertyType);
+        Assert.Equal(typeof(Exception), typeof(ModInstanceInstaller.RenameInstanceResult).GetProperty("MapError")!.PropertyType);
     }
 
     [Fact]
