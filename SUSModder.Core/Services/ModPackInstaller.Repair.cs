@@ -1448,21 +1448,10 @@ public sealed partial class ModPackInstaller
             : null;
     }
 
+    /// <summary>Porównanie ścieżek — deleguje do jedynej implementacji <see cref="InstallTargetBinding.Matches"/> (fail closed).</summary>
     private static bool PathsEqual(string? left, string? right)
-    {
-        try
-        {
-            return !string.IsNullOrWhiteSpace(left) && !string.IsNullOrWhiteSpace(right) &&
-                   string.Equals(
-                       Path.TrimEndingDirectorySeparator(Path.GetFullPath(left)),
-                       Path.TrimEndingDirectorySeparator(Path.GetFullPath(right)),
-                       StringComparison.OrdinalIgnoreCase);
-        }
-        catch
-        {
-            return false;
-        }
-    }
+        => !string.IsNullOrWhiteSpace(left) && !string.IsNullOrWhiteSpace(right) &&
+           InstallTargetBinding.Matches(left!, right);
 
     /// <summary>Dokłada przypiętą grę (poza plikami overlay) do katalogu nowej instancji Epic.</summary>
     private static string? CopyRepairVanillaIntoInstance(string installPath, string vanillaPath)
