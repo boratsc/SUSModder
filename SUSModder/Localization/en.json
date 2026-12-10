@@ -761,7 +761,8 @@
     },
     "Error": {
       "Title": "Error",
-      "InstallFailed": "Failed to install mod"
+      "InstallFailed": "Failed to install mod",
+      "CommandMessage": "An error occurred: {0}"
     },
     "Confirm": {
       "Title": "Confirmation",

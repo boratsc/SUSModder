@@ -761,7 +761,8 @@
     },
     "Error": {
       "Title": "Błąd",
-      "InstallFailed": "Nie udało się zainstalować moda"
+      "InstallFailed": "Nie udało się zainstalować moda",
+      "CommandMessage": "Wystąpił błąd: {0}"
     },
     "Confirm": {
       "Title": "Potwierdzenie",
