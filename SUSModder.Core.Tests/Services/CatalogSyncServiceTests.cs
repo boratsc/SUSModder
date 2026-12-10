@@ -715,6 +715,29 @@ public class CatalogSyncServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task RefreshCatalog_ExplicitNullTypeOnly_RejectedWithoutApply()
+    {
+        await using var db = await CreateDatabaseAsync();
+        var modRepo = new RecordingModRepository(db);
+        var api = new FakeApiClient
+        {
+            CatalogHandler = (_, _) => new SusModderApiResult<List<CatalogItemDto>>
+            {
+                StatusCode = 200,
+                Data = [new CatalogItemDto { Id = 3, Name = "Example", Type = null!, CurrentVersion = "1", GitHubProjectUrl = "https://example.com" }]
+            },
+            PopularityHandler = () => new SusModderApiResult<List<CatalogPopularityItemDto>> { StatusCode = 404 }
+        };
+
+        var result = await CreateService(api, modRepo, new CatalogSyncStateRepository(db), new CompatibilityCacheRepository(db))
+            .RefreshCatalogIfDueAsync(true, TestContext.Current.CancellationToken);
+
+        Assert.Equal(CatalogSyncStatus.InvalidResponse, result.Status);
+        Assert.Equal(0, modRepo.ApplyCount);
+        Assert.Empty(modRepo.LocalMods);
+    }
+
+    [Fact]
     public async Task RefreshCatalogIfDueAsync_ExplicitJsonNullNameAndType_RejectedViaRealDeserialization()
     {
         await using var db = await CreateDatabaseAsync();
