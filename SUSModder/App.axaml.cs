@@ -328,6 +328,22 @@ public partial class App : Application
             }
 
             var currentLanguage = userSettingsService.LoadUserSettings().Language;
+
+            // Singleton lokalizacji mógł powstać wcześniej (splash) i odczytać ustawienia przed
+            // SetDefaultRepository, więc widzi pusty język. Zastosuj zapisany, obsługiwany język
+            // na Dispatcherze, aby poinformować już związane kontrolki. Pusty/nieobsługiwany -> PL.
+            if (!string.IsNullOrEmpty(currentLanguage))
+            {
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    var localization = _serviceProvider?.GetService<ILocalizationService>();
+                    if (localization != null)
+                    {
+                        StartupCultureApplier.ApplySavedCulture(localization, currentLanguage);
+                    }
+                });
+            }
+
             if (string.IsNullOrEmpty(currentLanguage))
             {
                 // Język nie jest ustawiony - pokaż dialog wyboru
