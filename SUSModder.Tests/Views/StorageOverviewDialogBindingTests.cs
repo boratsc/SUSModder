@@ -13,13 +13,6 @@ public sealed class StorageOverviewDialogBindingTests
 
     private const string RowDataType = "<DataTemplate x:DataType=\"vm:StorageOverviewCategoryRow\">";
 
-    // Właściwości wiązane w szablonie wiersza (kontekst = StorageOverviewCategoryRow).
-    // IsMeasuring po szablonie dotyczy okna, nie wiersza.
-    private static readonly HashSet<string> rowProperties = new(StringComparer.Ordinal)
-    {
-        "AutomationName", "Name", "CountText", "SizeText", "ClassificationText", "Explanation"
-    };
-
     [Fact]
     public void DialogUsesCompiledBindingsWithViewModelDataType()
     {
@@ -49,15 +42,16 @@ public sealed class StorageOverviewDialogBindingTests
         var xaml = File.ReadAllText(DialogPath);
 
         var rowStart = xaml.IndexOf(RowDataType, StringComparison.Ordinal);
-        var rowPart = xaml[rowStart..];
-        var rowPaths = ExtractBindingPaths(rowPart);
+        Assert.True(rowStart >= 0, "Category row template not found");
+        var rowEnd = xaml.IndexOf("</DataTemplate>", rowStart, StringComparison.Ordinal);
+        Assert.True(rowEnd > rowStart, "Category row template is not closed");
+        var rowPaths = ExtractBindingPaths(xaml[rowStart..rowEnd]);
+        var windowPaths = ExtractBindingPaths(xaml[..rowStart] + xaml[(rowEnd + "</DataTemplate>".Length)..]);
 
-        // Ścieżki właściwości wiersza kategorii muszą istnieć na StorageOverviewCategoryRow.
-        foreach (var path in rowPaths.Where(rowProperties.Contains))
+        foreach (var path in rowPaths)
             Assert.NotNull(PublicProperty(typeof(SUSModder.ViewModels.StorageOverviewCategoryRow), path));
 
-        // Wszystko inne (także elementy po szablonie wiersza) to kontekst ViewModelu okna.
-        foreach (var path in ExtractBindingPaths(xaml).Where(p => !rowProperties.Contains(p)))
+        foreach (var path in windowPaths)
             Assert.NotNull(PublicProperty(typeof(SUSModder.ViewModels.StorageOverviewViewModel), path));
 
         // Kluczowe ścieżki nie mogą zniknąć po drodze.
