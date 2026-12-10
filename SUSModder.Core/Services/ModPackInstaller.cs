@@ -166,7 +166,7 @@ namespace SUSModder.Core.Services
             _instanceRepository = instanceRepository;
             _epicVersionManager = epicVersionManager;
             _pinResolver = new ModVersionPinResolver(log, versionService);
-            _apiV2BaseUrl = (_configuration["Configuration:ApiV2BaseUrl"] ?? "https://susmodder.app/api/v2").TrimEnd('/');
+            _apiV2BaseUrl = (_configuration["Configuration:ApiV2BaseUrl"] ?? ApiV2Defaults.BaseUrl).TrimEnd('/');
 
             if (epicVersionManagerFactory != null)
             {

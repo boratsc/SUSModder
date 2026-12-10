@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Net.Http.Headers;
 using Microsoft.Extensions.Configuration;
+using SUSModder.Core.Api;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.GameIntegration.Steam;
@@ -236,7 +237,7 @@ public sealed class SteamVanillaProvider
         CancellationToken ct)
     {
         var archivePath = VanillaCacheService.GetArchivePath(vanillaRoot, storageVersion);
-        var apiBaseUrl = (_configuration.GetSection("Configuration")["ApiV2BaseUrl"] ?? "https://susmodder.app/api/v2").TrimEnd('/');
+        var apiBaseUrl = (_configuration.GetSection("Configuration")["ApiV2BaseUrl"] ?? ApiV2Defaults.BaseUrl).TrimEnd('/');
         var downloadUrl = $"{apiBaseUrl}/downloads/vanilla/{storageVersion}";
 
         if (!File.Exists(archivePath))

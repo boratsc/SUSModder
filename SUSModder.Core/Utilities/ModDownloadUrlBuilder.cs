@@ -452,7 +452,7 @@ namespace SUSModder.Core.Utilities
 
 
 
-            return config["Configuration:ApiV2BaseUrl"] ?? "https://susmodder.app/api/v2";
+            return config["Configuration:ApiV2BaseUrl"] ?? ApiV2Defaults.BaseUrl;
 
         }
 
