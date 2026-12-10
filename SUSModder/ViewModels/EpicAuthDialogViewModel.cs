@@ -153,6 +153,15 @@ namespace SUSModder.ViewModels
         }
 
         /// <summary>
+        /// Ustawia lokalizowany status "Zaloguj się..." wyświetlany pod NativeWebView.
+        /// Wywoływane z code-behind zamiast twardego tekstu.
+        /// </summary>
+        public void ShowSignInStatus()
+        {
+            WebViewStatus = _localizationService.Get("Dialogs.EpicAuth.WebViewSignIn");
+        }
+
+        /// <summary>
         /// Wywoływane z code-behind gdy NativeWebView przechwyci kod autoryzacyjny z redirectu.
         /// </summary>
         /// <param name="authCode">Przechwycony authorization code z URL localhost/?code=XXX</param>

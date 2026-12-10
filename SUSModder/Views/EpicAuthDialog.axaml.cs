@@ -67,7 +67,7 @@ namespace SUSModder.Views
                     if (!e.IsSuccess) return;
 
                     if (_viewModel != null)
-                        _viewModel.WebViewStatus = "Zaloguj się na swoje konto Epic Games";
+                        _viewModel.ShowSignInStatus();
 
                     try
                     {
@@ -157,7 +157,7 @@ namespace SUSModder.Views
                     Debug.WriteLine("[EpicAuthDialog] NativeWebView zainicjalizowany pomyślnie – ładuję URL");
 
                     if (_viewModel != null)
-                        _viewModel.WebViewStatus = "Zaloguj się na swoje konto Epic Games";
+                        _viewModel.ShowSignInStatus();
 
                     await Task.Delay(100);
                     Debug.WriteLine($"[EpicAuthDialog] Ładowanie URL: {browserUrl}");

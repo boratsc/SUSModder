@@ -898,6 +898,7 @@
       "OpenBrowserButton": "Otwórz przeglądarkę",
       "ConfirmButton": "Zaloguj",
       "WebViewLoading": "Ładowanie strony logowania Epic Games...",
+      "WebViewSignIn": "Zaloguj się na swoje konto Epic Games",
       "WebViewCodeCaptured": "Przechwycono kod autoryzacji! Logowanie...",
       "AutoOpenCountdown": "Przeglądarka otworzy się automatycznie za {0} sekund...",
       "BrowserOpened": "Przeglądarka została otwarta!",
