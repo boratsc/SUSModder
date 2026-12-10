@@ -1421,7 +1421,13 @@
     "DownloadingUpdate": "Pobieranie aktualizacji...",
     "UpToDate": "Masz najnowszą wersję aplikacji",
     "UpdateAvailable": "Aktualizacja aplikacji",
-    "NoUpdatesMessage": "Korzystasz już z najnowszej wersji aplikacji. Nie ma dostępnych aktualizacji."
+    "NoUpdatesMessage": "Korzystasz już z najnowszej wersji aplikacji. Nie ma dostępnych aktualizacji.",
+    "MissingDependencies": "Nie udało się rozpocząć aktualizacji. Zamknij tę wiadomość i otwórz aktualizację jeszcze raz.",
+    "MissingUpdateInfo": "Nie udało się rozpocząć aktualizacji. Zamknij tę wiadomość i spróbuj ponownie później.",
+    "DownloadProgress": "Pobieranie aktualizacji... {0}%",
+    "DownloadFailed": "Nie udało się pobrać aktualizacji: {0}",
+    "ApplyingUpdate": "Kończę instalowanie aktualizacji...",
+    "UnexpectedUpdateError": "Nie udało się zaktualizować aplikacji. Spróbuj ponownie później: {0}"
   },
   "PromptDialog": {
     "EnterNamePlaceholder": "Wpisz nazwę..."

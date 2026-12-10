@@ -1421,7 +1421,13 @@
     "DownloadingUpdate": "Downloading update...",
     "UpToDate": "You're on the latest version",
     "UpdateAvailable": "Application Update",
-    "NoUpdatesMessage": "You're already using the latest version. No updates available."
+    "NoUpdatesMessage": "You're already using the latest version. No updates available.",
+    "MissingDependencies": "The update could not be started. Close this message and open the update again.",
+    "MissingUpdateInfo": "The update could not be started. Close this message and try again later.",
+    "DownloadProgress": "Downloading update... {0}%",
+    "DownloadFailed": "The update could not be downloaded: {0}",
+    "ApplyingUpdate": "Finishing the update...",
+    "UnexpectedUpdateError": "The app could not be updated. Try again later: {0}"
   },
   "PromptDialog": {
     "EnterNamePlaceholder": "Enter name..."

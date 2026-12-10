@@ -4,11 +4,13 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using SUSModder.Core.Services;
+using SUSModder.Core.Services.Localization;
 
 namespace SUSModder.Views
 {
     public partial class VelopackUpdateDialog : Window
     {
+        private readonly ILocalizationService _localizationService;
         private VelopackUpdateService? _updateService;
         private VelopackUpdateCheckResult _checkResult;
         private string _currentVersion = string.Empty;
@@ -17,6 +19,7 @@ namespace SUSModder.Views
 
         public VelopackUpdateDialog()
         {
+            _localizationService = App.GetService<ILocalizationService>();
             InitializeComponent();
 
             CurrentVersionText.Text = "-";
@@ -52,14 +55,14 @@ namespace SUSModder.Views
             {
                 if (!_isInitialized || _updateService == null)
                 {
-                    await ShowErrorAndCloseAsync("Okno aktualizacji zostało utworzone bez wymaganych zależności.");
+                    await ShowErrorAndCloseAsync(_localizationService.Get("Updates.MissingDependencies"));
                     return;
                 }
 
                 var updateInfo = _checkResult.UpdateInfo;
                 if (updateInfo == null)
                 {
-                    await ShowErrorAndCloseAsync("Brak danych aktualizacji Velopack.");
+                    await ShowErrorAndCloseAsync(_localizationService.Get("Updates.MissingUpdateInfo"));
                     return;
                 }
 
@@ -70,17 +73,17 @@ namespace SUSModder.Views
                 var progress = new Progress<int>(percentage =>
                 {
                     ProgressBar.Value = percentage;
-                    ProgressText.Text = $"Pobieranie aktualizacji... {percentage}%";
+                    ProgressText.Text = _localizationService.GetFormatted("Updates.DownloadProgress", percentage);
                 });
 
                 var downloadResult = await _updateService.DownloadUpdateAsync(updateInfo, progress);
                 if (!downloadResult.Success)
                 {
-                    await ShowErrorAndCloseAsync($"Błąd podczas pobierania aktualizacji: {downloadResult.ErrorMessage}");
+                    await ShowErrorAndCloseAsync(_localizationService.GetFormatted("Updates.DownloadFailed", downloadResult.ErrorMessage));
                     return;
                 }
 
-                ProgressText.Text = "Zastosowywanie aktualizacji...";
+                ProgressText.Text = _localizationService.Get("Updates.ApplyingUpdate");
                 ProgressBar.Value = 100;
 
                 await _updateService.ApplyUpdateAndRestartAsync(updateInfo);
@@ -90,13 +93,13 @@ namespace SUSModder.Views
             catch (Exception ex)
             {
                 Debug.WriteLine($"[VelopackUpdateDialog] {ex}");
-                await ShowErrorAndCloseAsync($"Nieoczekiwany błąd: {ex.Message}");
+                await ShowErrorAndCloseAsync(_localizationService.GetFormatted("Updates.UnexpectedUpdateError", ex.Message));
             }
         }
 
         private async Task ShowErrorAndCloseAsync(string message)
         {
-            var dialog = new MessageDialog("Błąd aktualizacji", message);
+            var dialog = new MessageDialog(_localizationService.Get("Dialogs.Error.Title"), message);
             await dialog.ShowDialog(this);
             Close();
         }
