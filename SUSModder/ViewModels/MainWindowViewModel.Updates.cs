@@ -48,7 +48,9 @@ namespace SUSModder.ViewModels
 
                 if (!result.Success)
                 {
-                    await ShowErrorDialogAsync($"Błąd podczas sprawdzania aktualizacji: {result.ErrorMessage}", "Błąd");
+                    await ShowErrorDialogAsync(
+                        _localizationService.GetFormatted("Updates.CheckFailed", result.ErrorMessage ?? string.Empty),
+                        _localizationService.Get("Dialogs.Error.Title"));
                     return;
                 }
 
@@ -71,7 +73,9 @@ namespace SUSModder.ViewModels
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Error during update check: {ex.Message}");
-                await ShowErrorDialogAsync($"Błąd podczas sprawdzania aktualizacji: {ex.Message}", "Błąd");
+                await ShowErrorDialogAsync(
+                    _localizationService.GetFormatted("Updates.CheckFailed", ex.Message),
+                    _localizationService.Get("Dialogs.Error.Title"));
             }
         }
 
