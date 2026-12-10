@@ -1243,7 +1243,8 @@
   "SUStatsConfig": {
     "EnableStats": "Enable statistics recording",
     "EnableStatsDescription": "Game will save statistics to SUStats server",
-    "CloseButton": "Close"
+    "CloseButton": "Close",
+    "OpenFailed": "Couldn't open SUStats settings: {0}"
     },
   "DiscordAuth": {
     "LoginButton": "Sign in with Discord",
