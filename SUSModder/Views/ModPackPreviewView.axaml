@@ -43,15 +43,15 @@
 				           FontSize="13"/>
 
 				<Border IsVisible="{Binding IsExternalWarningVisible}"
-				        Background="#33FF5722"
-				        BorderBrush="#FFFF5722"
+				        Background="{DynamicResource WarningBannerFillBrush}"
+				        BorderBrush="{DynamicResource WarningBrush}"
 				        BorderThickness="1"
 				        CornerRadius="6"
 				        Padding="10"
 				        Margin="0,8,0,0">
 					<StackPanel Spacing="6">
 						<TextBlock Text="{Binding ExternalDllWarning}"
-						           Foreground="#FFFF8A65"
+						           Foreground="{DynamicResource WarningTextBrush}"
 						           FontWeight="SemiBold"
 						           TextWrapping="Wrap"/>
 						<TextBlock Text="{Binding ExternalDllCaution}"
