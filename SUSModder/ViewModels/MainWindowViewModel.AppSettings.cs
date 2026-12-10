@@ -31,7 +31,9 @@ namespace SUSModder.ViewModels
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Error opening app settings panel: {ex.Message}");
-                await ShowErrorDialogAsync($"Nie udało się otworzyć ustawień: {ex.Message}", "Błąd");
+                await ShowErrorDialogAsync(
+                    _localizationService.GetFormatted("Settings.Main.OpenFailed", ex.Message),
+                    _localizationService.Get("Dialogs.Error.Title"));
             }
         }
 

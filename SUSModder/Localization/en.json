@@ -937,7 +937,8 @@
         "Description": "Mods library folder — game copies with installed mods.",
         "Browse": "Choose folder"
       },
-      "Advanced": "Advanced"
+      "Advanced": "Advanced",
+      "OpenFailed": "Couldn't open settings: {0}"
     },
     "ChatAnchor": {
       "Title": "Chat anchoring",

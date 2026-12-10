@@ -937,7 +937,8 @@
         "Description": "Katalog biblioteki modów — kopie gry z zainstalowanymi modami.",
         "Browse": "Wybierz folder"
       },
-      "Advanced": "Zaawansowane"
+      "Advanced": "Zaawansowane",
+      "OpenFailed": "Nie udało się otworzyć ustawień: {0}"
     },
     "ChatAnchor": {
       "Title": "Zakotwiczenie czatu",
