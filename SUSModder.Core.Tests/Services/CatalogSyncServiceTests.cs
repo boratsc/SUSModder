@@ -1,5 +1,6 @@
 using SUSModder.Core.Api;
 using SUSModder.Core.Api.Models;
+using Microsoft.Extensions.Configuration;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Data;
 using SUSModder.Core.Models;
@@ -636,6 +637,106 @@ public class CatalogSyncServiceTests : IDisposable
         Assert.Equal(0, modRepo.ApplyCount);
         Assert.Null(syncState.Get(CatalogSyncService.CatalogStateKey));
         Assert.False(service.IsIconMetadataStale("39"));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(5)]
+    public async Task RefreshCatalog_ExplicitNullNameAndType_RejectedWithoutApply(int id)
+    {
+        await using var db = await CreateDatabaseAsync();
+        var modRepo = new RecordingModRepository(db);
+        var api = new FakeApiClient
+        {
+            CatalogHandler = (_, _) => new SusModderApiResult<List<CatalogItemDto>>
+            {
+                StatusCode = 200,
+                Data = [new CatalogItemDto { Id = id, Name = null!, Type = null!, CurrentVersion = "1", GitHubProjectUrl = "https://example.com" }]
+            },
+            PopularityHandler = () => new SusModderApiResult<List<CatalogPopularityItemDto>> { StatusCode = 404 }
+        };
+
+        var service = CreateService(api, modRepo, new CatalogSyncStateRepository(db), new CompatibilityCacheRepository(db));
+        var result = await service.RefreshCatalogIfDueAsync(true, TestContext.Current.CancellationToken);
+
+        // Pusta baza: katalog odrzucony, brak zapisu, jawny INVALID_RESPONSE.
+        Assert.Equal(CatalogSyncStatus.InvalidResponse, result.Status);
+        Assert.Equal(0, modRepo.ApplyCount);
+        Assert.Empty(modRepo.LocalMods);
+        Assert.NotNull(result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task RefreshCatalog_ExplicitNullNameAndType_KeepsLocalCatalog()
+    {
+        await using var db = await CreateDatabaseAsync();
+        var local = new ModConfiguration { Id = 1, ModName = "Town of Us", ModType = "full", ModVersion = "1.0", GitHubRepoOrLink = "https://example.com/a.zip" };
+        var modRepo = new RecordingModRepository(db) { LocalMods = [local] };
+        var syncState = new CatalogSyncStateRepository(db);
+        var api = new FakeApiClient
+        {
+            CatalogHandler = (_, _) => new SusModderApiResult<List<CatalogItemDto>>
+            {
+                StatusCode = 200,
+                Data = [new CatalogItemDto { Id = 2, Name = null!, Type = null!, CurrentVersion = "1", GitHubProjectUrl = "https://example.com" }]
+            },
+            PopularityHandler = () => new SusModderApiResult<List<CatalogPopularityItemDto>> { StatusCode = 404 }
+        };
+
+        var result = await CreateService(api, modRepo, syncState, new CompatibilityCacheRepository(db))
+            .RefreshCatalogIfDueAsync(true, TestContext.Current.CancellationToken);
+
+        Assert.Equal(CatalogSyncStatus.OfflineUsingCache, result.Status);
+        Assert.Equal(0, modRepo.ApplyCount);
+        Assert.Same(local, Assert.Single(modRepo.LocalMods));
+        Assert.Equal(1, syncState.Get(CatalogSyncService.CatalogStateKey)?.FailureCount);
+    }
+
+    [Fact]
+    public async Task RefreshCatalog_ExplicitNullNameOnly_Rejected()
+    {
+        await using var db = await CreateDatabaseAsync();
+        var modRepo = new RecordingModRepository(db);
+        var api = new FakeApiClient
+        {
+            CatalogHandler = (_, _) => new SusModderApiResult<List<CatalogItemDto>>
+            {
+                StatusCode = 200,
+                Data = [new CatalogItemDto { Id = 3, Name = null!, Type = "full", CurrentVersion = "1", GitHubProjectUrl = "https://example.com" }]
+            },
+            PopularityHandler = () => new SusModderApiResult<List<CatalogPopularityItemDto>> { StatusCode = 404 }
+        };
+
+        var result = await CreateService(api, modRepo, new CatalogSyncStateRepository(db), new CompatibilityCacheRepository(db))
+            .RefreshCatalogIfDueAsync(true, TestContext.Current.CancellationToken);
+
+        Assert.Equal(CatalogSyncStatus.InvalidResponse, result.Status);
+        Assert.Equal(0, modRepo.ApplyCount);
+    }
+
+    [Fact]
+    public async Task RefreshCatalogIfDueAsync_ExplicitJsonNullNameAndType_RejectedViaRealDeserialization()
+    {
+        await using var db = await CreateDatabaseAsync();
+        var modRepo = new RecordingModRepository(db);
+        var api = new SUSModderApiClient(
+            new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Configuration:ApiV2BaseUrl"] = "https://example.test/v2",
+                    ["Configuration:BaseUrl"] = "https://example.test"
+                })
+                .Build(),
+            new NullDiagnosticsOutput(),
+            new HttpClient(new FakeHttpMessageHandler(_ => FakeHttpMessageHandler.Json(
+                System.Net.HttpStatusCode.OK,
+                """{"data":[{"id":1,"name":null,"type":null,"currentVersion":"1","gitHubProjectUrl":"https://example.com"}]}"""))));
+
+        var result = await CreateService(api, modRepo, new CatalogSyncStateRepository(db), new CompatibilityCacheRepository(db))
+            .RefreshCatalogIfDueAsync(true, TestContext.Current.CancellationToken);
+
+        Assert.Equal(CatalogSyncStatus.InvalidResponse, result.Status);
+        Assert.Equal(0, modRepo.ApplyCount);
     }
 
     private static CatalogIconDto ValidIcon(string assetId, char hexChar) => new()

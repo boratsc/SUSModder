@@ -69,9 +69,11 @@ public sealed partial class CatalogSyncService
         return true;
     }
 
+    // ModName/ModType mogą być jawne null z JSON mimo adnotacji non-nullable — walidacja
+    // musi je tolerować i odrzucić katalog, a nie wywalać NullReferenceException.
     private static bool IsVanilla(ModConfiguration mod) =>
-        mod.ModName.Equals("AmongUs", StringComparison.OrdinalIgnoreCase) ||
-        mod.ModType.Equals("Vanilla", StringComparison.OrdinalIgnoreCase);
+        string.Equals(mod.ModName, "AmongUs", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(mod.ModType, "Vanilla", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsAllowedType(string? modType) =>
         modType is "full" or "dll" or "Vanilla";
