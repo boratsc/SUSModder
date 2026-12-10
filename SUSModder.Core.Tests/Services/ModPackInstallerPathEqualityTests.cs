@@ -41,6 +41,18 @@ public sealed class ModPackInstallerPathEqualityTests
     }
 
     [Fact]
+    public void VolumeRoot_EqualsItself_ButNotAChild()
+    {
+        using var temp = new TempDirectory("paths-root");
+        var root = Path.GetPathRoot(Path.GetFullPath(temp.Path));
+        Assert.False(string.IsNullOrEmpty(root));
+
+        Assert.True(Invoke(root, root));
+        Assert.False(Invoke(root, temp.Path));
+        Assert.False(Invoke(temp.Path, root));
+    }
+
+    [Fact]
     public void DifferentOrInvalidPaths_AreNotEqual()
     {
         using var root = new TempDirectory("paths-different");
