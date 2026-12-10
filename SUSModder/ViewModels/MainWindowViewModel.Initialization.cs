@@ -444,7 +444,10 @@ namespace SUSModder.ViewModels
                 var userSettings = _userSettingsService.LoadUserSettings();
                 var lastSeenVersion = userSettings.LastSeenVersion ?? string.Empty;
 
-                using var changelogService = new SUSModder.Core.Services.ChangelogService();
+                // ConsoleLogger.Initialize() uruchamia się przed konstrukcją VM (App krok 2),
+                // więc log trafia do konsoli w Release.
+                using var changelogService = new SUSModder.Core.Services.ChangelogService(
+                    new UIDiagnosticsOutput(WriteChangelogDiagnostics));
 
                 // Pierwszy start / reset fabryczny — zapisz wersję bez toasta „Zaktualizowano do…”
                 if (string.IsNullOrWhiteSpace(lastSeenVersion))
@@ -519,6 +522,22 @@ namespace SUSModder.ViewModels
             {
                 System.Diagnostics.Debug.WriteLine($"[Changelog] Błąd: {ex.Message}");
                 // Nie blokujemy startu aplikacji
+            }
+        }
+
+        /// <summary>
+        /// Callback diagnostyki changeloga. UIDiagnosticsOutput.Write kolejkuje callback na
+        /// dispatcherze asynchronicznie, więc try/catch Core nie osłania go — izolujemy tu.
+        /// </summary>
+        private static void WriteChangelogDiagnostics(string message)
+        {
+            try
+            {
+                ConsoleLogger.WriteWarning($"[Changelog] {message}");
+            }
+            catch
+            {
+                // Log diagnostyki nie może przerwać UI.
             }
         }
 

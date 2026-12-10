@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
+using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 using SUSModder.Core.Utilities;
 
@@ -16,16 +17,40 @@ namespace SUSModder.Core.Services
     public class ChangelogService : IDisposable
     {
         private readonly HttpClient _httpClient;
+        private readonly IDiagnosticsOutput? _diagnosticsOutput;
+        // false dla HttpClient dostarczonego z zewnątrz — nie jest własnością serwisu.
+        private readonly bool _ownsHttpClient;
         private bool _disposed;
 
         public ChangelogService()
+            : this(null)
         {
+        }
+
+        /// <summary>
+        /// Konstruktor z diagnostyką. <paramref name="diagnosticsOutput"/> może być null (brak logowania).
+        /// </summary>
+        public ChangelogService(IDiagnosticsOutput? diagnosticsOutput)
+        {
+            _diagnosticsOutput = diagnosticsOutput;
+            _ownsHttpClient = true;
             _httpClient = new HttpClient();
             var appVersion = new UserSettingsService().LoadAppVersion().CurrentVersion;
             if (string.IsNullOrWhiteSpace(appVersion))
                 appVersion = "0.0.0";
             _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd($"SUSModder/{appVersion}");
             _httpClient.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        }
+
+        /// <summary>
+        /// Wyłącznie dla testów: własny transport HTTP. Klient należy do wywołującego —
+        /// serwis go nie zamyka i nie modyfikuje jego nagłówków domyślnych.
+        /// </summary>
+        internal ChangelogService(IDiagnosticsOutput? diagnosticsOutput, HttpClient httpClient)
+        {
+            _diagnosticsOutput = diagnosticsOutput;
+            _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
+            _ownsHttpClient = false;
         }
 
         /// <summary>
@@ -46,6 +71,8 @@ namespace SUSModder.Core.Services
                 if (!response.IsSuccessStatusCode)
                 {
                     System.Diagnostics.Debug.WriteLine($"[ChangelogService] GitHub API returned {(int)response.StatusCode} {response.ReasonPhrase}");
+                    // Bezpieczne identyfikatory: bez URL i reason phrase.
+                    TryWriteDiagnostics($"[ChangelogService] GitHub API niepowodzenie, HTTP {(int)response.StatusCode}");
                     return null;
                 }
 
@@ -55,6 +82,7 @@ namespace SUSModder.Core.Services
                 if (release == null || string.IsNullOrWhiteSpace(release.Body))
                 {
                     System.Diagnostics.Debug.WriteLine("[ChangelogService] GitHub release body is empty");
+                    TryWriteDiagnostics("[ChangelogService] GitHub release body pusty lub nieczytelny");
                     return null;
                 }
 
@@ -79,16 +107,19 @@ namespace SUSModder.Core.Services
             catch (HttpRequestException ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[ChangelogService] GitHub API błąd sieciowy: {ex.Message}");
+                TryWriteDiagnostics("[ChangelogService] GitHub API błąd sieciowy (HttpRequestException)");
                 return null;
             }
             catch (TaskCanceledException ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[ChangelogService] GitHub API timeout: {ex.Message}");
+                TryWriteDiagnostics("[ChangelogService] GitHub API anulowane lub timeout (TaskCanceledException)");
                 return null;
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[ChangelogService] GitHub API nieoczekiwany błąd: {ex.Message}");
+                TryWriteDiagnostics("[ChangelogService] GitHub API nieoczekiwany błąd (Exception)");
                 return null;
             }
         }
@@ -244,11 +275,29 @@ namespace SUSModder.Core.Services
             return VersionComparison.IsNewer(currentVersion, lastSeenVersion);
         }
 
+        /// <summary>
+        /// Best-effort log diagnostyczny: wyjątek w sinku nie może zmienić wyniku pobrania.
+        /// Internal + test hook: pozwala sprawdzić realny routing sinka bez sieci.
+        /// </summary>
+        private void TryWriteDiagnostics(string line)
+        {
+            try
+            {
+                _diagnosticsOutput?.Write(line);
+            }
+            catch
+            {
+                // Sink diagnostyki nie może wpływać na changelog.
+            }
+        }
+
         public void Dispose()
         {
             if (!_disposed)
             {
-                _httpClient?.Dispose();
+                // Nie zamykamy HttpClient dostarczonego z zewnątrz.
+                if (_ownsHttpClient)
+                    _httpClient?.Dispose();
                 _disposed = true;
             }
         }
