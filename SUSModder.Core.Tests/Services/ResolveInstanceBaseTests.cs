@@ -2,6 +2,7 @@ using System.IO;
 using System.Reflection;
 using SUSModder.Core.Services;
 using SUSModder.Core.Tests.Support;
+using SUSModder.Core.Utilities;
 using Xunit;
 
 namespace SUSModder.Core.Tests.Services;
@@ -42,5 +43,33 @@ public sealed class ResolveInstanceBaseTests
     public void EmptyPath_ReturnsEmptyWithoutTouchingFilesystem()
     {
         Assert.Equal(string.Empty, Call(string.Empty));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void MatchesCanonical_ForEmptyAndWhitespace(string installPath)
+    {
+        Assert.Equal(PathSettings.GetActualModPath(installPath), Call(installPath));
+    }
+
+    [Fact]
+    public void MatchesCanonical_ForNonexistentPath()
+    {
+        var missing = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", "missing-" + Guid.NewGuid().ToString("N"));
+        Assert.False(Directory.Exists(missing));
+
+        Assert.Equal(PathSettings.GetActualModPath(missing), Call(missing));
+    }
+
+    [Fact]
+    public void MatchesCanonical_ForFlatAndNestedDirectories()
+    {
+        using var flat = new TempDirectory("instance-base-flat-canon");
+        Assert.Equal(PathSettings.GetActualModPath(flat.Path), Call(flat.Path));
+
+        using var nested = new TempDirectory("instance-base-nested-canon");
+        Directory.CreateDirectory(Path.Combine(nested.Path, "AmongUs"));
+        Assert.Equal(PathSettings.GetActualModPath(nested.Path), Call(nested.Path));
     }
 }
