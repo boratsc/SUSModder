@@ -3,6 +3,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
@@ -36,6 +37,134 @@ internal class DebugDiagnosticsOutput : IDiagnosticsOutput
     public void Write(string message) => System.Diagnostics.Debug.WriteLine($"[App/Diag] {message}");
 }
 
+/// <summary>
+/// Odbiornik WYŁĄCZNIE statusu migracji bazy (SUS-40). Start uruchamia bazę z tym adapterem już po
+/// przygotowaniu języka (<see cref="SUSModder.Core.Data.StartupMigrationCoordinator"/>), więc każdy
+/// status od razu ma tekst z zasobów w języku użytkownika. Bufor jest mimo to ograniczony i chroniony
+/// zamkiem: późniejszy start/restart bazy nie może zgubić ani zdublować wcześniejszych wpisów.
+/// Zasoby lokalizacji są embedded, więc adapter nie potrzebuje kursora ani profilu użytkownika.
+/// Brak zasobów (uszkodzona instalacja) → domyślny język serwisu (polski) zamiast pustki. Gdy start
+/// zawiedzie, osobna ścieżka dopisuje błąd do error.log (nie kasuje istniejącego pliku).
+/// </summary>
+public sealed class DatabaseMigrationConsoleOutput : IDiagnosticsOutput, SUSModder.Core.Data.IMigrationStatusLog
+{
+    public static readonly DatabaseMigrationConsoleOutput Instance = new();
+
+    // Metryki migracji (najwyżej ~30 linii na start) – ciasna granica na wypadek przyszłych zmian.
+    private const int MaxPending = 64;
+
+    private readonly object _lock = new();
+    private readonly Queue<string> _pending = new();
+    private volatile ILocalizationService? _localization;
+
+    /// <summary>
+    /// Przechwytuje wyłącznie rozpoznane kody statusu (stały kod + numer wersji). Inne treści
+    /// są ignorowane – diagnostyka migracji niczego więcej nie loguje. Przed flush wpis czeka
+    /// w kolejce; po flush renderuje się od razu, w języku, który wybrano przy starcie.
+    /// </summary>
+    public void Write(string line)
+    {
+        if (line == null
+            || !(line.StartsWith(MigrationDiagnosticCodes.ErrorPrefix, StringComparison.Ordinal)
+                 || line.StartsWith(MigrationDiagnosticCodes.InfoPrefix, StringComparison.Ordinal)))
+            return;
+
+        lock (_lock)
+        {
+            if (_localization != null)
+            {
+                Render(line); // już po flush (restart/ponowna rejestracja) – od razu
+                return;
+            }
+            if (_pending.Count >= MaxPending)
+                _pending.Dequeue();
+            _pending.Enqueue(line);
+        }
+    }
+
+    /// <summary>
+    /// Ustawia język i dopisuje zapamiętane statusy. Wołane raz przy starcie, po wyborze języka.
+    /// Kolejne statusy (restart serwisu) renderują się od razu; powtórny flush nie duplikuje.
+    /// Poziomy z prefiksu kodu (stałe), nigdy z tłumaczenia.
+    /// </summary>
+    public void Flush(ILocalizationService localization)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        string[] codes;
+        lock (_lock)
+        {
+            _localization = localization; // od tej chwili Write renderuje od razu
+            codes = _pending.ToArray();
+            _pending.Clear();
+            foreach (var code in codes)
+                Render(code);
+        }
+    }
+
+    // Tekst z zasobów w języku z momentu flush; poziom zawsze z prefiksu kodu (stałe).
+    private void Render(string code)
+    {
+        var text = Format(code, _localization!);
+        if (text == null)
+            return;
+        ConsoleWindow.WriteLog(text,
+            code.StartsWith(MigrationDiagnosticCodes.ErrorPrefix, StringComparison.Ordinal)
+                ? LogLevel.Error
+                : LogLevel.Info);
+    }
+
+    /// <summary>
+    /// Kod protokołu → tekst z zasobów. Null dla kodu spoza protokołu (cisza, bez straszenia).
+    /// </summary>
+    public static string? Format(string code, ILocalizationService localization)
+    {
+        ArgumentNullException.ThrowIfNull(code);
+        ArgumentNullException.ThrowIfNull(localization);
+
+        if (code.StartsWith(MigrationDiagnosticCodes.ErrorPrefix, StringComparison.Ordinal))
+            return FormatError(code.Substring(MigrationDiagnosticCodes.ErrorPrefix.Length), localization);
+
+        if (code.StartsWith(MigrationDiagnosticCodes.InfoPrefix, StringComparison.Ordinal))
+        {
+            var body = code.Substring(MigrationDiagnosticCodes.InfoPrefix.Length);
+            if (body == "Start")
+                return localization.Get("DatabaseUpdate.Started");
+
+            const string migratedPrefix = "Migrated:";
+            if (body.StartsWith(migratedPrefix, StringComparison.Ordinal)
+                && int.TryParse(body.AsSpan(migratedPrefix.Length), out var version))
+                return localization.GetFormatted("DatabaseUpdate.Succeeded", version);
+        }
+
+        return null;
+    }
+
+    private static string? FormatError(string body, ILocalizationService localization)
+    {
+        const string failedPrefix = "Failed:";
+        if (body.StartsWith(failedPrefix, StringComparison.Ordinal))
+        {
+            if (!int.TryParse(body.AsSpan(failedPrefix.Length), out var version))
+                return null;
+            // Neutralnie: rollback jest best-effort, a SetUserVersion może zawieść już po trwałym
+            // commicie body – nie obiecujemy przywrócenia stanu ani dostępności error.log.
+            return localization.GetFormatted("DatabaseUpdate.Failed", version);
+        }
+
+        return body == "BootstrapFailed:"
+            ? localization.Get("DatabaseUpdate.BootstrapFailed")
+            : null;
+    }
+
+    /// <summary>Dla testów: tekst kodu z prawdziwych zasobów aplikacji w danej kulturze.</summary>
+    public static string? FormatFromResources(string code, string culture)
+    {
+        var localization = new LocalizationService();
+        localization.ChangeCulture(culture);
+        return Format(code, localization);
+    }
+}
+
 public partial class App : Application
 {
     /// <summary>Deep link susmodder://pack/... przekazany przy starcie (Program.Main).</summary>
@@ -45,8 +174,18 @@ public partial class App : Application
     private SplashWindow? _splashWindow;
     private static ServiceProvider? _serviceProvider;
     private TelemetryService? _telemetryService;
-    private DatabaseService? _databaseService;
-    private UserSettingsService? _dbUserSettingsService;
+
+    /// <summary>Ustawienia bieżącego startu (po przypięciu repozytorium); czytane przez pozostałe kroki.</summary>
+    public static UserSettingsService? StartupSettings { get; private set; }
+
+    /// <summary>
+    /// Serwis lokalizacji przygotowany przy starcie – TEN SAM obiekt co w DI (widoki, bindingi, status bazy).
+    /// </summary>
+    public static ILocalizationService? StartupLocalization { get; private set; }
+
+    /// <summary>Domyślny odczyt języka z DI (null przed zbudowaniem kontenera).</summary>
+    internal static Func<ILocalizationService?> ResolveLocalizationFromServices { get; set; } =
+        () => _serviceProvider?.GetService<ILocalizationService>();
 
     public override void Initialize()
     {
@@ -74,8 +213,9 @@ public partial class App : Application
         // Rejestracja serwisu powiadomień toast
         services.AddSingleton<ToastService>();
 
-        // Rejestracja DatabaseService i repozytoriów SQLite
-        services.AddSingleton<DatabaseService>();
+        // Rejestracja DatabaseService i repozytoriów SQLite.
+        // Statusy migracji podaje start: InitializeAsync(adapter) – adapter ma już język użytkownika (SUS-40).
+        services.AddSingleton<DatabaseService>(_ => new DatabaseService());
         services.AddSingleton<IUserSettingsRepository>(sp =>
         {
             var db = sp.GetRequiredService<DatabaseService>();
@@ -128,25 +268,11 @@ public partial class App : Application
             return new ModInstanceRepository(db);
         });
 
-        // Rejestracja serwisu lokalizacji
-        services.AddSingleton<ILocalizationService>(sp =>
-        {
-            var locService = new LocalizationService();
-
-            // Odczytaj zapisany język z user settings (JSON fallback przed inicjalizacją bazy)
-            var userSettingsService = new UserSettingsService();
-            var userSettings = userSettingsService.LoadUserSettings();
-            var savedLanguage = userSettings.Language;
-
-            // Jeśli język jest ustawiony i dostępny, użyj go
-            if (!string.IsNullOrEmpty(savedLanguage) && locService.IsCultureAvailable(savedLanguage))
-            {
-                locService.ChangeCulture(savedLanguage);
-            }
-            // W przeciwnym razie pozostaw domyślny język "pl" z LocalizationService
-
-            return locService;
-        });
+        // Rejestracja serwisu lokalizacji. JEDNA instancja dla całej aplikacji: start (koordynator, status
+        // bazy, onboarding) i widoki pobierają TĘ SAMĄ referencję – wybór języka w dialogu nie może
+        // zostawić widoków w innym języku (SUS-40). Profil czyta WYŁĄCZNIE start, po migracji bazy i przez
+        // przypięte repozytorium; samo pobranie serwisu nie dotyka bazy.
+        services.AddSingleton<ILocalizationService>(_ => new LocalizationService());
 
         // Rejestracja diagnostyki
         services.AddSingleton<IDiagnosticsOutput>(_ => DebugDiagnosticsOutput.Instance);
@@ -268,6 +394,38 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
+    /// <summary>
+    /// Język startu na instancji z DI: wybrany po migracji, a przy awarii bazy tylko wcześniej znany
+    /// (bez profilu) – inaczej zostaje domyślny polski. Ta SAMA instancja jest serwisem widoków, więc
+    /// ustawiony tu język obowiązuje całe UI. Zasoby są embedded – bez czytania profilu i bazy.
+    /// </summary>
+    internal static ILocalizationService PrepareStartupLocalization(ILocalizationService localization, string? language)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        if (!string.IsNullOrEmpty(language) && localization.IsCultureAvailable(language))
+            localization.ChangeCulture(language);
+        return localization; // brak/nieznany język → domyślny polski serwisu
+    }
+
+    /// <summary>
+    /// Język znany bez bazy: z konfiguracji startu (<c>AppSettings.Language</c>), o ile aplikacja go
+    /// obsługuje. Wyłącznie podpowiedź dla awaryjnego statusu – żadnego profilu ani kultury systemu,
+    /// bo użytkownik mógł wcześniej wybrać inny język. Null → polski domyślny; funkcja nigdy nie rzuca.
+    /// </summary>
+    internal static string? KnownLanguageHint(ILocalizationService? localization)
+    {
+        if (localization == null)
+            return null;
+        try
+        {
+            var language = _serviceProvider?.GetService<IConfiguration>()?.GetSection("AppSettings:Language").Value;
+            return !string.IsNullOrWhiteSpace(language) && localization.IsCultureAvailable(language)
+                ? language
+                : null;
+        }
+        catch { return null; }
+    }
+
     private async Task InitializeApplicationAsync(IClassicDesktopStyleApplicationLifetime desktop)
     {
         // 3.1: inventory is read-only until cleanup shares identity/activity protection with installers.
@@ -281,12 +439,26 @@ public partial class App : Application
             var forceOnboardingFlagPath = ApplicationFactoryResetService.ForceOnboardingFlagPath;
             var forceOnboarding = File.Exists(forceOnboardingFlagPath);
 
-            // KROK 0: Inicjalizacja bazy danych SQLite (przed ustawieniami)
+            // KROK 0: baza → repozytorium → język → status. Koordynator w Core trzyma tę kolejność
+            // (test pokrywa sekwencję bez UI): przed migracją nic nie czyta ustawień, repozytorium jest
+            // przypinane tylko po udanej inicjalizacji, a status ma język wybrany z repo (SUS-40).
             _splashWindow?.UpdateProgress(0.0, "Inicjalizacja bazy danych...");
-            _databaseService = _serviceProvider?.GetService<DatabaseService>();
-            if (_databaseService != null)
+            var database = _serviceProvider?.GetService<DatabaseService>();
+            var userSettingsRepo = _serviceProvider?.GetService<IUserSettingsRepository>();
+            // Jedna instancja z DI dla startu, statusów bazy i widoków (bez tworzenia drugiej).
+            var startupLocalization = ResolveLocalizationFromServices();
+            StartupLocalization = startupLocalization;
+            if (database != null)
             {
-                await _databaseService.InitializeAsync();
+                await StartupMigrationCoordinator.RunAsync(
+                    database,
+                    DatabaseMigrationConsoleOutput.Instance,
+                    userSettingsRepo,
+                    getLanguage: () => new UserSettingsService(userSettingsRepo).LoadUserSettings().Language,
+                    prepareLocalization: language => PrepareStartupLocalization(startupLocalization!, language),
+                    languageForFallback: KnownLanguageHint(startupLocalization),
+                    onLocalizationReady: _ => { });
+
                 System.Diagnostics.Debug.WriteLine("[App] Baza danych SQLite zainicjalizowana.");
 
                 // Ustaw repozytoria w ConfigManager (migracja z JSON na SQLite)
@@ -306,22 +478,14 @@ public partial class App : Application
             }
 
             // Utwórz UserSettingsService z repozytorium SQLite (po inicjalizacji bazy)
-            var userSettingsRepo = _serviceProvider?.GetService<IUserSettingsRepository>();
-            _dbUserSettingsService = userSettingsRepo != null
+            StartupSettings = userSettingsRepo != null
                 ? new UserSettingsService(userSettingsRepo)
                 : new UserSettingsService();
-
-            // Ustaw domyślne repozytorium, aby wszystkie nowe UserSettingsService() używały SQLite
-            if (userSettingsRepo != null)
-            {
-                UserSettingsService.SetDefaultRepository(userSettingsRepo);
-                System.Diagnostics.Debug.WriteLine("[App] UserSettingsService default repository set (SQLite).");
-            }
 
             await _splashWindow?.AnimateProgressAsync(0.1)!;
 
             // KROK 1.5: Sprawdź czy język jest ustawiony, jeśli nie - pokaż dialog wyboru języka
-            var userSettingsService = _dbUserSettingsService;
+            var userSettingsService = StartupSettings!;
             if (forceOnboarding)
             {
                 userSettingsService.UpdateUserSetting(settings => settings.Language = string.Empty);
@@ -363,6 +527,12 @@ public partial class App : Application
                 // Dialog języka zapisuje ustawienia przez inny UserSettingsService (inna instancja).
                 // Odśwież cache bieżącej instancji, aby odczytać aktualną wartość z pliku.
                 userSettingsService.ClearCache();
+
+                // Najpierw zapis wyboru, dopiero potem język interfejsu: nieudany zapis nie może
+                // zostawić UI obiecującego język, którego przy kolejnym starcie nie będzie.
+                // To TEN SAM serwis co w DI (widoki i bindingi) oraz statusy bazy.
+                if (startupLocalization != null)
+                    PrepareStartupLocalization(startupLocalization, userSettingsService.LoadUserSettings().Language);
             }
 
             // KROK 1.6: Sprawdź czy platforma jest ustawiona, jeśli nie - pokaż dialog wyboru platformy
@@ -540,8 +710,9 @@ public partial class App : Application
                 var directory = Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData), "SUSModder");
                 Directory.CreateDirectory(directory);
                 var path = Path.Combine(directory, "error.log");
-                File.AppendAllText(path, $"{DateTimeOffset.Now:O} {ex}{System.Environment.NewLine}");
-                logPath = path;
+                // Jeden zapis: oryginalna treść bez zmian + opcjonalna linia numeru migracji.
+                // null => zapis nieudany, więc UI nie obiecuje pliku, którego nie ma.
+                logPath = AppendStartupError(path, ex) ? path : null;
             }
             catch (Exception logError)
             {
@@ -552,15 +723,19 @@ public partial class App : Application
             {
                 try
                 {
-                    ILocalizationService? localization;
-                    try
+                    // Ten sam język co status startu; bez serwisu startowego – z DI (ten sam singleton),
+                    // a ostatecznie nowa instancja tylko dla samego komunikatu.
+                    ILocalizationService? localization = StartupLocalization;
+                    if (localization == null)
                     {
-                        localization = _serviceProvider?.GetService<ILocalizationService>();
-                    }
-                    catch (Exception localizationError)
-                    {
-                        Debug.WriteLine($"[Startup] Could not load saved language: {localizationError}");
-                        localization = null;
+                        try
+                        {
+                            localization = ResolveLocalizationFromServices();
+                        }
+                        catch (Exception localizationError)
+                        {
+                            Debug.WriteLine($"[Startup] Could not load saved language: {localizationError}");
+                        }
                     }
                     localization ??= new LocalizationService();
                     var message = mainWindowShown
@@ -588,6 +763,35 @@ public partial class App : Application
                     }
                 }
             });
+        }
+    }
+
+    /// <summary>
+    /// Dopisuje wpis diagnostyczny startu do <paramref name="path"/> jednym zapisem: dotychczasowa
+    /// linia z wyjątkiem i, tylko gdy wyjątek jest oznaczony, krótka linia numeru nieudanej migracji
+    /// albo osobno etykieta nieudanego bootstrapu schematu (bez mylącego numeru).
+    /// </summary>
+    /// <returns><c>true</c> gdy plik zapisano; <c>false</c> gdy zapis się nie udał.</returns>
+    public static bool AppendStartupError(string path, Exception exception)
+    {
+        try
+        {
+            var text = $"{DateTimeOffset.Now:O} {exception}{System.Environment.NewLine}";
+            try
+            {
+                if (MigrationFailureInfo.TryGetVersion(exception, out var migrationVersion))
+                    text += $"[DatabaseService] Nieudana migracja schematu: v{migrationVersion}{System.Environment.NewLine}";
+                else if (MigrationFailureInfo.IsBootstrapFailure(exception))
+                    text += $"[DatabaseService] Nieudane przygotowanie bazy danych.{System.Environment.NewLine}";
+            }
+            catch { /* Opcjonalne metadane nie mogą blokować podstawowego logu. */ }
+            File.AppendAllText(path, text);
+            return true;
+        }
+        catch (Exception logError)
+        {
+            Debug.WriteLine($"[Startup] Could not write error log: {logError}");
+            return false;
         }
     }
 

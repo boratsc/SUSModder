@@ -1800,5 +1800,11 @@
       "AiPending": "AI: analysis in progress…",
       "ClickToOpen": "Click to open the full report."
     }
+  },
+  "DatabaseUpdate": {
+    "Started": "Updating the database…",
+    "Succeeded": "Database update finished: version {0}.",
+    "Failed": "Database update at version {0} failed.",
+    "BootstrapFailed": "Preparing the database failed."
   }
 }

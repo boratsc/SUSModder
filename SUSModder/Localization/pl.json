@@ -1801,5 +1801,11 @@
       "AiPending": "AI: analiza w toku…",
       "ClickToOpen": "Kliknij, aby otworzyć pełny raport."
     }
+  },
+  "DatabaseUpdate": {
+    "Started": "Aktualizacja bazy danych w toku…",
+    "Succeeded": "Aktualizacja bazy zakończona: wersja {0}.",
+    "Failed": "Aktualizacja bazy nie powiodła się na wersji {0}.",
+    "BootstrapFailed": "Przygotowanie bazy nie powiodło się."
   }
 }

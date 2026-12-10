@@ -39,5 +39,9 @@
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
       <_Parameter1>SUSModder.E2E.Tests</_Parameter1>
     </AssemblyAttribute>
+    <!-- Testy warstwy UI weryfikują seam startu (RunAsyncForTests) na realnym koordynatorze. -->
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>SUSModder.Tests</_Parameter1>
+    </AssemblyAttribute>
   </ItemGroup>
 </Project>

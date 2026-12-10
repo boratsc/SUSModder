@@ -76,6 +76,10 @@
     <ProjectReference Include="..\SUSModder.Core\SUSModder.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Seamy startu (jedna instancja języka) weryfikowane przez testy realnej konfiguracji. -->
+    <InternalsVisibleTo Include="SUSModder.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <AvaloniaResource Update="Styles\LinkButtonStyle.axaml">
       <SubType>Designer</SubType>
     </AvaloniaResource>
