@@ -318,7 +318,7 @@ public sealed class ModPackInstallerProseRepairTests : IDisposable
     {
         var manager = new EpicVersionManager(
             sandbox.Log,
-            new NoUserInteraction(),
+            new NullEpicUserInteraction(),
             sandbox.Legendary.RunAsync,
             manifestDirectory: sandbox.ManifestDirectory);
         // Produkcyjna fabryka tworzy IsolatedEpicVersionManager, ale proces i HTTP zastępują wyłącznie fake'i
@@ -401,7 +401,7 @@ public sealed class ModPackInstallerProseRepairTests : IDisposable
         public string Library { get; }
         public string InstallPath { get; }
         public string InstanceId { get; private set; } = string.Empty;
-        public TestDiagnosticsOutput Log { get; } = new();
+        public RecordingDiagnosticsOutput Log { get; } = new();
         public ProseFakeFullModInstaller FullInstaller { get; } = new();
         public ProseFakeLegendary Legendary { get; } = new();
         public FakeHttpMessageHandler HttpHandler { get; } = new(request =>
@@ -515,7 +515,7 @@ public sealed class ModPackInstallerProseRepairTests : IDisposable
                 }
             });
 
-            InstanceInstaller = new ModInstanceInstaller(Instances, new ProseFullModAdapter(FullInstaller), new ProseFakeDllInstaller());
+            InstanceInstaller = new ModInstanceInstaller(Instances, FullInstaller, new ProseFakeDllInstaller());
         }
 
         public async ValueTask DisposeAsync()
@@ -594,23 +594,6 @@ public sealed class ModPackInstallerProseRepairTests : IDisposable
         }
     }
 
-    /// <summary>
-    /// Produkcyjny adapter instalatora pełnego moda: instalacja Epic przechodzi przez managera aplikacji
-    /// (fake runner legendary), a overlay zestawu instaluje fake pełnego moda.
-    /// </summary>
-    private sealed class ProseFullModAdapter(ProseFakeFullModInstaller inner) : IFullModInstanceInstaller
-    {
-        public Task<ModInstallResult> InstallAsync(
-            ModConfiguration modConfig,
-            string targetInstallPath,
-            string platform,
-            IProgressReporter progress,
-            IDiagnosticsOutput log,
-            ModManagerUserCallbacks userCallbacks,
-            Action<string>? onSpeedUpdate = null)
-            => inner.InstallAsync(modConfig, targetInstallPath, platform, progress, log, userCallbacks, onSpeedUpdate);
-    }
-
     private sealed class ProseFakeFullModInstaller : IFullModInstanceInstaller
     {
         public int InstallCallCount { get; private set; }
@@ -685,12 +668,4 @@ public sealed class ModPackInstallerProseRepairTests : IDisposable
         public bool RunInTransaction(Func<bool> action) => inner.RunInTransaction(action);
     }
 
-    /// <summary>Brak interakcji: naprawa nie woła logowania Epic (manager Core nie ma też żadnego callbacku UI).</summary>
-    private sealed class NoUserInteraction : IEpicUserInteraction
-    {
-        public bool Confirm(string message) => false;
-        public void ShowError(string message) { }
-        public string? Prompt(string message, string title = "") => null;
-        public Task<string?> ShowEpicAuthDialogAsync(string browserUrl) => Task.FromResult<string?>(null);
-    }
 }

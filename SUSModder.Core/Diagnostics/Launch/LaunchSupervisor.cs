@@ -11,7 +11,7 @@ namespace SUSModder.Core.Diagnostics.Launch;
 /// Bazowa implementacja nadzorcy uruchamiania gry.
 /// Wspólna dla Steam i Epic – różnice w sposobie startu procesu są w metodach wirtualnych.
 /// </summary>
-public abstract class LaunchSupervisor : ILaunchSupervisor
+public abstract class LaunchSupervisor
 {
     /// <summary>Domyślne okno stabilności procesu po starcie (Steam).</summary>
     protected static readonly TimeSpan DefaultObservationWindow = TimeSpan.FromSeconds(60);
@@ -273,7 +273,7 @@ public abstract class LaunchSupervisor : ILaunchSupervisor
         if (string.IsNullOrWhiteSpace(attempt.InstallPath))
             return;
 
-        var modPath = GetActualModPathStatic(attempt.InstallPath);
+        var modPath = SUSModder.Core.Utilities.PathSettings.GetActualModPath(attempt.InstallPath);
         var bepInExDir = Path.Combine(modPath, "BepInEx");
 
         if (!Directory.Exists(bepInExDir))
@@ -307,14 +307,6 @@ public abstract class LaunchSupervisor : ILaunchSupervisor
         result.BepInExCriticalLines.AddRange(errorResult.CriticalLines);
     }
 
-    private static string GetActualModPathStatic(string installPath)
-    {
-        var epicSubDir = Path.Combine(installPath, "AmongUs");
-        if (Directory.Exists(epicSubDir))
-            return epicSubDir;
-        return installPath;
-    }
-
     /// <summary>
     /// Zbiera i analizuje logi BepInEx po próbie uruchomienia.
     /// </summary>
@@ -335,7 +327,7 @@ public abstract class LaunchSupervisor : ILaunchSupervisor
         if (string.IsNullOrWhiteSpace(attempt.InstallPath))
             return;
 
-        var modPath = GetActualModPath(attempt.InstallPath);
+        var modPath = SUSModder.Core.Utilities.PathSettings.GetActualModPath(attempt.InstallPath);
         var pluginDir = Path.Combine(modPath, "BepInEx", "plugins");
 
         if (!Directory.Exists(pluginDir))
@@ -369,7 +361,7 @@ public abstract class LaunchSupervisor : ILaunchSupervisor
         try
         {
             var modPath = string.IsNullOrWhiteSpace(attempt.InstallPath)
-                ? null : GetActualModPath(attempt.InstallPath);
+                ? null : SUSModder.Core.Utilities.PathSettings.GetActualModPath(attempt.InstallPath);
 
             var diagnostics = new WindowsSecurityDiagnostics();
             var correlation = diagnostics.QueryDefenderEvents(
@@ -425,13 +417,4 @@ public abstract class LaunchSupervisor : ILaunchSupervisor
         result.IsSuccessful = result.Severity < DiagnosisSeverity.Critical;
     }
 
-    private static string GetActualModPath(string installPath)
-    {
-        // Struktura Epic: {installPath}/AmongUs
-        var epicSubDir = Path.Combine(installPath, "AmongUs");
-        if (Directory.Exists(epicSubDir))
-            return epicSubDir;
-
-        return installPath;
-    }
 }

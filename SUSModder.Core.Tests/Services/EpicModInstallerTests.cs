@@ -1,6 +1,4 @@
 using System.IO.Compression;
-using System.Net;
-using System.Net.Sockets;
 using System.Text;
 using Moq;
 using SUSModder.Core.Api;
@@ -8,6 +6,7 @@ using SUSModder.Core.Api.Models;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.GameIntegration;
+using SUSModder.Core.Tests.Support;
 using SUSModder.Core.Utilities;
 using Xunit;
 
@@ -16,13 +15,14 @@ namespace SUSModder.Core.Tests.Services;
 public class EpicModInstallerTests : IDisposable
 {
     private readonly string _previousModsInstallPath;
+    private readonly TempDirectory _tempDirectory;
     private readonly string _tempDir;
 
     public EpicModInstallerTests()
     {
         _previousModsInstallPath = PathSettings.ModsInstallPath;
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
+        _tempDirectory = new TempDirectory();
+        _tempDir = _tempDirectory.Path;
         PathSettings.SetCustomPath(_tempDir);
     }
 
@@ -31,7 +31,7 @@ public class EpicModInstallerTests : IDisposable
     {
         var targetPath = Path.Combine(_tempDir, "MyEpicPack");
         var zipBytes = CreateZipWithFile("Among Us.exe", "epic-game");
-        using var server = new SingleResponseHttpServer(zipBytes);
+        using var server = new SingleResponseHttpServer(zipBytes, "/mod.zip");
 
         var mockApi = CreateMockApi(server.Url, zipBytes);
         var previousDefault = SUSModderApiClientProvider.TryGetDefault();
@@ -40,7 +40,7 @@ public class EpicModInstallerTests : IDisposable
         {
             var installer = new EpicModInstaller();
             var progress = new TestProgressReporter();
-            var log = new TestDiagnosticsOutput();
+            var log = new RecordingDiagnosticsOutput();
             var mod = new ModConfiguration
             {
                 Id = 10,
@@ -71,7 +71,7 @@ public class EpicModInstallerTests : IDisposable
     {
         var targetPath = Path.Combine(_tempDir, "MyEpicPack");
         var invalidBytes = Encoding.UTF8.GetBytes("not-a-zip");
-        using var server = new SingleResponseHttpServer(invalidBytes);
+        using var server = new SingleResponseHttpServer(invalidBytes, "/mod.zip");
 
         var mockApi = CreateMockApi(server.Url, invalidBytes);
         var previousDefault = SUSModderApiClientProvider.TryGetDefault();
@@ -80,7 +80,7 @@ public class EpicModInstallerTests : IDisposable
         {
             var installer = new EpicModInstaller();
             var progress = new TestProgressReporter();
-            var log = new TestDiagnosticsOutput();
+            var log = new RecordingDiagnosticsOutput();
             var mod = new ModConfiguration { Id = 10, ModName = "Town of Us", ModVersion = "5.5.0" };
 
             var result = await installer.InstallAsync(mod, targetPath, progress, log, TestContext.Current.CancellationToken);
@@ -102,7 +102,7 @@ public class EpicModInstallerTests : IDisposable
     {
         var targetPath = Path.Combine(_tempDir, "MyEpicPack", "AmongUs");
         var zipBytes = CreateZipWithFile("BepInEx/plugins/mod.dll", "dll");
-        using var server = new SingleResponseHttpServer(zipBytes);
+        using var server = new SingleResponseHttpServer(zipBytes, "/mod.zip");
 
         var mockApi = CreateMockApi(server.Url, zipBytes);
         var previousDefault = SUSModderApiClientProvider.TryGetDefault();
@@ -111,7 +111,7 @@ public class EpicModInstallerTests : IDisposable
         {
             var installer = new EpicModInstaller();
             var progress = new TestProgressReporter();
-            var log = new TestDiagnosticsOutput();
+            var log = new RecordingDiagnosticsOutput();
             var mod = new ModConfiguration { Id = 10, ModName = "Town of Us", ModVersion = "5.5.0" };
 
             var result = await installer.InstallAsync(mod, targetPath, progress, log, TestContext.Current.CancellationToken);
@@ -134,7 +134,7 @@ public class EpicModInstallerTests : IDisposable
     {
         var targetPath = Path.Combine(_tempDir, "MyEpicPack");
         var zipBytes = CreateZipWithFile("Among Us.exe", "epic-game");
-        using var server = new SingleResponseHttpServer(zipBytes);
+        using var server = new SingleResponseHttpServer(zipBytes, "/mod.zip");
 
         var mockApi = CreateMockApi(server.Url, zipBytes, expectedSha256: "0000000000000000000000000000000000000000000000000000000000000000");
         var previousDefault = SUSModderApiClientProvider.TryGetDefault();
@@ -143,7 +143,7 @@ public class EpicModInstallerTests : IDisposable
         {
             var installer = new EpicModInstaller();
             var progress = new TestProgressReporter();
-            var log = new TestDiagnosticsOutput();
+            var log = new RecordingDiagnosticsOutput();
             var mod = new ModConfiguration { Id = 10, ModName = "Town of Us", ModVersion = "5.5.0" };
 
             var result = await installer.InstallAsync(mod, targetPath, progress, log, TestContext.Current.CancellationToken);
@@ -174,7 +174,7 @@ public class EpicModInstallerTests : IDisposable
             ("BepInEx/x64/dotnet/hostfxr.dll", "hostfxr"),
             ("BepInEx/x64/BepInEx/core/BepInEx.dll", "bepinex-core"),
             ("BepInEx/x64/BepInEx/plugins/TownOfUsMira.dll", "mod"));
-        using var server = new SingleResponseHttpServer(zipBytes);
+        using var server = new SingleResponseHttpServer(zipBytes, "/mod.zip");
 
         var mockApi = CreateMockApi(server.Url, zipBytes);
         var previousDefault = SUSModderApiClientProvider.TryGetDefault();
@@ -183,7 +183,7 @@ public class EpicModInstallerTests : IDisposable
         {
             var installer = new EpicModInstaller();
             var progress = new TestProgressReporter();
-            var log = new TestDiagnosticsOutput();
+            var log = new RecordingDiagnosticsOutput();
             var mod = new ModConfiguration { Id = 13, ModName = "Town of Us Mira", ModVersion = "1.7.9-beta2" };
 
             var result = await installer.InstallAsync(mod, targetPath, progress, log, TestContext.Current.CancellationToken);
@@ -267,8 +267,7 @@ public class EpicModInstallerTests : IDisposable
         PathSettings.SetCustomPath(_previousModsInstallPath);
         try
         {
-            if (Directory.Exists(_tempDir))
-                Directory.Delete(_tempDir, true);
+            _tempDirectory.Dispose();
         }
         catch
         {
@@ -283,58 +282,6 @@ public class EpicModInstallerTests : IDisposable
         public void Report(int percent, string? message = null)
         {
             LastPercent = percent;
-        }
-    }
-
-    internal sealed class SingleResponseHttpServer : IDisposable
-    {
-        private readonly TcpListener _listener;
-        private readonly CancellationTokenSource _cts = new();
-        private readonly Task _serverTask;
-        private readonly byte[] _body;
-
-        public SingleResponseHttpServer(byte[] body)
-        {
-            _body = body;
-            _listener = new TcpListener(IPAddress.Loopback, 0);
-            _listener.Start();
-            var port = ((IPEndPoint)_listener.LocalEndpoint).Port;
-            Url = $"http://127.0.0.1:{port}/mod.zip";
-            _serverTask = Task.Run(ServeOnceAsync);
-        }
-
-        public string Url { get; }
-
-        private async Task ServeOnceAsync()
-        {
-            try
-            {
-                using var client = await _listener.AcceptTcpClientAsync(_cts.Token);
-                await using var stream = client.GetStream();
-                var buffer = new byte[1024];
-                _ = await stream.ReadAsync(buffer, _cts.Token);
-                var headers = Encoding.ASCII.GetBytes(
-                    "HTTP/1.1 200 OK\r\n" +
-                    "Content-Type: application/octet-stream\r\n" +
-                    $"Content-Length: {_body.Length}\r\n" +
-                    "Connection: close\r\n\r\n");
-                await stream.WriteAsync(headers, _cts.Token);
-                await stream.WriteAsync(_body, _cts.Token);
-            }
-            catch (OperationCanceledException)
-            {
-            }
-            catch (ObjectDisposedException)
-            {
-            }
-        }
-
-        public void Dispose()
-        {
-            _cts.Cancel();
-            _listener.Stop();
-            try { _serverTask.Wait(TimeSpan.FromSeconds(1)); } catch { }
-            _cts.Dispose();
         }
     }
 }

@@ -16,94 +16,13 @@ using SUSModder.Core.Services;
 
 namespace SUSModder.Core.GameIntegration
 {
-    public interface IEpicUserInteraction
-    {
-        bool Confirm(string message);
-        void ShowError(string message);
-        string? Prompt(string message, string title = "");
-        /// <summary>
-        /// Pokazuje dedykowany dialog authentication dla Epic Games (async).
-        /// </summary>
-        /// <param name="browserUrl">URL do otwarcia w przeglądarce (legendary OAuth URL)</param>
-        /// <returns>User input (JSON, URL lub kod) lub null jeśli anulowano</returns>
-        Task<string?> ShowEpicAuthDialogAsync(string browserUrl);
-    }
-
-
-
-    /// <summary>
-    /// Wynik uruchomienia legendary.
-    /// </summary>
-    public sealed class LegendaryRunResult
-    {
-        public LegendaryRunResult(int exitCode, IReadOnlyList<string>? standardError = null, bool timedOut = false)
-        {
-            ExitCode = exitCode;
-            StandardError = standardError ?? Array.Empty<string>();
-            TimedOut = timedOut;
-        }
-
-        public int ExitCode { get; }
-
-        /// <summary>Wynik zakończonego powodzeniem uruchomienia.</summary>
-        public static LegendaryRunResult Success() => new(0);
-
-        public IReadOnlyList<string> StandardError { get; }
-
-        /// <summary>
-        /// Proces przekroczył limit czasu. Drzewo procesów mogło nie zakończyć się,
-        /// więc po takim timeoutcie nie wolno uruchamiać kolejnych operacji legendary.
-        /// </summary>
-        public bool TimedOut { get; }
-
-        public bool ContainsError(string marker)
-            => StandardError.Any(line => line.Contains(marker, StringComparison.OrdinalIgnoreCase));
-    }
-
-    /// <summary>
-    /// Globalna blokada po niepewnym zakończeniu procesu legendary (timeout).
-    /// </summary>
-    /// <remarks>
-    /// Blokada trwa do restartu aplikacji: wyjście procesu rodzica nie dowodzi, że zakończyły się
-    /// jego potomki (legendary odpala procesy robocze), więc nie zwalniamy jej po zniknięciu PID-u.
-    /// Użytkownik musi ręcznie upewnić się, że legendary nie działa, i zrestartować aplikację.
-    /// </remarks>
-    internal static class LegendaryProcessGuard
-    {
-        private static bool _blocked;
-
-        internal static void MarkUnfinished() => _blocked = true;
-
-        internal static bool IsBlocked() => _blocked;
-
-        /// <summary>Wyłącznie dla testów.</summary>
-        internal static void Reset() => _blocked = false;
-    }
-
-    /// <summary>
-    /// Uruchomienie komendy legendary - punkt podmiany w testach (symulowany runner).
-    /// </summary>
-    public delegate Task<LegendaryRunResult> LegendaryCommandRunner(
-        string arguments,
-        TimeSpan? timeout,
-        Action<string, bool>? onOutput);
-
-    /// <summary>Jak <see cref="LegendaryCommandRunner"/>, ale z jawną ścieżką binarki i konfiguracją procesu.</summary>
-    internal delegate Task<LegendaryRunResult> LegendaryConfigCommandRunner(
-        string executablePath,
-        string arguments,
-        TimeSpan? timeout,
-        Action<string, bool>? onOutput,
-        string? configDirectory);
-
-    public class EpicVersionManager
+    public partial class EpicVersionManager
     {
         private readonly string legendaryPath;
         private readonly string manifestDirectory;
         private readonly string installDirectory;
         private const string EpicAppId = "963137e4c29d4c79a81323b8fab03a40";
         private const string NoBaseUrlsErrorMarker = "No base URLs found";
-        private readonly string appSettingsFilePath;
         private readonly string logFilePath;
         private readonly string legendaryLogFilePath;
         public event Action<string>? LegendaryOutput;
@@ -111,9 +30,6 @@ namespace SUSModder.Core.GameIntegration
         public event Action<int, string>? ProgressChanged;
         public event Action<string>? SpeedChanged;
         private double _lastProgressPercentage = 0;
-        private string _lastCurrentFiles = "";
-        private string _lastTotalFiles = "";
-        private string _lastEta = "";
         private string _lastDownloaded = "";
         private string _lastDownloadSpeed = "";
         public event Action<ModConfiguration>? InstallationCompleted;
@@ -124,6 +40,14 @@ namespace SUSModder.Core.GameIntegration
         /// Last stable failure code from install/download flows (e.g. download_hash_mismatch).
         /// </summary>
         public string? LastFailureCode { get; protected set; }
+
+        /// <summary>
+        /// Katalog zwalidowany, zbackupowany i opróżniony przez <see cref="ModInstallTransaction"/>.
+        /// Gdy ustawiony, instalator wolno czyścić wyłącznie ten katalog — inna liczona ścieżka to
+        /// odmowa (<c>mod_target_mismatch</c>) przed jakimkolwiek usunięciem. Domyślnie null = zachowanie
+        /// bez wiązania (instalacja pierwsza, modpack, ścieżka wywołania bez transakcji).
+        /// </summary>
+        public string? PreparedInstallTarget { get; set; }
 
         /// <summary>
         /// Wywoływane tuż przed <c>legendary launch</c> — sygnał do startu obserwacji procesu gry.
@@ -199,7 +123,6 @@ namespace SUSModder.Core.GameIntegration
             legendaryPath = LegendaryToolPaths.ExecutablePath;
             this.manifestDirectory = ResolveManifestDirectory(manifestDirectory);
             installDirectory = PathSettings.ModsInstallPath;
-            appSettingsFilePath = Path.Combine(appDir, "appsettings.json");
 
             logFilePath = Path.Combine(logsDir, "epic.log.txt");
             legendaryLogFilePath = Path.Combine(logsDir, "legendary.log.txt");
@@ -314,7 +237,6 @@ namespace SUSModder.Core.GameIntegration
 
         private void ShowError(string msg) => _userInteraction?.ShowError(msg);
 
-        private bool Confirm(string msg) => _userInteraction?.Confirm(msg) ?? false;
 
         /// <summary>
         /// Czy dalsze polecenia legendary są zablokowane po niepewnym zakończeniu procesu (timeout).
@@ -329,7 +251,6 @@ namespace SUSModder.Core.GameIntegration
             return true;
         }
 
-        private string? Prompt(string msg, string title = "") => _userInteraction?.Prompt(msg, title);
 
         private async Task<string?> ShowEpicAuthDialogAsync(string browserUrl)
         {
@@ -337,121 +258,6 @@ namespace SUSModder.Core.GameIntegration
                 return null;
 
             return await _userInteraction.ShowEpicAuthDialogAsync(browserUrl);
-        }
-
-        private async Task<string?> CheckInstalledAppsAsync()
-        {
-            try
-            {
-                if (IsLegendaryBlocked())
-                    return null;
-
-                Write("Sprawdzanie zainstalowanych aplikacji (legendary.exe list-installed --json)");
-
-                string tempFile = Path.Combine(Path.GetTempPath(), "tempepic.json");
-
-                var psi = new ProcessStartInfo
-                {
-                    FileName = legendaryPath,
-                    Arguments = "list-installed --json",
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    CreateNoWindow = true
-                };
-
-                using var tracked = await StartTrackedLegendaryAsync(psi);
-                var proc = tracked?.Process;
-                if (proc == null)
-                {
-                    Write("Nie udało się uruchomić procesu legendary.exe");
-                    return null;
-                }
-
-                string stdout = await proc.StandardOutput.ReadToEndAsync();
-                string stderr = await proc.StandardError.ReadToEndAsync();
-                await proc.WaitForExitAsync();
-
-                if (string.IsNullOrWhiteSpace(stdout))
-                {
-                    Write("Otrzymany JSON jest pusty → brak zainstalowanych aplikacji");
-                    // fallback na ścieżkę vanilla
-                    var configs = ConfigManager.LoadConfig();
-                    var vanilla = configs.FirstOrDefault(c => c.Id == 0);
-                    if (vanilla != null && !string.IsNullOrEmpty(vanilla.InstallPath))
-                    {
-                        Write($"Fallback ścieżki vanilla: {vanilla.InstallPath}");
-                        return vanilla.InstallPath;
-                    }
-                    return null;
-                }
-
-                File.WriteAllText(tempFile, stdout);
-
-                List<InstalledApp> apps;
-                try
-                {
-                    apps = JsonSerializer.Deserialize<List<InstalledApp>>(stdout)
-                           ?? new List<InstalledApp>();
-                }
-                catch (JsonException jsonEx)
-                {
-                    Write($"Błąd parsowania JSON z legendary list-installed: {jsonEx.Message}");
-                    return null;
-                }
-
-                // wczytaj configy tylko raz
-                var configsAll = ConfigManager.LoadConfig();
-                var vanillaCfg = configsAll.FirstOrDefault(c => c.Id == 0);
-
-                // 1) wyszukaj wpis
-                var entry = apps.FirstOrDefault(a => a.app_name == EpicAppId);
-                if (entry == null)
-                {
-                    Write($"Brak pozycji {EpicAppId} w tempepic.json");
-                    // spróbuj naprawić manifest używając ścieżki vanilla
-                    if (vanillaCfg != null && !string.IsNullOrEmpty(vanillaCfg.InstallPath))
-                    {
-                        Write($"Naprawiam brakujący wpis, override ścieżki na: {vanillaCfg.InstallPath}");
-                        await RunLegendaryCommandAsync(
-                            $"repair {EpicAppId} --override-install-path \"{vanillaCfg.InstallPath}\" -y");
-                        return vanillaCfg.InstallPath;
-                    }
-                    return null;
-                }
-
-                // 2) wpis znaleziony
-                string foundPath = entry.install_path;
-                Write($"Legendary zwraca ścieżkę: {foundPath}");
-
-                // 3) porównaj z config.json (vanilla) i naprawiaj jeżeli różne
-                if (vanillaCfg != null &&
-                    !string.Equals(vanillaCfg.InstallPath, foundPath, StringComparison.OrdinalIgnoreCase))
-                {
-                    Write($"Różnica ścieżek: config.json='{vanillaCfg.InstallPath}', legendary='{foundPath}'. Naprawiam...");
-                    await RunLegendaryCommandAsync(
-                        $"repair {EpicAppId} --override-install-path \"{vanillaCfg.InstallPath}\" -y");
-                }
-
-                return foundPath;
-            }
-            catch (Exception ex)
-            {
-                Write($"ERROR w CheckInstalledAppsAsync: {ex}");
-                return null;
-            }
-        }
-
-        private class InstalledApp
-        {
-            public string app_name { get; set; } = string.Empty;
-            public string install_path { get; set; } = string.Empty;
-        }
-
-        private class OwnedGame
-        {
-            public string app_name { get; set; } = string.Empty;
-            public string app_title { get; set; } = string.Empty;
         }
 
         /// <summary>
@@ -549,7 +355,7 @@ namespace SUSModder.Core.GameIntegration
             }
         }
 
-        public async Task<bool> ModifyEpicAsync(ModConfiguration modConfig, object? progressBar, object? progressLabel)
+        public async Task<bool> ModifyEpicAsync(ModConfiguration modConfig)
         {
             LastFailureCode = null;
 
@@ -613,13 +419,65 @@ namespace SUSModder.Core.GameIntegration
             ProgressChanged?.Invoke(40, "Pobieranie zakończone, przygotowywanie instalacji...");
 
             // Verify-before-replace: only delete target AmongUs after successful download (+ hash when available).
-            string gameBasePath = Path.Combine(baseDirectory, modConfig.ModName, "AmongUs");
-            if (Directory.Exists(gameBasePath))
+            string gameBasePath = Path.GetDirectoryName(EpicInstallPathResolver.GetExpectedGameExePath(ResolveEpicBaseInstallDirectory(modConfig)))!;
+
+            // Ścieżka jest liczona z globalnego PathSettings.ModsInstallPath (przechwyconego też w
+            // konstruktorze) i z modConfig, a transakcja zwalidowała inny katalog we wcześniejszej
+            // chwili. Rozjazd = kasowanie danych, których transakcja nie widziała i nie zbackupowała.
+            var targetAction = InstallTargetBinding.Decide(PreparedInstallTarget, gameBasePath);
+            if (targetAction == InstallTargetBinding.TargetAction.Refuse)
             {
-                Write($"Usuwam istniejący katalog: {gameBasePath}");
-                Directory.Delete(gameBasePath, true);
+                // Write() zapisuje też do epic.log.txt, więc obie ścieżki zostają w śladzie dla wsparcia;
+                // komunikat dla użytkownika mapuje UI z LastFailureCode.
+                Write($"[{DownloadVerificationCodes.TargetMismatch}] Odmowa czyszczenia: instalator policzył katalog '{gameBasePath}', " +
+                      $"a transakcja przygotowała '{PreparedInstallTarget}' — nic nie usunięto.");
+                LastFailureCode = DownloadVerificationCodes.TargetMismatch;
+                return false;
             }
-            Directory.CreateDirectory(gameBasePath);
+
+            if (targetAction == InstallTargetBinding.TargetAction.Unbound)
+            {
+                // Bez transakcji nie wolno zastąpić istniejących danych użytkownika.
+                // shortcut: kontrola-jest-przed-działaniem, więc podmiana katalogu między nimi omija straż; pełny staging z uchwytami poza zakresem.
+                if (File.Exists(gameBasePath))
+                {
+                    Write($"[{DownloadVerificationCodes.TargetUndeclared}] Odmowa instalacji: w miejscu katalogu '{gameBasePath}' jest plik — nic nie usunięto.");
+                    LastFailureCode = DownloadVerificationCodes.TargetUndeclared;
+                    return false;
+                }
+                if (Directory.Exists(gameBasePath))
+                {
+                    bool empty;
+                    try
+                    {
+                        empty = !Directory.EnumerateFileSystemEntries(gameBasePath).Any();
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+                    {
+                        // Szczegóły (ścieżka, wyjątek) tylko do loga; komunikat dla użytkownika mapuje UI z LastFailureCode.
+                        Write($"[{DownloadVerificationCodes.TargetUndeclared}] Odmowa instalacji w nieczytelnym katalogu '{gameBasePath}': {ex.Message} — nic nie usunięto.");
+                        LastFailureCode = DownloadVerificationCodes.TargetUndeclared;
+                        return false;
+                    }
+
+                    if (!empty)
+                    {
+                        Write($"[{DownloadVerificationCodes.TargetUndeclared}] Odmowa czyszczenia: w katalogu '{gameBasePath}' " +
+                              "są już pliki, a żadna transakcja nie przygotowała tego celu — nic nie usunięto.");
+                        LastFailureCode = DownloadVerificationCodes.TargetUndeclared;
+                        return false;
+                    }
+                }
+
+                if (!Directory.Exists(gameBasePath))
+                {
+                    Directory.CreateDirectory(gameBasePath);
+                }
+            }
+            else
+            {
+                Directory.CreateDirectory(gameBasePath);
+            }
             string tempExtractPath = Path.Combine(tempDirectory, "extractMod");
 
             ProgressChanged?.Invoke(50, "Rozpakowywanie archiwum...");
@@ -726,7 +584,7 @@ namespace SUSModder.Core.GameIntegration
                 var installationMap = new InstallationMap
                 {
                     InstalledAt = DateTime.Now,
-                    InstalledBy = $"SUSModder v{GetAppVersion()}",
+                    InstalledBy = $"SUSModder v{SUSModder.Core.Services.AppVersionInfo.GetAppVersion()}",
                     Platform = "epic",
                     FullMod = new FullModInstallation
                     {
@@ -755,12 +613,9 @@ namespace SUSModder.Core.GameIntegration
 
             // DODAJ DEBUGOWANIE
             Write($"🔍 DEBUG: ModifyEpicAsync kończy się - przed GC.Collect()");
-            System.Diagnostics.Debug.WriteLine($"🔍 DEBUG: ModifyEpicAsync COMPLETED for mod: {modConfig.ModName}");
 
             GC.Collect();
             GC.WaitForPendingFinalizers();
-
-            System.Diagnostics.Debug.WriteLine($"🔍 DEBUG: ModifyEpicAsync FULLY COMPLETED for mod: {modConfig.ModName}");
             InstallationCompleted?.Invoke(modConfig);
             return true;
             }
@@ -770,296 +625,6 @@ namespace SUSModder.Core.GameIntegration
             }
         }
 
-        /// <summary>
-        /// Finalizuje uwierzytelnienie używając authorization code.
-        /// Wywołuje legendary auth --code {authCode}
-        /// </summary>
-        /// <param name="authCode">Authorization code z Epic OAuth</param>
-        /// <returns>True jeśli uwierzytelnienie się powiodło, false w przeciwnym razie</returns>
-        private async Task<bool> AuthenticateWithCodeAsync(string authCode)
-        {
-            try
-            {
-                Write("Finalizowanie uwierzytelnienia z kodem autoryzacji...");
-
-                // Kod autoryzacji jest sekretem - nie logujemy ani komendy (zawiera kod),
-                // ani wyjścia procesu (legendary może je powtórzyć). Dlatego wołamy runnera
-                // bezpośrednio, zamiast przez RunLegendaryCommandCoreAsync.
-                var result = await _commandRunner($"auth --code {authCode}", null, null);
-
-                if (result.ExitCode == 0)
-                {
-                    Write("✓ Pomyślnie uwierzytelniono z kodem autoryzacji!");
-                    return true;
-                }
-
-                Write($"✗ Błąd uwierzytelnienia (exit code: {result.ExitCode})");
-                return false;
-            }
-            catch (Exception)
-            {
-                Write("Błąd podczas finalizacji uwierzytelnienia.");
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// Wyciąga authorization code z różnych formatów wejściowych:
-        /// - JSON response od Epic Games
-        /// - Redirect URL (https://localhost/launcher/authorized?code=...)
-        /// - Bezpośredni kod autoryzacji
-        /// </summary>
-        private string? ExtractAuthorizationCode(string input)
-        {
-            if (string.IsNullOrWhiteSpace(input))
-                return null;
-
-            input = input.Trim();
-
-            // 1. Spróbuj JSON
-            try
-            {
-                using var jsonDoc = JsonDocument.Parse(input);
-                if (jsonDoc.RootElement.TryGetProperty("authorizationCode", out var codeElement))
-                {
-                    var code = codeElement.GetString();
-                    if (!string.IsNullOrWhiteSpace(code))
-                    {
-                        Write("Wyciągnięto kod autoryzacji z JSON.");
-                        return code;
-                    }
-                }
-            }
-            catch
-            {
-                // Nie jest JSON, kontynuuj
-            }
-
-            // 2. Spróbuj URL z query parameter ?code=
-            if (input.Contains("?code=") || input.Contains("&code="))
-            {
-                try
-                {
-                    var codeIndex = input.IndexOf("?code=");
-                    if (codeIndex < 0)
-                        codeIndex = input.IndexOf("&code=");
-
-                    if (codeIndex >= 0)
-                    {
-                        var startIndex = input.IndexOf('=', codeIndex) + 1;
-                        var endIndex = input.IndexOf('&', startIndex);
-                        var code = endIndex > startIndex
-                            ? input.Substring(startIndex, endIndex - startIndex)
-                            : input.Substring(startIndex);
-
-                        if (!string.IsNullOrWhiteSpace(code))
-                        {
-                            Write("Wyciągnięto kod autoryzacji z redirect URL.");
-                            return code.Trim();
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Write($"Błąd parsowania URL: {ex.Message}");
-                }
-            }
-
-            // 3. Użyj bezpośrednio jako kod (usuń whitespace i cudzysłowy)
-            var cleanCode = input.Trim().Trim('"', '\'').Trim();
-            // Epic authorization codes są zazwyczaj 32-znakowe hex stringi, ale akceptujmy 20-64 znaki alfanumeryczne
-            if (cleanCode.Length >= 20 && cleanCode.Length <= 64 &&
-                !cleanCode.Contains(" ") && !cleanCode.Contains("\n") && !cleanCode.Contains("\r"))
-            {
-                // Sprawdź czy to wygląda jak authorization code (alfanumeryczny)
-                if (System.Text.RegularExpressions.Regex.IsMatch(cleanCode, @"^[a-zA-Z0-9]+$"))
-                {
-                    Write("Użyto bezpośredniego kodu autoryzacji.");
-                    return cleanCode;
-                }
-            }
-
-            Write("Nie udało się wyciągnąć kodu autoryzacji.");
-            return null;
-        }
-
-        /// <summary>
-        /// Próbuje uwierzytelnić użytkownika w Epic Games Store.
-        /// Kolejność metod:
-        /// 1. Import sesji z Epic Games Launcher (automatic) - legendary auth --import
-        /// 2. Manual code entry z smart parser (fallback) - legendary auth --disable-webview + user input
-        ///    Smart parser automatycznie wyciąga kod z JSON/URL/direct code.
-        /// </summary>
-        /// <returns>True jeśli uwierzytelnienie się powiodło, false w przeciwnym razie</returns>
-        internal async Task<bool> AuthenticateAsync()
-        {
-            try
-            {
-                if (IsLegendaryBlocked())
-                    return false;
-
-                // === METODA 1: Próba importu sesji z Epic Games Launcher ===
-                Write("Próba importu sesji z Epic Games Launcher...");
-
-                // Wyjście procesu nie jest logowane - może zawierać dane sesji.
-                var importResult = await _commandRunner("auth --import", null, null);
-                string importStderr = string.Join(Environment.NewLine, importResult.StandardError);
-
-                // Jeśli import się powiódł, zakończ
-                if (importResult.ExitCode == 0
-                    && !importStderr.Contains("ERROR")
-                    && !importStderr.Contains("No EGS login session found"))
-                {
-                    Write("✓ Pomyślnie zaimportowano sesję z Epic Games Launcher");
-                    return true;
-                }
-
-                // === METODA 2: Dedykowany dialog authentication (UX-friendly) ===
-                Write("Import sesji nie powiódł się. Pokazuję dialog logowania...");
-
-                // Używamy tego samego flow co legendary: /id/login?redirectUrl=<encoded>/id/api/redirect
-                // (zob. legendary/api/egs.py:get_auth_url() oraz legendary issue #468).
-                // Po zalogowaniu NativeWebView ładuje /id/api/redirect który zwraca JSON.
-                // Wyciągamy authorizationCode z body przez InvokeScript (JavaScript injection).
-                var redirectUrl = Uri.EscapeDataString(
-                    "https://www.epicgames.com/id/api/redirect?clientId=34a02cf8f4414e29b15921876da36f9a&responseType=code");
-                string oauthUrl = $"https://www.epicgames.com/id/login?redirectUrl={redirectUrl}";
-
-                Write($"OAuth URL: {oauthUrl}");
-
-                // Pokaż dedykowany dialog (async - nie blokuje UI thread)
-                string? userInput = await ShowEpicAuthDialogAsync(oauthUrl);
-
-                if (string.IsNullOrWhiteSpace(userInput))
-                {
-                    Write("Użytkownik anulował wprowadzanie kodu autoryzacji");
-                    ShowError("Logowanie do Epic Games zostało anulowane.");
-                    return false;
-                }
-
-                // Wyciągnij kod z różnych formatów (JSON, URL, bezpośredni kod)
-                string? manualCode = ExtractAuthorizationCode(userInput);
-
-                if (string.IsNullOrWhiteSpace(manualCode))
-                {
-                    Write("Nie udało się wyciągnąć kodu autoryzacji z podanych danych.");
-                    ShowError("Nie można wyciągnąć kodu autoryzacji z podanych danych.\n\n" +
-                             "Upewnij się, że wkleiłeś:\n" +
-                             "- Cały JSON z przeglądarki\n" +
-                             "- Lub redirect URL\n" +
-                             "- Lub sam kod autoryzacji (20-64 znaki alfanumeryczne)");
-                    return false;
-                }
-
-                // Użyj kodu do uwierzytelnienia
-                Write("Użyto kodu autoryzacji z manual entry.");
-                var authResult = await AuthenticateWithCodeAsync(manualCode);
-
-                if (authResult)
-                {
-                    Write("✓ Uwierzytelnienie ręczne zakończone sukcesem!");
-                    return true;
-                }
-                else
-                {
-                    ShowError("Nie udało się uwierzytelnić z podanym kodem.\n\n" +
-                             "Spróbuj ponownie lub sprawdź czy kod jest poprawny.");
-                    return false;
-                }
-            }
-            catch (Exception ex)
-            {
-                Write($"Błąd podczas uwierzytelniania: {ex.Message}");
-                ShowError($"Wystąpił błąd podczas logowania do Epic Games:\n{ex.Message}");
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// Wylogowuje użytkownika z Epic Games Store (legendary auth --delete).
-        /// Usuwa zapisane dane uwierzytelniania.
-        /// </summary>
-        /// <returns>True jeśli wylogowanie się powiodło, false w przeciwnym razie</returns>
-        public async Task<bool> LogoutAsync()
-        {
-            try
-            {
-                if (IsLegendaryBlocked())
-                    return false;
-
-                if (!File.Exists(legendaryPath))
-                {
-                    Write("Legendary.exe nie znaleziony.");
-                    ShowError("Legendary.exe nie został znaleziony. Nie można wylogować.");
-                    return false;
-                }
-
-                Write("Wylogowywanie z Epic Games Store...");
-
-                var psi = new ProcessStartInfo
-                {
-                    FileName = legendaryPath,
-                    Arguments = "auth --delete",
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    CreateNoWindow = true
-                };
-
-                using var tracked = await StartTrackedLegendaryAsync(psi);
-                var process = tracked?.Process;
-                if (process == null)
-                {
-                    Write("Nie udało się uruchomić legendary.exe");
-                    ShowError("Nie udało się uruchomić procesu wylogowywania.");
-                    return false;
-                }
-
-                var stderr = await process.StandardError.ReadToEndAsync();
-                var stdout = await process.StandardOutput.ReadToEndAsync();
-                await process.WaitForExitAsync();
-
-                if (process.ExitCode == 0)
-                {
-                    Write("✓ Pomyślnie wylogowano z Epic Games Store");
-                    return true;
-                }
-                else
-                {
-                    Write($"✗ Błąd wylogowywania: {stderr}");
-                    // Nawet jeśli zwróci błąd, często działa (np. gdy już byliśmy wylogowani)
-                    if (stderr.Contains("No saved credentials") || stderr.Contains("not logged in"))
-                    {
-                        Write("Użytkownik nie był zalogowany - traktowane jako sukces");
-                        return true;
-                    }
-                    return false;
-                }
-            }
-            catch (Exception ex)
-            {
-                Write($"Błąd podczas wylogowywania: {ex.Message}");
-                ShowError($"Wystąpił błąd podczas wylogowywania z Epic Games:\n{ex.Message}");
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// Loguje użytkownika do Epic Games Store.
-        /// Publiczna wersja AuthenticateAsync do wywołania z UI.
-        /// </summary>
-        /// <returns>True jeśli logowanie się powiodło, false w przeciwnym razie</returns>
-        public async Task<bool> LoginAsync()
-        {
-            if (!File.Exists(legendaryPath))
-            {
-                Write("Legendary.exe nie znaleziony.");
-                ShowError("Legendary.exe nie został znaleziony. Nie można zalogować.");
-                return false;
-            }
-
-            return await AuthenticateAsync();
-        }
 
         /// <summary>
         /// Upewnia się, że legendary.exe istnieje – pobiera go jeśli nie ma.
@@ -1108,110 +673,6 @@ namespace SUSModder.Core.GameIntegration
         public string LegendaryToolPath => legendaryPath;
 
         /// <summary>
-        /// Czy ścieżka wskazuje na właściwe narzędzie legendary.exe.
-        /// </summary>
-        private bool IsLegendaryToolPath(string executablePath) =>
-            string.Equals(executablePath, legendaryPath, StringComparison.OrdinalIgnoreCase);
-
-        private async Task<TrackedLegendaryProcess?> StartTrackedLegendaryAsync(ProcessStartInfo startInfo)
-        {
-            using var gate = await LegendaryOperationGate.AcquireAsync(CancellationToken.None);
-            if (IsLegendaryBlocked() || !await EnsureToolIsRunnableAsync())
-                return null;
-
-            var process = Process.Start(startInfo);
-            if (process == null)
-                return null;
-
-            LegendaryOperationGate.RegisterOperationStart();
-            return new TrackedLegendaryProcess(process);
-        }
-
-        private sealed class TrackedLegendaryProcess : IDisposable
-        {
-            public Process Process { get; }
-            public TrackedLegendaryProcess(Process process)
-            {
-                Process = process;
-            }
-
-            public void Dispose() => _ = FinishAsync();
-
-            private async Task FinishAsync()
-            {
-                try
-                {
-                    if (!Process.HasExited)
-                    {
-                        LegendaryProcessGuard.MarkUnfinished();
-                        await Process.WaitForExitAsync();
-                    }
-
-                    LegendaryOperationGate.RegisterOperationEnd();
-                    Process.Dispose();
-                }
-                catch
-                {
-                    // Bez potwierdzenia końca procesu licznik pozostaje aktywny (fail-closed).
-                    LegendaryProcessGuard.MarkUnfinished();
-                }
-            }
-        }
-
-        /// <summary>Weryfikuje zaufanie przed startem; naprawę planuje aplikacja po wyborze trybu Epic.</summary>
-        private async Task<bool> EnsureToolIsRunnableAsync(CancellationToken ct = default)
-        {
-            if (!File.Exists(legendaryPath))
-            {
-                Write("[Legendary] Brak legendary.exe — nie uruchamiam.");
-                return false;
-            }
-
-            var provider = _versionProvider ??= CreateDefaultVersionProvider();
-            if (provider == null)
-            {
-                // Brak serwisa wersji — nie mamy jak ocenić zaufania, więc nie uruchamiamy.
-                Write("[Legendary] Brak serwisa wersji narzędzia — nie uruchamiam legendary.exe.");
-                return false;
-            }
-
-            var inspection = await provider.InspectInstalledAsync(ct);
-
-            switch (inspection.Trust)
-            {
-                case LegendaryToolTrust.Trusted:
-                    return true;
-
-                case LegendaryToolTrust.TrustedButNotSelected:
-                    // Binarka SUSModder, ale inna niż wybrana — uruchomić można,
-                    // wymiana na właściwą wersję nastąpi w tle (planowana przez aplikację).
-                    Write("[Legendary] Zainstalowana wersja to inna niż wybrana — uruchamiam.");
-                    return true;
-
-                default:
-                    // Nieznana suma albo brak pliku — nie uruchamiamy obcego pliku.
-                    Write("[Legendary] Zainstalowany plik nie jest zaufany — nie uruchamiam go.");
-                    return false;
-            }
-        }
-
-        /// <summary>
-        /// Domyślny serwis wersji narzędzia (z ustawieniami aplikacji).
-        /// </summary>
-        private static ILegendaryVersionProvider? CreateDefaultVersionProvider()
-        {
-            try
-            {
-                return new LegendaryVersionService();
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[Legendary] Nie udało się utworzyć serwisa wersji: {ex.Message}");
-                return null;
-            }
-        }
-
-        /// <summary>
         /// Sprawdza czy użytkownik jest aktualnie zalogowany do Epic Games Store
         /// bez otwierania żadnych dialogów.
         /// Używa legendary status --json do weryfikacji sesji.
@@ -1250,9 +711,13 @@ namespace SUSModder.Core.GameIntegration
                     return false;
                 }
 
-                var stdout = await process.StandardOutput.ReadToEndAsync();
-                var stderr = await process.StandardError.ReadToEndAsync();
-                await process.WaitForExitAsync();
+                var result = await ReadLegendaryProcessAsync(process, TimeSpan.FromSeconds(30));
+                if (result.TimedOut)
+                    return false;
+                // Nie bramkujemy na ExitCode: status --json może zakończyć się niezerowo mimo
+                // poprawnej sesji, a poniżej jest jeszcze fallback tekstowy i próba auth --import.
+                var stdout = result.Stdout;
+                var stderr = result.Stderr;
 
                 // Próba parsowania JSON z legendaryStatus
                 if (!string.IsNullOrWhiteSpace(stdout))
@@ -1278,7 +743,7 @@ namespace SUSModder.Core.GameIntegration
                                     return false;
                                 }
 
-                                Write($"✓ Zalogowany jako: {account}");
+                                Write("✓ Użytkownik zalogowany do Epic Games.");
                                 return true;
                             }
                         }
@@ -1310,7 +775,7 @@ namespace SUSModder.Core.GameIntegration
                     return false;
                 }
 
-                if (process.ExitCode == 0 && (combined.Contains("Epic account:") || combined.Contains("account_id:")))
+                if (result.ExitCode == 0 && (combined.Contains("Epic account:") || combined.Contains("account_id:")))
                 {
                     Write("✓ Użytkownik jest zalogowany do Epic Games.");
                     return true;
@@ -1333,11 +798,13 @@ namespace SUSModder.Core.GameIntegration
                 var importProcess = trackedImport?.Process;
                 if (importProcess != null)
                 {
-                    var importStderr = await importProcess.StandardError.ReadToEndAsync();
-                    var importStdout = await importProcess.StandardOutput.ReadToEndAsync();
-                    await importProcess.WaitForExitAsync();
+                    var importResult = await ReadLegendaryProcessAsync(importProcess, TimeSpan.FromSeconds(30));
+                    if (importResult.TimedOut)
+                        return false;
+                    var importStderr = importResult.Stderr;
+                    var importStdout = importResult.Stdout;
 
-                    if (importProcess.ExitCode == 0 &&
+                    if (importResult.ExitCode == 0 &&
                         !importStderr.Contains("ERROR") &&
                         !importStderr.Contains("No EGS login session found"))
                     {
@@ -1920,24 +1387,6 @@ namespace SUSModder.Core.GameIntegration
         }
 
         /// <summary>
-        /// Stan zarejestrowanej w legendary ścieżki instalacji względem oczekiwanego katalogu gry.
-        /// </summary>
-        private enum RegisteredInstallPathStatus
-        {
-            /// <summary>Zarejestrowana ścieżka wskazuje na oczekiwany katalog gry.</summary>
-            Matches,
-
-            /// <summary>Brak wpisu instalacji w legendary (świeża instalacja).</summary>
-            Missing,
-
-            /// <summary>Zarejestrowana ścieżka wskazuje na inny katalog.</summary>
-            Mismatch,
-
-            /// <summary>Stan nieznany - pliku nie da się odczytać albo JSON jest uszkodzony.</summary>
-            Unknown
-        }
-
-        /// <summary>
         /// Porównuje zarejestrowaną w legendary ścieżkę instalacji z oczekiwanym katalogiem gry.
         /// Katalogi porównujemy po normalizacji (pełna ścieżka, bez rozróżniania wielkości liter).
         /// Dopuszczamy też ścieżkę wskazującą podkatalog "AmongUs".
@@ -2022,7 +1471,7 @@ namespace SUSModder.Core.GameIntegration
             return Path.Combine(baseInstallDirectory, "Among Us.exe");
         }
 
-        private void EnsureEpicPayloadInsideGameDirectory(string baseInstallDirectory)
+        internal void EnsureEpicPayloadInsideGameDirectory(string baseInstallDirectory)
         {
             var gameDirectory = Path.Combine(baseInstallDirectory, "AmongUs");
             if (!Directory.Exists(gameDirectory))
@@ -2032,6 +1481,12 @@ namespace SUSModder.Core.GameIntegration
             {
                 var name = Path.GetFileName(directory);
                 if (string.Equals(name, "AmongUs", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                // Kopia zapasowa transakcji (.backup-/.recovery-) jest ostatnim śladem poprzedniej wersji
+                // i czeka na decyzję użytkownika. Wchłonięta do katalogu gry zostałaby usunięta razem z nim
+                // przy następnej instalacji, choć UI obiecało „zachowaj ten folder" (SUS-58).
+                if (ModInstallTransaction.IsTransactionLeftover(directory))
                     continue;
 
                 MoveDirectoryContent(directory, Path.Combine(gameDirectory, name));
@@ -2134,7 +1589,7 @@ namespace SUSModder.Core.GameIntegration
                 usesPinnedManifest = true;
             }
 
-            bool installed = true;
+            bool installed;
             if (usesPinnedManifest)
             {
                 installed = await RunPinnedManifestInstallAsync(commandArguments);
@@ -2293,54 +1748,7 @@ namespace SUSModder.Core.GameIntegration
         }
 
         private static bool PathsEqual(string left, string right)
-        {
-            try
-            {
-                return string.Equals(
-                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(left)),
-                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(right)),
-                    StringComparison.OrdinalIgnoreCase);
-            }
-            catch
-            {
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// Instaluje wyłącznie grę z przypiętego manifestu do wskazanego katalogu.
-        /// Nie importuje, nie odinstalowuje i nie uruchamia istniejącej instalacji.
-        /// </summary>
-        /// <remarks>
-        /// Zarejestrowana instalacja Among Us blokuje operację: legendary 0.21.1 może zignorować
-        /// <c>--base-path</c> dla znanego app i zmodyfikować pliki gry użytkownika. Odwołanie cudzej
-        /// instalacji należy do użytkownika, nie do naprawy.
-        /// </remarks>
-        internal async Task<bool> InstallPinnedGameAsync(
-            string amongVersion,
-            string targetInstallPath,
-            CancellationToken ct = default)
-        {
-            ct.ThrowIfCancellationRequested();
-            if (string.IsNullOrWhiteSpace(targetInstallPath) || !Path.IsPathRooted(targetInstallPath))
-                return false;
-
-            var amongVersionFormatted = AmongUsVersionHelper.NormalizeAmongVersion(amongVersion).Replace('-', '.');
-            var versionParts = amongVersionFormatted.Split('.');
-            if (versionParts.Length != 3 || versionParts.Any(part => part.Length == 0 || !part.All(c => c is >= '0' and <= '9')))
-                return false;
-
-            // Między tym sprawdzeniem a startem procesu może się zmienić stan legendary — to minimalizacja okna,
-            // nie gwarancja. Twardą granicą jest izolowana konfiguracja w InstallIsolatedPinnedGameAsync.
-            if (IsRegisteredInConfig(legendaryConfigDirectory))
-                return false;
-
-            if (!await DownloadManifestAsync(amongVersionFormatted))
-                return false;
-
-            return await RunPinnedGameInstallAsync(
-                amongVersionFormatted, targetInstallPath, ct, () => IsRegisteredInConfig(legendaryConfigDirectory));
-        }
+            => InstallTargetBinding.Matches(left, right);
 
         /// <summary>
         /// Instaluje przypiętą wersję gry do wskazanego katalogu na osobnej konfiguracji legendary
@@ -2366,298 +1774,6 @@ namespace SUSModder.Core.GameIntegration
 
         internal bool IsRegisteredInConfig(string configDirectory)
             => LegendaryBaseUrlState.IsRegistered(configDirectory, EpicAppId);
-
-        /// <summary>
-        /// Wspólny koniec instalacji przypiętej gry: ponowne sprawdzenie zarejestrowania bezpośrednio przed
-        /// uruchomieniem, instalacja z manifestem i weryfikacja pliku gry.
-        /// </summary>
-        internal async Task<bool> RunPinnedGameInstallAsync(
-            string amongVersionFormatted,
-            string targetInstallPath,
-            CancellationToken ct,
-            Func<bool> isRegistered)
-        {
-            var manifestFilePath = Path.Combine(manifestDirectory, $"{EpicAppId}_{amongVersionFormatted}.manifest");
-            if (!File.Exists(manifestFilePath))
-                return false;
-
-            Directory.CreateDirectory(targetInstallPath);
-            var commandArguments = $"install {EpicAppId} -y --manifest \"{manifestFilePath}\" --base-path \"{targetInstallPath}\"";
-
-            // Anulowanie w trakcie pobierania: procesu nie ubijamy (drzewo procesów legendary może dalej
-            // pisać po anulowaniu), więc po jego starcie zgłaszamy anulowanie dopiero po zakończeniu procesu.
-            // Anulowanie przed startem procesu jest bezpieczne i od razu przerywa operację.
-            ct.ThrowIfCancellationRequested();
-            if (isRegistered())
-            {
-                Write("[PinnedInstall] Among Us jest zarejestrowany w legendary - przerywam izolowaną instalację, " +
-                      "żeby nie zmodyfikować istniejącej instalacji użytkownika.");
-                LastFailureCode = DownloadVerificationCodes.GameRegistered;
-                return false;
-            }
-
-            if (!await RunPinnedManifestInstallAsync(commandArguments))
-            {
-                ct.ThrowIfCancellationRequested();
-                return false;
-            }
-
-            ct.ThrowIfCancellationRequested();
-            var gameExePath = EpicInstallPathResolver.GetExpectedGameExePath(targetInstallPath);
-            return File.Exists(gameExePath) && new FileInfo(gameExePath).Length > 0;
-        }
-
-        public async Task LaunchGameAsync()
-        {
-            GameLaunchStarting?.Invoke();
-            string commandArguments = $"launch {EpicAppId} --skip-version-check";
-            await RunLegendaryCommandAsync(commandArguments);
-        }
-
-        public async Task RunLegendaryCommandAsync(string commandArguments)
-        {
-            var result = await RunLegendaryCommandCoreAsync(commandArguments);
-            HandleFailedLaunch(commandArguments, result);
-        }
-
-        private async Task<LegendaryRunResult> RunLegendaryCommandCoreAsync(string commandArguments, TimeSpan? timeout = null)
-        {
-            try
-            {
-                Write($"Launching legendary.exe {commandArguments}");
-
-                // Poprzedni proces legendary mógł przeżyć timeout - kolejnych poleceń nie uruchamiamy,
-                // dopóki nie potwierdzimy jego zakończenia.
-                if (LegendaryProcessGuard.IsBlocked())
-                {
-                    Write("Poprzedni proces legendary nadal działa - kolejne polecenia legendary są wstrzymane.");
-                    return new LegendaryRunResult(
-                        -1,
-                        new[] { "Poprzedni proces legendary nadal działa - operacja wstrzymana." },
-                        timedOut: true);
-                }
-
-                var result = await _commandRunner(commandArguments, timeout, ForwardLegendaryOutput);
-
-                if (result.TimedOut)
-                {
-                    Write($"legendary.exe przekroczył limit czasu - operacja przerwana.");
-                    return result;
-                }
-
-                var exitMsg = $"Process exited with code {result.ExitCode}";
-                LegendaryOutput?.Invoke(exitMsg);
-                Write(exitMsg);
-
-                return result;
-            }
-            catch (Exception ex)
-            {
-                Write($"ERROR running legendary.exe {commandArguments}: {ex}");
-                Write($"Wystąpił błąd podczas uruchamiania legendary.exe: {ex.Message}");
-                throw;
-            }
-        }
-
-        /// <summary>
-        /// Uruchamia legendary.exe jako proces. Limit czasu dotyczy wyłącznie operacji odświeżania
-        /// metadanych - pełnej instalacji (pobieranie gry) nie ograniczamy arbitralnym timeoutem.
-        /// </summary>
-        private Task<LegendaryRunResult> RunLegendaryProcessAsync(
-            string commandArguments,
-            TimeSpan? timeout,
-            Action<string, bool>? onOutput)
-            => ExecuteLegendaryProcessAsync(legendaryPath, commandArguments, timeout, onOutput);
-
-        /// <summary>
-        /// Wykonuje komendę legendary w procesie potomnym.
-        /// </summary>
-        /// <remarks>
-        /// Każde niepotwierdzone zakończenie procesu, który wystartował, oznacza stan niepewny
-        /// (drzewo procesów mogło działać dalej) - wtedy blokujemy kolejne komendy legendary.
-        /// Proces, który nie wystartował, niczego nie blokuje.
-        /// </remarks>
-        internal async Task<LegendaryRunResult> ExecuteLegendaryProcessAsync(
-            string executablePath,
-            string commandArguments,
-            TimeSpan? timeout,
-            Action<string, bool>? onOutput,
-            string? legendaryConfigPath = null)
-        {
-            // Synchroniczna kontrola zaufania do pliku — obcego EXE nie uruchamiamy.
-            // Kontrola dotyczy wyłącznie właściwego narzędzia; inne ścieżki (np. testy) są nietknięte.
-            bool isTool = IsLegendaryToolPath(executablePath);
-
-            // Bramka chroni moment startu procesu przed równoległą podmianą pliku.
-            // Trzymamy ją tylko do chwili rejestracji operacji — długi proces nie blokuje podmiany
-            // (podmiana rozpoznaje trwającą operację i odracza się, nie ubijając procesu).
-            using var gate = isTool
-                ? await LegendaryOperationGate.AcquireAsync(CancellationToken.None)
-                : null;
-
-            if (isTool && !await EnsureToolIsRunnableAsync())
-            {
-                return new LegendaryRunResult(
-                    -1,
-                    new[] { "legendary.exe nie jest zaufany — proces nie został uruchomiony." });
-            }
-
-            var psi = new ProcessStartInfo
-            {
-                FileName = executablePath,
-                Arguments = commandArguments,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true
-            };
-
-            // Legendary honoruje LEGENDARY_CONFIG_PATH z otoczenia procesu; ustawiamy je tylko procesowi
-            // potomnemu. Wartość z otoczenia aplikacji ma pierwszeństwo (ustawiana świadomie przez użytkownika).
-            if (!string.IsNullOrWhiteSpace(legendaryConfigPath))
-                psi.Environment["LEGENDARY_CONFIG_PATH"] = legendaryConfigPath;
-
-            // Ten sam wariant, co proces produkcyjny: runner aplikacji dostaje konfigurację, na której legendary operuje.
-            if (!isTool && _configCommandRunner != null)
-            {
-                return await _configCommandRunner!(executablePath, commandArguments, timeout, onOutput, legendaryConfigPath);
-            }
-
-            using var process = new Process
-            {
-                StartInfo = psi,
-                EnableRaisingEvents = true
-            };
-
-            // Zbieraj stderr do analizy błędów
-            var stderrLines = new List<string>();
-
-            process.OutputDataReceived += (s, e) =>
-            {
-                if (string.IsNullOrEmpty(e.Data)) return;
-
-                onOutput?.Invoke(e.Data, false);
-            };
-
-            process.ErrorDataReceived += (s, e) =>
-            {
-                if (string.IsNullOrEmpty(e.Data)) return;
-
-                // Dodaj do kolekcji stderr
-                stderrLines.Add(e.Data);
-
-                onOutput?.Invoke(e.Data, true);
-            };
-
-            try
-            {
-                process.Start();
-            }
-            catch (Exception ex)
-            {
-                // Proces nie wystartował - nic nie działa w tle, więc blokada nie jest potrzebna.
-                Write($"Nie udało się uruchomić legendary.exe: {ex.Message}");
-                return new LegendaryRunResult(-1, stderrLines);
-            }
-
-            // Rejestrujemy operację — podmiana pliku w trakcie pracy procesu jest odraczana
-            // (ToolBusy), a nie realizowana siłą. Procesu nie ubijamy.
-            LegendaryOperationGate.RegisterOperationStart();
-
-            // Proces wystartował i jest zarejestrowany — bramka podmiany może się już zwolnić.
-            gate?.Dispose();
-
-            try
-            {
-                process.BeginOutputReadLine();
-                process.BeginErrorReadLine();
-
-                if (timeout.HasValue)
-                {
-                    using var cts = new System.Threading.CancellationTokenSource(timeout.Value);
-                    try
-                    {
-                        await process.WaitForExitAsync(cts.Token);
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        Write($"legendary.exe przekroczył limit {timeout.Value.TotalSeconds:0} s - kończę proces");
-                        LegendaryProcessGuard.MarkUnfinished();
-                        try
-                        {
-                            await TerminateLegendaryProcessAsync(process);
-                        }
-                        catch (Exception ex)
-                        {
-                            Write($"Nie udało się zakończyć procesu legendary: {ex.Message}");
-                        }
-
-                        // Kill nie potwierdza zakończenia potomków - całą operację traktujemy jako niepewną.
-                        return new LegendaryRunResult(-1, stderrLines, timedOut: true);
-                    }
-                }
-                else
-                {
-                    await process.WaitForExitAsync();
-                }
-            }
-            catch (Exception)
-            {
-                // Proces wystartował, a jego zakończenie jest niepotwierdzone - blokujemy kolejne komendy.
-                LegendaryProcessGuard.MarkUnfinished();
-                throw;
-            }
-            finally
-            {
-                // Operacja zakończona (lub przerwana) — podmiana pliku znów jest możliwa.
-                LegendaryOperationGate.RegisterOperationEnd();
-            }
-
-            return new LegendaryRunResult(process.ExitCode, stderrLines);
-        }
-
-        /// <summary>
-        /// Kończy proces legendary po przekroczeniu limitu czasu. Nie czeka bezterminowo -
-        /// po nieudanym kill wraca, bo drzewo procesów mogło dalej działać.
-        /// </summary>
-        internal static async Task TerminateLegendaryProcessAsync(
-            Func<bool> hasExited,
-            Action kill,
-            Func<CancellationToken, Task> waitForExitAsync,
-            TimeSpan grace)
-        {
-            try
-            {
-                if (!hasExited())
-                    kill();
-            }
-            catch
-            {
-                // proces mógł zakończyć się sam albo nie da się go ubić
-            }
-
-            using var graceTimeout = new CancellationTokenSource(grace);
-            try
-            {
-                await waitForExitAsync(graceTimeout.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                // Po nieudanym kill nie czekamy bezterminowo.
-            }
-            catch (Exception)
-            {
-                // Wyjątek z oczekiwania na koniec procesu nie może przerwać obsługi timeoutu -
-                // i tak nie potwierdza, że drzewo procesów zakończyło pracę.
-            }
-        }
-
-        private static Task TerminateLegendaryProcessAsync(Process process)
-            => TerminateLegendaryProcessAsync(
-                () => process.HasExited,
-                () => process.Kill(entireProcessTree: true),
-                token => process.WaitForExitAsync(token),
-                TimeSpan.FromSeconds(5));
 
         private void HandleFailedLaunch(string commandArguments, LegendaryRunResult result)
         {
@@ -2685,32 +1801,11 @@ namespace SUSModder.Core.GameIntegration
                 {
                     // Jeśli to już druga próba (po reinstalacji), wywala błąd
                     string logContent = GetLegendaryLogContent();
-                    string modName = ExtractModNameFromLaunchCommand(commandArguments);
+                    string modName = ExtractModNameFromLaunchCommand();
                     Write($"Błąd uruchamiania po reinstalacji dla moda: {modName}");
                     EpicLaunchError?.Invoke(modName, logContent);
                 }
             }
-        }
-
-        /// <summary>
-        /// Stan base_urls w konfiguracji legendary.
-        /// </summary>
-        private enum BaseUrlState
-        {
-            /// <summary>Adresy CDN są dostępne.</summary>
-            Ready,
-
-            /// <summary>
-            /// Odświeżenie się nie powiodło, ale proces zakończył się czysto - próbujemy install
-            /// z przypiętym manifestem tak jak wcześniej (HasBaseUrls może nie umieć odczytać
-            /// konfiguracji, a legendary umie).
-            /// </summary>
-            Unavailable,
-
-            /// <summary>
-            /// Proces mógł przeżyć (timeout) - nie uruchamiamy kolejnych komend legendary.
-            /// </summary>
-            Uncertain
         }
 
         /// <summary>
@@ -2862,160 +1957,6 @@ namespace SUSModder.Core.GameIntegration
                 LegendaryOutput?.Invoke(line);
                 AppendLegendaryLog(line);
             }
-        }
-
-        /// <summary>Zgłasza niepowodzenie operacji Epic do frontu (dialog błędu z logami legendary).</summary>
-        private void ReportEpicFailure(ModConfiguration? modConfig, string message)
-        {
-            Write(message);
-            EpicLaunchError?.Invoke(modConfig?.ModName ?? "Among Us", message + Environment.NewLine + Environment.NewLine + GetLegendaryLogContent());
-        }
-
-        private void ParseAndReportProgress(string logLine)
-        {
-            if (string.IsNullOrEmpty(logLine))
-                return;
-
-            try
-            {
-                bool shouldReport = false;
-
-                // 1. Parse główny progress z lepszą obsługą błędów
-                var progressMatch = System.Text.RegularExpressions.Regex.Match(
-                    logLine, @"= Progress: (\d+\.?\d*)% \((\d+)/(\d+)\).*?ETA: (\d{2}:\d{2}:\d{2})");
-
-                if (progressMatch.Success)
-                {
-                    var percentageStr = progressMatch.Groups[1].Value;
-
-                    // Próbuj różne sposoby parsowania
-                    double percentage = 0;
-                    bool parsed = false;
-
-                    // 1. Spróbuj InvariantCulture
-                    if (double.TryParse(percentageStr, NumberStyles.Float, CultureInfo.InvariantCulture, out percentage))
-                    {
-                        parsed = true;
-                    }
-                    // 2. Spróbuj CurrentCulture
-                    else if (double.TryParse(percentageStr, NumberStyles.Float, CultureInfo.CurrentCulture, out percentage))
-                    {
-                        parsed = true;
-                    }
-                    // 3. Spróbuj zamienić kropkę na przecinek
-                    else if (double.TryParse(percentageStr.Replace('.', ','), out percentage))
-                    {
-                        parsed = true;
-                    }
-
-                    if (parsed)
-                    {
-                        _lastProgressPercentage = percentage;
-                        _lastCurrentFiles = progressMatch.Groups[2].Value;
-                        _lastTotalFiles = progressMatch.Groups[3].Value;
-                        _lastEta = progressMatch.Groups[4].Value;
-                        shouldReport = true;
-                    }
-                    else
-                    {
-                        Write($"Failed to parse percentage: '{percentageStr}'");
-                    }
-                }
-
-                // Reszta kodu bez zmian...
-                var downloadedMatch = System.Text.RegularExpressions.Regex.Match(
-                    logLine, @"Downloaded: ([\d.]+\s+\w+)");
-
-                if (downloadedMatch.Success)
-                {
-                    _lastDownloaded = downloadedMatch.Groups[1].Value;
-                }
-
-                var speedMatch = System.Text.RegularExpressions.Regex.Match(
-                    logLine, @"\+ Download\s+-\s+([\d.]+\s+\w+/s)");
-
-                if (speedMatch.Success)
-                {
-                    _lastDownloadSpeed = speedMatch.Groups[1].Value;
-                    SpeedChanged?.Invoke(_lastDownloadSpeed);
-                    if (_lastProgressPercentage > 0)
-                        shouldReport = true;
-                }
-
-                if (shouldReport && _lastProgressPercentage > 0)
-                {
-                    var messageParts = new List<string>
-            {
-                $"{_lastProgressPercentage:F1}%"
-            };
-
-                    if (!string.IsNullOrEmpty(_lastDownloadSpeed))
-                        messageParts.Add($"Prędkość: {_lastDownloadSpeed}");
-
-
-                    if (!string.IsNullOrEmpty(_lastDownloaded))
-                        messageParts.Add($"Pobrano: {_lastDownloaded}");
-
-
-                    var message = $"Pobieranie: {string.Join(" | ", messageParts)}";
-
-                    ProgressChanged?.Invoke((int)_lastProgressPercentage, message);
-                    return;
-                }
-
-                if (_lastProgressPercentage == 0)
-                {
-                    var phase = GetInstallationPhase(logLine);
-                    if (!string.IsNullOrEmpty(phase))
-                    {
-                        var estimatedProgress = GetEstimatedProgress(phase);
-                        ProgressChanged?.Invoke(estimatedProgress, phase);
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Write($"Error parsing progress: {ex.Message}");
-                Write($"Problematic line: {logLine}");
-            }
-        }
-
-        private string GetInstallationPhase(string logLine)
-        {
-            if (logLine.Contains("Preparing download"))
-                return "Przygotowywanie pobierania...";
-            if (logLine.Contains("Parsing game manifest"))
-                return "Analizowanie manifestu gry...";
-            if (logLine.Contains("Starting download workers"))
-                return "Rozpoczynanie pobierania...";
-            if (logLine.Contains("Starting file writing worker"))
-                return "Przygotowywanie zapisu plików...";
-            if (logLine.Contains("Waiting for installation to finish"))
-                return "Finalizowanie instalacji...";
-            if (logLine.Contains("Finished installation process"))
-                return "Instalacja zakończona!";
-            if (logLine.Contains("Launching") && !logLine.Contains("legendary.exe"))
-                return "Uruchamianie gry...";
-            if (logLine.Contains("Logging in"))
-                return "Logowanie do Epic Games...";
-
-            return string.Empty;
-        }
-
-        private int GetEstimatedProgress(string phase)
-        {
-            return phase switch
-            {
-                "Przygotowywanie pobierania..." => 5,
-                "Analizowanie manifestu gry..." => 10,
-                "Rozpoczynanie pobierania..." => 15,
-                "Przygotowywanie zapisu plików..." => 20,
-                "Finalizowanie instalacji..." => 95,
-                "Instalacja zakończona!" => 100,
-                "Logowanie do Epic Games..." => 5,
-                "Uruchamianie gry..." => 100,
-                _ => 0
-            };
         }
 
         // Pinned legendary — wydanie zdefiniowane w LegendaryVersionService (upstream 0.21.1).
@@ -3200,33 +2141,6 @@ namespace SUSModder.Core.GameIntegration
                 Write($"Nie udało się odczytać LastLaunchId z user settings: {ex.Message}");
             }
 
-            // Legacy fallback: appsettings.json obok exe / BaseDirectory
-            foreach (var path in GetLegacyAppSettingsCandidates())
-            {
-                try
-                {
-                    if (!File.Exists(path))
-                        continue;
-
-                    var json = File.ReadAllText(path);
-                    var jsonObj = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, JsonElement>>>(json);
-                    if (jsonObj != null
-                        && jsonObj.TryGetValue("Configuration", out var config)
-                        && config.TryGetValue("lastLaunchId", out var idElement))
-                    {
-                        if (idElement.ValueKind == JsonValueKind.Number && idElement.TryGetInt32(out var id))
-                            return id;
-                        if (idElement.ValueKind == JsonValueKind.String
-                            && int.TryParse(idElement.GetString(), out var parsed))
-                            return parsed;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Write($"Legacy GetLastLaunchId ({path}) nieudane: {ex.Message}");
-                }
-            }
-
             return -1;
         }
 
@@ -3241,54 +2155,6 @@ namespace SUSModder.Core.GameIntegration
             {
                 Write($"Nie udało się zapisać LastLaunchId do user settings: {ex.Message}");
             }
-
-            // Legacy: utrzymuj też appsettings jeśli plik istnieje (stare narzędzia/logi)
-            foreach (var path in GetLegacyAppSettingsCandidates())
-            {
-                try
-                {
-                    if (!File.Exists(path))
-                        continue;
-
-                    var json = File.ReadAllText(path);
-                    var jsonObj = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, object>>>(json);
-                    if (jsonObj == null || !jsonObj.ContainsKey("Configuration"))
-                        continue;
-
-                    var config = jsonObj["Configuration"];
-                    config["lastLaunchId"] = id;
-                    jsonObj["Configuration"] = config;
-                    var updatedJson = JsonSerializer.Serialize(jsonObj, new JsonSerializerOptions { WriteIndented = true });
-                    File.WriteAllText(path, updatedJson);
-                    return;
-                }
-                catch (Exception ex)
-                {
-                    Write($"Legacy SaveLastLaunchId ({path}) nieudane: {ex.Message}");
-                }
-            }
-        }
-
-        private IEnumerable<string> GetLegacyAppSettingsCandidates()
-        {
-            var list = new List<string>();
-            void TryAdd(string? path)
-            {
-                if (string.IsNullOrWhiteSpace(path))
-                    return;
-                try { path = Path.GetFullPath(path); }
-                catch { return; }
-                if (list.Exists(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase)))
-                    return;
-                list.Add(path);
-            }
-
-            TryAdd(appSettingsFilePath);
-            TryAdd(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "appsettings.json"));
-            TryAdd(Path.Combine(AppContext.BaseDirectory, "appsettings.json"));
-            // ProcessPath pomijamy gdy to dotnet.exe (Program Files\dotnet)
-
-            return list;
         }
 
         private string GetLegendaryLogContent()
@@ -3307,7 +2173,7 @@ namespace SUSModder.Core.GameIntegration
             }
         }
 
-        private string ExtractModNameFromLaunchCommand(string commandArguments)
+        private string ExtractModNameFromLaunchCommand()
         {
             // Dla launch command argumenty wyglądają jak: "launch 963137e4c29d4c79a81323b8fab03a40 --skip-version-check"
             // Możemy spróbować wyciągnąć nazwę z kontekstu lub użyć domyślnej
@@ -3323,20 +2189,5 @@ namespace SUSModder.Core.GameIntegration
             _hasLaunchError = false;
         }
 
-        /// <summary>
-        /// Pobiera wersję aplikacji
-        /// </summary>
-        private static string GetAppVersion()
-        {
-            try
-            {
-                var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-                return version != null ? $"{version.Major}.{version.Minor}.{version.Build}" : "unknown";
-            }
-            catch
-            {
-                return "unknown";
-            }
-        }
     }
 }

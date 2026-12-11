@@ -277,19 +277,8 @@ internal static class RepairSessionCopyGuard
     }
 
     /// <summary>Sam reparse point (junction/symlink) i/lub ścieżka, której atrybutów nie da się potwierdzić.</summary>
-    internal static bool IsReparsePoint(string path)
-    {
-        try
-        {
-            if (!File.Exists(path) && !Directory.Exists(path))
-                return false;
-            return File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint);
-        }
-        catch (Exception)
-        {
-            return true;
-        }
-    }
+    internal static bool IsReparsePoint(string path) =>
+        SUSModder.Core.Utilities.FileSystemUtilities.IsReparsePoint(path);
 
     /// <summary>Jeden katalog z ACL ustawionym przy tworzeniu (bez dziedziczenia obcego rodzica).</summary>
     private static bool TryCreatePrivateDirectory(string directory)

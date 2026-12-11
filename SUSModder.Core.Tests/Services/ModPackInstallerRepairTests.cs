@@ -15,6 +15,7 @@ using SUSModder.Core.Models;
 using SUSModder.Core.Services;
 using SUSModder.Core.Tests.Storage;
 using SUSModder.Core.Utilities;
+using SUSModder.Core.Tests.Support;
 
 namespace SUSModder.Core.Tests.Services;
 
@@ -65,29 +66,6 @@ public sealed class ModPackInstallerRepairTests : IDisposable
             Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)),
             ModPackInstallationCollection.CapturedUserConfigDirectory.Value,
             StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsProcessConfigDirectory(string? candidate, string? injected, string? seeded)
-    {
-        if (candidate == null)
-            return false;
-
-        if (string.Equals(
-                Path.TrimEndingDirectorySeparator(Path.GetFullPath(candidate)),
-                RealTeamConfigDirectory,
-                StringComparison.OrdinalIgnoreCase))
-            return true;
-
-        if (injected != null && string.Equals(
-                Path.TrimEndingDirectorySeparator(Path.GetFullPath(candidate)),
-                Path.TrimEndingDirectorySeparator(Path.GetFullPath(injected)),
-                StringComparison.OrdinalIgnoreCase))
-            return true;
-
-        return seeded != null && string.Equals(
-            Path.TrimEndingDirectorySeparator(Path.GetFullPath(candidate)),
-            Path.TrimEndingDirectorySeparator(Path.GetFullPath(seeded)),
-            StringComparison.OrdinalIgnoreCase);
-    }
 
     private static readonly FieldInfo ModRepositoryField = typeof(ConfigManager).GetField(
         "_modRepository", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
@@ -1940,7 +1918,7 @@ public sealed class ModPackInstallerRepairTests : IDisposable
                 ["Configuration:ApiV2BaseUrl"] = "https://api.example.test/v2"
             })
             .Build();
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var versionService = new ModVersionService(log, api.Object);
         versionService.ClearCache(catalogMod.Id);
         var installer = new ModPackInstaller(
@@ -2260,15 +2238,6 @@ public sealed class ModPackInstallerRepairTests : IDisposable
                 return isolated;
             });
         return installer;
-    }
-
-    /// <summary>Zwykła (niewstrzymana) naprawa od nowa: `check` musi być świeży po podmianie, bo cel ma własny token.</summary>
-    private static async Task CheckFreshAsync(RepairTestContext context)
-    {
-        var check = await context.Installer.CheckRepairAsync(
-            context.Instance.InstanceId, context.Pack, TestContext.Current.CancellationToken);
-        Assert.True(check.CanRepair, check.ErrorCode);
-        context.FreshCheckToken = check.CheckToken;
     }
 
     /// <summary>Instalator po restarcie aplikacji: nowy obiekt, to samo repozytorium i te same fakei.</summary>
@@ -2596,7 +2565,7 @@ public sealed class ModPackInstallerRepairTests : IDisposable
                 ["Configuration:ApiV2BaseUrl"] = "https://api.example.test/v2"
             })
             .Build();
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var versionService = new ModVersionService(log, api.Object);
         versionService.ClearCache(13);
         var handler = new RepairHttpHandler();
@@ -2781,7 +2750,7 @@ public sealed class ModPackInstallerRepairTests : IDisposable
         /// <summary>Testowy katalog manifestów (poza sandboxem, sprzątany razem z kontekstem).</summary>
         public string SandboxManifestDirectory { get; init; } = string.Empty;
 
-        public TestDiagnosticsOutput Log { get; init; } = null!;
+        public RecordingDiagnosticsOutput Log { get; init; } = null!;
         public RepairHttpHandler? ExternalHandler { get; init; }
         public HttpClient? HttpClient { get; init; }
         public ModInstanceInstaller InstanceInstaller { get; init; } = null!;

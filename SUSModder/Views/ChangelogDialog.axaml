@@ -71,13 +71,6 @@
       <Setter Property="Margin" Value="0,0,0,8"/>
     </Style>
 
-    <!-- Styl dla itemu listy -->
-    <Style Selector="TextBlock.changelog-item">
-      <Setter Property="FontSize" Value="13"/>
-      <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
-      <Setter Property="TextWrapping" Value="Wrap"/>
-      <Setter Property="Margin" Value="0,2,0,2"/>
-    </Style>
   </Window.Styles>
 
   <Border Margin="0,30,0,0">

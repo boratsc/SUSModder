@@ -13,7 +13,7 @@ namespace SUSModder.Core.Data;
 /// dopiero po jego powodzeniu aktualizowany jest cache. Dzięki temu błąd zapisu
 /// nie rozjeżdża stanu pamięci z bazą (UI może bezpiecznie wycofać zmianę).
 /// </summary>
-public sealed class FavoriteModsRepository : IFavoriteModsRepository
+public sealed class FavoriteModsRepository
 {
     private readonly DatabaseService _db;
     private readonly object _lock = new();

@@ -5,7 +5,8 @@
              xmlns:loc="using:SUSModder.Services.Localization"
              xmlns:converters="using:SUSModder.Converters"
              x:Class="SUSModder.Views.DllManagementPanel"
-             x:CompileBindings="False">
+             x:DataType="vm:MainWindowViewModel"
+             x:CompileBindings="True">
 	<UserControl.Resources>
 		<converters:StringToBitmapConverter x:Key="StringToBitmapConverter"/>
 	</UserControl.Resources>
@@ -24,7 +25,7 @@
 					<!-- Lista modów DLL -->
 					<ItemsControl ItemsSource="{Binding DllMods}">
 						<ItemsControl.ItemTemplate>
-							<DataTemplate>
+							<DataTemplate x:DataType="vm:ModItem">
 								<Border Background="{DynamicResource ModCardBackgroundBrush}"
 										BorderBrush="{DynamicResource ModCardBorderBrush}"
 										BorderThickness="1"
@@ -130,7 +131,7 @@
 
 							<ItemsControl ItemsSource="{Binding ModsWithoutDllInstalled}">
 								<ItemsControl.ItemTemplate>
-									<DataTemplate>
+									<DataTemplate x:DataType="vm:ModItem">
 										<Border Background="{DynamicResource SecondaryBackgroundBrush}"
 												BorderBrush="{DynamicResource BorderBrush}"
 												BorderThickness="1"
@@ -186,7 +187,7 @@
 
 							<ItemsControl ItemsSource="{Binding ModsWithDllInstalled}">
 								<ItemsControl.ItemTemplate>
-									<DataTemplate>
+									<DataTemplate x:DataType="vm:ModItem">
 										<Border Background="{DynamicResource SecondaryBackgroundBrush}"
 												BorderBrush="{DynamicResource BorderBrush}"
 												BorderThickness="1"

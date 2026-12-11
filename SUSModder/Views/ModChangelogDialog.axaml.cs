@@ -132,18 +132,7 @@ public partial class ModChangelogDialog : Window
             {
                 if (!string.IsNullOrWhiteSpace(entry.ReleaseUrl))
                 {
-                    try
-                    {
-                        Process.Start(new ProcessStartInfo
-                        {
-                            FileName = entry.ReleaseUrl,
-                            UseShellExecute = true
-                        });
-                    }
-                    catch (Exception ex)
-                    {
-                        Debug.WriteLine($"[ModChangelog] Failed to open URL: {ex.Message}");
-                    }
+                    Services.Desktop.OpenUrl(entry.ReleaseUrl);
                 }
             };
             stack.Children.Add(linkBtn);

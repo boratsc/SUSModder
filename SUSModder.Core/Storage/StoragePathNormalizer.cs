@@ -62,58 +62,6 @@ public static class StoragePathNormalizer
         return IsSubPath(parent, child);
     }
 
-    /// <summary>
-    /// Usuwa duplikaty i zagnieżdżone korzenie. Zostawia tylko korzenie, które nie leżą
-    /// wewnątrz innego korzenia — dzięki temu jedna biblioteka nie jest liczona drugi raz.
-    /// </summary>
-    /// <returns>Korzenie wzięte do sumy oraz ścieżki pominięte (duplikaty / zagnieżdżone).</returns>
-    public static (List<string> Kept, List<string> Dropped) DeduplicateRoots(IEnumerable<string>? paths)
-    {
-        var kept = new List<string>();
-        var dropped = new List<string>();
-
-        if (paths is null)
-            return (kept, dropped);
-
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var raw in paths)
-        {
-            var key = TryNormalize(raw);
-            if (string.IsNullOrEmpty(key))
-            {
-                if (!string.IsNullOrWhiteSpace(raw))
-                    dropped.Add(raw);
-                continue;
-            }
-
-            if (!seen.Add(key))
-            {
-                dropped.Add(key);
-                continue;
-            }
-
-            // Korzen leży wewnątrz już zachowanego — pomijamy (doliczony zostałby drugi raz).
-            if (kept.Any(k => IsSubPath(k, key)))
-            {
-                dropped.Add(key);
-                continue;
-            }
-
-            // Nowy korzen zawiera wcześniejszy — wypieramy zagnieżdżony.
-            var nested = kept.Where(k => IsSubPath(key, k)).ToList();
-            foreach (var nestedPath in nested)
-            {
-                kept.Remove(nestedPath);
-                dropped.Add(nestedPath);
-            }
-
-            kept.Add(key);
-        }
-
-        return (kept, dropped);
-    }
-
     private static string TrimTrailingSeparators(string full)
     {
         var root = Path.GetPathRoot(full);

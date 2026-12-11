@@ -82,6 +82,18 @@ public class PackOwnerTokenStoreTests
         finally { DeleteTestPath(path); }
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void UnavailablePath_RefusesSaveAndDoesNotReturnToken(string? path)
+    {
+        Assert.Throws<IOException>(() => PackOwnerTokenStore.Save(path, PackCode, Token));
+        Assert.False(PackOwnerTokenStore.TryGet(path, PackCode, out var token));
+        Assert.Equal(string.Empty, token);
+        Assert.Equal(OwnerTokenState.Missing, PackOwnerTokenStore.GetState(path, PackCode, out _));
+    }
+
     [Fact]
     public void TryGet_MissingFileOrEntry_ReturnsFalse()
     {

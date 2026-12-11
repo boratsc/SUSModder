@@ -147,10 +147,7 @@ namespace SUSModder.ViewModels
             {
                 System.Diagnostics.Debug.WriteLine("Starting Vanilla game setup...");
 
-                var vanillaMod = await GameLocator.CheckAndSetupVanillaModAsync(
-                    _loadedConfigs,
-                    _configuration!,
-                    userInteraction: null);
+                var vanillaMod = await GameLocator.CheckAndSetupVanillaModAsync(_loadedConfigs);
 
                 if (vanillaMod != null)
                     _loadedConfigs.Add(vanillaMod);
@@ -226,7 +223,7 @@ namespace SUSModder.ViewModels
                     diagnosticsOutput.Write("[AppUpdate] Velopack not detected. Please ensure application is installed via Velopack installer.");
                     if (showErrorsToUser)
                     {
-                        await ShowErrorDialogAsync("Aplikacja nie została zainstalowana poprawnie. Pobierz najnowszą wersję z oficjalnej strony.", GetUpdateDialogTitle());
+                        await ShowErrorDialogAsync(_localizationService.Get("Updates.UpdateCheckUnavailable"), GetUpdateDialogTitle());
                     }
                     return;
                 }
@@ -254,7 +251,7 @@ namespace SUSModder.ViewModels
                     await Dispatcher.UIThread.InvokeAsync(async () =>
                     {
                         var dialog = new VelopackUpdateDialog(AppVersion, velopackResult, _velopackUpdateService);
-                        var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                        var mainWindow = Services.Desktop.GetMainWindow();
 
                         if (mainWindow != null)
                         {
@@ -271,7 +268,7 @@ namespace SUSModder.ViewModels
                     await Dispatcher.UIThread.InvokeAsync(async () =>
                     {
                         var dialog = new NoUpdateDialog(AppVersion);
-                        var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                        var mainWindow = Services.Desktop.GetMainWindow();
 
                         if (mainWindow != null)
                         {
@@ -447,7 +444,10 @@ namespace SUSModder.ViewModels
                 var userSettings = _userSettingsService.LoadUserSettings();
                 var lastSeenVersion = userSettings.LastSeenVersion ?? string.Empty;
 
-                using var changelogService = new SUSModder.Core.Services.ChangelogService();
+                // ConsoleLogger.Initialize() uruchamia się przed konstrukcją VM (App krok 2),
+                // więc log trafia do konsoli w Release.
+                using var changelogService = new SUSModder.Core.Services.ChangelogService(
+                    new UIDiagnosticsOutput(WriteChangelogDiagnostics));
 
                 // Pierwszy start / reset fabryczny — zapisz wersję bez toasta „Zaktualizowano do…”
                 if (string.IsNullOrWhiteSpace(lastSeenVersion))
@@ -493,7 +493,7 @@ namespace SUSModder.ViewModels
                                     try
                                     {
                                         var dialog = new Views.ChangelogDialog(capturedData, _localizationService);
-                                        var mainWindow = (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                                        var mainWindow = Services.Desktop.GetMainWindow();
                                         if (mainWindow != null)
                                             await dialog.ShowDialog(mainWindow);
                                     }
@@ -507,15 +507,7 @@ namespace SUSModder.ViewModels
                             var githubUrl = "https://github.com/boratsc/SUSModder/releases";
                             ToastService.ShowInfo(toastTitle, autoCloseMs: 8000, onClick: () =>
                             {
-                                try
-                                {
-                                    Process.Start(new ProcessStartInfo
-                                    {
-                                        FileName = githubUrl,
-                                        UseShellExecute = true
-                                    });
-                                }
-                                catch { /* ignoruj */ }
+                                Services.Desktop.OpenUrl(githubUrl);
                             });
                         }
                     }
@@ -530,6 +522,22 @@ namespace SUSModder.ViewModels
             {
                 System.Diagnostics.Debug.WriteLine($"[Changelog] Błąd: {ex.Message}");
                 // Nie blokujemy startu aplikacji
+            }
+        }
+
+        /// <summary>
+        /// Callback diagnostyki changeloga. UIDiagnosticsOutput.Write kolejkuje callback na
+        /// dispatcherze asynchronicznie, więc try/catch Core nie osłania go — izolujemy tu.
+        /// </summary>
+        private static void WriteChangelogDiagnostics(string message)
+        {
+            try
+            {
+                ConsoleLogger.WriteWarning($"[Changelog] {message}");
+            }
+            catch
+            {
+                // Log diagnostyki nie może przerwać UI.
             }
         }
 
@@ -583,6 +591,24 @@ namespace SUSModder.ViewModels
                 Console.WriteLine("[InstallationMap] KROK 0: Odkrywanie zainstalowanych modów...");
                 string modsBasePath = PathSettings.ModsInstallPath;
                 Console.WriteLine($"[InstallationMap] Skanowanie katalogu: {modsBasePath}");
+
+                // Report leftovers before discovery; never restore them over a newer installation.
+                try
+                {
+                    var backups = ModInstallTransaction.FindOrphanedBackups(new[] { PathSettings.ModsInstallPath });
+                    foreach (var backup in backups)
+                        diagnosticsOutput.Write($"[ModInstallTransaction] {backup}");
+
+                    if (backups.Count > 0 && await _userInteractionService.ShowConfirmAsync(
+                        _localizationService.GetFormatted("Updates.OrphanedBackups", backups.Count)))
+                        // Domyślny katalog modów ma spacje w nazwie (%APPDATA%\Among Us - Mody), a
+                        // explorer.exe z niecudzysłowionym argumentem potrafi otworzyć zły folder.
+                        Services.Desktop.OpenFolder(backups[0]);
+                }
+                catch (Exception ex)
+                {
+                    diagnosticsOutput.Write($"[ModInstallTransaction] Backup scan failed: {ex}");
+                }
 
                 var discoveredMaps = await InstallationMapManager.DiscoverInstalledModsAsync(
                     modsBasePath,
@@ -694,12 +720,10 @@ namespace SUSModder.ViewModels
 
                 // Pokaż dialog pytając użytkownika
                 var shouldRegister = await ShowInlineConfirmAsync(
-                    "Rejestracja w systemie Windows",
-                    "SUSModder nie jest zarejestrowany w systemie Windows.\n\n" +
-                    "Czy chcesz zarejestrować aplikację w \"Dodaj/usuń programy\"?\n\n" +
-                    "Umożliwi to łatwą deinstalację przez panel Windows.",
-                    "Zarejestruj",
-                    "Pomiń");
+                    _localizationService.Get("MainWindow.Registration.ConfirmTitle"),
+                    _localizationService.Get("MainWindow.Registration.ConfirmMessage"),
+                    _localizationService.Get("MainWindow.Registration.ConfirmYes"),
+                    _localizationService.Get("MainWindow.Registration.ConfirmNo"));
 
                 if (shouldRegister)
                 {
@@ -713,7 +737,7 @@ namespace SUSModder.ViewModels
 
                         await Dispatcher.UIThread.InvokeAsync(async () =>
                         {
-                            await ShowMessageAsync("Sukces", "Aplikacja została zarejestrowana w systemie Windows.");
+                            await ShowMessageAsync(_localizationService.Get("ModOperations.SuccessTitle"), _localizationService.Get("MainWindow.Registration.SuccessMessage"));
                         });
                     }
                     else
@@ -723,7 +747,9 @@ namespace SUSModder.ViewModels
 
                         await Dispatcher.UIThread.InvokeAsync(async () =>
                         {
-                            await ShowErrorDialogAsync("Nie udało się zarejestrować aplikacji.", "Błąd rejestracji");
+                            await ShowErrorDialogAsync(
+                                _localizationService.Get("MainWindow.Registration.FailedMessage"),
+                                _localizationService.Get("Dialogs.Error.Title"));
                         });
                     }
                 }

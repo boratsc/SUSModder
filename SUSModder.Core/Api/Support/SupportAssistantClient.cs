@@ -48,30 +48,6 @@ public sealed class SupportAssistantClient : IDisposable
     }
 
     /// <summary>
-    /// Pobiera metadane KB (wersja, języki, kategorie, liczba artykułów).
-    /// </summary>
-    public async Task<SupportKnowledgeMeta?> GetKnowledgeMetaAsync(CancellationToken ct = default)
-    {
-        try
-        {
-            using var request = new HttpRequestMessage(HttpMethod.Get, $"{_baseUrl}/knowledge/meta");
-            using var response = await _httpClient.SendAsync(request, ct);
-
-            if (!response.IsSuccessStatusCode)
-                return null;
-
-            var body = await response.Content.ReadAsStringAsync(ct);
-            var envelope = JsonSerializer.Deserialize<SupportApiEnvelope<SupportKnowledgeMeta>>(body, JsonOptions);
-            return envelope?.Data;
-        }
-        catch (Exception ex)
-        {
-            _log.Write($"[SupportClient] GetKnowledgeMeta failed: {ex.Message}");
-            return null;
-        }
-    }
-
-    /// <summary>
     /// Wysyła zapytanie do API support.
     /// </summary>
     /// <returns>Pełna odpowiedź lub null gdy błąd/timeout.</returns>
@@ -150,61 +126,6 @@ public sealed class SupportAssistantClient : IDisposable
         {
             _log.Write($"[SupportClient] Feedback failed: {ex.Message}");
             return false;
-        }
-    }
-
-    /// <summary>
-    /// Zgłasza metadane o wygenerowanym raporcie diagnostycznym.
-    /// </summary>
-    public async Task<bool> SendReportMetadataAsync(
-        SupportReportMetadataRequest request,
-        string? userHash = null,
-        CancellationToken ct = default)
-    {
-        try
-        {
-            var json = JsonSerializer.Serialize(request, JsonOptions);
-            using var content = new StringContent(json, Encoding.UTF8, "application/json");
-
-            using var httpRequest = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/report-metadata")
-            {
-                Content = content
-            };
-
-            if (!string.IsNullOrWhiteSpace(userHash))
-                httpRequest.Headers.TryAddWithoutValidation("X-User-Hash", userHash);
-
-            using var response = await _httpClient.SendAsync(httpRequest, ct);
-            return response.IsSuccessStatusCode;
-        }
-        catch (Exception ex)
-        {
-            _log.Write($"[SupportClient] ReportMetadata failed: {ex.Message}");
-            return false;
-        }
-    }
-
-    /// <summary>
-    /// Sprawdza stan usługi support (health).
-    /// </summary>
-    public async Task<SupportHealthInfo?> GetHealthAsync(CancellationToken ct = default)
-    {
-        try
-        {
-            using var request = new HttpRequestMessage(HttpMethod.Get, $"{_baseUrl}/health");
-            using var response = await _httpClient.SendAsync(request, ct);
-
-            if (!response.IsSuccessStatusCode)
-                return null;
-
-            var body = await response.Content.ReadAsStringAsync(ct);
-            var envelope = JsonSerializer.Deserialize<SupportApiEnvelope<SupportHealthInfo>>(body, JsonOptions);
-            return envelope?.Data;
-        }
-        catch (Exception ex)
-        {
-            _log.Write($"[SupportClient] Health check failed: {ex.Message}");
-            return null;
         }
     }
 

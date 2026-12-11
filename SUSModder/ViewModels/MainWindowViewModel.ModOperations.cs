@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reactive;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -76,39 +77,46 @@ namespace SUSModder.ViewModels
         /// </summary>
         internal async Task<bool> InstallModItemAsync(ModItem currentSelectedMod, bool showPostInstallFlow = true)
         {
-            if (currentSelectedMod.IsInstalling)
-                return false;
-
-            // Zamknij pozostawione wcześniej panele z poprzedniej akcji, aby
-            // użytkownik nie widział dwóch nakładających się modalnych paneli.
-            if (IsPostInstallSuccessVisible || IsPostInstallFailureVisible || IsLaunchDiagnosticsVisible)
-            {
-                await Dispatcher.UIThread.InvokeAsync(() =>
+            // Atomowy check-then-set NA WĄTKU UI: metoda bywa wołana z wątku puli (kolejka bulk
+            // z ConfigureAwait(false)), a IsInstalling jest bindowany do UI — zapis z wątku puli
+            // rzuciłby InvalidOperationException poza blokiem zabezpieczonym, bez sprzątania flagi.
+            if (!await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    IsPostInstallSuccessVisible = false;
-                    PostInstallSuccessViewModel = null;
-                    IsPostInstallFailureVisible = false;
-                    PostInstallFailureViewModel = null;
-                    IsLaunchDiagnosticsVisible = false;
-                });
-            }
+                    if (currentSelectedMod.IsInstalling)
+                        return false;
+                    currentSelectedMod.IsInstalling = true;
+                    return true;
+                }))
+                return false;
 
             bool success = false;
             ModConfiguration? modConfig = null;
             ModInstallResult? installResult = null;
-
-            lock (_installationLock)
-            {
-                _activeInstallationsCount++;
-                System.Diagnostics.Debug.WriteLine($"[Install] Rozpoczęto instalację {currentSelectedMod.Name}. Aktywnych instalacji: {_activeInstallationsCount}");
-            }
-            SyncIsAnyModInstalling();
+            bool counted = false;
 
             try
             {
+                // Zamknij pozostawione wcześniej panele z poprzedniej akcji, aby
+                // użytkownik nie widział dwóch nakładających się modalnych paneli.
+                if (IsPostInstallSuccessVisible || IsPostInstallFailureVisible || IsLaunchDiagnosticsVisible)
+                {
+                    await Dispatcher.UIThread.InvokeAsync(() =>
+                    {
+                        IsPostInstallSuccessVisible = false;
+                        PostInstallSuccessViewModel = null;
+                        IsPostInstallFailureVisible = false;
+                        PostInstallFailureViewModel = null;
+                        IsLaunchDiagnosticsVisible = false;
+                    });
+                }
+
+                var activeCount = Interlocked.Increment(ref _activeInstallationsCount);
+                counted = true;
+                System.Diagnostics.Debug.WriteLine($"[Install] Rozpoczęto instalację {currentSelectedMod.Name}. Aktywnych instalacji: {activeCount}");
+                SyncIsAnyModInstalling();
+
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    currentSelectedMod.IsInstalling = true;
                     currentSelectedMod.ShowProgress = true;
                 });
 
@@ -124,65 +132,90 @@ namespace SUSModder.ViewModels
                     return false;
                 }
 
-                string platform = DeterminePlatform();
-
-                // 3.1-11: domyślna instalacja zawsze celuje w stabilne wydanie.
-                // Jeżeli katalog oznaczył currentVersion jako betę, wybieramy latestStableVersion.
-                var installConfig = ResolveDefaultStableRelease(modConfig);
-
-                // ── VirusTotal security gate (czyta z DB, nie woła API) ──
-                if (!currentSelectedMod.IsVanilla && currentSelectedMod.IsVtRisky)
+                // Platforma ustalona raz i sprawdzona przed czymkolwiek, co wybiera instalator lub
+                // liczy folder; brak/niezrozumiała wartość albo błąd odczytu odmawia zamiast cicho
+                // wybrać Steam (SUS-44). Bez return w catch: finally musi sprzątnąć liczniki, a
+                // istniejący flow błędu PO finally ma pokazać komunikat (return w try by go pominął).
+                string? platform = null;
+                try
                 {
-                    string warningTitle = _localizationService.Get("SecurityScan.InstallWarningTitle");
-                    string warningMessage = string.Format(
-                        _localizationService.Get("SecurityScan.WarningIntro"),
-                        currentSelectedMod.Name, modConfig.ModVersion);
-                    warningMessage += "\n\n";
-                    warningMessage += string.Format(
-                        _localizationService.Get("SecurityScan.WarningStatus"),
-                        currentSelectedMod.VtScanStatus ?? "unknown");
-                    if (!string.IsNullOrWhiteSpace(currentSelectedMod.VtAiReviewSummary))
-                    {
-                        warningMessage += "\n" + string.Format(
-                            _localizationService.Get("SecurityScan.WarningAiReview"),
-                            currentSelectedMod.VtAiReviewSummary);
-                    }
-                    if (!string.IsNullOrWhiteSpace(currentSelectedMod.VtPermalink))
-                    {
-                        warningMessage += "\n\n" + string.Format(
-                            _localizationService.Get("SecurityScan.WarningPermalink"),
-                            currentSelectedMod.VtPermalink);
-                    }
-
-                    bool proceed = await ShowConfirmDialogAsync(warningMessage, warningTitle);
-                    if (!proceed)
-                    {
-                        System.Diagnostics.Debug.WriteLine(
-                            $"[Install] Użytkownik anulował instalację moda {currentSelectedMod.Name} z powodu ostrzeżenia VT.");
-                        return false;
-                    }
+                    platform = ModInstallTargetResolver.ReadPlatform(
+                        () => _userSettingsService.LoadUserSettings().Mode);
                 }
-                // ── Koniec security gate ──
-
-                if (platform.Equals("epic", StringComparison.OrdinalIgnoreCase))
+                catch (Exception ex)
                 {
-                    installResult = await InstallEpicModAsync(currentSelectedMod, installConfig);
-                    success = installResult.Success;
+                    System.Diagnostics.Debug.WriteLine($"[Install] Platform settings read failed: {ex}");
+                    installResult = ModInstallResult.Failed(
+                        _localizationService.Get("Updates.PlatformUnknown"),
+                        new[] { ex.ToString() });
+                }
+
+                if (platform is null)
+                {
+                    // Pomiń wszystko, co mogłoby cokolwiek zmienić na dysku: nie wchodzimy w wybór
+                    // wersji, ani w bramkę bezpieczeństwa, ani w instalator.
+                    success = false;
                 }
                 else
                 {
-                    installResult = await InstallSteamModAsync(currentSelectedMod, installConfig, allConfigs);
-                    success = installResult.Success;
-                }
+                    // 3.1-11: domyślna instalacja zawsze celuje w stabilne wydanie.
+                    // Jeżeli katalog oznaczył currentVersion jako betę, wybieramy latestStableVersion.
+                    var installConfig = ResolveDefaultStableRelease(modConfig);
 
-                if (success)
-                {
-                    await PersistInstalledVersionStateAsync(
-                        currentSelectedMod.Id,
-                        installConfig.ModVersion,
-                        disableAutoUpdatePrompt: false,
-                        pinnedInstallVersion: null,
-                        installedIsBeta: false);
+                    // ── VirusTotal security gate (czyta z DB, nie woła API) ──
+                    if (!currentSelectedMod.IsVanilla && currentSelectedMod.IsVtRisky)
+                    {
+                        string warningTitle = _localizationService.Get("SecurityScan.InstallWarningTitle");
+                        string warningMessage = string.Format(
+                            _localizationService.Get("SecurityScan.WarningIntro"),
+                            currentSelectedMod.Name, modConfig.ModVersion);
+                        warningMessage += "\n\n";
+                        warningMessage += string.Format(
+                            _localizationService.Get("SecurityScan.WarningStatus"),
+                            currentSelectedMod.VtScanStatus ?? "unknown");
+                        if (!string.IsNullOrWhiteSpace(currentSelectedMod.VtAiReviewSummary))
+                        {
+                            warningMessage += "\n" + string.Format(
+                                _localizationService.Get("SecurityScan.WarningAiReview"),
+                                currentSelectedMod.VtAiReviewSummary);
+                        }
+                        if (!string.IsNullOrWhiteSpace(currentSelectedMod.VtPermalink))
+                        {
+                            warningMessage += "\n\n" + string.Format(
+                                _localizationService.Get("SecurityScan.WarningPermalink"),
+                                currentSelectedMod.VtPermalink);
+                        }
+
+                        bool proceed = await ShowConfirmDialogAsync(warningMessage, warningTitle);
+                        if (!proceed)
+                        {
+                            System.Diagnostics.Debug.WriteLine(
+                                $"[Install] Użytkownik anulował instalację moda {currentSelectedMod.Name} z powodu ostrzeżenia VT.");
+                            return false;
+                        }
+                    }
+                    // ── Koniec security gate ──
+
+                    if (platform.Equals("epic", StringComparison.OrdinalIgnoreCase))
+                    {
+                        installResult = await InstallEpicModAsync(currentSelectedMod, installConfig);
+                        success = installResult.Success;
+                    }
+                    else
+                    {
+                        installResult = await InstallSteamModAsync(currentSelectedMod, installConfig, allConfigs);
+                        success = installResult.Success;
+                    }
+
+                    if (success)
+                    {
+                        await PersistInstalledVersionStateAsync(
+                            currentSelectedMod.Id,
+                            installConfig.ModVersion,
+                            disableAutoUpdatePrompt: false,
+                            pinnedInstallVersion: null,
+                            installedIsBeta: false);
+                    }
                 }
             }
             catch (Exception ex)
@@ -205,12 +238,12 @@ namespace SUSModder.ViewModels
                     currentSelectedMod.IsInstalling = false;
                 });
 
-                lock (_installationLock)
+                if (counted)
                 {
-                    _activeInstallationsCount--;
-                    System.Diagnostics.Debug.WriteLine($"[Install] Zakończono instalację {currentSelectedMod.Name}. Aktywnych instalacji: {_activeInstallationsCount}");
+                    var activeCount = Interlocked.Decrement(ref _activeInstallationsCount);
+                    System.Diagnostics.Debug.WriteLine($"[Install] Zakończono instalację {currentSelectedMod.Name}. Aktywnych instalacji: {activeCount}");
+                    SyncIsAnyModInstalling();
                 }
-                SyncIsAnyModInstalling();
 
                 await ShowPendingDllDialogsIfNeeded();
                 await RefreshStatusBarAsync();
@@ -252,10 +285,7 @@ namespace SUSModder.ViewModels
                 }
 
                 // Pobierz konfigurację aplikacji
-                var configBuilder = new ConfigurationBuilder()
-                    .SetBasePath(SUSModder.Core.Utilities.ApplicationPaths.GetApplicationDirectory())
-                    .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
-                var configuration = configBuilder.Build();
+                var configuration = _configuration ?? App.GetService<IConfiguration>();
 
                 // Utwórz ViewModel dialogu
                 var versionSelectionVM = new VersionSelectionViewModel(modConfig, configuration, _localizationService);
@@ -291,23 +321,31 @@ namespace SUSModder.ViewModels
             ModVersionHistory selectedVersion,
             List<ModConfiguration> allConfigs)
         {
-            // Zwiększ licznik aktywnych instalacji
-            lock (_installationLock)
-            {
-                _activeInstallationsCount++;
-                System.Diagnostics.Debug.WriteLine($"[InstallSpecificVersion] Rozpoczęto instalację {modItem.Name} v{selectedVersion.ModVersion}. Aktywnych instalacji: {_activeInstallationsCount}");
-            }
-            SyncIsAnyModInstalling();
+            // Atomowy check-then-set NA WĄTKU UI (patrz InstallModItemAsync): chroni przed
+            // równoległą instalacją tego samego moda i przed zapisem bindowanej flagi z wątku puli.
+            if (!await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    if (modItem.IsInstalling)
+                        return false;
+                    modItem.IsInstalling = true;
+                    return true;
+                }))
+                return;
 
             bool success = false;
             ModInstallResult? installResult = null;
+            bool counted = false;
 
             try
             {
-                // Ustaw flagę instalacji
+                // Zwiększ licznik aktywnych instalacji
+                var activeCount = Interlocked.Increment(ref _activeInstallationsCount);
+                counted = true;
+                System.Diagnostics.Debug.WriteLine($"[InstallSpecificVersion] Rozpoczęto instalację {modItem.Name} v{selectedVersion.ModVersion}. Aktywnych instalacji: {activeCount}");
+                SyncIsAnyModInstalling();
+
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    modItem.IsInstalling = true;
                     modItem.ShowProgress = true;
                 });
 
@@ -323,42 +361,94 @@ namespace SUSModder.ViewModels
                     EpicGitHubRepoOrLink = selectedVersion.EpicGitHubRepoOrLink ?? modConfig.EpicGitHubRepoOrLink,
                     Description = modConfig.Description,
                     PngFileName = modConfig.PngFileName,
-                    DllInstallPath = modConfig.DllInstallPath
+                    DllInstallPath = modConfig.DllInstallPath,
+                    // Instalator Epic liczy folder instalacji z modConfig.InstallPath. Zgubienie go
+                    // przestawia cel na katalog domyślny, czyli na instalację innego moda (SUS-58).
+                    InstallPath = modConfig.InstallPath
                 };
 
-                string platform = DeterminePlatform();
-
-                if (platform.Equals("epic", StringComparison.OrdinalIgnoreCase))
+                // Platforma ustalona raz i sprawdzona przed liczeniem celu oraz transakcją; odmowa
+                // przy braku lub niezrozumiałej wartości zamiast cichego wybrania Steam (SUS-44).
+                // Czytamy ustawienia bezpośrednio: stary helper maskuje błąd odczytu i zwraca Steam.
+                // Bez return w catch: finally musi dalej sprzątać liczniki, a komunikat ma pokazać
+                // istniejący flow błędu PO finally (ten sam co dla każdej innej porażki).
+                string? platform = null;
+                try
                 {
-                    installResult = await InstallEpicModAsync(modItem, tempModConfig);
-                    success = installResult.Success;
+                    platform = ModInstallTargetResolver.ReadPlatform(
+                        () => _userSettingsService.LoadUserSettings().Mode);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[InstallSpecificVersion] Platform settings read failed: {ex}");
+                    installResult = ModInstallResult.Failed(
+                        _localizationService.Get("Updates.PlatformUnknown"),
+                        new[] { ex.ToString() });
+                }
+
+                if (platform is null)
+                {
+                    // Pomiń cel i transakcję: nieznana platforma nie może wybrać folderu ani nic zapisać.
                 }
                 else
                 {
-                    installResult = await InstallSteamModAsync(modItem, tempModConfig, allConfigs);
-                    success = installResult.Success;
-                }
+                    // Cel liczony dokładnie tak jak w ścieżce aktualizacji: transakcja zabezpiecza ten katalog,
+                    // a instalator dostaje go jako PreparedInstallTarget, więc nie wolno mu skasować innego.
+                    string target = ModInstallTargetResolver.Resolve(platform, tempModConfig);
 
-                if (success)
-                {
-                    bool installedOlderThanLatest = !string.Equals(
-                        selectedVersion.ModVersion,
-                        modConfig.ModVersion,
-                        StringComparison.OrdinalIgnoreCase);
+                    // Kod błędu instalatora: odmowa straży celu (mod_target_mismatch) musi mieć własne zdanie,
+                    // inaczej użytkownik dostaje ogólne „spróbuj ponownie" bez wskazania, co sprawdzić.
+                    string? installFailureCode = null;
+                    var transactionLog = new BufferingDiagnosticsOutput(new DebugDiagnosticsOutput());
 
-                    // 3.1-11: świadoma instalacja bety jest jednorazowa — nie pozwalamy
-                    // auto-aktualizacji cicho podmienić jej na stabilną ani na kolejną betę.
-                    bool pinInstalledVersion = selectedVersion.IsBeta || installedOlderThanLatest;
+                    var transaction = await new ModInstallTransaction(transactionLog).RunAsync(target, async () =>
+                    {
+                        ModInstallResult installed = platform.Equals("epic", StringComparison.OrdinalIgnoreCase)
+                            ? await InstallEpicModAsync(modItem, tempModConfig, target)
+                            : await InstallSteamModAsync(modItem, tempModConfig, allConfigs, target);
 
-                    await PersistInstalledVersionStateAsync(
-                        modItem.Id,
-                        selectedVersion.ModVersion,
-                        disableAutoUpdatePrompt: pinInstalledVersion,
-                        pinnedInstallVersion: pinInstalledVersion ? selectedVersion.ModVersion : null,
-                        installedIsBeta: selectedVersion.IsBeta);
+                        installResult = installed;
+                        installFailureCode = installed.ErrorCode;
+                        return installed.Success;
+                    }, new ModInstallTransaction.ExpectedOwner(modItem.Id, modItem.Name));
 
-                    await RefreshModsListAsync(checkUpdates: false);
-                    SelectedMod = Mods.FirstOrDefault(m => m.Id == modItem.Id);
+                    success = transaction.Outcome == ModInstallTransaction.Outcome.Success;
+                    if (!success)
+                    {
+                        // Decyduje wynik transakcji (co się stało z folderem moda), a nie surowy komunikat Core.
+                        var details = new List<string>();
+                        if (installResult != null) details.AddRange(installResult.LogLines);
+                        details.AddRange(transactionLog.Lines);
+                        if (transaction.ErrorMessage != null) details.Add(transaction.ErrorMessage);
+
+                        installResult = ModInstallResult.Failed(
+                            InstallTransactionFailureMessage(transaction, target, installFailureCode,
+                                MapDownloadVerificationMessage(installFailureCode) ?? installResult?.ErrorMessage),
+                            details,
+                            transaction.Code ?? installFailureCode);
+                    }
+
+                    if (success)
+                    {
+                        bool installedOlderThanLatest = !string.Equals(
+                            selectedVersion.ModVersion,
+                            modConfig.ModVersion,
+                            StringComparison.OrdinalIgnoreCase);
+
+                        // 3.1-11: świadoma instalacja bety jest jednorazowa — nie pozwalamy
+                        // auto-aktualizacji cicho podmienić jej na stabilną ani na kolejną betę.
+                        bool pinInstalledVersion = selectedVersion.IsBeta || installedOlderThanLatest;
+
+                        await PersistInstalledVersionStateAsync(
+                            modItem.Id,
+                            selectedVersion.ModVersion,
+                            disableAutoUpdatePrompt: pinInstalledVersion,
+                            pinnedInstallVersion: pinInstalledVersion ? selectedVersion.ModVersion : null,
+                            installedIsBeta: selectedVersion.IsBeta);
+
+                        await RefreshModsListAsync(checkUpdates: false);
+                        SelectedMod = Mods.FirstOrDefault(m => m.Id == modItem.Id);
+                    }
                 }
             }
             catch (Exception ex)
@@ -381,13 +471,13 @@ namespace SUSModder.ViewModels
                     modItem.IsInstalling = false;
                 });
 
-                // Zmniejsz licznik aktywnych instalacji
-                lock (_installationLock)
+                // Zmniejsz licznik aktywnych instalacji (tylko jeśli inkrementowano)
+                if (counted)
                 {
-                    _activeInstallationsCount--;
-                    System.Diagnostics.Debug.WriteLine($"[InstallSpecificVersion] Zakończono instalację {modItem.Name}. Aktywnych instalacji: {_activeInstallationsCount}");
+                    var remainingCount = Interlocked.Decrement(ref _activeInstallationsCount);
+                    System.Diagnostics.Debug.WriteLine($"[InstallSpecificVersion] Zakończono instalację {modItem.Name}. Aktywnych instalacji: {remainingCount}");
+                    SyncIsAnyModInstalling();
                 }
-                SyncIsAnyModInstalling();
 
                 // Jeśli to była ostatnia instalacja, pokaż wszystkie oczekujące dialogi DLL
                 await ShowPendingDllDialogsIfNeeded();
@@ -402,6 +492,36 @@ namespace SUSModder.ViewModels
                 await ShowPostInstallFailureFlowAsync(modItem, installResult,
                     retry: () => InstallSpecificVersionAsync(modItem, modConfig, selectedVersion, allConfigs));
         }
+
+        /// <summary>
+        /// Zdanie główne po nieudanym wariancie wersji: mówi co się stało z folderem moda (przywrócony,
+        /// nietknięty, częściowo odzyskany), a nie techniczny kod. Ścieżki są w argumentach komunikatów,
+        /// które UI pokazuje w szczegółach. Tak samo jak w ścieżce aktualizacji (SUS-20).
+        /// </summary>
+        private string InstallTransactionFailureMessage(
+            ModInstallTransaction.Result transaction,
+            string target,
+            string? installFailureCode,
+            string? installerMessage)
+            => transaction.Outcome switch
+            {
+                ModInstallTransaction.Outcome.RollbackPartial => _localizationService.GetFormatted(
+                    "Updates.TransactionPartial", transaction.RecoveryPath ?? transaction.BackupPath ?? target),
+                ModInstallTransaction.Outcome.Blocked when transaction.Code == "mod_target_not_owned" =>
+                    _localizationService.GetFormatted("Updates.TransactionNotOwned", target),
+                ModInstallTransaction.Outcome.Blocked when transaction.Code == "mod_backup_failed" =>
+                    _localizationService.GetFormatted("Updates.TransactionBlockedBackup", target),
+                ModInstallTransaction.Outcome.Blocked =>
+                    _localizationService.GetFormatted("Updates.TransactionBlocked", target),
+                // Straż celu odmówiła czyszczenia: instalator policzył inny folder niż przygotowany.
+                _ when installFailureCode == DownloadVerificationCodes.TargetMismatch =>
+                    _localizationService.Get("Updates.TargetMismatch"),
+                // Bez kopii nie było czego przywracać (pierwsza instalacja w tym folderze) — nie kłam,
+                // że poprzednia wersja wróciła; zostaw powód podany przez instalatora.
+                _ when transaction.BackupPath == null =>
+                    installerMessage ?? _localizationService.Get("Dialogs.Error.InstallFailed"),
+                _ => _localizationService.Get("Updates.TransactionRolledBack")
+            };
 
         /// <summary>
         /// 3.1-11: domyślna instalacja nie może po cichu wybrać bety. Jeśli katalog
@@ -434,6 +554,9 @@ namespace SUSModder.ViewModels
                 Description = modConfig.Description,
                 PngFileName = modConfig.PngFileName,
                 DllInstallPath = modConfig.DllInstallPath,
+                // Bez InstallPath instalator przeliczyłby cel na katalog domyślny i przy reinstalacji
+                // moda zainstalowanego gdzie indziej skasowałby cudzy folder.
+                InstallPath = modConfig.InstallPath,
                 IsBeta = false,
                 LatestStableVersion = modConfig.LatestStableVersion,
                 LatestBetaVersion = modConfig.LatestBetaVersion,
@@ -441,7 +564,10 @@ namespace SUSModder.ViewModels
             };
         }
 
-        private async Task<ModInstallResult> InstallEpicModAsync(ModItem currentSelectedMod, ModConfiguration modConfig)
+        private async Task<ModInstallResult> InstallEpicModAsync(
+            ModItem currentSelectedMod,
+            ModConfiguration modConfig,
+            string? preparedTarget = null)
         {
             var diagnosticsOutput = new BufferingDiagnosticsOutput(new UIDiagnosticsOutput((message) =>
             {
@@ -450,6 +576,9 @@ namespace SUSModder.ViewModels
 
             var epicUserInteraction = new EpicUserInteractionAdapter(_userInteractionService);
             var epicManager = new EpicVersionManager(diagnosticsOutput, epicUserInteraction);
+            // Instalatorowi wolno czyścić tylko folder przygotowany przez transakcję; null = wywołanie
+            // bez transakcji, czyli dzisiejsze zachowanie (kasuje liczony przez siebie folder).
+            epicManager.PreparedInstallTarget = preparedTarget;
 
             // Wyczyść log przed instalacją
             epicManager.ClearLegendaryLog();
@@ -488,7 +617,7 @@ namespace SUSModder.ViewModels
             try
             {
                 System.Diagnostics.Debug.WriteLine($"🔍 DEBUG: Calling ModifyEpicAsync for {modConfig.ModName}");
-                var epicResult = await epicManager.ModifyEpicAsync(modConfig, null, null);
+                var epicResult = await epicManager.ModifyEpicAsync(modConfig);
                 System.Diagnostics.Debug.WriteLine($"🔍 DEBUG: ModifyEpicAsync returned {epicResult}");
 
                 return epicResult
@@ -496,7 +625,8 @@ namespace SUSModder.ViewModels
                     : ModInstallResult.Failed(
                         MapDownloadVerificationMessage(epicManager.LastFailureCode)
                             ?? _localizationService.Get("Dialogs.Error.InstallFailed"),
-                        diagnosticsOutput.Lines);
+                        diagnosticsOutput.Lines,
+                        epicManager.LastFailureCode);
             }
             catch (Exception ex)
             {
@@ -507,7 +637,8 @@ namespace SUSModder.ViewModels
                     MapDownloadVerificationMessage(ex.Message)
                         ?? MapDownloadVerificationMessage(epicManager.LastFailureCode)
                         ?? _localizationService.Get("Dialogs.Error.InstallFailed"),
-                    diagnosticsOutput.Lines);
+                    diagnosticsOutput.Lines,
+                    epicManager.LastFailureCode);
             }
         }
 
@@ -528,6 +659,11 @@ namespace SUSModder.ViewModels
                     _localizationService.Get("Security.ToolDownloadFailed"),
                 DownloadVerificationCodes.ArtifactVerificationFailed =>
                     _localizationService.Get("Security.ArtifactVerificationFailed"),
+                // Straż celu: instalator policzył inny folder niż przygotowany, więc nic nie usunął.
+                DownloadVerificationCodes.TargetMismatch =>
+                    _localizationService.Get("Updates.TargetMismatch"),
+                DownloadVerificationCodes.TargetUndeclared =>
+                    _localizationService.Get("Updates.TargetUndeclared"),
                 _ => null
             };
         }
@@ -535,7 +671,8 @@ namespace SUSModder.ViewModels
         private async Task<ModInstallResult> InstallSteamModAsync(
             ModItem currentSelectedMod,
             ModConfiguration modConfig,
-            System.Collections.Generic.List<ModConfiguration> allConfigs)
+            System.Collections.Generic.List<ModConfiguration> allConfigs,
+            string? preparedTarget = null)
         {
             var progressReporter = new UIProgressReporter((percentage, message) =>
             {
@@ -548,12 +685,11 @@ namespace SUSModder.ViewModels
                 System.Diagnostics.Debug.WriteLine($"[Install Steam] {message}");
             }));
 
-            var configBuilder = new ConfigurationBuilder()
-                .SetBasePath(SUSModder.Core.Utilities.ApplicationPaths.GetApplicationDirectory())
-                .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
-            var configuration = configBuilder.Build();
+            var configuration = _configuration ?? App.GetService<IConfiguration>();
 
             var modManager = new ModManager(configuration);
+            // Tak jak po stronie Epic: instalatorowi wolno czyścić tylko folder przygotowany przez transakcję.
+            modManager.PreparedInstallTarget = preparedTarget;
 
             try
             {
@@ -577,8 +713,11 @@ namespace SUSModder.ViewModels
                 if (!result.Success)
                 {
                     return ModInstallResult.Failed(
-                        result.ErrorMessage ?? _localizationService.Get("Dialogs.Error.InstallFailed"),
-                        logCollector.Lines);
+                        MapDownloadVerificationMessage(result.ErrorCode)
+                            ?? result.ErrorMessage
+                            ?? _localizationService.Get("Dialogs.Error.InstallFailed"),
+                        logCollector.Lines,
+                        result.ErrorCode);
                 }
 
                 var installedConfig = allConfigs.FirstOrDefault(c => c.Id == modConfig.Id);
@@ -916,13 +1055,15 @@ namespace SUSModder.ViewModels
         {
             try
             {
-                var installMap = await InstallationMapManager.LoadInstallationMapAsync(installPath);
-                if (installMap?.FullMod != null)
+                await InstallationMapManager.UpdateInstallationMapAsync(installPath, installMap =>
                 {
+                    if (installMap.FullMod == null)
+                        return false;
+
                     installMap.FullMod.DontShowPostInstallDialog = true;
                     installMap.FullMod.LastUpdated = DateTime.Now;
-                    await InstallationMapManager.SaveInstallationMapAsync(installPath, installMap);
-                }
+                    return true;
+                });
             }
             catch (Exception ex)
             {
@@ -948,24 +1089,23 @@ namespace SUSModder.ViewModels
                     return;
                 }
 
-                var installMap = await InstallationMapManager.LoadInstallationMapAsync(targetConfig.InstallPath);
-                if (installMap?.FullMod == null)
+                await InstallationMapManager.UpdateInstallationMapAsync(targetConfig.InstallPath, installMap =>
                 {
-                    return;
-                }
+                    if (installMap.FullMod == null)
+                        return false;
 
-                if (!string.IsNullOrWhiteSpace(installedVersion))
-                {
-                    installMap.FullMod.ModVersion = installedVersion;
-                }
+                    if (!string.IsNullOrWhiteSpace(installedVersion))
+                    {
+                        installMap.FullMod.ModVersion = installedVersion;
+                    }
 
-                installMap.FullMod.DisableAutoUpdatePrompt = disableAutoUpdatePrompt;
-                installMap.FullMod.PinnedInstallVersion = disableAutoUpdatePrompt ? pinnedInstallVersion : null;
-                installMap.FullMod.AutoUpdateEnabled = !disableAutoUpdatePrompt;
-                installMap.FullMod.IsBeta = installedIsBeta;
-                installMap.FullMod.LastUpdated = DateTime.Now;
-
-                await InstallationMapManager.SaveInstallationMapAsync(targetConfig.InstallPath, installMap);
+                    installMap.FullMod.DisableAutoUpdatePrompt = disableAutoUpdatePrompt;
+                    installMap.FullMod.PinnedInstallVersion = disableAutoUpdatePrompt ? pinnedInstallVersion : null;
+                    installMap.FullMod.AutoUpdateEnabled = !disableAutoUpdatePrompt;
+                    installMap.FullMod.IsBeta = installedIsBeta;
+                    installMap.FullMod.LastUpdated = DateTime.Now;
+                    return true;
+                });
             }
             catch (Exception ex)
             {
@@ -1018,7 +1158,7 @@ namespace SUSModder.ViewModels
 
         #region Update
 
-        private async void Update()
+        private async Task UpdateSelectedModAsync()
         {
             if (_isInitializing)
                 return;
@@ -1033,86 +1173,39 @@ namespace SUSModder.ViewModels
 
             try
             {
-                // Pokaż progress bar
                 currentSelectedMod.ShowProgress = true;
                 currentSelectedMod.IsInstalling = true;
-                currentSelectedMod.InstallStatusMessage = "Sprawdzanie aktualizacji...";
+                currentSelectedMod.InstallStatusMessage = _localizationService.Get("Updates.CheckingUpdate");
                 currentSelectedMod.InstallProgress = 10;
 
-                // 1. Sprawdź czy jest dostępna aktualizacja
                 var configService = new ConfigService();
                 var updatedModConfig = await configService.CheckSingleModUpdateAsync(currentSelectedMod.Name);
-
                 if (updatedModConfig == null)
                 {
                     currentSelectedMod.InstallStatusMessage = _localizationService.Get("ModOperations.NoUpdatesAvailable");
                     currentSelectedMod.InstallProgress = 100;
                     await Task.Delay(1500);
                     showNoUpdateMessage = true;
-
-                    // Powiadomienie toast
-                    ToastService.ShowInfo(
-                        _localizationService.Get("Toast.AllModsUpToDate"));
-                    return;
+                    ToastService.ShowInfo(_localizationService.Get("Toast.AllModsUpToDate"));
                 }
-
-                // 2. Rozpocznij aktualizację bez potwierdzenia (ręczna akcja użytkownika)
-                currentSelectedMod.InstallProgress = 20;
-
-                // 3. Aktualizuj konfigurację w pliku
-                currentSelectedMod.InstallStatusMessage = _localizationService.Get("ModOperations.UpdatingConfiguration");
-                bool configUpdated = await configService.UpdateSingleModConfigAsync(updatedModConfig);
-
-                if (!configUpdated)
+                else
                 {
-                    await ShowErrorDialogAsync(
-                        _localizationService.Get("ModOperations.UpdateConfigFailed"),
-                        _localizationService.Get("ModOperations.UpdateConfigError"));
-                    return;
+                    string? failureMessage = null;
+                    bool success = await UpdateSingleModWithDialogAsync(currentSelectedMod, null, onFailure: message => failureMessage = message);
+                    if (success)
+                    {
+                        currentSelectedMod.InstallProgress = 100;
+                        currentSelectedMod.InstallStatusMessage = _localizationService.Get("ModOperations.UpdateComplete");
+                        updateSuccessful = true;
+                        successMessage = _localizationService.GetFormatted("ModOperations.ModUpdatedSuccess", currentSelectedMod.Name, currentSelectedMod.ModVersion);
+                        ToastService.ShowSuccess(_localizationService.GetFormatted("Toast.ModUpdated", currentSelectedMod.Name, currentSelectedMod.ModVersion));
+                        RefreshModsSortingKeepSelection(currentSelectedMod);
+                    }
+                    else if (failureMessage != null)
+                    {
+                        await ShowErrorDialogAsync(failureMessage, _localizationService.Get("ModOperations.UpdateConfigError"));
+                    }
                 }
-
-                currentSelectedMod.InstallProgress = 30;
-
-                // 4. Przeładuj konfigurację i zaktualizuj UI
-                currentSelectedMod.InstallStatusMessage = "Przeładowywanie konfiguracji...";
-                await Task.Run(() =>
-                {
-                    var configs = configService.LoadConfig();
-                    _loadedConfigs = configs;
-                });
-
-                // Zaktualizuj właściwości ModItem z nową konfiguracją
-                await Dispatcher.UIThread.InvokeAsync(() =>
-                {
-                    currentSelectedMod.ModVersion = updatedModConfig.ModVersion;
-                    currentSelectedMod.AmongVersion = updatedModConfig.AmongVersion;
-                    currentSelectedMod.Description = updatedModConfig.Description;
-                    currentSelectedMod.GitHubRepoOrLink = updatedModConfig.GitHubRepoOrLink;
-                    currentSelectedMod.EpicGitHubRepoOrLink = updatedModConfig.EpicGitHubRepoOrLink;
-                });
-
-                currentSelectedMod.InstallProgress = 40;
-
-                // 5. Jeżeli mod jest zainstalowany - wykonaj reinstalację
-                if (!string.IsNullOrEmpty(currentSelectedMod.InstallPath))
-                {
-                    await ReinstallModAsync(currentSelectedMod, configService, updatedModConfig);
-                }
-
-                // 6. Finalizacja
-                currentSelectedMod.InstallProgress = 100;
-                currentSelectedMod.InstallStatusMessage = _localizationService.Get("ModOperations.UpdateComplete");
-
-                // Odśwież sortowanie zachowując zaznaczenie
-                RefreshModsSortingKeepSelection(currentSelectedMod);
-
-                await Task.Delay(1500);
-                updateSuccessful = true;
-                successMessage = _localizationService.GetFormatted("ModOperations.ModUpdatedSuccess", currentSelectedMod.Name, updatedModConfig.ModVersion);
-
-                // Powiadomienie toast
-                ToastService.ShowSuccess(
-                    _localizationService.GetFormatted("Toast.ModUpdated", currentSelectedMod.Name, updatedModConfig.ModVersion));
             }
             catch (Exception ex)
             {
@@ -1123,24 +1216,15 @@ namespace SUSModder.ViewModels
             }
             finally
             {
-                // Ukryj progress bar
                 currentSelectedMod.ShowProgress = false;
                 currentSelectedMod.InstallProgress = 0;
                 currentSelectedMod.InstallStatusMessage = string.Empty;
                 currentSelectedMod.IsInstalling = false;
-
-                // Odśwież statystyki status bara
                 await RefreshStatusBarAsync();
-
-                // Natychmiast wyzeruj licznik dostępnych aktualizacji – mod został zaktualizowany
-                System.Diagnostics.Debug.WriteLine("[FAB-DEBUG] UpdateMod finally: setting AvailableUpdatesCount = 0");
                 AvailableUpdatesCount = 0;
-                
-                // Odśwież natychmiastowo status dostępnych aktualizacji w status barze (force = true, pomija rate-limit)
                 await CheckForModUpdatesForStatusBarAsync(force: true);
             }
 
-            // Pokaż komunikaty po zakończeniu finally (poza blokiem try-finally)
             if (showNoUpdateMessage)
             {
                 await ShowMessageAsync(
@@ -1150,105 +1234,6 @@ namespace SUSModder.ViewModels
             else if (updateSuccessful && successMessage != null)
             {
                 await ShowMessageAsync(_localizationService.Get("ModOperations.SuccessTitle"), successMessage);
-            }
-        }
-
-        private async Task ReinstallModAsync(ModItem currentSelectedMod, ConfigService configService, ModConfiguration updatedModConfig)
-        {
-            // UNINSTALL
-            currentSelectedMod.InstallStatusMessage = _localizationService.Get("ModOperations.UninstallingOldVersion");
-
-            if (Directory.Exists(currentSelectedMod.InstallPath))
-            {
-                Directory.Delete(currentSelectedMod.InstallPath, true);
-                System.Diagnostics.Debug.WriteLine($"Usunięto katalog: {currentSelectedMod.InstallPath}");
-            }
-
-            // Aktualizuj konfigurację - usuń ścieżkę instalacji
-            var configs = configService.LoadConfig();
-            var modConfig = configs.FirstOrDefault(c => c.ModName == currentSelectedMod.Name);
-            if (modConfig != null)
-            {
-                modConfig.InstallPath = string.Empty;
-                ConfigManager.SaveConfig(configs);
-            }
-
-            currentSelectedMod.InstallPath = string.Empty;
-            currentSelectedMod.InstallProgress = 60;
-
-            // INSTALL
-            currentSelectedMod.InstallStatusMessage = _localizationService.Get("ModOperations.InstallingNewVersion");
-
-            // Pobierz zaktualizowaną konfigurację
-            var updatedConfigs = configService.LoadConfig();
-            var updatedConfig = updatedConfigs.FirstOrDefault(c => c.ModName == currentSelectedMod.Name);
-
-            if (updatedConfig != null)
-            {
-                // Progress reporter
-                var progressReporter = new UIProgressReporter((percentage, message) =>
-                {
-                    // Mapuj progress 60-100% dla install
-                    currentSelectedMod.InstallProgress = 60 + (percentage * 40 / 100);
-                    currentSelectedMod.InstallStatusMessage = _localizationService.GetFormatted("ModOperations.InstallingProgress", message);
-                });
-
-                // Diagnostics output
-                var diagnosticsOutput = new UIDiagnosticsOutput((message) =>
-                {
-                    System.Diagnostics.Debug.WriteLine($"[Update-Install] {message}");
-                });
-
-                // Silent user interaction
-                var silentUserInteraction = new InstallationSilentUserInteraction();
-
-                // Sprawdź platformę
-                var userSettings = _userSettingsService.LoadUserSettings();
-                string platform = userSettings.Mode;
-
-                if (platform.Equals("epic", StringComparison.OrdinalIgnoreCase))
-                {
-                    // Epic installation
-                    var epicUserInteraction = new EpicUserInteractionAdapter(_userInteractionService);
-                    var epicManager = new EpicVersionManager(diagnosticsOutput, epicUserInteraction);
-
-                    await epicManager.ModifyEpicAsync(updatedConfig, null, null);
-                }
-                else
-                {
-                    // Steam installation
-                    var configBuilder = new ConfigurationBuilder()
-                        .SetBasePath(SUSModder.Core.Utilities.ApplicationPaths.GetApplicationDirectory())
-                        .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
-                    var configuration = configBuilder.Build();
-                    
-                    var modManager = new ModManager(configuration);
-                    var callbacks = new ModManagerUserCallbacks
-                    {
-                        ConfirmAsync = silentUserInteraction.ShowConfirmAsync,
-                        ShowErrorAsync = silentUserInteraction.ShowErrorAsync,
-                        ShowInfoAsync = silentUserInteraction.ShowInfoAsync,
-                        RunSteamQrDownloadAsync = _userInteractionService.RunSteamQrDownloadAsync
-                    };
-
-                    var installResult = await modManager.ModifyAsync(
-                        updatedConfig,
-                        updatedConfigs,
-                        progressReporter,
-                        diagnosticsOutput,
-                        callbacks,
-                        "steam"
-                    );
-
-                    if (!installResult.Success)
-                        throw new InvalidOperationException(installResult.ErrorMessage ?? "Update failed");
-                }
-
-                // Aktualizuj ścieżkę instalacji w UI
-                await Dispatcher.UIThread.InvokeAsync(() =>
-                {
-                    currentSelectedMod.InstallPath = updatedConfig.InstallPath;
-                });
             }
         }
 
@@ -1286,10 +1271,10 @@ namespace SUSModder.ViewModels
                 {
                     var dialog = new UninstallConfirmDialog(currentSelectedMod.Name, currentSelectedMod.InstallPath);
                     
-                    if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop 
-                        && desktop.MainWindow != null)
+                    var uninstallWindow = Services.Desktop.GetMainWindow();
+                    if (uninstallWindow != null)
                     {
-                        await dialog.ShowDialog(desktop.MainWindow);
+                        await dialog.ShowDialog(uninstallWindow);
                         confirmed = dialog.Result;
                     }
                 });
@@ -1346,7 +1331,7 @@ namespace SUSModder.ViewModels
                 {
                     try
                     {
-                        var remoteConfigs = await configService.LoadConfigFromApiAsync();
+                        var remoteConfigs = await configService.LoadConfigFromApiAsync(diagnosticsOutput);
                         var remoteModConfig = remoteConfigs?.FirstOrDefault(c => c.Id == modConfig.Id);
                         if (remoteModConfig != null)
                         {
@@ -1383,7 +1368,9 @@ namespace SUSModder.ViewModels
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[Uninstall] Exception: {ex.Message}");
-                currentSelectedMod.InstallStatusMessage = $"Błąd: {ex.Message}";
+                await ShowErrorDialogAsync(
+                    _localizationService.GetFormatted("ModOperations.UninstallFailed", currentSelectedMod.Name),
+                    _localizationService.Get("Dialogs.Error.Title"));
             }
             finally
             {
@@ -1410,13 +1397,15 @@ namespace SUSModder.ViewModels
 
                 modItem.AutoUpdateEnabled = enabled;
 
-                var installMap = await InstallationMapManager.LoadInstallationMapAsync(modItem.InstallPath);
-                if (installMap?.FullMod != null)
+                await InstallationMapManager.UpdateInstallationMapAsync(modItem.InstallPath, installMap =>
                 {
+                    if (installMap.FullMod == null)
+                        return false;
+
                     installMap.FullMod.AutoUpdateEnabled = enabled;
                     installMap.FullMod.LastUpdated = DateTime.Now;
-                    await InstallationMapManager.SaveInstallationMapAsync(modItem.InstallPath, installMap);
-                }
+                    return true;
+                });
             }
             catch (Exception ex)
             {

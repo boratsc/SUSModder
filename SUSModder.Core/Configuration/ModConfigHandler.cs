@@ -8,13 +8,22 @@ using System.Threading.Tasks;
 using SUSModder.Core.Utilities;
 using SUSModder.Core.Services;
 using SUSModder.Core.Repositories;
-using Newtonsoft.Json;
 using System.Text.Json;
 using System.Linq;
 using Microsoft.Extensions.Configuration;
 
 namespace SUSModder.Core.Configuration
 {
+    /// <summary>
+    /// Archiwum konfiguracji zawierało wpis, który próbowałby zapisać poza dozwolony katalog
+    /// lub przez dowiązanie. Osobny typ, aby UI odróżniło to od uszkodzonego/niekompletnego zip-a.
+    /// </summary>
+    public sealed class UnsafeConfigArchiveException : Exception
+    {
+        public UnsafeConfigArchiveException()
+            : base("Configuration archive rejected: an entry path or link is unsafe.") { }
+    }
+
     public static class ModConfigHandler
     {
         private static ConfigRepository? _configRepository;
@@ -27,47 +36,6 @@ namespace SUSModder.Core.Configuration
         }
 
         public static void SaveLocalConfig(string? configName = null)
-        {
-            string sourceDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\LocalLow\Innersloth\Among Us");
-            string configDir = Path.Combine(PathSettings.ModsInstallPath, "Konfiguracje");
-
-            if (!Directory.Exists(configDir))
-            {
-                Directory.CreateDirectory(configDir);
-            }
-
-            var filesToZip = Directory.GetFiles(sourceDir, "*.txt");
-            string miraPresetsPath = Path.Combine(sourceDir, "mira_presets");
-            bool hasMiraPresets = Directory.Exists(miraPresetsPath) && Directory.GetFiles(miraPresetsPath, "*", SearchOption.AllDirectories).Length > 0;
-            
-            if (filesToZip.Length == 0 && !hasMiraPresets)
-            {
-                throw new FileNotFoundException("Brak plików konfiguracyjnych do zapisania. Nie znaleziono plików .txt ani folderu mira_presets z plikami.");
-            }
-
-            string zipFileName = string.IsNullOrWhiteSpace(configName)
-                ? $"Konfiguracja z dnia - {DateTime.Now:yyyyMMddHHmmss}.zip"
-                : $"{configName}.zip";
-            string destinationPath = Path.Combine(configDir, zipFileName);
-
-            using (var zipStream = new FileStream(destinationPath, FileMode.Create))
-            using (var archive = new ZipArchive(zipStream, ZipArchiveMode.Create))
-            {
-                // Dodaj wszystkie pliki .txt
-                foreach (var filePath in filesToZip)
-                {
-                    archive.CreateEntryFromFile(filePath, Path.GetFileName(filePath));
-                }
-
-                // Dodaj folder mira_presets jeśli istnieje i zawiera pliki
-                if (hasMiraPresets)
-                {
-                    AddDirectoryToZip(archive, miraPresetsPath, "mira_presets");
-                }
-            }
-        }
-
-        public static void SaveLocalConfigWithName(string? configName)
         {
             string sourceDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\LocalLow\Innersloth\Among Us");
             string configDir = Path.Combine(PathSettings.ModsInstallPath, "Konfiguracje");
@@ -142,6 +110,27 @@ namespace SUSModder.Core.Configuration
 
             string sourceDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\LocalLow\Innersloth\Among Us");
             string tempDir = Path.Combine(Path.GetTempPath(), "AmongUsMods");
+
+            return await SaveServerConfigAsync(
+                sourceDir,
+                tempDir,
+                _configRepository,
+                _userInteraction,
+                handler => new HttpClient(handler),
+                () => Path.Combine(UserSettingsService.GetAppDataFolder(), "error.log"),
+                SecretProvider.GetDownloadToken);
+        }
+
+        // SUS-38: jedna produkcyjna ścieżka; atrapy podają własne katalogi, transport i log.
+        internal static async Task<string> SaveServerConfigAsync(
+            string sourceDir,
+            string tempDir,
+            ConfigRepository configRepository,
+            IUserInteraction userInteraction,
+            Func<HttpClientHandler, HttpClient> httpClientFactory,
+            Func<string> errorLogPathProvider,
+            Func<string> downloadTokenProvider)
+        {
             if (!Directory.Exists(tempDir))
             {
                 Directory.CreateDirectory(tempDir);
@@ -178,7 +167,7 @@ namespace SUSModder.Core.Configuration
                 }
 
                 // Pobierz konfigurację z ConfigRepository
-                var appSettings = _configRepository.LoadAppSettings();
+                var appSettings = configRepository.LoadAppSettings();
 
                 string? baseUrl = null;
                 string? apiPort = null;
@@ -211,10 +200,10 @@ namespace SUSModder.Core.Configuration
 
                 var handler = new HttpClientHandler();
 
-                using var client = new HttpClient(handler);
+                using var client = httpClientFactory(handler);
                 client.Timeout = TimeSpan.FromSeconds(30);
 
-                string downloadToken = SecretProvider.GetDownloadToken();
+                string downloadToken = downloadTokenProvider();
                 client.DefaultRequestHeaders.Add("Authorization", downloadToken);
 
                 // Dodaj User-Agent
@@ -252,21 +241,21 @@ namespace SUSModder.Core.Configuration
                 catch (HttpRequestException ex)
                 {
                     string errorMessage = $"Błąd HTTP podczas zapisywania konfiguracji: {ex.Message}";
-                    LogErrorToFile(errorMessage);
+                    TryLogErrorToFile(errorMessage, errorLogPathProvider);
                     System.Diagnostics.Debug.WriteLine($"[SaveServerConfig] HttpRequestException: {ex}");
                     throw new HttpRequestException(errorMessage, ex);
                 }
                 catch (TaskCanceledException ex)
                 {
                     string errorMessage = $"Przekroczono limit czasu podczas zapisywania konfiguracji: {ex.Message}";
-                    LogErrorToFile(errorMessage);
+                    TryLogErrorToFile(errorMessage, errorLogPathProvider);
                     System.Diagnostics.Debug.WriteLine($"[SaveServerConfig] TaskCanceledException: {ex}");
                     throw new TimeoutException(errorMessage, ex);
                 }
                 catch (Exception ex)
                 {
                     string errorMessage = $"Nieoczekiwany błąd podczas zapisywania konfiguracji: {ex.Message}";
-                    LogErrorToFile(errorMessage);
+                    TryLogErrorToFile(errorMessage, errorLogPathProvider);
                     System.Diagnostics.Debug.WriteLine($"[SaveServerConfig] Exception: {ex}");
                     throw;
                 }
@@ -291,14 +280,32 @@ namespace SUSModder.Core.Configuration
 
         public static async Task LoadServerConfigAsync(string hash)
         {
+            if (!IsValidConfigHash(hash))
+                throw new ArgumentException("Nieprawidłowy kod konfiguracji.", nameof(hash));
+
             if (_configRepository == null)
                 throw new InvalidOperationException("ConfigRepository has not been initialized. Call Initialize() method first.");
 
-            if (string.IsNullOrWhiteSpace(hash))
-                throw new ArgumentException("Hash nie może być pusty.", nameof(hash));
+            await LoadServerConfigAsync(
+                hash,
+                Path.GetTempPath(),
+                _configRepository,
+                handler => new HttpClient(handler),
+                () => Path.Combine(UserSettingsService.GetAppDataFolder(), "error.log"),
+                SecretProvider.GetDownloadToken);
+        }
 
+        // Jak wyżej: produkcja używa %TEMP%, atrapy — własnego katalogu pobierania.
+        internal static async Task LoadServerConfigAsync(
+            string hash,
+            string tempDir,
+            ConfigRepository configRepository,
+            Func<HttpClientHandler, HttpClient> httpClientFactory,
+            Func<string> errorLogPathProvider,
+            Func<string> downloadTokenProvider)
+        {
             // Pobierz konfigurację z ConfigRepository
-            var appSettings = _configRepository.LoadAppSettings();
+            var appSettings = configRepository.LoadAppSettings();
 
             string? baseUrl = null;
             string? apiPort = null;
@@ -323,7 +330,7 @@ namespace SUSModder.Core.Configuration
             }
 
             string serverUrl = $"{baseUrl.TrimEnd('/')}/{downloadEndpoint.TrimStart('/')}/{hash}.zip";
-            string tempFilePath = Path.Combine(Path.GetTempPath(), $"{hash}.zip");
+            string? tempFilePath = null;
 
             System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] Próba pobrania z: {serverUrl}");
             System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] Hash: {hash}");
@@ -344,10 +351,10 @@ namespace SUSModder.Core.Configuration
 
             try
             {
-                using var client = new HttpClient(handler);
+                using var client = httpClientFactory(handler);
                 client.Timeout = TimeSpan.FromSeconds(30);
 
-                string downloadToken = SecretProvider.GetDownloadToken();
+                string downloadToken = downloadTokenProvider();
                 client.DefaultRequestHeaders.Add("Authorization", downloadToken);
                 client.DefaultRequestHeaders.Add("User-Agent", "SUSModder/1.0");
 
@@ -361,8 +368,10 @@ namespace SUSModder.Core.Configuration
                 if (response.IsSuccessStatusCode)
                 {
                     System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] Pobieranie pliku...");
-                    using (var fs = new FileStream(tempFilePath, FileMode.Create, FileAccess.Write, FileShare.None))
+                    string candidate = Path.Combine(tempDir, Path.GetRandomFileName());
+                    using (var fs = new FileStream(candidate, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                     {
+                        tempFilePath = candidate;
                         await response.Content.CopyToAsync(fs);
                     }
 
@@ -383,28 +392,28 @@ namespace SUSModder.Core.Configuration
             catch (HttpRequestException ex)
             {
                 string errorMessage = $"Błąd HTTP podczas pobierania konfiguracji: {ex.Message}";
-                LogErrorToFile(errorMessage);
+                TryLogErrorToFile(errorMessage, errorLogPathProvider);
                 System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] HttpRequestException: {ex}");
                 throw new HttpRequestException(errorMessage, ex);
             }
             catch (TaskCanceledException ex)
             {
                 string errorMessage = $"Przekroczono limit czasu podczas pobierania konfiguracji: {ex.Message}";
-                LogErrorToFile(errorMessage);
+                TryLogErrorToFile(errorMessage, errorLogPathProvider);
                 System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] TaskCanceledException: {ex}");
                 throw new TimeoutException(errorMessage, ex);
             }
             catch (Exception ex)
             {
                 string errorMessage = $"Nieoczekiwany błąd podczas pobierania konfiguracji: {ex.Message}";
-                LogErrorToFile(errorMessage);
+                TryLogErrorToFile(errorMessage, errorLogPathProvider);
                 System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] Exception: {ex}");
                 throw;
             }
             finally
             {
                 // Usuń tymczasowy plik
-                if (File.Exists(tempFilePath))
+                if (tempFilePath != null && File.Exists(tempFilePath))
                 {
                     try
                     {
@@ -432,39 +441,108 @@ namespace SUSModder.Core.Configuration
             }
         }
 
-        private static void LoadConfigFromFile(string filePath)
+        internal static bool IsValidConfigHash(string? hash) =>
+            hash != null && hash.Length == 32 && hash.All(c =>
+                (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'));
+
+        private static void LoadConfigFromFile(string filePath) =>
+            ExtractConfig(filePath, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\LocalLow\Innersloth\Among Us"));
+
+        internal static void ExtractConfig(string filePath, string destinationDir)
         {
-            string destinationDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\LocalLow\Innersloth\Among Us");
-            using (var archive = ZipFile.OpenRead(filePath))
+            string root = Path.GetFullPath(destinationDir);
+            string boundary = Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar;
+            using var archive = ZipFile.OpenRead(filePath);
+            var files = new List<(ZipArchiveEntry Entry, string Path)>();
+
+            foreach (var entry in archive.Entries)
             {
-                foreach (var entry in archive.Entries)
+                string name = entry.FullName.Replace('\\', '/');
+                bool directory = name.EndsWith('/');
+                string[] parts = name.TrimEnd('/').Split('/');
+                if (parts.Any(p => p.Length == 0 || p == "." || p == ".." ||
+                    p.EndsWith(' ') || p.EndsWith('.') || p.Any(c => c < 32 || "<>:\"|?*".Contains(c))))
+                    throw new UnsafeConfigArchiveException();
+
+                bool preset = parts[0] == "mira_presets" && parts.Length > 1;
+                if (!preset && (directory || !parts[^1].EndsWith(".txt", StringComparison.Ordinal)))
+                    continue;
+                string relative = parts[^1].EndsWith(".txt", StringComparison.Ordinal)
+                    ? parts[^1]
+                    : string.Join(Path.DirectorySeparatorChar, parts);
+                string target = Path.GetFullPath(Path.Combine(root, relative));
+                if (!target.StartsWith(boundary, StringComparison.Ordinal))
+                    throw new UnsafeConfigArchiveException();
+                if (!directory)
                 {
-                    if (entry.Name.EndsWith(".txt"))
+                    // Walidacja dowiązań PRZED jakimkolwiek zapisem: dzięki temu odrzucenie
+                    // archiwum nigdy nie pozostawia częściowo nadpisanych plików.
+                    EnsureNoLinks(target, root);
+                    files.Add((entry, target));
+                }
+            }
+
+            foreach (var (entry, target) in files)
+            {
+                EnsureNoLinks(target, root);
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                EnsureNoLinks(target, root);
+                string temporary = Path.Combine(Path.GetDirectoryName(target)!, Path.GetRandomFileName());
+                bool created = false;
+                try
+                {
+                    using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                     {
-                        entry.ExtractToFile(Path.Combine(destinationDir, entry.Name), true);
+                        created = true;
+                        using var input = entry.Open();
+                        input.CopyTo(output);
                     }
-                    else if (entry.FullName.StartsWith("mira_presets/"))
-                    {
-                        // Obsługa plików z folderu mira_presets
-                        string relativePath = entry.FullName;
-                        string destinationPath = Path.Combine(destinationDir, relativePath);
-                        
-                        // Utwórz katalog jeśli nie istnieje
-                        Directory.CreateDirectory(Path.GetDirectoryName(destinationPath)!);
-                        
-                        // Wyodrębnij plik tylko jeśli to nie jest katalog
-                        if (!string.IsNullOrEmpty(entry.Name))
-                        {
-                            entry.ExtractToFile(destinationPath, true);
-                        }
-                    }
+                    EnsureNoLinks(target, root);
+                    File.Move(temporary, target, true);
+                    created = false;
+                }
+                finally
+                {
+                    if (created) File.Delete(temporary);
                 }
             }
         }
 
-        private static void LogErrorToFile(string message)
+        // Sprawdza dowiązania/reparse points tylko w łańcuchu od `path` w górę do `root` (włącznie).
+        // Powyżej `root` nie sprawdzamy: użytkownik mógł świadomie przenieść katalog gry/AppData
+        // junctionem, a nie jest to wektor zip-slip (zapis i tak jest ograniczony do `root`).
+        private static void EnsureNoLinks(string path, string root)
         {
-            string logFilePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SUSModder", "error.log");
+            string rootFull = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+            for (string? current = Path.GetFullPath(path); current != null; current = Path.GetDirectoryName(current))
+            {
+                try
+                {
+                    if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                        throw new UnsafeConfigArchiveException();
+                }
+                catch (FileNotFoundException) { }
+                catch (DirectoryNotFoundException) { }
+
+                if (string.Equals(Path.TrimEndingDirectorySeparator(current), rootFull, StringComparison.OrdinalIgnoreCase))
+                    break;
+            }
+        }
+
+        // Logowanie jest best-effort: awaria ścieżki lub zapisu nie może zastąpić pierwotnego wyjątku.
+        private static void TryLogErrorToFile(string message, Func<string> errorLogPathProvider)
+        {
+            try
+            {
+                LogErrorToFile(message, errorLogPathProvider());
+            }
+            catch
+            {
+            }
+        }
+
+        private static void LogErrorToFile(string message, string logFilePath)
+        {
             Directory.CreateDirectory(Path.GetDirectoryName(logFilePath)!);
             using (var writer = new StreamWriter(logFilePath, append: true))
             {

@@ -20,7 +20,7 @@ public sealed class SteamLaunchSupervisor : LaunchSupervisor
         if (string.IsNullOrWhiteSpace(context.InstallPath))
             throw new InvalidOperationException("InstallPath cannot be empty.");
 
-        var modPath = GetActualModPath(context.InstallPath);
+        var modPath = SUSModder.Core.Utilities.PathSettings.GetActualModPath(context.InstallPath);
         var steamAppIdPath = Path.Combine(modPath, "steam_appid.txt");
         await File.WriteAllTextAsync(steamAppIdPath, SteamAppId, ct);
     }
@@ -45,11 +45,4 @@ public sealed class SteamLaunchSupervisor : LaunchSupervisor
         return Process.Start(psi);
     }
 
-    private static string GetActualModPath(string installPath)
-    {
-        var epicSubDir = Path.Combine(installPath, "AmongUs");
-        if (Directory.Exists(epicSubDir))
-            return epicSubDir;
-        return installPath;
-    }
 }

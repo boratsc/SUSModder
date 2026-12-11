@@ -22,38 +22,6 @@ namespace SUSModder.Core.Data
         }
 
         /// <inheritdoc/>
-        public async Task<SustatsCredentials?> GetForGuildAsync(string guildId)
-        {
-            if (string.IsNullOrEmpty(guildId))
-                throw new ArgumentException("GuildId nie może być puste.", nameof(guildId));
-
-            // Sprawdź cache
-            lock (_cacheLock)
-            {
-                if (_cache.TryGetValue(guildId, out var cached))
-                    return cached;
-            }
-
-            var conn = _db.GetConnection();
-            using var cmd = conn.CreateCommand();
-            cmd.CommandText = "SELECT * FROM sustats_credentials WHERE guild_id = @guild_id;";
-            cmd.Parameters.AddWithValue("@guild_id", guildId);
-
-            using var reader = cmd.ExecuteReader();
-            if (reader.Read())
-            {
-                var creds = MapFromReader(reader);
-                lock (_cacheLock)
-                {
-                    _cache[guildId] = creds;
-                }
-                return creds;
-            }
-
-            return null;
-        }
-
-        /// <inheritdoc/>
         public async Task SaveAsync(SustatsCredentials creds)
         {
             if (creds == null)

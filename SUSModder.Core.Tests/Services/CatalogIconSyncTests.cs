@@ -4,9 +4,11 @@ using SUSModder.Core.Api;
 using SUSModder.Core.Api.Models;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Data;
-using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Tests.Support;
+
+using NullDiagnosticsOutput = SUSModder.Core.Tests.Support.NullDiagnosticsOutput;
 
 namespace SUSModder.Core.Tests.Services;
 
@@ -17,13 +19,7 @@ namespace SUSModder.Core.Tests.Services;
 /// </summary>
 public class CatalogIconSyncTests : IDisposable
 {
-    private readonly string _tempDir;
-
-    public CatalogIconSyncTests()
-    {
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
-    }
+    private readonly TempDirectory _tempDirectory = new();
 
     [Fact]
     public async Task Schema1_CommitsModAndGlobalAssignments()
@@ -54,7 +50,7 @@ public class CatalogIconSyncTests : IDisposable
     [Fact]
     public async Task ExplicitNull_CreatesDurableTombstone_NotDeletion()
     {
-        var dbPath = Path.Combine(_tempDir, "tombstone.db");
+        var dbPath = Path.Combine(_tempDirectory.Path, "tombstone.db");
         await using var db = await CreateDatabaseAsync(dbPath);
         var icons = new IconAssignmentRepository(db);
         var api = new FakeIconApiClient
@@ -356,7 +352,7 @@ public class CatalogIconSyncTests : IDisposable
             new RecordingModRepository(),
             new CatalogSyncStateRepository(db),
             new CompatibilityCacheRepository(db),
-            new NullDiagnostics());
+            new NullDiagnosticsOutput());
 
         var result = await service.RefreshCatalogIfDueAsync(force: true, cancellationToken: TestContext.Current.CancellationToken);
 
@@ -412,10 +408,7 @@ public class CatalogIconSyncTests : IDisposable
         Assert.True(events[0].SchemaTransition);
         Assert.Empty(events[0].Changes);
 
-        // Pełna migawka pozostaje dostępna dla UI.
         Assert.True(service.IsVersionedIconSchemaActive);
-        Assert.Equal("icon_mod_one", service.GetIconAssignmentForMod(1)!.AssetId);
-        Assert.Equal("icon_vanilla", service.GetGlobalIconAssignment(IconGlobalRole.Vanilla)!.AssetId);
     }
 
     [Fact]
@@ -470,8 +463,7 @@ public class CatalogIconSyncTests : IDisposable
     {
         try
         {
-            if (Directory.Exists(_tempDir))
-                Directory.Delete(_tempDir, recursive: true);
+            _tempDirectory.Dispose();
         }
         catch
         {
@@ -482,17 +474,17 @@ public class CatalogIconSyncTests : IDisposable
     private static CatalogSyncService CreateService(
         ISUSModderApiClient api,
         DatabaseService db,
-        IIconAssignmentRepository icons) =>
+        IconAssignmentRepository icons) =>
         new(api,
             new RecordingModRepository(),
             new CatalogSyncStateRepository(db),
             new CompatibilityCacheRepository(db),
-            new NullDiagnostics(),
+            new NullDiagnosticsOutput(),
             icons);
 
     private async Task<DatabaseService> CreateDatabaseAsync(string? dbPath = null)
     {
-        var db = new DatabaseService(dbPath ?? Path.Combine(_tempDir, Guid.NewGuid().ToString("N"), "susmodder.db"));
+        var db = new DatabaseService(dbPath ?? Path.Combine(_tempDirectory.Path, Guid.NewGuid().ToString("N"), "susmodder.db"));
         await db.InitializeAsync();
         return db;
     }
@@ -549,11 +541,6 @@ public class CatalogIconSyncTests : IDisposable
         Data = meta
     };
 
-    private sealed class NullDiagnostics : IDiagnosticsOutput
-    {
-        public void Write(string message) { }
-    }
-
     private sealed class RecordingModRepository : IModRepository
     {
         public List<ModConfiguration> LocalMods { get; set; } = [];
@@ -569,11 +556,8 @@ public class CatalogIconSyncTests : IDisposable
 
         public void SaveAllMods(List<ModConfiguration> mods) => LocalMods = mods;
         public void UpdateMod(ModConfiguration mod) { }
-        public void AddMod(ModConfiguration mod) { }
         public void DeleteMod(int id) { }
-        public void UpsertMod(ModConfiguration mod) { }
         public void ClearCache() { }
-        public Task<List<ModConfiguration>> FetchAndMergeFromApiAsync() => Task.FromResult(LocalMods);
         public Task<bool> RefreshFromApiAsync() => Task.FromResult(false);
         public void SaveModVirusTotalData(int modId, string? scanStatus, string? permalink, string? lastCheckedAt, string? stats, string? aiReviewStatus, string? aiReviewSummary) { }
     }

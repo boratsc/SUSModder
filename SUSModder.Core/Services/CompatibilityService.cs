@@ -20,14 +20,14 @@ namespace SUSModder.Core.Services
     {
         private readonly ISUSModderApiClient _apiClient;
         private readonly IDiagnosticsOutput _log;
-        private readonly ICompatibilityCacheRepository? _sqliteCache;
+        private readonly CompatibilityCacheRepository? _sqliteCache;
         private static readonly MemoryCache _cache = new MemoryCache(new MemoryCacheOptions());
         private const int CacheExpirationMinutes = 10;
 
         public CompatibilityService(
             IDiagnosticsOutput log,
             ISUSModderApiClient? apiClient = null,
-            ICompatibilityCacheRepository? sqliteCache = null)
+            CompatibilityCacheRepository? sqliteCache = null)
         {
             _log = log;
             _apiClient = apiClient ?? SUSModderApiClientProvider.TryGetDefault()
@@ -200,7 +200,7 @@ namespace SUSModder.Core.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CompatibilityService] Error: {ex.Message}");
+                _log.Write($"[CompatibilityService] Error: {ex.Message}");
                 return sqliteMatrix;
             }
         }

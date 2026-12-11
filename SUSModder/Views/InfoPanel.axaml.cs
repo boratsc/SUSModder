@@ -15,23 +15,12 @@ namespace SUSModder.Views
         }
 
         private void OpenDiscord_Click(object? sender, RoutedEventArgs e)
-            => OpenUrl(DiscordInviteUrl);
+            => Services.Desktop.OpenUrl(DiscordInviteUrl);
 
         private void OpenMail_Click(object? sender, RoutedEventArgs e)
-            => OpenUrl($"mailto:{ContactEmail}");
+            => Services.Desktop.OpenUrl($"mailto:{ContactEmail}");
 
         private void OpenSupport_Click(object? sender, RoutedEventArgs e)
             => Services.ProjectSupport.Open();
-
-        private static void OpenUrl(string url)
-        {
-            try
-            {
-                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-            }
-            catch
-            {
-            }
-        }
     }
 }

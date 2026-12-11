@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System;
 using SUSModder.ViewModels;
+using SUSModder.Core.Services.Localization;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 
@@ -13,6 +14,8 @@ namespace SUSModder.Views
 {
     public partial class ChangePresetNamesDialog : Window, INotifyPropertyChanged
     {
+        private readonly ILocalizationService _loc;
+
         public ObservableCollection<PresetFileItem> PresetFiles { get; } = new();
 
         public bool DialogResult { get; private set; }
@@ -21,6 +24,7 @@ namespace SUSModder.Views
         public ChangePresetNamesDialog()
         {
             InitializeComponent();
+            _loc = App.GetService<ILocalizationService>();
             DataContext = this;
             LoadPresetFiles();
         }
@@ -92,7 +96,7 @@ namespace SUSModder.Views
                         // Sprawdź czy plik docelowy już istnieje
                         if (File.Exists(newFilePath) && !string.Equals(fileItem.FullPath, newFilePath, StringComparison.OrdinalIgnoreCase))
                         {
-                            errors.Add($"Plik '{newFileName}' już istnieje");
+                            errors.Add(_loc.GetFormatted("ChangePresetNames.ErrorFileExists", newFileName));
                             errorCount++;
                             continue;
                         }
@@ -100,7 +104,7 @@ namespace SUSModder.Views
                         // Sprawdź czy nazwa zawiera niedozwolone znaki
                         if (newFileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
                         {
-                            errors.Add($"Nazwa '{fileItem.NewName}' zawiera niedozwolone znaki");
+                            errors.Add(_loc.GetFormatted("ChangePresetNames.ErrorInvalidChars", fileItem.NewName));
                             errorCount++;
                             continue;
                         }
@@ -113,7 +117,7 @@ namespace SUSModder.Views
                     }
                     catch (Exception ex)
                     {
-                        errors.Add($"Błąd przy '{fileItem.OriginalName}': {ex.Message}");
+                        errors.Add(_loc.GetFormatted("ChangePresetNames.ErrorRenameFailed", fileItem.OriginalName, ex.Message));
                         errorCount++;
                         System.Diagnostics.Debug.WriteLine($"[ChangePresetNames] Błąd zmiany nazwy {fileItem.OriginalName}: {ex.Message}");
                     }
@@ -128,39 +132,57 @@ namespace SUSModder.Views
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[ChangePresetNames] Błąd podczas zapisywania: {ex.Message}");
-                await ShowErrorDialog($"Wystąpił błąd podczas zapisywania zmian: {ex.Message}");
+                await ShowErrorDialog(_loc.GetFormatted("ChangePresetNames.SaveFailed", ex.Message));
             }
+        }
+
+        /// <summary>Polska reguła liczebników: 1 / 2-4 bez nastek (i bez 12-14) / reszta.</summary>
+        private static int PolishPluralForm(int count)
+        {
+            if (count == 1)
+                return 0;
+            var digit = count % 10;
+            var teens = count % 100;
+            if (digit is >= 2 and <= 4 && teens is not (>= 12 and <= 14))
+                return 1;
+            return 2;
+        }
+
+        /// <summary>
+        /// Wybiera formę liczebnika dla języka bieżącego. Istnieją tylko pl i en: EN ma 2 formy
+        /// (1 / reszta), PL 3 (1 / 2-4 bez nastek / reszta). Wszystkie trzy klucze (One/Few/Many)
+        /// są zawsze obecne w obu językach, więc nic nie zależy od fallbacku pojedynczych kluczy.
+        /// </summary>
+        private static string Plural(ILocalizationService loc, string keyPrefix, int count)
+        {
+            var suffix = loc.CurrentCulture == "en"
+                ? (count == 1 ? "One" : "Many")
+                : PolishPluralForm(count) switch { 0 => "One", 1 => "Few", _ => "Many" };
+            return loc.GetFormatted($"{keyPrefix}{suffix}", count);
+        }
+
+        internal static (string Title, string Message) BuildResultSummary(ILocalizationService loc, int successCount, int errorCount, IReadOnlyList<string> errors)
+        {
+            var errorList = string.Join("\n", errors);
+            var (titleKey, message) = (successCount, errorCount) switch
+            {
+                (_, 0) => ("ChangePresetNames.SuccessTitle", loc.GetFormatted("ChangePresetNames.SuccessMessage", Plural(loc, "ChangePresetNames.FilesChanged", successCount))),
+                (0, _) => ("ChangePresetNames.FailureTitle", loc.GetFormatted("ChangePresetNames.FailureMessage", errorList)),
+                _ => ("ChangePresetNames.PartialTitle", loc.GetFormatted("ChangePresetNames.PartialMessage", Plural(loc, "ChangePresetNames.FilesChanged", successCount), Plural(loc, "ChangePresetNames.ErrorsCount", errorCount), errorList))
+            };
+            return (loc.Get(titleKey), message);
         }
 
         private async Task ShowResultSummary(int successCount, int errorCount, List<string> errors)
         {
-            string message;
-            string title;
-
-            if (errorCount == 0)
-            {
-                message = $"Pomyślnie zmieniono nazwy {successCount} plików.";
-                title = "Sukces";
-            }
-            else if (successCount == 0)
-            {
-                message = $"Nie udało się zmienić nazwy żadnego pliku.\n\nBłędy:\n{string.Join("\n", errors)}";
-                title = "Błąd";
-            }
-            else
-            {
-                message = $"Zmieniono nazwy {successCount} plików.\n" +
-                         $"Błędy przy {errorCount} plikach:\n\n{string.Join("\n", errors)}";
-                title = "Częściowy sukces";
-            }
-
+            var (title, message) = BuildResultSummary(_loc, successCount, errorCount, errors);
             var dialog = new MessageDialog(title, message);
             await dialog.ShowDialog(this);
         }
 
         private async Task ShowErrorDialog(string message)
         {
-            var dialog = new MessageDialog("Błąd", message);
+            var dialog = new MessageDialog(_loc.Get("ChangePresetNames.ErrorTitle"), message);
             await dialog.ShowDialog(this);
         }
 

@@ -23,6 +23,19 @@ public class ModCardVersionTests
     };
 
     [Fact]
+    public void MixedSeparatorsAreRejectedOnCardAndInstance()
+    {
+        var config = Catalog();
+        config.InstallPath = @"C:\Games\Mira";
+        var card = ModItemAdapter.FromConfig(config);
+        card.CardInstallation = new FullModInstallation { ModVersion = "1.7.3", AmongVersion = "2026.11-20" };
+        var instance = new ModInstanceItem(new ModInstance { AmongVersion = "2026.11-20" }, null, 0, false);
+
+        Assert.Null(card.InstalledAmongVersion);
+        Assert.Null(instance.InstalledAmongVersion);
+    }
+
+    [Fact]
     public void UninstalledShowsStableReleaseAndItsGameVersion()
     {
         var item = ModItemAdapter.FromConfig(Catalog());

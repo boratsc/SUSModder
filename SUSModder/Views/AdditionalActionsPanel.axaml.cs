@@ -132,6 +132,20 @@ namespace SUSModder.Views
             {
                 await ShowErrorDialogAsync(ex.Message, _localizationService.Get("Dialogs.Error.Title"));
             }
+            catch (UnsafeConfigArchiveException ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[UI] UnsafeConfigArchiveException: {ex.Message}");
+                await ShowErrorDialogAsync(
+                    _localizationService.Get("Tools.UnsafeConfigArchive"),
+                    _localizationService.Get("Dialogs.Error.Title"));
+            }
+            catch (InvalidDataException ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[UI] InvalidDataException: {ex.Message}");
+                await ShowErrorDialogAsync(
+                    _localizationService.Get("Tools.CorruptConfigArchive"),
+                    _localizationService.Get("Dialogs.Error.Title"));
+            }
             catch (Exception ex)
             {
                 await ShowErrorDialogAsync(
@@ -228,6 +242,20 @@ namespace SUSModder.Views
                 System.Diagnostics.Debug.WriteLine($"[UI] ArgumentException: {ex.Message}");
                 await ShowErrorDialogAsync(
                     _localizationService.Get("Tools.InvalidConfigCode"),
+                    _localizationService.Get("Dialogs.Error.Title"));
+            }
+            catch (UnsafeConfigArchiveException ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[UI] UnsafeConfigArchiveException: {ex.Message}");
+                await ShowErrorDialogAsync(
+                    _localizationService.Get("Tools.UnsafeConfigArchive"),
+                    _localizationService.Get("Dialogs.Error.Title"));
+            }
+            catch (InvalidDataException ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[UI] InvalidDataException: {ex.Message}");
+                await ShowErrorDialogAsync(
+                    _localizationService.Get("Tools.CorruptConfigArchive"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
             catch (InvalidOperationException ex)
@@ -368,10 +396,7 @@ namespace SUSModder.Views
                 return;
             }
 
-            var dialog = new MessageDialog(title, message);
-            var mainWindow = GetMainWindow();
-            if (mainWindow != null)
-                await dialog.ShowDialog(mainWindow);
+            await ShowFallbackMessageAsync(title, message);
         }
 
         private async Task ShowErrorDialogAsync(string message, string title)
@@ -382,6 +407,11 @@ namespace SUSModder.Views
                 return;
             }
 
+            await ShowFallbackMessageAsync(title, message);
+        }
+
+        private async Task ShowFallbackMessageAsync(string title, string message)
+        {
             var dialog = new MessageDialog(title, message);
             var mainWindow = GetMainWindow();
             if (mainWindow != null)
@@ -469,7 +499,7 @@ namespace SUSModder.Views
 
         private Window? GetMainWindow()
         {
-            return (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+            return Services.Desktop.GetMainWindow();
         }
     }
 }

@@ -9,17 +9,6 @@ public static class OfficialDiscordHub
 
     public static void Open()
     {
-        try
-        {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = Url,
-                UseShellExecute = true
-            });
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[OfficialDiscordHub] Failed to open link: {ex.Message}");
-        }
+        Desktop.OpenUrl(Url);
     }
 }

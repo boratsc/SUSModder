@@ -88,35 +88,6 @@ namespace SUSModder.Core.Utilities
             }
         }
 
-        private static void SavePathToConfig()
-        {
-            try
-            {
-                var json = File.ReadAllText(_configFilePath);
-                var jsonObj = Newtonsoft.Json.JsonConvert.DeserializeObject(json) as Newtonsoft.Json.Linq.JObject;
-
-                if (jsonObj == null)
-                {
-                    jsonObj = new Newtonsoft.Json.Linq.JObject();
-                }
-
-                if (jsonObj["AppSettings"] == null)
-                {
-                    jsonObj["AppSettings"] = new Newtonsoft.Json.Linq.JObject();
-                }
-
-                jsonObj["AppSettings"]!["ModsInstallPath"] = _modsInstallPath;
-
-                string output = Newtonsoft.Json.JsonConvert.SerializeObject(jsonObj, Newtonsoft.Json.Formatting.Indented);
-                File.WriteAllText(_configFilePath, output);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Błąd podczas zapisywania ścieżki do konfiguracji: {ex.Message}");
-                // Można dodać logowanie błędu
-            }
-        }
-
         /// <summary>
         /// Zwraca rzeczywistą ścieżkę bazową moda z uwzględnieniem struktury Epic (podkatalog AmongUs).
         /// Dla Epic Among Us gra jest instalowana w podkatalogu AmongUs, podczas gdy dla Steam bezpośrednio w katalogu moda.

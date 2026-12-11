@@ -43,24 +43,30 @@ namespace SUSModder.Core.Utilities
 
 
         public static string Build(ModConfiguration mod, string platform)
-
         {
+            var directUrl = TryGetDirectDownloadUrl(mod, platform);
+            if (!string.IsNullOrWhiteSpace(directUrl))
+                return directUrl;
 
+            var client = SUSModderApiClientProvider.TryGetDefault();
+            return client is not null
+                ? client.BuildModDownloadUrl(mod.Id, mod.ModVersion, platform)
+                : Build(mod, platform, GetApiV2BaseUrl());
+        }
+
+        /// <summary>
+        /// Buduje URL z jawnie podanym źródłem backendu — pozwala zachować tę samą migawkę
+        /// konfiguracji co resolver zamiast ponownie czytać globalnego providera w trakcie.
+        /// </summary>
+        private static string Build(ModConfiguration mod, string platform, string configuredBaseUrl)
+        {
             var directUrl = TryGetDirectDownloadUrl(mod, platform);
 
             if (!string.IsNullOrWhiteSpace(directUrl))
 
                 return directUrl;
 
-            var client = SUSModderApiClientProvider.TryGetDefault();
-
-            if (client is not null)
-
-                return client.BuildModDownloadUrl(mod.Id, mod.ModVersion, platform);
-
-
-
-            var baseUrl = GetApiV2BaseUrl().TrimEnd('/');
+            var baseUrl = configuredBaseUrl.TrimEnd('/');
 
             var normalizedPlatform = platform.Equals("epic", StringComparison.OrdinalIgnoreCase) ? "epic" : "steam";
 
@@ -86,17 +92,13 @@ namespace SUSModder.Core.Utilities
         {
             var directUrl = TryGetDirectDownloadUrl(mod, platform);
             if (!string.IsNullOrWhiteSpace(directUrl))
-                return new ModDownloadResolution { Url = directUrl };
+                return new ModDownloadResolution { Url = directUrl, SendDownloadToken = false };
 
             var client = SUSModderApiClientProvider.TryGetDefault();
             if (client is null)
-            {
-                return new ModDownloadResolution
-                {
-                    Url = Build(mod, platform)
-                };
-            }
+                return CreateBackendResolution(Build(mod, platform, GetApiV2BaseUrl()), null, sendDownloadToken: true);
 
+            var backendBaseUrl = client.BaseUrl;
             var normalizedPlatform = platform.Equals("epic", StringComparison.OrdinalIgnoreCase) ? "epic" : "steam";
 
             SusModderApiResult<CatalogModDetailDto> detail;
@@ -108,7 +110,7 @@ namespace SUSModder.Core.Utilities
             {
                 System.Diagnostics.Debug.WriteLine(
                     $"[ModDownloadUrlBuilder] catalog/{mod.Id} failed: {ex.Message}");
-                return new ModDownloadResolution { Url = Build(mod, platform) };
+                return CreateBackendResolution(Build(mod, platform, backendBaseUrl), backendBaseUrl, sendDownloadToken: true);
             }
 
             if (detail.IsSuccess && detail.Data is not null)
@@ -135,15 +137,15 @@ namespace SUSModder.Core.Utilities
                     var variantVersion = ResolveVariantVersion(variant, detail.Data, mod.Id);
                     if (!string.IsNullOrWhiteSpace(variantVersion))
                     {
-                        return new ModDownloadResolution
-                        {
-                            Url = client.BuildModDownloadUrl(
+                        return CreateBackendResolution(
+                            client.BuildModDownloadUrl(
                                 mod.Id,
                                 variantVersion,
                                 NormalizeVariantPlatform(variant.Platform, normalizedPlatform),
                                 variant.Architecture),
-                            ExpectedSha256 = NormalizeSha256(variant.Sha256)
-                        };
+                            backendBaseUrl,
+                            sendDownloadToken: true,
+                            expectedSha256: NormalizeSha256(variant.Sha256));
                     }
                 }
 
@@ -156,14 +158,34 @@ namespace SUSModder.Core.Utilities
 
                 if (!string.IsNullOrWhiteSpace(catalogVersion))
                 {
-                    return new ModDownloadResolution
-                    {
-                        Url = client.BuildModDownloadUrl(mod.Id, catalogVersion, platform)
-                    };
+                    return CreateBackendResolution(
+                        client.BuildModDownloadUrl(mod.Id, catalogVersion, platform),
+                        backendBaseUrl,
+                        sendDownloadToken: true);
                 }
             }
 
-            return new ModDownloadResolution { Url = Build(mod, platform) };
+            // Ten sam client co odczyt katalogu (migawka) — Build() sam nie pobiera providera globalnego.
+            return CreateBackendResolution(Build(mod, platform, backendBaseUrl), backendBaseUrl, sendDownloadToken: true);
+        }
+
+        /// <summary>
+        /// Wiąże URL z zaufanym originem tej samej migawki konfiguracji i dopiero na tej
+        /// podstawie decyduje o tokenie. URL-e bez potwierdzonego pochodzenia backendowego
+        /// (np. inny host po przekierowaniu/redirect) nie dostają Authorization.
+        /// </summary>
+        private static ModDownloadResolution CreateBackendResolution(string url, string? backendBaseUrl, bool sendDownloadToken, string? expectedSha256 = null)
+        {
+            var trustedBackend = ModDownloadOriginPolicy.TryGetOrigin(backendBaseUrl, out var backendOrigin)
+                ? backendOrigin
+                : null;
+            return new ModDownloadResolution
+            {
+                Url = url,
+                BackendBaseUrl = trustedBackend,
+                SendDownloadToken = sendDownloadToken && trustedBackend is not null,
+                ExpectedSha256 = expectedSha256,
+            };
         }
 
         private static string? TryGetDirectDownloadUrl(ModConfiguration mod, string platform)
@@ -430,7 +452,7 @@ namespace SUSModder.Core.Utilities
 
 
 
-            return config["Configuration:ApiV2BaseUrl"] ?? "https://susmodder.app/api/v2";
+            return config["Configuration:ApiV2BaseUrl"] ?? ApiV2Defaults.BaseUrl;
 
         }
 

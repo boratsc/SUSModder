@@ -822,7 +822,7 @@ public sealed partial class ModPackInstaller
         }
         catch (Exception ex)
         {
-            if (ex is ModInstanceInstaller.RepairInstallationMapSaveException mapEx &&
+            if (ex is RepairInstallationMapSaveException mapEx &&
                 installStartedWithoutMap && PathsEqual(mapEx.Instance.InstallPath, plan.InstallPath))
             {
                 // Ta próba zaczęła w dokładnie pustym katalogu i zapis mapy padł po utworzeniu ID wpisu.
@@ -1062,8 +1062,7 @@ public sealed partial class ModPackInstaller
 
         // Ostatni odczyt przed kasowaniem: wcześniejszy skan drzewa nie wystarcza przy podmianie junctiona.
         // shortcut: odczyt atrybutów i delete nie są atomowe; pełne zamknięcie TOCTOU wymaga operacji na uchwytach Windows.
-        var attributes = File.GetAttributes(path);
-        if (attributes.HasFlag(FileAttributes.ReparsePoint))
+        if (FileSystemUtilities.IsReparsePoint(path))
             throw new IOException("mod_pack_repair_path_is_link");
     }
 
@@ -1128,9 +1127,9 @@ public sealed partial class ModPackInstaller
             {
                 foreach (var entry in Directory.EnumerateFileSystemEntries(pending.Pop()))
                 {
-                    var entryAttributes = File.GetAttributes(entry);
-                    if (entryAttributes.HasFlag(FileAttributes.ReparsePoint))
+                    if (FileSystemUtilities.IsReparsePoint(entry))
                         return "mod_pack_repair_path_is_link";
+                    var entryAttributes = File.GetAttributes(entry);
                     if (entryAttributes.HasFlag(FileAttributes.Directory))
                         pending.Push(entry);
                 }
@@ -1449,24 +1448,10 @@ public sealed partial class ModPackInstaller
             : null;
     }
 
-    /// <summary>Katalog manifestów przypiętej gry — jeśli aplikacja przekazała własny manager, jego katalog.</summary>
-    private string PlanManifestDirectory(RepairPlan plan) => _epicVersionManager?.ManifestDirectory ?? AppDomain.CurrentDomain.BaseDirectory;
-
+    /// <summary>Porównanie ścieżek — deleguje do jedynej implementacji <see cref="InstallTargetBinding.Matches"/> (fail closed).</summary>
     private static bool PathsEqual(string? left, string? right)
-    {
-        try
-        {
-            return !string.IsNullOrWhiteSpace(left) && !string.IsNullOrWhiteSpace(right) &&
-                   string.Equals(
-                       Path.TrimEndingDirectorySeparator(Path.GetFullPath(left)),
-                       Path.TrimEndingDirectorySeparator(Path.GetFullPath(right)),
-                       StringComparison.OrdinalIgnoreCase);
-        }
-        catch
-        {
-            return false;
-        }
-    }
+        => !string.IsNullOrWhiteSpace(left) && !string.IsNullOrWhiteSpace(right) &&
+           InstallTargetBinding.Matches(left!, right);
 
     /// <summary>Dokłada przypiętą grę (poza plikami overlay) do katalogu nowej instancji Epic.</summary>
     private static string? CopyRepairVanillaIntoInstance(string installPath, string vanillaPath)

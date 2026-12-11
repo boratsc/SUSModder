@@ -7,24 +7,26 @@ using SUSModder.Core.Diagnostics;
 using SUSModder.Core.GameIntegration;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Tests.Support;
 using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.Tests.Services;
 
 public class ModInstanceInstallerUpdateTests : IDisposable
 {
+    private readonly TempDirectory _tempDirectory;
     private readonly string _tempDir;
 
     public ModInstanceInstallerUpdateTests()
     {
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
+        _tempDirectory = new TempDirectory();
+        _tempDir = _tempDirectory.Path;
     }
 
     [Fact]
     public async Task UpdateInstance_ReinstallsFullModAndRestoresDllRows()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "ToU-updated");
         Directory.CreateDirectory(installPath);
@@ -55,7 +57,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
             CreatedAt = DateTime.UtcNow.ToString("O")
         });
 
-        var fakeFull = new ModInstanceInstallerTestsHelpers.FakeFullModInstaller();
+        var fakeFull = new FakeFullModInstaller();
         var fakeDll = new ModInstanceInstallerTestsHelpers.FakeDllInstaller();
         var api = CreateApi(200, "2.1");
         var service = new ModInstanceInstaller(repo, fakeFull, fakeDll,
@@ -93,7 +95,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
     [InlineData(0, true)]
     public async Task UpdateInstance_ResolutionFailureSkipsDllInstallation(int status, bool throws)
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var path = Path.Combine(_tempDir, "resolution-failure");
         Directory.CreateDirectory(path);
@@ -112,7 +114,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
         });
         var api = CreateApi(status, null, throws);
         var dllInstaller = new ModInstanceInstallerTestsHelpers.FakeDllInstaller();
-        var service = new ModInstanceInstaller(repo, new ModInstanceInstallerTestsHelpers.FakeFullModInstaller(),
+        var service = new ModInstanceInstaller(repo, new FakeFullModInstaller(),
             dllInstaller, InstallationMapManager.SaveInstallationMapAsync, new DllReleaseResolver(api.Object));
         var updated = ModInstanceInstallerTestsHelpers.CreateFullMod();
         updated.AmongVersion = "new-game";
@@ -128,7 +130,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
     [Fact]
     public async Task UpdateInstance_DllHandledByPackIsNotResolvedOrInstalled()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var path = Path.Combine(_tempDir, "pack-handled");
         Directory.CreateDirectory(path);
@@ -146,7 +148,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
         });
         var api = CreateApi(200, "2.0");
         var dll = new ModInstanceInstallerTestsHelpers.FakeDllInstaller();
-        var service = new ModInstanceInstaller(repo, new ModInstanceInstallerTestsHelpers.FakeFullModInstaller(),
+        var service = new ModInstanceInstaller(repo, new FakeFullModInstaller(),
             dll, InstallationMapManager.SaveInstallationMapAsync, new DllReleaseResolver(api.Object));
 
         await service.UpdateInstanceAsync("pack-handled", ModInstanceInstallerTestsHelpers.CreateFullMod(),
@@ -178,7 +180,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
     [InlineData(true)]
     public async Task UpdateInstance_InstallFailureRestoresFilesAndState(bool throws)
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "instance");
         Directory.CreateDirectory(installPath);
@@ -215,7 +217,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
     [Fact]
     public async Task UpdateInstance_ExistingBackupIsNeverOverwritten()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "instance");
         Directory.CreateDirectory(installPath);
@@ -242,7 +244,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
     [Fact]
     public async Task UpdateInstance_MapFailureRestoresFilesAndState()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "map-failure");
         Directory.CreateDirectory(installPath);
@@ -255,7 +257,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
             CreatedAt = DateTime.UtcNow.ToString("O"), UpdatedAt = DateTime.UtcNow.ToString("O")
         };
         repo.AddInstance(instance);
-        var service = new ModInstanceInstaller(repo, new ModInstanceInstallerTestsHelpers.FakeFullModInstaller(), null,
+        var service = new ModInstanceInstaller(repo, new FakeFullModInstaller(), null,
             (_, _) => throw new IOException("map failure"));
 
         var ex = await Assert.ThrowsAsync<IOException>(() => service.UpdateInstanceAsync(
@@ -286,7 +288,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
         repo.Setup(r => r.GetInstance(instance.InstanceId)).Returns(instance);
         repo.Setup(r => r.GetDlls(instance.InstanceId)).Returns(new List<ModInstanceDll>());
         repo.Setup(r => r.UpdateInstance(It.IsAny<ModInstance>())).Throws(new IOException("database failure"));
-        var service = new ModInstanceInstaller(repo.Object, new ModInstanceInstallerTestsHelpers.FakeFullModInstaller());
+        var service = new ModInstanceInstaller(repo.Object, new FakeFullModInstaller());
 
         var ex = await Assert.ThrowsAsync<IOException>(() => service.UpdateInstanceAsync(
             instance.InstanceId, ModInstanceInstallerTestsHelpers.CreateFullMod(), Array.Empty<ModConfiguration>(), "steam"));
@@ -316,8 +318,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
     {
         try
         {
-            if (Directory.Exists(_tempDir))
-                Directory.Delete(_tempDir, recursive: true);
+            _tempDirectory.Dispose();
         }
         catch
         {
@@ -325,10 +326,4 @@ public class ModInstanceInstallerUpdateTests : IDisposable
         }
     }
 
-    private async Task<DatabaseService> CreateInitializedDatabaseAsync()
-    {
-        var db = new DatabaseService(Path.Combine(_tempDir, Guid.NewGuid().ToString("N"), "susmodder.db"));
-        await db.InitializeAsync();
-        return db;
-    }
 }

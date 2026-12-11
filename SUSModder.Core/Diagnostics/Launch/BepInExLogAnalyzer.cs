@@ -19,8 +19,6 @@ public sealed class BepInExLogAnalyzer
     // Maksymalna liczba zwracanych istotnych linii.
     private const int MaxCriticalLines = 500;
 
-    // Domyślna liczba dni – jeśli nie mamy startedAtUtc, bierzemy logi z ostatnich N godzin.
-    private static readonly TimeSpan DefaultLookback = TimeSpan.FromHours(2);
 
     // ── Wzorce benign (ignorowane) ──────────────────────────
     private static readonly HashSet<string> BenignMarkers = new(StringComparer.OrdinalIgnoreCase)
@@ -34,20 +32,6 @@ public sealed class BepInExLogAnalyzer
         "[Message:   BepInEx] BepInEx",                         // Informational
         "[Info   :   BepInEx]",                                 // Informational
         "[Info   :".Replace("   :", "   :"),                    // Fallback Info
-    };
-
-    // ── Wzorce krytyczne (realne awarie moda/BepInEx) ────────
-    private static readonly (string Marker, string Code)[] CriticalPatterns =
-    {
-        ("FileNotFoundException", DiagnosisCode.BepInExPluginLoadFailed),
-        ("DllNotFoundException", DiagnosisCode.BepInExPluginLoadFailed),
-        ("BadImageFormatException", DiagnosisCode.BepInExPluginLoadFailed),
-        ("Access to the path", DiagnosisCode.BepInExAccessDenied),
-        ("Access is denied", DiagnosisCode.BepInExAccessDenied),
-        ("UnauthorizedAccessException", DiagnosisCode.BepInExAccessDenied),
-        ("MissingMethodException", DiagnosisCode.BepInExPluginLoadFailed),
-        ("TypeLoadException", DiagnosisCode.BepInExPluginLoadFailed),
-        ("[Error  :".Replace("  :", "  :"), null!),             // Generic BepInEx error – reclassified niżej
     };
 
     /// <summary>

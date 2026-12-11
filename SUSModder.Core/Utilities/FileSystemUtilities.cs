@@ -13,6 +13,21 @@ namespace SUSModder.Core.Utilities
     /// </summary>
     public static class FileSystemUtilities
     {
+        public static bool IsReparsePoint(string path)
+        {
+            try
+            {
+                if (!File.Exists(path) && !Directory.Exists(path))
+                    return false;
+                return File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint);
+            }
+            catch (Exception)
+            {
+                // Fail closed: unknown attributes must not allow copying or deleting outside the intended tree.
+                return true;
+            }
+        }
+
         /// <summary>
         /// Bezpiecznie usuwa katalog z wielopoziomową strategią:
         /// 1. Standardowe usunięcie
@@ -204,7 +219,7 @@ namespace SUSModder.Core.Utilities
                         try
                         {
                             // Sprawdź czy proces używa plików z naszego katalogu
-                            if (process.MainModule?.FileName?.StartsWith(directoryPath, StringComparison.OrdinalIgnoreCase) == true)
+                            if (process.MainModule?.FileName is string processPath && IsPathUnderDirectory(processPath, directoryPath))
                             {
                                 diagnostics?.Write($"Zamykanie procesu {processName} (PID: {process.Id})");
                                 process.Kill();
@@ -226,6 +241,36 @@ namespace SUSModder.Core.Utilities
             {
                 diagnostics?.Write($"Błąd podczas zamykania procesów: {ex.Message}");
             }
+        }
+
+        internal static bool IsPathUnderDirectory(string candidatePath, string directoryPath)
+        {
+            var prefix = directoryPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            return candidatePath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+        }
+
+        internal static string EscapePowerShellSingleQuoted(string path) => path.Replace("'", "''");
+
+        /// <summary>
+        /// Buduje skrypt PowerShell usuwający katalog z podwyższonymi uprawnieniami. Ścieżka jest
+        /// escapowana (' -> '') i przekazywana przez -LiteralPath, bo '[' i ']' są dozwolone w nazwach
+        /// plików Windows, a -Path zinterpretowałby je jako wildcard i usunąłby OBCY katalog.
+        /// </summary>
+        internal static string BuildElevatedDeleteScript(string directoryPath)
+        {
+            var escapedPath = EscapePowerShellSingleQuoted(directoryPath);
+            return $@"
+            try {{
+                if (Test-Path -LiteralPath '{escapedPath}') {{
+                    Remove-Item -LiteralPath '{escapedPath}' -Recurse -Force -ErrorAction Stop
+                    Write-Output 'SUCCESS: Directory deleted'
+                }} else {{
+                    Write-Output 'SUCCESS: Directory does not exist'
+                }}
+            }} catch {{
+                Write-Output ""ERROR: $($_.Exception.Message)""
+            }}
+        ";
         }
 
         /// <summary>
@@ -280,18 +325,7 @@ namespace SUSModder.Core.Utilities
             try
             {
                 // Użyj PowerShell z uprawnieniami administratora
-                string script = $@"
-            try {{
-                if (Test-Path '{directoryPath}') {{
-                    Remove-Item -Path '{directoryPath}' -Recurse -Force -ErrorAction Stop
-                    Write-Output 'SUCCESS: Directory deleted'
-                }} else {{
-                    Write-Output 'SUCCESS: Directory does not exist'
-                }}
-            }} catch {{
-                Write-Output ""ERROR: $($_.Exception.Message)""
-            }}
-        ";
+                string script = BuildElevatedDeleteScript(directoryPath);
 
                 var processInfo = new ProcessStartInfo
                 {

@@ -299,9 +299,9 @@ namespace SUSModder.ViewModels
             await ShowInlineDialogAsync(title, message, InlineDialogMode.Message);
         }
 
-        private async Task ShowErrorDialogAsync(string message, string title)
+        private Task ShowErrorDialogAsync(string message, string title)
         {
-            await ShowInlineDialogAsync(title, message, InlineDialogMode.Message);
+            return ShowMessageAsync(title, message);
         }
 
         private Task<bool> ShowConfirmDialogAsync(string message, string title)
@@ -327,7 +327,7 @@ namespace SUSModder.ViewModels
             {
                 try
                 {
-                    var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                    var mainWindow = Services.Desktop.GetMainWindow();
                     if (mainWindow?.StorageProvider == null)
                         return null;
 

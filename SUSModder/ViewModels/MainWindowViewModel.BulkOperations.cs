@@ -50,11 +50,9 @@ namespace SUSModder.ViewModels
             {
                 this.RaiseAndSetIfChanged(ref _isBulkQueueRunning, value);
                 this.RaisePropertyChanged(nameof(IsBulkActionBarVisible));
-                this.RaisePropertyChanged(nameof(IsBulkQueueBannerVisible));
             }
         }
 
-        public bool IsBulkQueueBannerVisible => IsBulkQueueRunning;
 
         public bool IsBulkActionBarVisible => IsBulkSelectionMode || IsBulkQueueRunning;
 
@@ -277,33 +275,36 @@ namespace SUSModder.ViewModels
             }
             // ── Koniec VT bulk gate ──
 
-            await RunBulkQueueAsync(
-                selected.Select(m => new ModQueueItem
-                {
-                    ModId = m.Id,
-                    ModName = m.Name,
-                    Operation = ModQueueOperation.Install
-                }).ToList(),
-                async (item, _) =>
-                {
-                    var mod = Mods.FirstOrDefault(m => m.Id == item.ModId);
-                    if (mod == null)
+            await BulkInstallSummaryFlow.RunAsync(
+                () => RunBulkQueueAsync(
+                    selected.Select(m => new ModQueueItem
                     {
+                        ModId = m.Id,
+                        ModName = m.Name,
+                        Operation = ModQueueOperation.Install
+                    }).ToList(),
+                    async (item, _) =>
+                    {
+                        var mod = Mods.FirstOrDefault(m => m.Id == item.ModId);
+                        if (mod == null)
+                        {
+                            return new ModInstallQueueItemResult
+                            {
+                                ModName = item.ModName,
+                                Success = false,
+                                ErrorMessage = "Mod not found"
+                            };
+                        }
+
+                        var success = await InstallModItemAsync(mod, showPostInstallFlow: false);
                         return new ModInstallQueueItemResult
                         {
                             ModName = item.ModName,
-                            Success = false,
-                            ErrorMessage = "Mod not found"
+                            Success = success
                         };
-                    }
-
-                    var success = await InstallModItemAsync(mod, showPostInstallFlow: false);
-                    return new ModInstallQueueItemResult
-                    {
-                        ModName = item.ModName,
-                        Success = success
-                    };
-                });
+                    }),
+                _localizationService,
+                ShowMessageAsync);
         }
 
         private async Task BulkUpdateSelectedAsync()
@@ -384,7 +385,6 @@ namespace SUSModder.ViewModels
                     // 3.1-06: instalacja dokładnie zatwierdzonej pary (wersja moda, wersja gry).
                     var success = await UpdateSingleModWithDialogAsync(
                         mod,
-                        approved.UpdateInfo,
                         progressDialog: null,
                         approvedTarget: approved,
                         onTargetDrift: () => skippedUpdates.Add(item.ModName));
@@ -393,7 +393,7 @@ namespace SUSModder.ViewModels
                     {
                         ModName = item.ModName,
                         Success = success,
-                        ErrorMessage = success ? null : "Update failed"
+                        ErrorMessage = success ? null : (_updateFailureDetails.TryGetValue(item.ModName, out var detail) ? detail : "Update failed")
                     };
                 });
 
@@ -526,7 +526,7 @@ namespace SUSModder.ViewModels
             return await Dispatcher.UIThread.InvokeAsync(async () =>
             {
                 var dialog = new BulkUpdateSummaryDialog(entries);
-                var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                var mainWindow = Services.Desktop.GetMainWindow();
 
                 if (mainWindow == null)
                     return false;
@@ -558,7 +558,7 @@ namespace SUSModder.ViewModels
             if (!confirmed)
                 return;
 
-            await RunBulkQueueAsync(
+            var results = await RunBulkQueueAsync(
                 selected.Select(m => new ModQueueItem
                 {
                     ModId = m.Id,
@@ -588,6 +588,7 @@ namespace SUSModder.ViewModels
                 });
 
             await RefreshModsListAsync();
+            await ShowBulkFailuresAsync(results.Where(r => !r.Success).Select(r => r.ModName), "UI.Bulk.UninstallFailed", "UI.Bulk.UninstallTitle");
         }
 
         private async Task BulkUpdateSelectedPacksAsync()
@@ -612,15 +613,15 @@ namespace SUSModder.ViewModels
             };
             var repo = App.GetService<IModInstanceRepository>();
 
-            await RunPackBulkQueueAsync(selected, async (pack, _) =>
+            var failed = await RunPackBulkQueueAsync(selected, async (pack, _) =>
             {
                 var instance = repo.GetInstance(pack.InstanceId);
                 if (instance == null)
-                    return false;
+                    return true;
 
                 var updatedMod = await configService.CheckInstanceUpdateAsync(instance);
                 if (updatedMod == null)
-                    return false;
+                    return true;
 
                 var progressReporter = new UIProgressReporter((percent, _) =>
                 {
@@ -638,6 +639,7 @@ namespace SUSModder.ViewModels
 
                 return true;
             });
+            await ShowBulkFailuresAsync(failed, "UI.Bulk.Packs.UpdateFailed", "UI.Bulk.Packs.UpdateSelectedTitle");
         }
 
         private async Task BulkDeleteSelectedPacksAsync()
@@ -657,29 +659,43 @@ namespace SUSModder.ViewModels
 
             var installer = App.GetService<ModInstanceInstaller>();
 
-            await RunPackBulkQueueAsync(selected, async (pack, _) =>
+            var failed = await RunPackBulkQueueAsync(selected, async (pack, _) =>
             {
                 try
                 {
                     await installer.DeleteInstanceAsync(pack.InstanceId, deleteFiles, _diagnosticsOutput);
                     return true;
                 }
-                catch
+                catch (Exception ex)
                 {
+                    System.Diagnostics.Debug.WriteLine($"[BulkDeletePacks] {ex}");
                     return false;
                 }
             });
 
             SelectedPackInstance = null;
+            await ShowBulkFailuresAsync(failed, "UI.Bulk.Packs.DeleteFailed", "UI.Packs.DeleteTitle");
         }
 
-        private async Task RunPackBulkQueueAsync(
+        private async Task ShowBulkFailuresAsync(IEnumerable<string> failedNames, string messageKey, string titleKey)
+        {
+            var names = failedNames.ToList();
+            if (names.Count == 0)
+                return;
+
+            await ShowErrorDialogAsync(
+                _localizationService.GetFormatted(messageKey, names.Count, string.Join(", ", names)),
+                _localizationService.Get(titleKey));
+        }
+
+        private async Task<IReadOnlyList<string>> RunPackBulkQueueAsync(
             IReadOnlyList<ModInstanceItem> packs,
             Func<ModInstanceItem, CancellationToken, Task<bool>> processAsync)
         {
             if (packs.Count == 0)
-                return;
+                return Array.Empty<string>();
 
+            var failed = new List<string>();
             IsBulkSelectionMode = false;
             IsBulkQueueRunning = true;
             BulkQueueTotal = packs.Count;
@@ -700,7 +716,13 @@ namespace SUSModder.ViewModels
                     pack.IsBusy = true;
                     try
                     {
-                        await processAsync(pack, CancellationToken.None);
+                        if (!await processAsync(pack, CancellationToken.None))
+                            failed.Add(pack.DisplayName);
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"[BulkPacks] {ex}");
+                        failed.Add(pack.DisplayName);
                     }
                     finally
                     {
@@ -718,6 +740,8 @@ namespace SUSModder.ViewModels
                 await CheckForModUpdatesForStatusBarAsync(force: true);
                 RefreshTrayQuickLaunchList();
             }
+
+            return failed;
         }
 
         private async Task<IReadOnlyList<ModInstallQueueItemResult>> RunBulkQueueAsync(

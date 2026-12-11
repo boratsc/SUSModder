@@ -2661,7 +2661,7 @@ public partial class ModPackCreatorView : UserControl
             System.Diagnostics.Debug.WriteLine($"[ModPackWizard] {message}");
             try
             {
-                var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SUSModder", "Logs");
+                var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SUSModder", "logs");
                 Directory.CreateDirectory(directory);
                 File.AppendAllText(Path.Combine(directory, "wizard.log.txt"), $"{DateTimeOffset.Now:O} {message}{Environment.NewLine}");
             }

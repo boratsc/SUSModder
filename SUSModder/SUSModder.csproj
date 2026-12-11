@@ -30,8 +30,7 @@
   <ItemGroup>
     <AvaloniaResource Include="Themes\*.axaml" />
     <AvaloniaResource Include="Styles\*.axaml" />
-    <!-- SkeletonCard.axaml to Styles; UserControl ModCard kompilowany jako AvaloniaXaml -->
-    <AvaloniaResource Include="Controls\SkeletonCard.axaml" />
+    <!-- UserControl ModCard kompilowany jako AvaloniaXaml -->
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.1.4" />
@@ -75,6 +74,10 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\SUSModder.Core\SUSModder.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Seamy startu (jedna instancja języka) weryfikowane przez testy realnej konfiguracji. -->
+    <InternalsVisibleTo Include="SUSModder.Tests" />
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Update="Styles\LinkButtonStyle.axaml">

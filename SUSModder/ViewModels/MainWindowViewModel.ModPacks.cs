@@ -603,11 +603,7 @@ private async Task ShowModPackCreatorDialogAsync(ModPackCreatorMode mode)
 
     {
 
-        if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
-
-            return desktop.MainWindow;
-
-        return null;
+        return Services.Desktop.GetMainWindow();
 
     }
 

@@ -165,27 +165,6 @@ public class ModPackServiceListAndDeleteTests
     }
 
     [Fact]
-    public async Task ListOwnPacksAsync_ReturnsPacksOnly()
-    {
-        var requests = new List<SusModderApiRequest>();
-        var api = CreateApi(requests, _ => JsonResponse(HttpStatusCode.OK, """
-        {
-          "data": {
-            "packs": [
-              { "packCode": "AAA-BBBB-CCCC", "modName": "X", "fullModId": 1, "fullModVersion": "1.0", "active": true }
-            ]
-          }
-        }
-        """));
-        var service = CreateService(api.Object);
-
-        var packs = await service.ListOwnPacksAsync(TestContext.Current.CancellationToken);
-
-        Assert.Single(packs);
-        Assert.Equal("AAA-BBBB-CCCC", packs[0].PackCode);
-    }
-
-    [Fact]
     public async Task DeletePackDetailedAsync_SendsCreatorHashInBody_AndParsesSuccess()
     {
         var requests = new List<SusModderApiRequest>();
@@ -254,18 +233,6 @@ public class ModPackServiceListAndDeleteTests
 
         Assert.False(result.Success);
         Assert.Equal("INVALID_PACK_CODE", result.ErrorCode);
-    }
-
-    [Fact]
-    public async Task DeletePackAsync_KeepsBackwardsCompatibleBoolReturn()
-    {
-        var requests = new List<SusModderApiRequest>();
-        var api = CreateApi(requests, _ => JsonResponse(HttpStatusCode.OK, "{\"success\":true}"));
-        var service = CreateService(api.Object);
-
-        var ok = await service.DeletePackAsync(PackCode, TestContext.Current.CancellationToken);
-
-        Assert.True(ok);
     }
 
     [Fact]

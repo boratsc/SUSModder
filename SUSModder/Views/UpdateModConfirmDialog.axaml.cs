@@ -1,3 +1,4 @@
+using SUSModder.Core.Storage;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -134,7 +135,7 @@ namespace SUSModder.Views
                 if (response.IsSuccessStatusCode && response.Content.Headers.ContentLength.HasValue)
                 {
                     var sizeBytes = response.Content.Headers.ContentLength.Value;
-                    var sizeText = FormatBytes(sizeBytes);
+                    var sizeText = StorageSizeFormatter.Format(sizeBytes);
 
                     await Dispatcher.UIThread.InvokeAsync(() =>
                     {
@@ -305,21 +306,6 @@ namespace SUSModder.Views
             {
                 return "steam";
             }
-        }
-
-        private string FormatBytes(long bytes)
-        {
-            string[] sizes = { "B", "KB", "MB", "GB", "TB" };
-            double len = bytes;
-            int order = 0;
-
-            while (len >= 1024 && order < sizes.Length - 1)
-            {
-                order++;
-                len /= 1024;
-            }
-
-            return $"{len:0.##} {sizes[order]}";
         }
 
         private void ConfirmButton_Click(object? sender, RoutedEventArgs e)

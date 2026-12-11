@@ -1,3 +1,4 @@
+using SUSModder.Core.Storage;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -45,13 +46,13 @@ namespace SUSModder.Views
                         if (!Directory.Exists(path))
                             continue;
 
-                        totalSize += GetDirectorySize(path);
+                        totalSize += DirectorySize.GetDirectorySize(path);
                         directoriesCount++;
                     }
 
                     if (totalSize > 0)
                     {
-                        var sizeText = FormatBytes(totalSize);
+                        var sizeText = StorageSizeFormatter.Format(totalSize);
                         string dirText = GetDirectoryText(directoriesCount);
 
                         Dispatcher.UIThread.Post(() =>
@@ -90,55 +91,6 @@ namespace SUSModder.Views
                 else
                     return _localizationService.Get("Tools.FactoryReset.DirectoryPlural");
             }
-        }
-
-        private long GetDirectorySize(string path)
-        {
-            var dirInfo = new DirectoryInfo(path);
-            long size = 0;
-
-            try
-            {
-                // Suma plików w tym katalogu
-                foreach (var file in dirInfo.GetFiles())
-                {
-                    size += file.Length;
-                }
-
-                // Rekurencyjnie dla podkatalogów
-                foreach (var dir in dirInfo.GetDirectories())
-                {
-                    try
-                    {
-                        size += GetDirectorySize(dir.FullName);
-                    }
-                    catch
-                    {
-                        // Pomiń katalogi do których nie ma dostępu
-                    }
-                }
-            }
-            catch
-            {
-                // Pomiń błędy dostępu
-            }
-
-            return size;
-        }
-
-        private string FormatBytes(long bytes)
-        {
-            string[] sizes = { "B", "KB", "MB", "GB", "TB" };
-            double len = bytes;
-            int order = 0;
-
-            while (len >= 1024 && order < sizes.Length - 1)
-            {
-                order++;
-                len /= 1024;
-            }
-
-            return $"{len:0.##} {sizes[order]}";
         }
 
         private void ResetButton_Click(object? sender, RoutedEventArgs e)

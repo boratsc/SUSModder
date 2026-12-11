@@ -52,7 +52,7 @@ public class ModPackResultViewModel : ViewModelBase
         if (string.IsNullOrEmpty(text))
             return;
 
-        var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+        var mainWindow = Services.Desktop.GetMainWindow();
         var clipboard = TopLevel.GetTopLevel(mainWindow)?.Clipboard;
         if (clipboard != null)
             await clipboard.SetTextAsync(text);

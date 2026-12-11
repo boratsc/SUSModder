@@ -189,7 +189,6 @@ public partial class MainWindowViewModel
             selected.RaisePropertyChanged(nameof(ModItem.IconSourceKey));
         if (SelectedDllMod?.PngFileName == key || SelectedDllMod?.VersionedIconKey == key)
         {
-            this.RaisePropertyChanged(nameof(SelectedDllModPngFileName));
             this.RaisePropertyChanged(nameof(SelectedDllModIconSourceKey));
         }
     }

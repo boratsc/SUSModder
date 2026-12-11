@@ -55,8 +55,8 @@
             </StackPanel>
 
             <Border IsVisible="{Binding HasError}"
-                    Background="#20FF0000"
-                    BorderBrush="#FF6B6B"
+                    Background="{DynamicResource DangerActionSoftBrush}"
+                    BorderBrush="{DynamicResource DangerBrush}"
                     BorderThickness="1"
                     CornerRadius="8"
                     Padding="18"

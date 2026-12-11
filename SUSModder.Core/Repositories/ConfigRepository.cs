@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
@@ -13,7 +13,6 @@ namespace SUSModder.Core.Repositories
 {
     public class ConfigRepository
     {
-        private readonly string configFilePath;
         private readonly string appSettingsFilePath;
 
         public ConfigRepository()
@@ -23,28 +22,7 @@ namespace SUSModder.Core.Repositories
 
         public ConfigRepository(string exeDir)
         {
-            configFilePath = Path.Combine(exeDir, "config.json");
             appSettingsFilePath = Path.Combine(exeDir, "appsettings.json");
-        }
-
-        public List<ModConfiguration> LoadConfig()
-        {
-            if (File.Exists(configFilePath))
-            {
-                var json = File.ReadAllText(configFilePath);
-                return JsonSerializer.Deserialize<List<ModConfiguration>>(json) ?? new List<ModConfiguration>();
-            }
-            return new List<ModConfiguration>();
-        }
-
-        public void SaveConfig(List<ModConfiguration> configs)
-        {
-            var dir = Path.GetDirectoryName(configFilePath) ?? string.Empty;
-            if (!Directory.Exists(dir))
-                Directory.CreateDirectory(dir);
-
-            var json = JsonSerializer.Serialize(configs, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(configFilePath, json);
         }
 
         public Dictionary<string, object>? LoadAppSettings()
@@ -59,11 +37,11 @@ namespace SUSModder.Core.Repositories
 
         public void SaveAppSettings(Dictionary<string, object> settings)
         {
-            var json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
+            var json = JsonSerializer.Serialize(settings, JsonPresets.Indented);
             File.WriteAllText(appSettingsFilePath, json);
         }
 
-        public async Task<List<ModConfiguration>?> LoadConfigFromApiAsync()
+        public async Task<List<ModConfiguration>?> LoadConfigFromApiAsync(IDiagnosticsOutput? log = null)
         {
             try
             {
@@ -86,22 +64,22 @@ namespace SUSModder.Core.Repositories
             }
             catch (HttpRequestException ex)
             {
-                System.Diagnostics.Debug.WriteLine($"HTTP error loading config from API: {ex.Message}");
+                log?.Write($"HTTP error loading config from API: {ex.Message}");
                 return null;
             }
             catch (TaskCanceledException ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Timeout loading config from API: {ex.Message}");
+                log?.Write($"Timeout loading config from API: {ex.Message}");
                 return null;
             }
             catch (JsonException ex)
             {
-                System.Diagnostics.Debug.WriteLine($"JSON parsing error loading config from API: {ex.Message}");
+                log?.Write($"JSON parsing error loading config from API: {ex.Message}");
                 return null;
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error loading config from API: {ex.Message}");
+                log?.Write($"Error loading config from API: {ex.Message}");
                 return null;
             }
         }

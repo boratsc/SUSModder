@@ -5,7 +5,9 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
+using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
+using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.Services
 {
@@ -15,16 +17,40 @@ namespace SUSModder.Core.Services
     public class ChangelogService : IDisposable
     {
         private readonly HttpClient _httpClient;
+        private readonly IDiagnosticsOutput? _diagnosticsOutput;
+        // false dla HttpClient dostarczonego z zewnątrz — nie jest własnością serwisu.
+        private readonly bool _ownsHttpClient;
         private bool _disposed;
 
         public ChangelogService()
+            : this(null)
         {
+        }
+
+        /// <summary>
+        /// Konstruktor z diagnostyką. <paramref name="diagnosticsOutput"/> może być null (brak logowania).
+        /// </summary>
+        public ChangelogService(IDiagnosticsOutput? diagnosticsOutput)
+        {
+            _diagnosticsOutput = diagnosticsOutput;
+            _ownsHttpClient = true;
             _httpClient = new HttpClient();
             var appVersion = new UserSettingsService().LoadAppVersion().CurrentVersion;
             if (string.IsNullOrWhiteSpace(appVersion))
                 appVersion = "0.0.0";
             _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd($"SUSModder/{appVersion}");
             _httpClient.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        }
+
+        /// <summary>
+        /// Wyłącznie dla testów: własny transport HTTP. Klient należy do wywołującego —
+        /// serwis go nie zamyka i nie modyfikuje jego nagłówków domyślnych.
+        /// </summary>
+        internal ChangelogService(IDiagnosticsOutput? diagnosticsOutput, HttpClient httpClient)
+        {
+            _diagnosticsOutput = diagnosticsOutput;
+            _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
+            _ownsHttpClient = false;
         }
 
         /// <summary>
@@ -45,18 +71,18 @@ namespace SUSModder.Core.Services
                 if (!response.IsSuccessStatusCode)
                 {
                     System.Diagnostics.Debug.WriteLine($"[ChangelogService] GitHub API returned {(int)response.StatusCode} {response.ReasonPhrase}");
+                    // Bezpieczne identyfikatory: bez URL i reason phrase.
+                    TryWriteDiagnostics($"[ChangelogService] GitHub API niepowodzenie, HTTP {(int)response.StatusCode}");
                     return null;
                 }
 
                 var json = await response.Content.ReadAsStringAsync();
-                var release = JsonSerializer.Deserialize<GitHubReleaseResponse>(json, new JsonSerializerOptions
-                {
-                    PropertyNameCaseInsensitive = true
-                });
+                var release = JsonSerializer.Deserialize<GitHubReleaseResponse>(json, JsonPresets.CaseInsensitive);
 
                 if (release == null || string.IsNullOrWhiteSpace(release.Body))
                 {
                     System.Diagnostics.Debug.WriteLine("[ChangelogService] GitHub release body is empty");
+                    TryWriteDiagnostics("[ChangelogService] GitHub release body pusty lub nieczytelny");
                     return null;
                 }
 
@@ -81,16 +107,19 @@ namespace SUSModder.Core.Services
             catch (HttpRequestException ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[ChangelogService] GitHub API błąd sieciowy: {ex.Message}");
+                TryWriteDiagnostics("[ChangelogService] GitHub API błąd sieciowy (HttpRequestException)");
                 return null;
             }
             catch (TaskCanceledException ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[ChangelogService] GitHub API timeout: {ex.Message}");
+                TryWriteDiagnostics("[ChangelogService] GitHub API anulowane lub timeout (TaskCanceledException)");
                 return null;
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[ChangelogService] GitHub API nieoczekiwany błąd: {ex.Message}");
+                TryWriteDiagnostics("[ChangelogService] GitHub API nieoczekiwany błąd (Exception)");
                 return null;
             }
         }
@@ -243,92 +272,32 @@ namespace SUSModder.Core.Services
         /// </summary>
         public bool IsNewerVersion(string currentVersion, string lastSeenVersion)
         {
-            if (string.IsNullOrWhiteSpace(lastSeenVersion) || string.IsNullOrWhiteSpace(currentVersion))
-                return false;
-
-            if (string.Equals(
-                    currentVersion.Trim(),
-                    lastSeenVersion.Trim(),
-                    StringComparison.OrdinalIgnoreCase))
-                return false;
-
-            try
-            {
-                var current = ParseVersion(currentVersion);
-                var lastSeen = ParseVersion(lastSeenVersion);
-
-                if (current == null || lastSeen == null)
-                    return string.Compare(currentVersion, lastSeenVersion, StringComparison.Ordinal) > 0;
-
-                // Porównaj major
-                if (current.Value.Major != lastSeen.Value.Major)
-                    return current.Value.Major > lastSeen.Value.Major;
-
-                // Porównaj minor
-                if (current.Value.Minor != lastSeen.Value.Minor)
-                    return current.Value.Minor > lastSeen.Value.Minor;
-
-                // Porównaj patch
-                if (current.Value.Patch != lastSeen.Value.Patch)
-                    return current.Value.Patch > lastSeen.Value.Patch;
-
-                // Ta sama wersja numeryczna - porównaj prerelease:
-                // stable > prerelease (2.5.0 > 2.5.0-beta)
-                if (current.Value.IsPrerelease != lastSeen.Value.IsPrerelease)
-                    return !current.Value.IsPrerelease; // current stable > current prerelease
-
-                // Obie są prerelease lub obie stable - uznaj za tę samą wersję
-                return false;
-            }
-            catch
-            {
-                // Fallback: porównanie stringowe
-                return string.Compare(currentVersion, lastSeenVersion, StringComparison.Ordinal) > 0;
-            }
+            return VersionComparison.IsNewer(currentVersion, lastSeenVersion);
         }
 
         /// <summary>
-        /// Parsuje wersję semver (major.minor.patch).
-        /// Obsługuje prefiks 'v' oraz sufiksy prerelease (np. "-beta", "-rc.1").
+        /// Best-effort log diagnostyczny: wyjątek w sinku nie może zmienić wyniku pobrania.
+        /// Internal + test hook: pozwala sprawdzić realny routing sinka bez sieci.
         /// </summary>
-        private static (int Major, int Minor, int Patch, bool IsPrerelease)? ParseVersion(string version)
+        private void TryWriteDiagnostics(string line)
         {
-            if (string.IsNullOrWhiteSpace(version))
-                return null;
-
-            var clean = version.TrimStart('v', 'V');
-
-            // Rozdziel sufiks prerelease (np. "2.5.0-beta" -> "2.5.0" + "-beta")
-            var dashIndex = clean.IndexOf('-');
-            if (dashIndex >= 0)
+            try
             {
-                clean = clean[..dashIndex];
+                _diagnosticsOutput?.Write(line);
             }
-
-            var parts = clean.Split('.');
-            if (parts.Length < 2)
-                return null;
-
-            if (!int.TryParse(parts[0], out var major))
-                return null;
-
-            if (!int.TryParse(parts[1], out var minor))
-                return null;
-
-            var patch = 0;
-            if (parts.Length >= 3)
-                int.TryParse(parts[2], out patch);
-
-            var isPrerelease = dashIndex >= 0;
-
-            return (major, minor, patch, isPrerelease);
+            catch
+            {
+                // Sink diagnostyki nie może wpływać na changelog.
+            }
         }
 
         public void Dispose()
         {
             if (!_disposed)
             {
-                _httpClient?.Dispose();
+                // Nie zamykamy HttpClient dostarczonego z zewnątrz.
+                if (_ownsHttpClient)
+                    _httpClient?.Dispose();
                 _disposed = true;
             }
         }

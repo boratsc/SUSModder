@@ -31,9 +31,7 @@ namespace SUSModder.Services
 
         private static ISUSModderApiClient CreateFallbackClient()
         {
-            var configuration = new ConfigurationBuilder()
-                .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
-                .Build();
+            var configuration = App.GetService<IConfiguration>();
             return new SUSModderApiClient(configuration, new NullRolesDiagnostics());
         }
 

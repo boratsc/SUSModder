@@ -13,7 +13,7 @@ namespace SUSModder.Core.Data;
 /// dopiero po jego powodzeniu aktualizowany jest cache. Odczyty nie wykonują
 /// operacji sieciowych.
 /// </summary>
-public sealed class IconAssignmentRepository : IIconAssignmentRepository
+public sealed class IconAssignmentRepository
 {
     private readonly DatabaseService _db;
     private readonly object _lock = new();
@@ -126,26 +126,6 @@ public sealed class IconAssignmentRepository : IIconAssignmentRepository
             SchemaVersion = schemaVersion,
             UpdatedAtUtc = DateTime.UtcNow
         });
-    }
-
-    /// <inheritdoc/>
-    public bool Purge(string assignmentKey)
-    {
-        if (string.IsNullOrWhiteSpace(assignmentKey))
-            return false;
-
-        lock (_lock)
-        {
-            var conn = _db.GetConnection();
-            using var cmd = conn.CreateCommand();
-            cmd.CommandText = "DELETE FROM icon_assignments WHERE assignment_key = @assignment_key;";
-            cmd.Parameters.AddWithValue("@assignment_key", assignmentKey);
-            var removed = cmd.ExecuteNonQuery() > 0;
-
-            EnsureLoaded();
-            _cache!.Remove(assignmentKey);
-            return removed;
-        }
     }
 
     /// <inheritdoc/>

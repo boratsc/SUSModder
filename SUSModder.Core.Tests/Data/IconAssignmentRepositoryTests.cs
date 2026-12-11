@@ -1,5 +1,6 @@
 using SUSModder.Core.Data;
 using SUSModder.Core.Models;
+using SUSModder.Core.Tests.Support;
 
 namespace SUSModder.Core.Tests.Data;
 
@@ -9,13 +10,8 @@ namespace SUSModder.Core.Tests.Data;
 /// </summary>
 public class IconAssignmentRepositoryTests : IDisposable
 {
-    private readonly string _tempDir;
-
-    public IconAssignmentRepositoryTests()
-    {
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
-    }
+    private readonly TempDirectory _temp = new("icon-assignment-repo");
+    private string _tempDir => _temp.Path;
 
     [Fact]
     public async Task NewDatabase_HasNoAssignments()
@@ -120,19 +116,6 @@ public class IconAssignmentRepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task Purge_RemovesRowIncludingTombstone()
-    {
-        await using var db = await CreateDatabaseAsync();
-        var repo = new IconAssignmentRepository(db);
-
-        repo.MarkRemoved(IconAssignmentKeys.ForMod(42), 1);
-
-        Assert.True(repo.Purge(IconAssignmentKeys.ForMod(42)));
-        Assert.Null(repo.GetForMod(42));
-        Assert.False(repo.Purge(IconAssignmentKeys.ForMod(42)));
-    }
-
-    [Fact]
     public void AssignmentKeys_AreStable()
     {
         Assert.Equal("mod:42", IconAssignmentKeys.ForMod(42));
@@ -145,18 +128,7 @@ public class IconAssignmentRepositoryTests : IDisposable
         Assert.False(IconAssignmentKeys.TryGetModId("mod:abc", out _));
     }
 
-    public void Dispose()
-    {
-        try
-        {
-            if (Directory.Exists(_tempDir))
-                Directory.Delete(_tempDir, recursive: true);
-        }
-        catch
-        {
-            // best-effort cleanup
-        }
-    }
+    public void Dispose() => _temp.Dispose();
 
     private static IconAssignment Assignment(string key, string assetId) => new()
     {

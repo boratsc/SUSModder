@@ -1,11 +1,13 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
 using SUSModder.Core.Configuration;
+using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 using SUSModder.Core.Repositories;
+using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.Services
 {
@@ -46,29 +48,7 @@ namespace SUSModder.Core.Services
             ConfigManager.SaveConfig(configs);
         }
 
-        /// <summary>
-        /// [DEPRECATED - SQLite Migration] appsettings.json jest read-only.
-        /// Tryb Mode jest teraz w user_settings. Użyj UserSettingsService.
-        /// </summary>
-        [Obsolete("appsettings.json jest read-only. Użyj UserSettingsService.", false)]
-        public void SaveConfigurationSetting(string key, string value)
-        {
-            // No-op – appsettings.json is now read-only
-        }
-        public string GetAppVersion()
-        {
-            try
-            {
-                var userSettingsService = new UserSettingsService();
-                var appVersion = userSettingsService.LoadAppVersion();
-                return appVersion.CurrentVersion;
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Error loading app version: {ex.Message}");
-                return "Nieznana";
-            }
-        }
+        public string GetAppVersion() => AppVersionInfo.GetAppVersion();
 
         public async Task<ModConfiguration?> CheckInstanceUpdateAsync(ModInstance instance)
         {
@@ -208,35 +188,20 @@ namespace SUSModder.Core.Services
 
         internal static bool IsNewerVersion(string newVersion, string currentVersion)
         {
-            if (string.IsNullOrEmpty(newVersion) || string.IsNullOrEmpty(currentVersion))
-                return false;
-
-            try
-            {
-                // Prosta porównanie wersji - można rozszerzyć o bardziej zaawansowaną logikę
-                var newVer = new Version(newVersion.Replace("v", ""));
-                var currentVer = new Version(currentVersion.Replace("v", ""));
-
-                return newVer > currentVer;
-            }
-            catch
-            {
-                // Fallback - porównanie stringów
-                return string.Compare(newVersion, currentVersion, StringComparison.OrdinalIgnoreCase) > 0;
-            }
+            return VersionComparison.IsNewer(newVersion, currentVersion);
         }
-        public async Task<List<ModConfiguration>?> LoadConfigFromApiAsync()
+        public async Task<List<ModConfiguration>?> LoadConfigFromApiAsync(IDiagnosticsOutput? log = null)
         {
             try
             {
                 // Użyj ConfigRepository do pobrania z API
                 var configRepo = new ConfigRepository();
 
-                return await configRepo.LoadConfigFromApiAsync();
+                return await configRepo.LoadConfigFromApiAsync(log);
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error loading config from API: {ex.Message}");
+                log?.Write($"Error loading config from API: {ex.Message}");
                 return null;
             }
         }

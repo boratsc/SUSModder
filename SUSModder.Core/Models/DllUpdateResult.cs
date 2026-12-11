@@ -76,31 +76,5 @@ namespace SUSModder.Core.Models
             }
         }
 
-        /// <summary>
-        /// Szczegółowe podsumowanie dla UI
-        /// </summary>
-        public string DetailedSummary
-        {
-            get
-            {
-                var lines = new List<string> { Summary };
-
-                if (UpdatedLocations.Any())
-                {
-                    lines.Add("");
-                    lines.Add("Zaktualizowano w:");
-                    lines.AddRange(UpdatedLocations.Select(loc => $"  ✓ {loc}"));
-                }
-
-                if (FailedLocations.Any())
-                {
-                    lines.Add("");
-                    lines.Add("Nie udało się zaktualizować w:");
-                    lines.AddRange(FailedLocations.Select(loc => $"  ✗ {loc}"));
-                }
-
-                return string.Join("\n", lines);
-            }
-        }
     }
 }

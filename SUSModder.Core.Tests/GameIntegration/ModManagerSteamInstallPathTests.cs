@@ -44,6 +44,46 @@ public sealed class ModManagerSteamInstallPathTests : IDisposable
     }
 
     [Fact]
+    public void ResolveDefaultInstallDirectory_UsesValidatedModsRoot()
+    {
+        Assert.Equal(Path.Combine(_modsRoot, "Example"), ModManager.ResolveDefaultInstallDirectory("Example"));
+    }
+
+    [Fact]
+    public async Task ModifyEpicAsync_ReplacesSavedCustomGameDirectory_NotDefault()
+    {
+        var custom = Path.Combine(_modsRoot, "custom", "AmongUs");
+        var defaultGame = Path.Combine(_modsRoot, "Example", "AmongUs");
+        Directory.CreateDirectory(defaultGame);
+        File.WriteAllText(Path.Combine(defaultGame, "old.txt"), "default");
+        var manager = new EpicVersionManager(new RecordingDiagnosticsOutput(), new NullEpicUserInteraction());
+        manager.ContentFetcher = _ => Task.FromResult<Stream>(new MemoryStream(new byte[] { 1, 2, 3 }));
+        var mod = new ModConfiguration { Id = 0, ModName = "Example", InstallPath = custom, GitHubRepoOrLink = "https://example.invalid/mod.zip" };
+
+        Assert.False(await manager.ModifyEpicAsync(mod)); // invalid archive stops before configuration writes
+        // SUS-27: pierwszy, pusty cel (custom) jest dozwolony — instalator go nie kasuje, a archiwum
+        // jest błędne, więc katalog zostaje pusty. Katalog domyślny nie jest dotykany.
+        Assert.Empty(Directory.EnumerateFileSystemEntries(custom));
+        Assert.Equal("default", File.ReadAllText(Path.Combine(defaultGame, "old.txt")));
+    }
+
+
+    [Fact]
+    public async Task ModifyEpicAsync_InvalidArchive_PreservesExistingInstallation()
+    {
+        var gameDirectory = Path.Combine(_modsRoot, "preserve", "AmongUs");
+        Directory.CreateDirectory(gameDirectory);
+        var marker = Path.Combine(gameDirectory, "user-data.txt");
+        File.WriteAllText(marker, "preserve me");
+        var manager = new EpicVersionManager(new RecordingDiagnosticsOutput(), new NullEpicUserInteraction());
+        manager.ContentFetcher = _ => Task.FromResult<Stream>(new MemoryStream(new byte[] { 1, 2, 3 }));
+        var mod = new ModConfiguration { Id = 0, ModName = "Example", InstallPath = gameDirectory, GitHubRepoOrLink = "https://example.invalid/mod.zip" };
+
+        Assert.False(await manager.ModifyEpicAsync(mod));
+        Assert.Equal("preserve me", File.ReadAllText(marker));
+    }
+
+    [Fact]
     public async Task InstallFullModToPathAsync_LoaderNestedUnderBepInExX64_CopiesLoaderNextToGameExecutable()
     {
         // Archiwum CDN ToU Mira 1.7.9-beta2: overlay leży w "BepInEx/x64/", nie w korzeniu zipa.
@@ -94,15 +134,15 @@ public sealed class ModManagerSteamInstallPathTests : IDisposable
         Assert.True(File.Exists(Path.Combine(target, "Among Us.exe")));
     }
 
-    private async Task<(ModInstallResult Result, TestDiagnosticsOutput Log, string Target)> InstallAsync(
+    private async Task<(ModInstallResult Result, RecordingDiagnosticsOutput Log, string Target)> InstallAsync(
         string instanceName,
         byte[] zipBytes)
     {
-        using var server = new SingleResponseHttpServer(zipBytes);
+        using var server = new SingleResponseHttpServer(zipBytes, "/artifact.dll");
         UseApiClient();
 
         var target = Path.Combine(_modsRoot, "instances", instanceName);
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
 
         var mod = new ModConfiguration
         {
@@ -157,7 +197,7 @@ public sealed class ModManagerSteamInstallPathTests : IDisposable
         File.WriteAllText(Path.Combine(extracted, "Among Us.exe"), "vanilla");
     }
 
-    private static string Failure(ModInstallResult result, TestDiagnosticsOutput log) =>
+    private static string Failure(ModInstallResult result, RecordingDiagnosticsOutput log) =>
         $"{result.ErrorMessage}{Environment.NewLine}{string.Join(Environment.NewLine, log.Messages)}";
 
     private static byte[] CreateZip(params (string Path, string Content)[] entries)

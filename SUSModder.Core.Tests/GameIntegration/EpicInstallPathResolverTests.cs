@@ -32,6 +32,15 @@ public sealed class EpicInstallPathResolverTests
         Assert.Equal(Path.Combine("mods", "mod"), EpicInstallPathResolver.GetBaseInstallDirectory(saved, "mods", "mod"));
 
     [Fact]
+    public void SavedCustomPathDeterminesGameDirectoryInsteadOfDefaultModDirectory()
+    {
+        var custom = Path.Combine(Path.GetTempPath(), "custom-install");
+        var resolved = EpicInstallPathResolver.GetBaseInstallDirectory(custom, "mods", "mod");
+        Assert.Equal(Path.Combine(custom, "AmongUs"),
+            Path.GetDirectoryName(EpicInstallPathResolver.GetExpectedGameExePath(resolved)));
+    }
+
+    [Fact]
     public void ResolverKeepsLegacyFallbackAndPrefersNewLayout()
     {
         var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());

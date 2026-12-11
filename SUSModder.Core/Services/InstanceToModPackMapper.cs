@@ -74,7 +74,7 @@ namespace SUSModder.Core.Services
         }
 
         private static string ResolveInstanceBase(string installPath)
-            => Directory.Exists(Path.Combine(installPath, "AmongUs")) ? Path.Combine(installPath, "AmongUs") : installPath;
+            => PathSettings.GetActualModPath(installPath);
 
         private (ModPackExternalDllDeclaration Declaration, string FilePath)? MapExternalDll(ModInstanceDll row)
         {

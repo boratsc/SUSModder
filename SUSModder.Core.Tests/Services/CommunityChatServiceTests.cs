@@ -21,7 +21,7 @@ public partial class CommunityChatServiceTests
     private const string UserHash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
     private const string ValidContent = "abcdefghij";
 
-    private static (CommunityChatService Service, FakeHttpMessageHandler Handler, TestDiagnosticsOutput Log) CreateService(
+    private static (CommunityChatService Service, FakeHttpMessageHandler Handler, RecordingDiagnosticsOutput Log) CreateService(
         Func<RecordedRequest, HttpResponseMessage> responder)
     {
         var handler = new FakeHttpMessageHandler(responder);
@@ -34,7 +34,7 @@ public partial class CommunityChatServiceTests
             })
             .Build();
 
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var apiClient = new SUSModderApiClient(configuration, log, httpClient);
         var service = new CommunityChatService(configuration, log, new FixedHardwareIdProvider(UserHash), apiClient);
 

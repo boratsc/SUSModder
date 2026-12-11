@@ -73,7 +73,9 @@ namespace SUSModder.ViewModels
             // 1) Walidacja wyboru
             if (modItem == null)
             {
-                await ShowErrorDialogAsync("Nie wybrano wersji gry do uruchomienia.", "Błąd");
+                await ShowErrorDialogAsync(
+                    _localizationService.Get("GameLaunch.NoModSelected"),
+                    _localizationService.Get("Dialogs.Error.Title"));
                 return;
             }
 
@@ -84,7 +86,9 @@ namespace SUSModder.ViewModels
 
             if (modConfig == null)
             {
-                await ShowErrorDialogAsync("Brak wybranej wersji do uruchomienia.", "Błąd");
+                await ShowErrorDialogAsync(
+                    _localizationService.Get("GameLaunch.NoVersionSelected"),
+                    _localizationService.Get("Dialogs.Error.Title"));
                 return;
             }
 
@@ -103,7 +107,9 @@ namespace SUSModder.ViewModels
                 modConfig = configService.LoadConfig().FirstOrDefault(c => c.ModName == modItem.Name);
                 if (modConfig == null)
                 {
-                    await ShowErrorDialogAsync("Brak wybranej wersji do uruchomienia.", "Błąd");
+                    await ShowErrorDialogAsync(
+                        _localizationService.Get("GameLaunch.NoVersionSelected"),
+                        _localizationService.Get("Dialogs.Error.Title"));
                     return;
                 }
             }
@@ -111,7 +117,9 @@ namespace SUSModder.ViewModels
             // Sprawdź czy mod jest zainstalowany
             if (string.IsNullOrEmpty(modConfig.InstallPath))
             {
-                await ShowErrorDialogAsync("Wybrany mod nie jest zainstalowany.", "Błąd");
+                await ShowErrorDialogAsync(
+                    _localizationService.Get("GameLaunch.ModNotInstalled"),
+                    _localizationService.Get("Dialogs.Error.Title"));
                 return;
             }
 
@@ -177,7 +185,9 @@ namespace SUSModder.ViewModels
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[Launch] Exception: {ex.Message}");
-                await ShowErrorDialogAsync($"Błąd podczas uruchamiania gry: {ex.Message}", "Błąd uruchamiania");
+                await ShowErrorDialogAsync(
+                    string.Format(_localizationService.Get("GameLaunch.LaunchError"), ex.Message),
+                    _localizationService.Get("Dialogs.Error.Title"));
             }
             finally
             {
@@ -481,7 +491,7 @@ namespace SUSModder.ViewModels
             try
             {
                 var dialog = new EpicErrorDialog(modName, logContent);
-                var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                var mainWindow = Services.Desktop.GetMainWindow();
 
                 if (mainWindow != null)
                 {
@@ -492,7 +502,9 @@ namespace SUSModder.ViewModels
             {
                 System.Diagnostics.Debug.WriteLine($"Error showing Epic error dialog: {ex.Message}");
                 // Fallback - pokaż standardowy dialog błędu
-                await ShowErrorDialogAsync($"Błąd uruchamiania gry Epic: {ex.Message}\n\nLog:\n{logContent}", "Błąd Epic Games");
+                await ShowErrorDialogAsync(
+                    string.Format(_localizationService.Get("GameLaunch.EpicLaunchError"), ex.Message, logContent),
+                    _localizationService.Get("GameLaunch.EpicErrorTitle"));
             }
         }
 
@@ -677,7 +689,7 @@ namespace SUSModder.ViewModels
 
                 // Pokaż dialog wyboru
                 var dialog = new SUStatsConfirmDialog(serverName);
-                var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                var mainWindow = Services.Desktop.GetMainWindow();
 
                 if (mainWindow != null)
                 {
@@ -794,7 +806,7 @@ namespace SUSModder.ViewModels
         {
             var configService = new ConfigService();
             _loadedConfigs = configService.LoadConfig();
-            GameLocator.TryRegisterSteamVanillaPath(_loadedConfigs, _configuration!, installDirectory);
+            GameLocator.TryRegisterSteamVanillaPath(_loadedConfigs, installDirectory);
             await RefreshModsListAsync(preloadedConfigs: _loadedConfigs);
         }
 

@@ -8,27 +8,29 @@ using SUSModder.Core.Diagnostics;
 using SUSModder.Core.GameIntegration;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Tests.Support;
 using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.Tests.Services;
 
 public class ModInstanceInstallerTests : IDisposable
 {
+    private readonly TempDirectory _tempDirectory;
     private readonly string _tempDir;
     private readonly string _previousModsInstallPath;
 
     public ModInstanceInstallerTests()
     {
         _previousModsInstallPath = PathSettings.ModsInstallPath;
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
+        _tempDirectory = new TempDirectory();
+        _tempDir = _tempDirectory.Path;
         PathSettings.SetCustomPath(_tempDir);
     }
 
     [Fact]
     public async Task InstallFullModInstance_CreatesRepositoryRowAndInstallationMapV2()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var fakeFullInstaller = new FakeFullModInstaller();
         var service = new ModInstanceInstaller(repo, fakeFullInstaller);
@@ -65,7 +67,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task InstallFullModInstance_RejectsNonEmptyRequestedDirectory()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var service = new ModInstanceInstaller(repo, new FakeFullModInstaller());
         var requestedPath = Path.Combine(_tempDir, "existing");
@@ -85,7 +87,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task InstallDllToInstance_UsesSelectedInstancePathAndStoresDllRow()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "instance-a");
         Directory.CreateDirectory(installPath);
@@ -122,7 +124,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task CloneInstance_CreatesSeparateFolderAndHonorsCopyOptions()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var sourcePath = Path.Combine(_tempDir, "source-pack");
         var pluginsDir = Path.Combine(sourcePath, "BepInEx", "plugins");
@@ -182,7 +184,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task DeleteInstance_WithMatchingMap_RemovesFilesAndRepositoryRow()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "instance-delete-ok");
         Directory.CreateDirectory(installPath);
@@ -206,7 +208,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task DeleteInstance_WithoutMap_StillRemovesFilesAndRepositoryRow()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "instance-delete-no-map");
         Directory.CreateDirectory(installPath);
@@ -221,10 +223,39 @@ public class ModInstanceInstallerTests : IDisposable
         Assert.Null(repo.GetInstance(instance.InstanceId));
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task DeleteInstance_WithCorruptMap_PreservesFilesAndRecord(bool nested, bool validRoot)
+    {
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
+        var repo = new ModInstanceRepository(db);
+        var installPath = Path.Combine(_tempDir, "corrupt-map");
+        var mapDirectory = nested ? Path.Combine(installPath, "AmongUs") : installPath;
+        Directory.CreateDirectory(mapDirectory);
+        var instance = CreateInstance("corrupt-map", installPath);
+        repo.AddInstance(instance);
+        if (validRoot)
+            await InstallationMapManager.SaveInstallationMapAsync(installPath, new InstallationMap { InstanceId = instance.InstanceId });
+        var mapPath = Path.Combine(mapDirectory, ".susmodder-install.json");
+        await File.WriteAllTextAsync(mapPath, "{broken", TestContext.Current.CancellationToken);
+        var filePath = Path.Combine(installPath, "keep.txt");
+        await File.WriteAllTextAsync(filePath, "keep", TestContext.Current.CancellationToken);
+        var service = new ModInstanceInstaller(repo, new FakeFullModInstaller());
+
+        await Assert.ThrowsAsync<System.Text.Json.JsonException>(() => service.DeleteInstanceAsync(instance.InstanceId, true));
+
+        Assert.True(Directory.Exists(installPath));
+        Assert.Equal("keep", await File.ReadAllTextAsync(filePath, TestContext.Current.CancellationToken));
+        Assert.Equal("{broken", await File.ReadAllTextAsync(mapPath, TestContext.Current.CancellationToken));
+        Assert.NotNull(repo.GetInstance(instance.InstanceId));
+    }
+
     [Fact]
     public async Task DeleteInstance_WithEmptyMapInstanceId_HealsAndRemoves()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "instance-delete-empty-id");
         Directory.CreateDirectory(installPath);
@@ -246,9 +277,83 @@ public class ModInstanceInstallerTests : IDisposable
     }
 
     [Fact]
+    public async Task DeleteInstance_MapDisappearsDuringHeal_PreservesFolderAndRecord()
+    {
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
+        var repo = new ModInstanceRepository(db);
+        var path = Path.Combine(_tempDir, "heal-map-removed");
+        Directory.CreateDirectory(path);
+        var instance = CreateInstance("heal-map-removed", path);
+        repo.AddInstance(instance);
+        await InstallationMapManager.SaveInstallationMapAsync(path, new InstallationMap { InstanceId = null });
+        var log = new Mock<IDiagnosticsOutput>();
+        log.Setup(x => x.Write(It.Is<string>(s => s.Contains("Mapa bez InstanceId"))))
+            .Callback(() => File.Delete(Path.Combine(path, ".susmodder-install.json")));
+        var service = new ModInstanceInstaller(repo, new FakeFullModInstaller());
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => service.DeleteInstanceAsync(instance.InstanceId, true, log.Object));
+        Assert.Equal("mod_instance_delete_map_changed", ex.Message);
+        Assert.True(Directory.Exists(path));
+        Assert.NotNull(repo.GetInstance(instance.InstanceId));
+    }
+
+    [Fact]
+    public async Task DeleteInstance_HealSeesChangedOwner_ThrowsAndPreservesCurrentMap()
+    {
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
+        var repo = new ModInstanceRepository(db);
+        var installPath = Path.Combine(_tempDir, "heal-changed-owner");
+        Directory.CreateDirectory(installPath);
+        var instance = CreateInstance("heal-owner", installPath);
+        repo.AddInstance(instance);
+        await InstallationMapManager.SaveInstallationMapAsync(installPath, new InstallationMap { InstanceId = null });
+        var log = new Mock<IDiagnosticsOutput>();
+        log.Setup(x => x.Write(It.Is<string>(s => s.Contains("Mapa bez InstanceId"))))
+            .Callback(() => InstallationMapManager.SaveInstallationMapAsync(installPath, new InstallationMap
+            {
+                InstanceId = "other-owner", DisplayName = "preserve me"
+            }).GetAwaiter().GetResult());
+        var service = new ModInstanceInstaller(repo, new FakeFullModInstaller());
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => service.DeleteInstanceAsync(instance.InstanceId, true, log.Object));
+
+        Assert.Equal("mod_instance_delete_map_mismatch", ex.Message);
+        var map = await InstallationMapManager.LoadInstallationMapAsync(installPath);
+        Assert.Equal("other-owner", map?.InstanceId);
+        Assert.Equal("preserve me", map?.DisplayName);
+        Assert.True(Directory.Exists(installPath));
+        Assert.NotNull(repo.GetInstance(instance.InstanceId));
+    }
+
+    [Fact]
+    public async Task DeleteInstance_HealPreservesChangesToCurrentMap()
+    {
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
+        var repo = new ModInstanceRepository(db);
+        var installPath = Path.Combine(_tempDir, "heal-current-fields");
+        Directory.CreateDirectory(installPath);
+        var instance = CreateInstance("heal-fields", installPath);
+        repo.AddInstance(instance);
+        await InstallationMapManager.SaveInstallationMapAsync(installPath, new InstallationMap { InstanceId = null });
+        var log = new Mock<IDiagnosticsOutput>();
+        log.Setup(x => x.Write(It.Is<string>(s => s.Contains("Mapa bez InstanceId"))))
+            .Callback(() => InstallationMapManager.SaveInstallationMapAsync(installPath, new InstallationMap
+            {
+                InstanceId = null, DisplayName = "latest", Version = "1.0",
+                InstalledDlls = new List<DllModInstallation> { new() { ModId = 42 } }
+            }).GetAwaiter().GetResult());
+        await ModInstanceInstaller.EnsureSafeToDeleteInstanceFilesAsync(instance, log.Object);
+        var map = await InstallationMapManager.LoadInstallationMapAsync(installPath);
+        Assert.Equal(instance.InstanceId, map?.InstanceId);
+        Assert.Equal("latest", map?.DisplayName);
+        Assert.Equal("1.0", map?.Version);
+        Assert.Equal(42, Assert.Single(map!.InstalledDlls).ModId);
+    }
+
+    [Fact]
     public async Task DeleteInstance_WithMismatchedMapInstanceId_ThrowsAndKeepsFiles()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "instance-delete-mismatch");
         Directory.CreateDirectory(installPath);
@@ -274,7 +379,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task DeleteInstance_FindsMapUnderEpicAmongUsSubdirectory()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "instance-delete-epic");
         var amongUsPath = Path.Combine(installPath, "AmongUs");
@@ -300,7 +405,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task RenameInstance_UpdatesRepositoryAndInstallationMapMetadata()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "instance-rename");
         Directory.CreateDirectory(installPath);
@@ -310,22 +415,130 @@ public class ModInstanceInstallerTests : IDisposable
         {
             Version = "2.0",
             InstanceId = instance.InstanceId,
-            DisplayName = instance.DisplayName
+            DisplayName = instance.DisplayName,
+            InstalledDlls = new List<DllModInstallation> { new() { ModId = 42, AutoUpdateEnabled = true } }
         });
         var service = new ModInstanceInstaller(repo, new FakeFullModInstaller());
 
-        await service.RenameInstanceAsync(instance.InstanceId, "ToU - renamed");
+        var result = await service.RenameInstanceAsync(instance.InstanceId, "ToU - renamed");
 
+        Assert.Equal(ModInstanceInstaller.RenameMapStatus.Updated, result.MapStatus);
+        Assert.Null(result.MapError);
         var stored = repo.GetInstance(instance.InstanceId);
         var map = await InstallationMapManager.LoadInstallationMapAsync(installPath);
         Assert.Equal("ToU - renamed", stored?.DisplayName);
         Assert.Equal("ToU - renamed", map?.DisplayName);
+        Assert.True(Assert.Single(map!.InstalledDlls).AutoUpdateEnabled);
+        Assert.Equal(42, map.InstalledDlls[0].ModId);
+    }
+
+    [Fact]
+    public async Task RenameInstance_CorruptMap_ReturnsErrorAndPreservesBytes()
+    {
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
+        var repo = new ModInstanceRepository(db);
+        var path = Path.Combine(_tempDir, "rename-corrupt");
+        Directory.CreateDirectory(path);
+        var instance = CreateInstance("rename-corrupt", path);
+        repo.AddInstance(instance);
+        var mapPath = Path.Combine(path, ".susmodder-install.json");
+        byte[] bytes = [0x7b, 0x62, 0x72, 0x6f, 0x6b, 0x65, 0x6e];
+        await File.WriteAllBytesAsync(mapPath, bytes, TestContext.Current.CancellationToken);
+        var service = new ModInstanceInstaller(repo, new FakeFullModInstaller());
+
+        var result = await service.RenameInstanceAsync(instance.InstanceId, "new name");
+
+        Assert.Equal(ModInstanceInstaller.RenameMapStatus.Failed, result.MapStatus);
+        Assert.IsType<System.Text.Json.JsonException>(result.MapError);
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(mapPath, TestContext.Current.CancellationToken));
+        Assert.Equal("new name", repo.GetInstance(instance.InstanceId)?.DisplayName);
+    }
+
+    [Fact]
+    public async Task RenameInstance_ForeignMap_PreservesOwnerAndReturnsWarning()
+    {
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
+        var repo = new ModInstanceRepository(db);
+        var path = Path.Combine(_tempDir, "rename-foreign-map");
+        Directory.CreateDirectory(path);
+        var instance = CreateInstance("rename-owner", path);
+        repo.AddInstance(instance);
+        await InstallationMapManager.SaveInstallationMapAsync(path, new InstallationMap { InstanceId = "other-owner", DisplayName = "preserved" });
+        var service = new ModInstanceInstaller(repo, new FakeFullModInstaller());
+
+        var result = await service.RenameInstanceAsync(instance.InstanceId, "new name");
+
+        Assert.Equal(ModInstanceInstaller.RenameMapStatus.Failed, result.MapStatus);
+        var map = await InstallationMapManager.LoadInstallationMapAsync(path);
+        Assert.Equal("other-owner", map?.InstanceId);
+        Assert.Equal("preserved", map?.DisplayName);
+        Assert.Equal("new name", repo.GetInstance(instance.InstanceId)?.DisplayName);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RenameInstance_MissingMap_ReturnsMissing(bool directoryExists)
+    {
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
+        var repo = new ModInstanceRepository(db);
+        var path = Path.Combine(_tempDir, "rename-missing");
+        if (directoryExists) Directory.CreateDirectory(path);
+        var instance = CreateInstance("rename-missing", path);
+        repo.AddInstance(instance);
+        var service = new ModInstanceInstaller(repo, new FakeFullModInstaller());
+
+        var result = await service.RenameInstanceAsync(instance.InstanceId, "new name");
+
+        Assert.Equal(ModInstanceInstaller.RenameMapStatus.Missing, result.MapStatus);
+        Assert.Null(result.MapError);
+        Assert.Equal("new name", repo.GetInstance(instance.InstanceId)?.DisplayName);
+        Assert.False(File.Exists(Path.Combine(path, ".susmodder-install.json")));
+    }
+
+    [Fact]
+    public void RenamePublicApi_KeepsNestedTypeIdentity()
+    {
+        var method = typeof(ModInstanceInstaller).GetMethod(
+            nameof(ModInstanceInstaller.RenameInstanceAsync),
+            new[] { typeof(string), typeof(string), typeof(IDiagnosticsOutput) });
+
+        Assert.NotNull(method);
+        Assert.Equal(typeof(Task<ModInstanceInstaller.RenameInstanceResult>), method!.ReturnType);
+        var resultType = method.ReturnType.GetGenericArguments().Single();
+        Assert.Equal(typeof(ModInstanceInstaller.RenameInstanceResult), resultType);
+        Assert.Equal("SUSModder.Core.Services.ModInstanceInstaller+RenameInstanceResult", resultType.FullName);
+        Assert.Equal("SUSModder.Core.Services.ModInstanceInstaller+RenameMapStatus", typeof(ModInstanceInstaller.RenameMapStatus).FullName);
+        Assert.Equal(new[] { "Updated", "Missing", "Failed" }, Enum.GetNames<ModInstanceInstaller.RenameMapStatus>());
+        Assert.Equal(typeof(ModInstanceInstaller.RenameMapStatus), typeof(ModInstanceInstaller.RenameInstanceResult).GetProperty("MapStatus")!.PropertyType);
+        Assert.Equal(typeof(Exception), typeof(ModInstanceInstaller.RenameInstanceResult).GetProperty("MapError")!.PropertyType);
+    }
+
+    [Fact]
+    public async Task RenameInstance_RepositoryFailure_DoesNotChangeMap()
+    {
+        var path = Path.Combine(_tempDir, "rename-repo-failure");
+        Directory.CreateDirectory(path);
+        var instance = CreateInstance("rename-repo-failure", path);
+        await InstallationMapManager.SaveInstallationMapAsync(path, new InstallationMap { DisplayName = instance.DisplayName });
+        var mapPath = Path.Combine(path, ".susmodder-install.json");
+        var bytes = await File.ReadAllBytesAsync(mapPath, TestContext.Current.CancellationToken);
+        var repo = new Mock<IModInstanceRepository>();
+        repo.Setup(x => x.GetInstance(instance.InstanceId)).Returns(instance);
+        repo.Setup(x => x.RenameInstance(instance.InstanceId, "new name")).Throws(new InvalidOperationException("repository failure"));
+        var service = new ModInstanceInstaller(repo.Object, new FakeFullModInstaller());
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.RenameInstanceAsync(instance.InstanceId, "new name"));
+
+        Assert.Equal("repository failure", error.Message);
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(mapPath, TestContext.Current.CancellationToken));
+        Assert.Equal("ToU - instance", instance.DisplayName);
     }
 
     [Fact]
     public async Task UpdateInstanceAsync_RestoresDllAutoUpdateFlagFromInstallationMap()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "instance-update");
         Directory.CreateDirectory(installPath);
@@ -388,7 +601,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task UpdateInstanceAsync_DllInstallerFailureRemovesOrphanAndLogsWarning()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var path = Path.Combine(_tempDir, "failed-restore");
         Directory.CreateDirectory(path);
@@ -403,7 +616,7 @@ public class ModInstanceInstallerTests : IDisposable
         var dll = new Mock<IDllModInstanceInstaller>();
         dll.Setup(x => x.InstallAsync(It.IsAny<ModConfiguration>(), It.IsAny<ModConfiguration>(), "steam"))
             .ThrowsAsync(new IOException("download failed"));
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var service = new ModInstanceInstaller(repo, new FakeFullModInstaller(), dll.Object,
             InstallationMapManager.SaveInstallationMapAsync, new DllReleaseResolver(api.Object));
 
@@ -420,8 +633,7 @@ public class ModInstanceInstallerTests : IDisposable
         PathSettings.SetCustomPath(_previousModsInstallPath);
         try
         {
-            if (Directory.Exists(_tempDir))
-                Directory.Delete(_tempDir, recursive: true);
+            _tempDirectory.Dispose();
         }
         catch
         {
@@ -434,7 +646,7 @@ public class ModInstanceInstallerTests : IDisposable
     [InlineData(false)]
     public async Task CloneInstance_EpicInstance_RemovesDllFromActualGamePath(bool rowIncludesAmongUsPrefix)
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "epic-source");
         var gamePath = Path.Combine(installPath, "AmongUs");
@@ -473,7 +685,7 @@ public class ModInstanceInstallerTests : IDisposable
         var clone = await service.CloneInstanceAsync(
             source.InstanceId,
             new ModInstanceCloneOptions { NewDisplayName = "Epic copy", CopyDlls = false },
-            log: new TestDiagnosticsOutput());
+            log: new RecordingDiagnosticsOutput());
 
         var cloneGamePath = Path.Combine(clone.InstallPath, "AmongUs");
         Assert.True(File.Exists(Path.Combine(cloneGamePath, "Among Us.exe")));
@@ -486,7 +698,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task CloneInstance_EpicDllRowOutsideClone_DoesNotDeleteSourceFile()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "epic-source-absolute-row");
         var gamePath = Path.Combine(installPath, "AmongUs");
@@ -518,7 +730,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task Mapper_ExternalDllRow_ResolvesInsideEpicInstallPath()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "epic-export");
         var gamePath = Path.Combine(installPath, "AmongUs");
@@ -556,7 +768,7 @@ public class ModInstanceInstallerTests : IDisposable
     [Fact]
     public async Task Mapper_ExternalDllRowWithoutAmongUsPrefix_ResolvesInsideEpicGameDirectory()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var repo = new ModInstanceRepository(db);
         var installPath = Path.Combine(_tempDir, "epic-export-canonical");
         var gamePath = Path.Combine(installPath, "AmongUs");
@@ -591,12 +803,6 @@ public class ModInstanceInstallerTests : IDisposable
             Path.GetFullPath(request.ExternalDllFilePaths[0]));
     }
 
-    private async Task<DatabaseService> CreateInitializedDatabaseAsync()
-    {
-        var db = new DatabaseService(Path.Combine(_tempDir, Guid.NewGuid().ToString("N"), "susmodder.db"));
-        await db.InitializeAsync();
-        return db;
-    }
 
     private static ModConfiguration CreateFullMod()
     {
@@ -638,26 +844,6 @@ public class ModInstanceInstallerTests : IDisposable
             InstallPath = installPath,
             Origin = "manual"
         };
-    }
-
-    private sealed class FakeFullModInstaller : IFullModInstanceInstaller
-    {
-        public string? LastTargetPath { get; private set; }
-
-        public Task<ModInstallResult> InstallAsync(
-            ModConfiguration modConfig,
-            string targetInstallPath,
-            string platform,
-            IProgressReporter progress,
-            IDiagnosticsOutput log,
-            ModManagerUserCallbacks userCallbacks,
-            Action<string>? onSpeedUpdate = null)
-        {
-            LastTargetPath = targetInstallPath;
-            Directory.CreateDirectory(targetInstallPath);
-            File.WriteAllText(Path.Combine(targetInstallPath, "Among Us.exe"), string.Empty);
-            return Task.FromResult(ModInstallResult.Succeeded());
-        }
     }
 
     private sealed class FakeDllInstaller : IDllModInstanceInstaller

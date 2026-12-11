@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Caching.Memory;
 using SUSModder.Core.Api;
 using SUSModder.Core.Api.Models;
 using SUSModder.Core.Configuration;
@@ -13,7 +12,7 @@ using SUSModder.Core.Models;
 
 namespace SUSModder.Core.Services;
 
-public sealed class CatalogSyncService
+public sealed partial class CatalogSyncService
 {
     public const string CatalogStateKey = "catalog.config";
     public const string CompatibilityStateKey = "compatibility.snapshot";
@@ -29,14 +28,12 @@ public sealed class CatalogSyncService
 
     private static readonly TimeSpan CatalogMinInterval = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan CompatibilityMinInterval = TimeSpan.FromMinutes(2);
-    private static readonly TimeSpan RemoteConfigMemoryTtl = TimeSpan.FromMinutes(2);
-    private static readonly MemoryCache RemoteConfigCache = new(new MemoryCacheOptions());
 
     private readonly ISUSModderApiClient _apiClient;
     private readonly IModRepository _modRepository;
-    private readonly ICatalogSyncStateRepository _syncState;
-    private readonly ICompatibilityCacheRepository _compatibilityCache;
-    private readonly IIconAssignmentRepository? _iconAssignments;
+    private readonly CatalogSyncStateRepository _syncState;
+    private readonly CompatibilityCacheRepository _compatibilityCache;
+    private readonly IconAssignmentRepository? _iconAssignments;
     private readonly IDiagnosticsOutput _log;
     private readonly SemaphoreSlim _catalogFlight = new(1, 1);
     private readonly SemaphoreSlim _compatibilityFlight = new(1, 1);
@@ -50,10 +47,10 @@ public sealed class CatalogSyncService
     public CatalogSyncService(
         ISUSModderApiClient apiClient,
         IModRepository modRepository,
-        ICatalogSyncStateRepository syncState,
-        ICompatibilityCacheRepository compatibilityCache,
+        CatalogSyncStateRepository syncState,
+        CompatibilityCacheRepository compatibilityCache,
         IDiagnosticsOutput log,
-        IIconAssignmentRepository? iconAssignments = null)
+        IconAssignmentRepository? iconAssignments = null)
     {
         _apiClient = apiClient ?? throw new ArgumentNullException(nameof(apiClient));
         _modRepository = modRepository ?? throw new ArgumentNullException(nameof(modRepository));
@@ -76,12 +73,6 @@ public sealed class CatalogSyncService
 
     /// <summary>Przypisanie ikony o podanym stabilnym kluczu (albo null).</summary>
     public IconAssignment? GetIconAssignment(string assignmentKey) => _iconAssignments?.Get(assignmentKey);
-
-    /// <summary>Przypisanie ikony moda (klucz <c>mod:&lt;id&gt;</c>, albo null).</summary>
-    public IconAssignment? GetIconAssignmentForMod(int modId) => _iconAssignments?.GetForMod(modId);
-
-    /// <summary>Przypisanie ikony globalnej (vanilla / dll, albo null).</summary>
-    public IconAssignment? GetGlobalIconAssignment(IconGlobalRole role) => _iconAssignments?.GetGlobal(role);
 
     /// <summary>
     /// True, gdy zapisana rewizja ikon różni się od podanej (np. z lekkiego pingu
@@ -250,19 +241,6 @@ public sealed class CatalogSyncService
         }
     }
 
-    public async Task<List<ModConfiguration>> EnsureRemoteConfigCachedAsync(CancellationToken cancellationToken = default)
-    {
-        if (RemoteConfigCache.TryGetValue<List<ModConfiguration>>("remote_catalog", out var cached) && cached != null)
-            return cached;
-
-        await RefreshCatalogIfDueAsync(force: false, cancellationToken);
-        var mods = _modRepository.GetAllMods();
-        RemoteConfigCache.Set("remote_catalog", mods, RemoteConfigMemoryTtl);
-        return mods;
-    }
-
-    public void InvalidateRemoteConfigCache() => RemoteConfigCache.Remove("remote_catalog");
-
     private async Task<CatalogSyncResult> RefreshCatalogCoreAsync(bool force, CancellationToken cancellationToken)
     {
         var nowUtc = DateTime.UtcNow;
@@ -273,7 +251,7 @@ public sealed class CatalogSyncService
         try
         {
             var popularityTask = FetchPopularitySafelyAsync(cancellationToken);
-            var fetch = await FetchCatalogAsync(state?.ETag, cancellationToken);
+            var fetch = await FetchCatalogAsync(force ? null : state?.ETag, cancellationToken);
             var popularity = await popularityTask;
             var storedMods = _modRepository.GetAllMods();
             var storedById = storedMods.GroupBy(x => x.Id).ToDictionary(x => x.Key, x => x.First().Popularity30d);
@@ -309,8 +287,6 @@ public sealed class CatalogSyncService
                         var popularityById = popularity.Data.Where(x => x is not null)
                             .GroupBy(x => x.Id).ToDictionary(x => x.Key, x => x.First().Popularity);
                         popularityChanged = _modRepository.UpdatePopularity(popularityById);
-                        if (popularityChanged)
-                            InvalidateRemoteConfigCache();
                     }
                     catch (Exception ex)
                     {
@@ -390,7 +366,6 @@ public sealed class CatalogSyncService
                         mod.Popularity30d = stored;
             var changed = await _modRepository.ApplyRemoteCatalogAsync(fetch.Mods);
             _syncState.SaveSuccess(CatalogStateKey, fetch.ETag, null, nowUtc);
-            InvalidateRemoteConfigCache();
 
             // Przypisania ikon commitujemy dopiero po pełnej, zwalidowanej migawce katalogu.
             await SyncIconAssignmentsAsync(fetch.Items, fetch.Complete, cancellationToken);
@@ -816,69 +791,6 @@ public sealed class CatalogSyncService
         return (mods, allItems, complete, responseEtag, false);
     }
 
-    private static bool ValidateCatalog(List<ModConfiguration> mods, int localCount, out string error)
-    {
-        error = string.Empty;
-        if (mods.Count == 0)
-        {
-            error = "Katalog jest pusty.";
-            return false;
-        }
-
-        var ids = new HashSet<int>();
-        foreach (var mod in mods)
-        {
-            if (mod.Id <= 0 && !IsVanilla(mod))
-            {
-                error = $"Niepoprawne Id moda: {mod.Id} ({mod.ModName}).";
-                return false;
-            }
-
-            if (!ids.Add(mod.Id))
-            {
-                error = $"Duplikat Id w odpowiedzi API: {mod.Id}.";
-                return false;
-            }
-
-            if (string.IsNullOrWhiteSpace(mod.ModName))
-            {
-                error = $"Pusty ModName dla Id={mod.Id}.";
-                return false;
-            }
-
-            if (!IsAllowedType(mod.ModType))
-            {
-                error = $"Niepoprawny ModType '{mod.ModType}' dla {mod.ModName}.";
-                return false;
-            }
-
-            if (!IsVanilla(mod) &&
-                (mod.ModType.Equals("full", StringComparison.OrdinalIgnoreCase) ||
-                 mod.ModType.Equals("dll", StringComparison.OrdinalIgnoreCase)))
-            {
-                if (string.IsNullOrWhiteSpace(mod.ModVersion))
-                {
-                    error = $"Brak ModVersion dla {mod.ModName}.";
-                    return false;
-                }
-
-                if (string.IsNullOrWhiteSpace(mod.GitHubRepoOrLink))
-                {
-                    error = $"Brak linku pobierania dla {mod.ModName}.";
-                    return false;
-                }
-            }
-        }
-
-        if (localCount > 0 && mods.Count < localCount * 0.5)
-        {
-            error = $"Podejrzany spadek liczby modów: {localCount} → {mods.Count}.";
-            return false;
-        }
-
-        return true;
-    }
-
     private bool IsDue(string key, TimeSpan minInterval)
     {
         var state = _syncState.Get(key);
@@ -920,11 +832,4 @@ public sealed class CatalogSyncService
         var jitterSeconds = Random.Shared.Next(0, 30);
         return DateTime.UtcNow.AddMinutes(delayMinutes).AddSeconds(jitterSeconds);
     }
-
-    private static bool IsVanilla(ModConfiguration mod) =>
-        mod.ModName.Equals("AmongUs", StringComparison.OrdinalIgnoreCase) ||
-        mod.ModType.Equals("Vanilla", StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsAllowedType(string? modType) =>
-        modType is "full" or "dll" or "Vanilla";
 }

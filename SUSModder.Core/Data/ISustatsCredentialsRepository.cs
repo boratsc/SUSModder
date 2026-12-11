@@ -10,11 +10,6 @@ namespace SUSModder.Core.Data
     public interface ISustatsCredentialsRepository
     {
         /// <summary>
-        /// Zwraca dane uwierzytelniające dla konkretnego serwera Discord (GuildId).
-        /// </summary>
-        Task<SustatsCredentials?> GetForGuildAsync(string guildId);
-
-        /// <summary>
         /// Zapisuje nowe dane uwierzytelniające (lub aktualizuje istniejące dla tego samego GuildId).
         /// </summary>
         Task SaveAsync(SustatsCredentials creds);

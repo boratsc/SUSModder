@@ -22,192 +22,148 @@ namespace SUSModder.Core.Data
         /// <inheritdoc/>
         public UserSettings LoadSettings()
         {
-            // Zwróć z cache jeśli dostępne
-            if (_cachedSettings != null)
-                return _cachedSettings.Copy();
-
             lock (_cacheLock)
             {
                 if (_cachedSettings != null)
                     return _cachedSettings.Copy();
 
                 var conn = _db.GetConnection();
+                using (var ensureRow = conn.CreateCommand())
+                {
+                    ensureRow.CommandText = "INSERT OR IGNORE INTO user_settings (id) VALUES (1);";
+                    ensureRow.ExecuteNonQuery();
+                }
                 using var cmd = conn.CreateCommand();
                 cmd.CommandText = "SELECT * FROM user_settings WHERE id = 1;";
 
                 using var reader = cmd.ExecuteReader();
-                if (reader.Read())
-                {
-                    _cachedSettings = MapFromReader(reader);
-                }
-                else
-                {
-                    // Wstaw domyślny wiersz jeśli nie istnieje
-                    var defaults = new UserSettings();
-                    SaveSettings(defaults);
-                    _cachedSettings = defaults;
-                }
+                if (!reader.Read())
+                    throw new InvalidOperationException("User settings row is missing.");
 
-                _cachedSettings.LegendaryBaseline = _cachedSettings.LegendarySelection;
-                return _cachedSettings.Copy();
+                var settings = MapFromReader(reader);
+                settings.SqliteBaseline = Capture(settings);
+                _cachedSettings = settings;
+                return settings.Copy();
             }
+        }
+
+        // This fixed mapping is also the whitelist for dynamically generated SQL.
+        private static readonly (string Column, Func<UserSettings, object?> Value)[] Fields =
+        {
+            ("mode", s => s.Mode ?? string.Empty),
+            ("last_launch_id", s => s.LastLaunchId),
+            ("theme", s => s.Theme ?? "dark"),
+            ("language", s => s.Language ?? string.Empty),
+            ("telemetry_enabled", s => s.TelemetryEnabled),
+            ("mods_install_path", s => s.ModsInstallPath ?? string.Empty),
+            ("license_accepted", s => s.LicenseAccepted),
+            ("first_run_date", s => s.FirstRunDate ?? string.Empty),
+            ("update_channel", s => s.UpdateChannel ?? "release"),
+            ("vanilla_install_path", s => s.VanillaInstallPath ?? string.Empty),
+            ("av_warning_sig", s => s.AntivirusWarningAcknowledgedSignature ?? string.Empty),
+            ("last_seen_version", s => s.LastSeenVersion ?? string.Empty),
+            ("minimize_to_tray", s => s.MinimizeToTray),
+            ("show_quick_launch_tray", s => s.ShowQuickLaunchInTray),
+            ("tray_first_minimize_shown", s => s.TrayFirstMinimizeShown),
+            ("settings_version", s => s.SettingsVersion),
+            ("active_sustats_guild_id", s => s.ActiveSustatsGuildId),
+            ("mod_packs_enabled", s => s.ModPacksEnabled),
+            ("mod_packs_auto_install", s => s.ModPacksAutoInstall),
+            ("mod_pack_share_creator_name", s => s.ModPackShareCreatorName ?? string.Empty),
+            ("mod_pack_share_discord_invite", s => s.ModPackShareDiscordInvite ?? string.Empty),
+            ("glass_reduce_transparency", s => s.GlassReduceTransparency),
+            ("prefer_depot_downloader", s => s.PreferDepotDownloader),
+            ("developer_mode", s => s.DeveloperMode),
+            ("support_banner_dismissed_at", s => s.SupportBannerDismissedAt ?? string.Empty),
+            ("chat_rules_acknowledged_version", s => s.ChatRulesAcknowledgedVersion),
+            ("environment_check_prompt_version", s => s.EnvironmentCheckPromptVersion),
+            ("chat_read_watermark_unix_ms", s => s.ChatReadWatermarkUnixMs),
+            ("legendary_use_pinned", s => s.LegendaryUsePinned),
+            ("legendary_release_source", s => s.LegendaryReleaseSource ?? string.Empty),
+            ("legendary_release_tag", s => s.LegendaryReleaseTag ?? string.Empty),
+            ("legendary_release_asset", s => s.LegendaryReleaseAsset ?? string.Empty),
+            ("legendary_release_sha256", s => s.LegendaryReleaseSha256 ?? string.Empty),
+            ("mod_list_sort", s => string.IsNullOrWhiteSpace(s.ModListSort) ? "PopularityDesc" : s.ModListSort),
+            ("chat_anchored", s => s.ChatAnchored),
+        };
+
+        private static Dictionary<string, object?> Capture(UserSettings settings) =>
+            Fields.ToDictionary(field => field.Column, field => field.Value(settings));
+
+        /// <summary>
+        /// Zestawy kolumn zapisywane jako jedna całość. Wybór wersji Legendary jest zapisywany razem
+        /// (pięć pól), więc zmiana któregokolwiek z nich musi wymagać niezmienionego stanu pozostałych —
+        /// inaczej dwie równoległe zmiany różnych pól tego samego wyboru przeszłyby obie i powstałaby
+        /// mieszanka dwóch wersji (np. tag z jednej, suma kontrolna z drugiej).
+        /// </summary>
+        private static readonly string[][] AtomicColumnGroups =
+        {
+            new[]
+            {
+                "legendary_use_pinned", "legendary_release_source", "legendary_release_tag",
+                "legendary_release_asset", "legendary_release_sha256",
+            },
+        };
+
+        /// <summary>Rozszerza zmienione kolumny o resztę ich grupy atomowej (kolejność zgodna z <see cref="Fields"/>).</summary>
+        private static (string Column, Func<UserSettings, object?> Value)[] ExpandAtomicGroups(
+            (string Column, Func<UserSettings, object?> Value)[] changed)
+        {
+            var columns = new HashSet<string>(changed.Select(field => field.Column), StringComparer.Ordinal);
+            foreach (var group in AtomicColumnGroups)
+            {
+                if (!group.Any(columns.Contains))
+                    continue;
+                foreach (var column in group)
+                    columns.Add(column);
+            }
+
+            return columns.Count == changed.Length
+                ? changed
+                : Fields.Where(field => columns.Contains(field.Column)).ToArray();
         }
 
         /// <inheritdoc/>
         public void SaveSettings(UserSettings settings)
         {
-            SaveSettings(settings, true);
-        }
-
-        internal void SaveSettings(UserSettings settings, bool updateTelemetry)
-        {
-            var conn = _db.GetConnection();
-            using var cmd = conn.CreateCommand();
-            cmd.CommandText = @"
-                INSERT INTO user_settings (
-                    id, mode, last_launch_id, theme, language, telemetry_enabled,
-                    mods_install_path, license_accepted, first_run_date, update_channel,
-                    vanilla_install_path, av_warning_sig, last_seen_version,
-                    minimize_to_tray, show_quick_launch_tray, tray_first_minimize_shown,
-                    settings_version, active_sustats_guild_id,
-                    mod_packs_enabled, mod_packs_auto_install,
-                    mod_pack_share_creator_name, mod_pack_share_discord_invite,
-                    glass_reduce_transparency,
-                    prefer_depot_downloader, developer_mode,
-                    support_banner_dismissed_at,
-                    chat_rules_acknowledged_version, environment_check_prompt_version,
-                    chat_read_watermark_unix_ms,
-                    legendary_use_pinned, legendary_release_source, legendary_release_tag,
-                    legendary_release_asset, legendary_release_sha256,
-                    mod_list_sort, chat_anchored
-                ) VALUES (
-                    1, @mode, @last_launch_id, @theme, @language, @telemetry_enabled,
-                    @mods_install_path, @license_accepted, @first_run_date, @update_channel,
-                    @vanilla_install_path, @av_warning_sig, @last_seen_version,
-                    @minimize_to_tray, @show_quick_launch_tray, @tray_first_minimize_shown,
-                    @settings_version, @active_sustats_guild_id,
-                    @mod_packs_enabled, @mod_packs_auto_install,
-                    @mod_pack_share_creator_name, @mod_pack_share_discord_invite,
-                    @glass_reduce_transparency,
-                    @prefer_depot_downloader, @developer_mode,
-                    @support_banner_dismissed_at,
-                    @chat_rules_acknowledged_version, @environment_check_prompt_version,
-                    @chat_read_watermark_unix_ms,
-                    @legendary_use_pinned, @legendary_release_source, @legendary_release_tag,
-                    @legendary_release_asset, @legendary_release_sha256,
-                    @mod_list_sort, @chat_anchored
-                )
-                ON CONFLICT(id) DO UPDATE SET
-                    mode = excluded.mode,
-                    last_launch_id = excluded.last_launch_id,
-                    theme = excluded.theme,
-                    language = excluded.language,
-                    telemetry_enabled = CASE WHEN @telemetry_changed THEN excluded.telemetry_enabled ELSE telemetry_enabled END,
-                    mods_install_path = excluded.mods_install_path,
-                    license_accepted = excluded.license_accepted,
-                    first_run_date = excluded.first_run_date,
-                    update_channel = excluded.update_channel,
-                    vanilla_install_path = excluded.vanilla_install_path,
-                    av_warning_sig = excluded.av_warning_sig,
-                    last_seen_version = excluded.last_seen_version,
-                    minimize_to_tray = excluded.minimize_to_tray,
-                    show_quick_launch_tray = excluded.show_quick_launch_tray,
-                    tray_first_minimize_shown = excluded.tray_first_minimize_shown,
-                    settings_version = excluded.settings_version,
-                    active_sustats_guild_id = excluded.active_sustats_guild_id,
-                    mod_packs_enabled = excluded.mod_packs_enabled,
-                    mod_packs_auto_install = excluded.mod_packs_auto_install,
-                    mod_pack_share_creator_name = excluded.mod_pack_share_creator_name,
-                    mod_pack_share_discord_invite = excluded.mod_pack_share_discord_invite,
-                    glass_reduce_transparency = excluded.glass_reduce_transparency,
-                    prefer_depot_downloader = excluded.prefer_depot_downloader,
-                    developer_mode = excluded.developer_mode,
-                    support_banner_dismissed_at = excluded.support_banner_dismissed_at,
-                    chat_rules_acknowledged_version = excluded.chat_rules_acknowledged_version,
-                    environment_check_prompt_version = excluded.environment_check_prompt_version,
-                    chat_read_watermark_unix_ms = excluded.chat_read_watermark_unix_ms,
-                    legendary_use_pinned = CASE WHEN @legendary_changed THEN excluded.legendary_use_pinned ELSE legendary_use_pinned END,
-                    legendary_release_source = CASE WHEN @legendary_changed THEN excluded.legendary_release_source ELSE legendary_release_source END,
-                    legendary_release_tag = CASE WHEN @legendary_changed THEN excluded.legendary_release_tag ELSE legendary_release_tag END,
-                    legendary_release_asset = CASE WHEN @legendary_changed THEN excluded.legendary_release_asset ELSE legendary_release_asset END,
-                    legendary_release_sha256 = CASE WHEN @legendary_changed THEN excluded.legendary_release_sha256 ELSE legendary_release_sha256 END,
-                    mod_list_sort = excluded.mod_list_sort,
-                    chat_anchored = excluded.chat_anchored;";
-
-            cmd.Parameters.AddWithValue("@mode", settings.Mode ?? string.Empty);
-            cmd.Parameters.AddWithValue("@last_launch_id", settings.LastLaunchId);
-            cmd.Parameters.AddWithValue("@theme", settings.Theme ?? "dark");
-            cmd.Parameters.AddWithValue("@language", settings.Language ?? string.Empty);
-            cmd.Parameters.AddWithValue("@telemetry_enabled", settings.TelemetryEnabled ? 1 : 0);
-            cmd.Parameters.AddWithValue("@telemetry_changed", updateTelemetry ? 1 : 0);
-            cmd.Parameters.AddWithValue("@mods_install_path", settings.ModsInstallPath ?? string.Empty);
-            cmd.Parameters.AddWithValue("@license_accepted", settings.LicenseAccepted ? 1 : 0);
-            cmd.Parameters.AddWithValue("@first_run_date", settings.FirstRunDate ?? string.Empty);
-            cmd.Parameters.AddWithValue("@update_channel", settings.UpdateChannel ?? "release");
-            cmd.Parameters.AddWithValue("@vanilla_install_path", settings.VanillaInstallPath ?? string.Empty);
-            cmd.Parameters.AddWithValue("@av_warning_sig", settings.AntivirusWarningAcknowledgedSignature ?? string.Empty);
-            cmd.Parameters.AddWithValue("@last_seen_version", settings.LastSeenVersion ?? string.Empty);
-            cmd.Parameters.AddWithValue("@minimize_to_tray", settings.MinimizeToTray ? 1 : 0);
-            cmd.Parameters.AddWithValue("@show_quick_launch_tray", settings.ShowQuickLaunchInTray ? 1 : 0);
-            cmd.Parameters.AddWithValue("@tray_first_minimize_shown", settings.TrayFirstMinimizeShown ? 1 : 0);
-            cmd.Parameters.AddWithValue("@settings_version", settings.SettingsVersion);
-            cmd.Parameters.AddWithValue("@active_sustats_guild_id", settings.ActiveSustatsGuildId ?? (object)DBNull.Value);
-            cmd.Parameters.AddWithValue("@mod_packs_enabled", settings.ModPacksEnabled ? 1 : 0);
-            cmd.Parameters.AddWithValue("@mod_packs_auto_install", settings.ModPacksAutoInstall ? 1 : 0);
-            cmd.Parameters.AddWithValue("@mod_pack_share_creator_name", settings.ModPackShareCreatorName ?? string.Empty);
-            cmd.Parameters.AddWithValue("@mod_pack_share_discord_invite", settings.ModPackShareDiscordInvite ?? string.Empty);
-            cmd.Parameters.AddWithValue("@glass_reduce_transparency", settings.GlassReduceTransparency ? 1 : 0);
-            cmd.Parameters.AddWithValue("@prefer_depot_downloader", settings.PreferDepotDownloader ? 1 : 0);
-            cmd.Parameters.AddWithValue("@developer_mode", settings.DeveloperMode ? 1 : 0);
-            cmd.Parameters.AddWithValue("@support_banner_dismissed_at", settings.SupportBannerDismissedAt ?? string.Empty);
-            cmd.Parameters.AddWithValue("@chat_rules_acknowledged_version", settings.ChatRulesAcknowledgedVersion);
-            cmd.Parameters.AddWithValue("@environment_check_prompt_version", settings.EnvironmentCheckPromptVersion);
-            cmd.Parameters.AddWithValue("@chat_read_watermark_unix_ms", settings.ChatReadWatermarkUnixMs);
-            cmd.Parameters.AddWithValue("@legendary_use_pinned", settings.LegendaryUsePinned ? 1 : 0);
-            cmd.Parameters.AddWithValue("@legendary_release_source", settings.LegendaryReleaseSource ?? string.Empty);
-            cmd.Parameters.AddWithValue("@legendary_release_tag", settings.LegendaryReleaseTag ?? string.Empty);
-            cmd.Parameters.AddWithValue("@legendary_release_asset", settings.LegendaryReleaseAsset ?? string.Empty);
-            cmd.Parameters.AddWithValue("@legendary_release_sha256", settings.LegendaryReleaseSha256 ?? string.Empty);
-            cmd.Parameters.AddWithValue("@mod_list_sort", string.IsNullOrWhiteSpace(settings.ModListSort) ? "PopularityDesc" : settings.ModListSort);
-            cmd.Parameters.AddWithValue("@chat_anchored", settings.ChatAnchored ? 1 : 0);
-            bool legendaryChanged = settings.LegendaryBaseline is null || settings.LegendaryBaseline.Value != settings.LegendarySelection;
-            cmd.Parameters.AddWithValue("@legendary_changed", legendaryChanged ? 1 : 0);
-
-            cmd.ExecuteNonQuery();
-
-            // Aktualizuj cache
-            lock (_cacheLock)
+            ArgumentNullException.ThrowIfNull(settings);
+            var baseline = settings.SqliteBaseline
+                ?? throw new InvalidOperationException("Cannot save settings without a SQLite baseline.");
+            var current = Capture(settings);
+            var changed = Fields.Where(field => !Equals(current[field.Column], baseline[field.Column])).ToArray();
+            var affected = ExpandAtomicGroups(changed);
+            if (affected.Length == 0)
             {
-                _cachedSettings = null;
+                lock (_cacheLock)
+                    _cachedSettings = null;
+                return;
             }
-            if (legendaryChanged)
-                settings.LegendaryBaseline = settings.LegendarySelection;
 
-            System.Diagnostics.Debug.WriteLine("[UserSettingsRepository] Ustawienia zapisane do SQLite.");
+            using var cmd = _db.GetConnection().CreateCommand();
+            cmd.CommandText = "UPDATE user_settings SET " +
+                string.Join(", ", affected.Select((field, i) => $"{field.Column} = @value{i}")) +
+                " WHERE id = 1 AND " +
+                string.Join(" AND ", affected.Select((field, i) => $"{field.Column} IS @baseline{i}"));
+            for (int i = 0; i < affected.Length; i++)
+            {
+                var column = affected[i].Column;
+                cmd.Parameters.AddWithValue($"@value{i}", current[column] ?? DBNull.Value);
+                cmd.Parameters.AddWithValue($"@baseline{i}", baseline[column] ?? DBNull.Value);
+            }
+            if (cmd.ExecuteNonQuery() != 1)
+                throw new UserSettingsConflictException();
+
+            foreach (var field in affected)
+                baseline[field.Column] = current[field.Column];
+            lock (_cacheLock)
+                _cachedSettings = null;
         }
 
         /// <inheritdoc/>
         public void UpdateSetting(string columnName, object value)
         {
             // Walidacja nazwy kolumny przed interpolacją (bezpieczeństwo)
-            var allowedColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            {
-                "mode", "last_launch_id", "theme", "language", "telemetry_enabled",
-                "mods_install_path", "license_accepted", "first_run_date", "update_channel",
-                "vanilla_install_path", "av_warning_sig", "last_seen_version",
-                "minimize_to_tray", "show_quick_launch_tray", "tray_first_minimize_shown",
-                "settings_version", "active_sustats_guild_id",
-                "mod_packs_enabled", "mod_packs_auto_install", "glass_reduce_transparency",
-                "prefer_depot_downloader", "mod_pack_share_creator_name", "mod_pack_share_discord_invite",
-                "developer_mode", "support_banner_dismissed_at",
-                "chat_rules_acknowledged_version", "environment_check_prompt_version",
-                "chat_read_watermark_unix_ms",
-                "legendary_use_pinned", "legendary_release_source", "legendary_release_tag",
-                "legendary_release_asset", "legendary_release_sha256",
-                "mod_list_sort", "chat_anchored"
-            };
-
-            if (!allowedColumns.Contains(columnName))
+            if (!Fields.Any(field => string.Equals(field.Column, columnName, StringComparison.OrdinalIgnoreCase)))
                 throw new ArgumentException($"Nieprawidłowa nazwa kolumny: {columnName}", nameof(columnName));
 
             var conn = _db.GetConnection();

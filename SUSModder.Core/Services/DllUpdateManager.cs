@@ -41,7 +41,7 @@ namespace SUSModder.Core.Services
                 _log.Write("[DllUpdateManager] Sprawdzanie aktualizacji DLL...");
 
                 // 1. Pobierz najnowsze wersje z API
-                var remoteConfigs = await _configService.LoadConfigFromApiAsync();
+                var remoteConfigs = await _configService.LoadConfigFromApiAsync(_log);
                 if (remoteConfigs == null || !remoteConfigs.Any())
                 {
                     _log.Write("[DllUpdateManager] Nie udało się pobrać danych z API");
@@ -246,7 +246,7 @@ namespace SUSModder.Core.Services
         /// i ręczne (DLL bez flagi). Skanuje InstallationMap dla każdego DLL.
         /// </summary>
         public async Task<(List<DllUpdateInfo> AutoUpdates, List<DllUpdateInfo> ManualUpdates)>
-            FilterAutoUpdateDllsAsync(List<DllUpdateInfo> allUpdates, List<ModConfiguration> installedFullMods)
+            FilterAutoUpdateDllsAsync(List<DllUpdateInfo> allUpdates)
         {
             var autoUpdates = new List<DllUpdateInfo>();
             var manualUpdates = new List<DllUpdateInfo>();

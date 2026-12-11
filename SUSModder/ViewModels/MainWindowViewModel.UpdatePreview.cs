@@ -41,27 +41,6 @@ namespace SUSModder.ViewModels
             public IReadOnlyList<string> Skipped { get; init; } = Array.Empty<string>();
         }
 
-        /// <summary>
-        /// Buduje podsumowanie aktualizacji (wyłącznie odczyt).
-        /// Zwraca null, gdy nie udało się przygotować podsumowania.
-        /// </summary>
-        internal static async Task<UpdatePreview?> BuildUpdatePreviewAsync(ModUpdateInfo updateInfo)
-        {
-            if (updateInfo == null)
-                return null;
-
-            try
-            {
-                var service = UpdatePreviewService.CreateDefault();
-                return await service.BuildPreviewAsync(updateInfo);
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine(
-                    $"[UpdatePreview] Nie udało się przygotować podsumowania: {ex.Message}");
-                return null;
-            }
-        }
 
         /// <summary>
         /// Buduje podsumowania dla listy aktualizacji (np. jedno podsumowanie dla bulk).
@@ -85,18 +64,6 @@ namespace SUSModder.ViewModels
             }
         }
 
-        /// <summary>
-        /// Sprawdza, czy wersja docelowa pobrana do instalacji nadal odpowiada
-        /// zatwierdzonej wersji z podsumowania. Różnica = wymagane ponowne potwierdzenie.
-        /// </summary>
-        internal static bool IsApprovedTargetStillValid(UpdatePreview preview, ModConfiguration? availableTarget)
-        {
-            if (preview == null)
-                return false;
-
-            return UpdateTargetRevalidator.Validate(preview, availableTarget).Status
-                == UpdateTargetValidationStatus.Valid;
-        }
 
         /// <summary>
         /// Rewalidacja przed wykonaniem operacji: pobiera świeży katalog z API

@@ -60,6 +60,10 @@ public sealed class ModInstallQueue
             {
                 results.Add(await processItemAsync(item, cancellationToken).ConfigureAwait(false));
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
                 results.Add(new ModInstallQueueItemResult

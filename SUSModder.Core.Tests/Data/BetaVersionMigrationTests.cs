@@ -3,8 +3,10 @@ using Microsoft.Extensions.Configuration;
 using SUSModder.Core.Api;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Data;
-using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
+
+using SUSModder.Core.Tests.Support;
+using static SUSModder.Core.Tests.Support.MigrationTestQueries;
 
 namespace SUSModder.Core.Tests.Data;
 
@@ -16,18 +18,12 @@ public class BetaVersionMigrationTests : IDisposable
 {
     private const int ExpectedSchemaVersion = 24;
 
-    private readonly string _tempDir;
-
-    public BetaVersionMigrationTests()
-    {
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
-    }
+    private readonly TempDirectory _tempDir = new();
 
     [Fact]
     public async Task NewDatabase_HasBetaColumns_AndLatestSchemaVersion()
     {
-        var dbPath = Path.Combine(_tempDir, "new.db");
+        var dbPath = Path.Combine(_tempDir.Path, "new.db");
 
         await using var db = new DatabaseService(dbPath);
         await db.InitializeAsync();
@@ -42,7 +38,7 @@ public class BetaVersionMigrationTests : IDisposable
     [Fact]
     public async Task ExistingV15Database_GainsBetaColumns_WithoutLosingMods()
     {
-        var dbPath = Path.Combine(_tempDir, "legacy-v15.db");
+        var dbPath = Path.Combine(_tempDir.Path, "legacy-v15.db");
         CreateLegacyV15Database(dbPath);
 
         await using var db = new DatabaseService(dbPath);
@@ -56,7 +52,7 @@ public class BetaVersionMigrationTests : IDisposable
     [Fact]
     public async Task Repository_RoundTripsBetaMetadataAndReleases()
     {
-        var dbPath = Path.Combine(_tempDir, "roundtrip.db");
+        var dbPath = Path.Combine(_tempDir.Path, "roundtrip.db");
         await using var db = new DatabaseService(dbPath);
         await db.InitializeAsync();
 
@@ -108,15 +104,7 @@ public class BetaVersionMigrationTests : IDisposable
 
     public void Dispose()
     {
-        try
-        {
-            if (Directory.Exists(_tempDir))
-                Directory.Delete(_tempDir, recursive: true);
-        }
-        catch
-        {
-            // best-effort cleanup
-        }
+        try { _tempDir.Dispose(); } catch { }
     }
 
     private static SUSModderApiClient CreateApiClient()
@@ -129,7 +117,7 @@ public class BetaVersionMigrationTests : IDisposable
             })
             .Build();
 
-        return new SUSModderApiClient(configuration, new NullDiagnostics());
+        return new SUSModderApiClient(configuration, new NullDiagnosticsOutput());
     }
 
     private static void CreateLegacyV15Database(string dbPath)
@@ -171,23 +159,6 @@ public class BetaVersionMigrationTests : IDisposable
         versionCmd.ExecuteNonQuery();
     }
 
-    private static int GetUserVersion(DatabaseService db)
-    {
-        var conn = db.GetConnection();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = "PRAGMA user_version;";
-        return Convert.ToInt32(cmd.ExecuteScalar() ?? 0);
-    }
-
-    private static bool ColumnExists(DatabaseService db, string table, string column)
-    {
-        var conn = db.GetConnection();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = $"SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name = @column;";
-        cmd.Parameters.AddWithValue("@column", column);
-        return Convert.ToInt32(cmd.ExecuteScalar() ?? 0) > 0;
-    }
-
     private static int CountMods(DatabaseService db, int modId)
     {
         var conn = db.GetConnection();
@@ -195,10 +166,5 @@ public class BetaVersionMigrationTests : IDisposable
         cmd.CommandText = "SELECT COUNT(*) FROM mods WHERE Id = @id;";
         cmd.Parameters.AddWithValue("@id", modId);
         return Convert.ToInt32(cmd.ExecuteScalar() ?? 0);
-    }
-
-    private sealed class NullDiagnostics : IDiagnosticsOutput
-    {
-        public void Write(string message) { }
     }
 }

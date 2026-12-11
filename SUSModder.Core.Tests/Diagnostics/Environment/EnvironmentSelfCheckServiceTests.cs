@@ -53,21 +53,6 @@ public sealed class EnvironmentSelfCheckServiceTests
     }
 
     [Fact]
-    public void JsonSerializationRoundTripsReport()
-    {
-        var expected = new SelfCheckReport(DateTimeOffset.UtcNow,
-            new[] { new SelfCheckResult("x", SelfCheckStatus.Warning, "env.test", new Dictionary<string, string> { ["key"] = "value" }) });
-        var json = SelfCheckReportJson.Serialize(expected);
-        Assert.Contains("\"status\":\"warning\"", json);
-        var actual = SelfCheckReportJson.Deserialize(json);
-        Assert.NotNull(actual);
-        Assert.Equal(expected.Results[0].Code, actual.Results[0].Code);
-        Assert.Equal(expected.Results[0].CheckId, actual.Results[0].CheckId);
-        Assert.Equal(expected.CheckedAtUtc, actual.CheckedAtUtc);
-        Assert.Equal("value", actual.Results[0].Data["key"]);
-    }
-
-    [Fact]
     public async Task EpicMode_SteamInstalledAndBeta_NotApplicable()
     {
         var r = await Service().RunAsync(Context("epic"), TestContext.Current.CancellationToken);

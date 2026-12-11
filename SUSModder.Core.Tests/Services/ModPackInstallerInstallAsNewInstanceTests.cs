@@ -1,6 +1,4 @@
 using System.Text.Json;
-using System.Net;
-using System.Net.Sockets;
 using System.Text;
 using Microsoft.Extensions.Configuration;
 using Moq;
@@ -12,6 +10,7 @@ using SUSModder.Core.Diagnostics;
 using SUSModder.Core.GameIntegration;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Tests.Support;
 using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.Tests.Services;
@@ -19,6 +18,7 @@ namespace SUSModder.Core.Tests.Services;
 [Collection("Mod pack installation")]
 public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
 {
+    private readonly TempDirectory _tempDirectory;
     private readonly string _tempDir;
     private readonly string _previousModsInstallPath;
     private readonly string? _previousTouSettingsPathOverride;
@@ -26,8 +26,8 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
     public ModPackInstallerInstallAsNewInstanceTests()
     {
         _previousModsInstallPath = PathSettings.ModsInstallPath;
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
+        _tempDirectory = new TempDirectory();
+        _tempDir = _tempDirectory.Path;
         PathSettings.SetCustomPath(_tempDir);
 
         // Instalacja zapisuje globalny config ToU: ścieżka jest wstrzykiwana na unikalny sandbox tej klasy, więc test
@@ -42,14 +42,14 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
     [Fact]
     public async Task InstallPack_AsNewInstance_CreatesInstanceDllRowsAndTouSnapshot()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var testConfig = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Configuration:ApiV2BaseUrl"] = "https://susmodder.app/api/v2"
             })
             .Build();
-        var apiClient = new SUSModderApiClient(testConfig, new TestDiagnosticsOutput());
+        var apiClient = new SUSModderApiClient(testConfig, new RecordingDiagnosticsOutput());
         var modRepo = new ModRepository(db, apiClient);
         ConfigManager.SetRepository(modRepo);
         modRepo.SaveAllMods(new List<ModConfiguration>
@@ -59,7 +59,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
         });
 
         var instanceRepo = new ModInstanceRepository(db);
-        var fakeFull = new ModInstanceInstallerTestsHelpers.FakeFullModInstaller();
+        var fakeFull = new FakeFullModInstaller();
         var fakeDll = new ModInstanceInstallerTestsHelpers.FakeDllInstaller();
         var instanceInstaller = new ModInstanceInstaller(instanceRepo, fakeFull, fakeDll);
 
@@ -73,7 +73,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
             .Build();
 
         var configService = new ConfigService();
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var dllService = new DllModificationService(configService, log);
         var installer = new ModPackInstaller(
             configuration,
@@ -119,14 +119,14 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
     [Fact]
     public async Task InstallPack_SamePack_AsSteamAndEpic_CreatesTwoInstancesWithDifferentPlatforms()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var testConfig = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Configuration:ApiV2BaseUrl"] = "https://susmodder.app/api/v2"
             })
             .Build();
-        var apiClient = new SUSModderApiClient(testConfig, new TestDiagnosticsOutput());
+        var apiClient = new SUSModderApiClient(testConfig, new RecordingDiagnosticsOutput());
         var modRepo = new ModRepository(db, apiClient);
         ConfigManager.SetRepository(modRepo);
         modRepo.SaveAllMods(new List<ModConfiguration>
@@ -136,7 +136,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
         });
 
         var instanceRepo = new ModInstanceRepository(db);
-        var fakeFull = new ModInstanceInstallerTestsHelpers.FakeFullModInstaller();
+        var fakeFull = new FakeFullModInstaller();
         var fakeDll = new ModInstanceInstallerTestsHelpers.FakeDllInstaller();
         var instanceInstaller = new ModInstanceInstaller(instanceRepo, fakeFull, fakeDll);
 
@@ -150,7 +150,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
             .Build();
 
         var configService = new ConfigService();
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var dllService = new DllModificationService(configService, log);
         var installer = new ModPackInstaller(
             configuration,
@@ -199,14 +199,14 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
     [Fact]
     public async Task InstallPack_AsNewInstance_Epic_PassesEpicPlatformToInstallerAndStoresPlatform()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var testConfig = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Configuration:ApiV2BaseUrl"] = "https://susmodder.app/api/v2"
             })
             .Build();
-        var apiClient = new SUSModderApiClient(testConfig, new TestDiagnosticsOutput());
+        var apiClient = new SUSModderApiClient(testConfig, new RecordingDiagnosticsOutput());
         var modRepo = new ModRepository(db, apiClient);
         ConfigManager.SetRepository(modRepo);
         modRepo.SaveAllMods(new List<ModConfiguration>
@@ -216,7 +216,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
         });
 
         var instanceRepo = new ModInstanceRepository(db);
-        var fakeFull = new ModInstanceInstallerTestsHelpers.FakeFullModInstaller();
+        var fakeFull = new FakeFullModInstaller();
         var fakeDll = new ModInstanceInstallerTestsHelpers.FakeDllInstaller();
         var instanceInstaller = new ModInstanceInstaller(instanceRepo, fakeFull, fakeDll);
 
@@ -230,7 +230,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
             .Build();
 
         var configService = new ConfigService();
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var dllService = new DllModificationService(configService, log);
         var installer = new ModPackInstaller(
             configuration,
@@ -267,14 +267,14 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
     [Fact]
     public async Task InstallPack_AsNewInstance_InstallsCleanCustomDllArtifactWithSha256Verification()
     {
-        await using var db = await CreateInitializedDatabaseAsync();
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var testConfig = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Configuration:ApiV2BaseUrl"] = "https://susmodder.app/api/v2"
             })
             .Build();
-        var apiClient = new SUSModderApiClient(testConfig, new TestDiagnosticsOutput());
+        var apiClient = new SUSModderApiClient(testConfig, new RecordingDiagnosticsOutput());
         var modRepo = new ModRepository(db, apiClient);
         ConfigManager.SetRepository(modRepo);
         modRepo.SaveAllMods(new List<ModConfiguration>
@@ -283,18 +283,18 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
         });
 
         var bytes = Encoding.UTF8.GetBytes("clean custom dll bytes");
-        using var server = new SingleResponseHttpServer(bytes);
+        using var server = new SingleResponseHttpServer(bytes, "/artifact.dll");
         // Produkcyjna ścieżka artefaktu woła transport DLL; test podstawia go instancji (bez przekierowania sieci).
         using var artifactHttp = new HttpClient();
         var instanceRepo = new ModInstanceRepository(db);
-        var fakeFull = new ModInstanceInstallerTestsHelpers.FakeFullModInstaller();
+        var fakeFull = new FakeFullModInstaller();
         var instanceInstaller = new ModInstanceInstaller(
             instanceRepo,
             fakeFull,
             new ModInstanceInstallerTestsHelpers.FakeDllInstaller());
         var configuration = new ConfigurationBuilder().Build();
         var configService = new ConfigService();
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var installer = new ModPackInstaller(
             configuration,
             configService,
@@ -377,7 +377,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
     }
 
     [Fact]
-    public async Task InstallPack_Legacy_UnresolvedAmongVersion_StopsBeforeUsingExistingInstallation()
+    public async Task InstallPack_WithoutInstanceInstaller_FailsBeforeUsingExistingInstallation()
     {
         var installPath = Path.Combine(_tempDir, "legacy-mira");
         Directory.CreateDirectory(installPath);
@@ -400,16 +400,13 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
             FullMod = new ModPackFullMod { Id = 13, Version = "1.7.3" }
         };
 
-        var result = await context.Installer.InstallPackAsync(
-            pack, "steam", ct: TestContext.Current.CancellationToken);
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => context.Installer.InstallPackAsync(
+            pack, "steam", ct: TestContext.Current.CancellationToken));
 
-        Assert.False(result.Success);
-        Assert.Equal("mod_pack_full_mod_among_version_unresolved", result.ErrorMessage);
-        Assert.Null(result.InstanceId);
-        Assert.Empty(result.SkippedMods);
-        Assert.True(File.Exists(sentinelPath));
+        Assert.Contains("requires an instance installer", error.Message);
+        Assert.Equal("keep", await File.ReadAllTextAsync(sentinelPath, TestContext.Current.CancellationToken));
         context.Api.Verify(x => x.GetCatalogVersionsAsync(
-            13, It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+            It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -777,13 +774,13 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
     private async Task<(
         DatabaseService Database,
         ModInstanceRepository Instances,
-        ModInstanceInstallerTestsHelpers.FakeFullModInstaller FullInstaller,
+        FakeFullModInstaller FullInstaller,
         ModPackInstaller Installer,
         Mock<ISUSModderApiClient> Api)> CreateVersionResolutionInstallerAsync(
             ModConfiguration catalogMod,
             bool installAsNewInstance = true)
     {
-        var db = await CreateInitializedDatabaseAsync();
+        var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
         var api = new Mock<ISUSModderApiClient>();
         api.Setup(x => x.GetCatalogVersionsAsync(
                 It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
@@ -797,14 +794,14 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
         modRepo.SaveAllMods([catalogMod]);
 
         var instanceRepo = new ModInstanceRepository(db);
-        var fakeFull = new ModInstanceInstallerTestsHelpers.FakeFullModInstaller();
+        var fakeFull = new FakeFullModInstaller();
         var instanceInstaller = installAsNewInstance
             ? new ModInstanceInstaller(
                 instanceRepo, fakeFull, new ModInstanceInstallerTestsHelpers.FakeDllInstaller())
             : null;
         var configuration = new ConfigurationBuilder().Build();
         var configService = new ConfigService();
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var versionService = new ModVersionService(log, api.Object);
         versionService.ClearCache(catalogMod.Id);
         var installer = new ModPackInstaller(
@@ -831,8 +828,7 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
         PathSettings.SetCustomPath(_previousModsInstallPath);
         try
         {
-            if (Directory.Exists(_tempDir))
-                Directory.Delete(_tempDir, recursive: true);
+            _tempDirectory.Dispose();
         }
         catch
         {
@@ -840,69 +836,6 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
         }
     }
 
-    private async Task<DatabaseService> CreateInitializedDatabaseAsync()
-    {
-        var db = new DatabaseService(Path.Combine(_tempDir, Guid.NewGuid().ToString("N"), "susmodder.db"));
-        await db.InitializeAsync();
-        return db;
-    }
-}
-
-internal sealed class SingleResponseHttpServer : IDisposable
-{
-    private readonly TcpListener _listener;
-    private readonly CancellationTokenSource _cts = new();
-    private readonly Task _serverTask;
-    private readonly byte[] _body;
-
-    public SingleResponseHttpServer(byte[] body)
-    {
-        _body = body;
-        _listener = new TcpListener(IPAddress.Loopback, 0);
-        _listener.Start();
-        var port = ((IPEndPoint)_listener.LocalEndpoint).Port;
-        Port = port;
-        Url = $"http://127.0.0.1:{port}/artifact.dll";
-        _serverTask = Task.Run(ServeOnceAsync);
-    }
-
-    public string Url { get; }
-
-    public int Port { get; }
-
-    public byte[] Body => _body;
-
-    private async Task ServeOnceAsync()
-    {
-        try
-        {
-            using var client = await _listener.AcceptTcpClientAsync(_cts.Token);
-            await using var stream = client.GetStream();
-            var buffer = new byte[1024];
-            _ = await stream.ReadAsync(buffer, _cts.Token);
-            var headers = Encoding.ASCII.GetBytes(
-                "HTTP/1.1 200 OK\r\n" +
-                "Content-Type: application/octet-stream\r\n" +
-                $"Content-Length: {_body.Length}\r\n" +
-                "Connection: close\r\n\r\n");
-            await stream.WriteAsync(headers, _cts.Token);
-            await stream.WriteAsync(_body, _cts.Token);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (ObjectDisposedException)
-        {
-        }
-    }
-
-    public void Dispose()
-    {
-        _cts.Cancel();
-        _listener.Stop();
-        try { _serverTask.Wait(TimeSpan.FromSeconds(1)); } catch { }
-        _cts.Dispose();
-    }
 }
 
 /// <summary>
@@ -931,32 +864,6 @@ internal static class ModInstanceInstallerTestsHelpers
             DllInstallPath = Path.Combine("BepInEx", "plugins"),
             GitHubRepoOrLink = "https://example.test/aleludu.dll"
         };
-
-    public sealed class FakeFullModInstaller : IFullModInstanceInstaller
-    {
-        public string? LastTargetPath { get; private set; }
-        public string? LastPlatform { get; private set; }
-        public ModConfiguration? LastModConfig { get; private set; }
-        public int InstallCallCount { get; private set; }
-
-        public Task<ModInstallResult> InstallAsync(
-            ModConfiguration modConfig,
-            string targetInstallPath,
-            string platform,
-            IProgressReporter progress,
-            IDiagnosticsOutput log,
-            ModManagerUserCallbacks userCallbacks,
-            Action<string>? onSpeedUpdate = null)
-        {
-            LastTargetPath = targetInstallPath;
-            LastPlatform = platform;
-            LastModConfig = modConfig;
-            InstallCallCount++;
-            Directory.CreateDirectory(targetInstallPath);
-            File.WriteAllText(Path.Combine(targetInstallPath, "Among Us.exe"), string.Empty);
-            return Task.FromResult(ModInstallResult.Succeeded());
-        }
-    }
 
     public sealed class FakeDllInstaller : IDllModInstanceInstaller
     {

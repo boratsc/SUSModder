@@ -369,7 +369,7 @@ public int AvailableUpdatesCount
             var modsPath = PathSettings.ModsInstallPath;
             try
             {
-                var measurements = App.GetService<IStorageSizeMeasurementService>();
+                var measurements = App.GetService<StorageSizeMeasurementService>();
                 var result = await measurements.MeasureAsync(modsPath,
                     cancellationToken: _statusBarCts?.Token ?? CancellationToken.None).ConfigureAwait(false);
                 var disk = await Task.Run(() =>
@@ -421,11 +421,7 @@ public int AvailableUpdatesCount
             try
             {
                 // Załaduj konfigurację
-                var configBuilder = new ConfigurationBuilder()
-                    .SetBasePath(SUSModder.Core.Utilities.ApplicationPaths.GetApplicationDirectory())
-                    .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
-
-                var configuration = configBuilder.Build();
+                var configuration = _configuration ?? App.GetService<IConfiguration>();
 
                 var apiBaseUrl = configuration["Configuration:ApiV2BaseUrl"]?.TrimEnd('/');
                 ApiBaseUrl = apiBaseUrl ?? "Nie ustawiono";

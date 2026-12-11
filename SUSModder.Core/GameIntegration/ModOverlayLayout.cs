@@ -120,23 +120,11 @@ public static class ModOverlayLayout
         }
 
         return entries
-            .Where(entry => !IsReparsePoint(entry))
+            .Where(entry => !SUSModder.Core.Utilities.FileSystemUtilities.IsReparsePoint(entry))
             // shortcut: "pierwszy katalog" liczony po kolejności alfabetycznej, a nie po kolejności
             // zwracanej przez system plików; przewidywalne i zgodne z NTFS, zmienić tylko razem z testami.
             .OrderBy(entry => entry, StringComparer.OrdinalIgnoreCase)
             .ToList();
-    }
-
-    private static bool IsReparsePoint(string directory)
-    {
-        try
-        {
-            return File.GetAttributes(directory).HasFlag(FileAttributes.ReparsePoint);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return true;
-        }
     }
 
     private static bool HasFiles(string directory)

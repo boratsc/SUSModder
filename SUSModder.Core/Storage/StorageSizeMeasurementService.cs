@@ -4,59 +4,6 @@ using System.Diagnostics;
 namespace SUSModder.Core.Storage;
 
 /// <summary>
-/// Punkt rozszerzenia dla skanowania systemu plików. Umożliwia testy deterministyczne
-/// (błędy dostępu, znikające pliki) bez ingerencji w uprawnienia systemowe.
-/// Wyliczenie jest strumieniowe — katalog nie jest materializowany w całości.
-/// </summary>
-internal interface IStorageFileSystemProbe
-{
-    /// <summary>
-    /// Zwraca wpisy katalogu asynchronicznie (strumieniowo).
-    /// Może rzucić wyjątek dostępu/braku I/O przy pierwszym pobraniu wpisu.
-    /// </summary>
-    IEnumerable<FileSystemInfo> EnumerateEntries(string directoryPath, CancellationToken cancellationToken);
-
-    /// <summary>Zwraca atrybuty wpisu. Może rzucić wyjątek, gdy wpis zniknął.</summary>
-    FileAttributes GetAttributes(FileSystemInfo entry);
-
-    /// <summary>Zwraca logiczną długość pliku. Może rzucić wyjątek, gdy plik zniknął lub jest niedostępny.</summary>
-    long GetFileLength(FileInfo file);
-}
-
-/// <summary>Domyślna implementacja probe'u oparta o standardowe API .NET.</summary>
-internal sealed class DefaultStorageFileSystemProbe : IStorageFileSystemProbe
-{
-    public static readonly DefaultStorageFileSystemProbe Instance = new();
-
-    public IEnumerable<FileSystemInfo> EnumerateEntries(string directoryPath, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var enumerator = new DirectoryInfo(directoryPath).EnumerateFileSystemInfos().GetEnumerator();
-        try
-        {
-            while (true)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                if (!enumerator.MoveNext())
-                    yield break;
-
-                yield return enumerator.Current;
-            }
-        }
-        finally
-        {
-            enumerator.Dispose();
-        }
-    }
-
-    public FileAttributes GetAttributes(FileSystemInfo entry) => entry.Attributes;
-
-    public long GetFileLength(FileInfo file) => file.Length;
-}
-
-/// <summary>
 /// Wspólna implementacja serwisu pomiaru rozmiaru.
 /// Wystarczy jedna instancja na proces (rejestrowana jako singleton w DI).
 ///
@@ -67,7 +14,7 @@ internal sealed class DefaultStorageFileSystemProbe : IStorageFileSystemProbe
 /// - wywołanie po unieważnieniu nie dołącza do lotu o starej rewizji,
 /// - wyliczanie katalogów jest strumieniowe i respektuje cancellation.
 /// </summary>
-public sealed class StorageSizeMeasurementService : IStorageSizeMeasurementService, IDisposable
+public sealed class StorageSizeMeasurementService : IDisposable
 {
     /// <summary>Domyślna liczba równoległych skanów.</summary>
     public const int DefaultMaxConcurrency = 4;
@@ -215,63 +162,6 @@ public sealed class StorageSizeMeasurementService : IStorageSizeMeasurementServi
     }
 
     /// <inheritdoc />
-    public async Task<StorageRootMeasurement> MeasureManyAsync(
-        IEnumerable<string> rootPaths,
-        StorageMeasurementOptions? options = null,
-        CancellationToken cancellationToken = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        var (kept, dropped) = StoragePathNormalizer.DeduplicateRoots(rootPaths);
-
-        var results = new List<StorageSizeResult>(kept.Count);
-        if (kept.Count > 0)
-        {
-            var tasks = kept.Select(path => MeasureAsync(path, options, cancellationToken)).ToArray();
-            results.AddRange(await Task.WhenAll(tasks).ConfigureAwait(false));
-        }
-
-        long total = 0;
-        var hasPartial = false;
-        var hasUnavailable = false;
-
-        foreach (var result in results)
-        {
-            if (result.HasValue)
-            {
-                total += result.LogicalBytes;
-            }
-
-            if (result.State == StorageSizeState.Partial)
-                hasPartial = true;
-
-            if (result.State == StorageSizeState.Unavailable)
-                hasUnavailable = true;
-        }
-
-        var allUnavailable = results.Count > 0 && results.All(r => r.State == StorageSizeState.Unavailable);
-
-        // Komplet + niedostępny = wynik niepełny (suma zaniżona), a nie „komplet”.
-        var state = allUnavailable
-            ? StorageSizeState.Unavailable
-            : hasPartial || hasUnavailable
-                ? StorageSizeState.Partial
-                : StorageSizeState.Complete;
-
-        return new StorageRootMeasurement
-        {
-            Roots = results,
-            IncludedRootPaths = kept,
-            DeduplicatedRootPaths = dropped,
-            TotalLogicalBytes = total,
-            State = state,
-            PartialRootCount = results.Count(r => r.State == StorageSizeState.Partial),
-            UnavailableRootCount = results.Count(r => r.State == StorageSizeState.Unavailable),
-            MeasuredAtUtc = DateTimeOffset.UtcNow
-        };
-    }
-
-    /// <inheritdoc />
     public StorageSizeResult? GetSnapshot(string rootPath)
     {
         var key = StoragePathNormalizer.TryNormalize(rootPath);
@@ -313,23 +203,6 @@ public sealed class StorageSizeMeasurementService : IStorageSizeMeasurementServi
     }
 
     /// <inheritdoc />
-    public bool IsMeasurementInProgress(string rootPath)
-    {
-        var key = StoragePathNormalizer.TryNormalize(rootPath);
-        if (string.IsNullOrEmpty(key))
-            return false;
-
-        if (!_cache.TryGetValue(key!, out var entry))
-            return false;
-
-        lock (entry.Sync)
-        {
-            var flight = entry.Flight;
-            return flight is not null && !flight.Task.IsCompleted;
-        }
-    }
-
-    /// <inheritdoc />
     public long GetRevision(string rootPath)
     {
         var key = StoragePathNormalizer.TryNormalize(rootPath);
@@ -343,24 +216,6 @@ public sealed class StorageSizeMeasurementService : IStorageSizeMeasurementServi
         {
             return entry.Revision;
         }
-    }
-
-    /// <inheritdoc />
-    public void Invalidate(string rootPath)
-    {
-        var key = StoragePathNormalizer.TryNormalize(rootPath);
-        if (string.IsNullOrEmpty(key))
-            return;
-
-        var entry = _cache.GetOrAdd(key!, static _ => new CacheEntry());
-
-        lock (entry.Sync)
-        {
-            entry.Revision++;
-            entry.Invalidated = true;
-        }
-
-        RaiseInvalidated(key, includeDescendants: false);
     }
 
     /// <inheritdoc />
@@ -781,16 +636,6 @@ public sealed class StorageSizeMeasurementService : IStorageSizeMeasurementServi
             DiagnosticMessage = diagnostic
         };
     }
-
-    /// <summary>
-    /// Sprawdza, czy ścieżka (albo jeden z jej przodków w zakresie zaufania) jest reparse pointem.
-    /// Zasięg zaufania to granica, do której sprawdzamy przodków — powyżej niej decyzja należy do wywołującego.
-    /// </summary>
-    private static bool TryFindLinkInPath(string path, string? trustedRoot, out string? linkPath)
-        => StorageLinkBoundary.IsLinkPath(path, trustedRoot, out linkPath);
-
-    private static FileAttributes? TryGetAttributes(string path)
-        => StorageLinkBoundary.TryGetAttributes(path);
 
     private sealed class CacheEntry
     {

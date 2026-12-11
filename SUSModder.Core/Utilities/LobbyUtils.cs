@@ -1,6 +1,6 @@
 ﻿using System;
 using System.IO;
-using Newtonsoft.Json;
+using System.Text.Json.Nodes;
 
 namespace SUSModder.Core.Utilities
 {
@@ -20,6 +20,12 @@ namespace SUSModder.Core.Utilities
         /// <returns>true jeśli sukces, false jeśli błąd</returns>
         public static bool SetLobbyPlayers(int numPlayers, out string errorMessage)
         {
+            string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            return SetLobbyPlayers(numPlayers, userProfile, out errorMessage);
+        }
+
+        internal static bool SetLobbyPlayers(int numPlayers, string userProfileBase, out string errorMessage)
+        {
             errorMessage = string.Empty;
             if (numPlayers < 4 || numPlayers > 255)
             {
@@ -27,7 +33,6 @@ namespace SUSModder.Core.Utilities
                 return false;
             }
 
-            string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             string[] fileNames = new[]
             {
                 @"AppData\LocalLow\Innersloth\Among Us\settings.amogus_TOU",
@@ -37,15 +42,25 @@ namespace SUSModder.Core.Utilities
             bool anyFileProcessed = false;
             foreach (var relativePath in fileNames)
             {
-                string filePath = Path.Combine(userProfile, relativePath);
+                string filePath = Path.Combine(userProfileBase, relativePath);
                 if (!File.Exists(filePath))
                     continue;
 
                 try
                 {
                     string jsonContent = File.ReadAllText(filePath);
-                    dynamic? settings = JsonConvert.DeserializeObject(jsonContent);
-                    if (settings == null)
+                    JsonNode? document;
+                    try
+                    {
+                        document = JsonNode.Parse(jsonContent);
+                    }
+                    catch (Exception ex)
+                    {
+                        errorMessage = $"Błąd podczas przetwarzania pliku {relativePath}: {ex.Message}";
+                        continue;
+                    }
+
+                    if (document is null)
                     {
                         errorMessage = $"Błąd podczas odczytu pliku konfiguracyjnego: {relativePath}";
                         continue;
@@ -53,7 +68,15 @@ namespace SUSModder.Core.Utilities
 
                     string customCode = GenerateCustomCode(numPlayers);
 
-                    string normalHostOptions = settings.multiplayer.normalHostOptions;
+                    if (document is not JsonObject root
+                        || root["multiplayer"] is not JsonObject multiplayer
+                        || multiplayer["normalHostOptions"] is not JsonValue optionsNode
+                        || !optionsNode.TryGetValue<string>(out var normalHostOptions))
+                    {
+                        errorMessage = $"Plik konfiguracyjny {relativePath} ma nieprawidłowy format.";
+                        continue;
+                    }
+
                     if (normalHostOptions.Length < 12)
                     {
                         errorMessage = $"Plik konfiguracyjny {relativePath} ma nieprawidłowy format.";
@@ -61,9 +84,9 @@ namespace SUSModder.Core.Utilities
                     }
 
                     string updatedNormalHostOptions = $"{normalHostOptions.Substring(0, 8)}{customCode}{normalHostOptions.Substring(12)}";
-                    settings.multiplayer.normalHostOptions = updatedNormalHostOptions;
+                    multiplayer["normalHostOptions"] = updatedNormalHostOptions;
 
-                    string updatedJsonContent = JsonConvert.SerializeObject(settings, Formatting.Indented);
+                    string updatedJsonContent = root.ToJsonString(JsonPresets.Indented);
                     File.WriteAllText(filePath, updatedJsonContent);
 
                     anyFileProcessed = true;

@@ -57,7 +57,6 @@ namespace SUSModder.Core.Services
             // Jeśli telemetria wyłączona - nic nie rób
             if (!_isEnabled)
             {
-                System.Diagnostics.Debug.WriteLine("Telemetry disabled - skipping heartbeat");
                 return;
             }
 
@@ -102,8 +101,6 @@ namespace SUSModder.Core.Services
                     sessionTimeSeconds = _sessionTracker.GetSessionTimeSeconds(),
                     timestamp = DateTime.UtcNow.ToString("O") // ISO 8601
                 };
-
-                System.Diagnostics.Debug.WriteLine($"Sending telemetry heartbeat (userHash redacted): {JsonSerializer.Serialize(new { appVersion = data.appVersion, platform = data.platform, language = data.language, installedModIds = data.installedModIds, sessionTimeSeconds = data.sessionTimeSeconds, timestamp = data.timestamp })}");
 
                 _ = _apiClient.SendHeartbeatAsync(data).ContinueWith(task =>
                 {
@@ -206,8 +203,6 @@ namespace SUSModder.Core.Services
                     }
                 }
 
-                System.Diagnostics.Debug.WriteLine($"[Telemetry] Found {installedIds.Count} installed mods: [{string.Join(", ", installedIds)}]");
-                
                 return installedIds.Where(id => id > 0).Distinct().ToList();
             }
             catch (Exception ex)

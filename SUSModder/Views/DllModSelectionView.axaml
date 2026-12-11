@@ -7,7 +7,6 @@
              x:DataType="vm:DllModSelectionViewModel"
              x:Class="SUSModder.Views.DllModSelectionView">
     <UserControl.Resources>
-        <local:GreaterThanConverter x:Key="GreaterThanConverter"/>
     </UserControl.Resources>
     
     <Grid RowDefinitions="*,Auto">

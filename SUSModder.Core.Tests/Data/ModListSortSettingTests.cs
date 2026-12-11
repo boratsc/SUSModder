@@ -1,15 +1,14 @@
 using Microsoft.Data.Sqlite;
 using SUSModder.Core.Data;
 using SUSModder.Core.Services;
+using SUSModder.Core.Tests.Support;
 
 namespace SUSModder.Core.Tests.Data;
 
 /// <summary>K2: trwałe ustawienie sortowania listy modów (mod_list_sort, migracja v22).</summary>
 public class ModListSortSettingTests : IDisposable
 {
-    private readonly string _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-
-    public ModListSortSettingTests() => Directory.CreateDirectory(_tempDir);
+    private readonly TempDirectory _tempDirectory = new();
 
     [Fact]
     public async Task NewDatabase_HasSortColumnAndDefault()
@@ -23,7 +22,7 @@ public class ModListSortSettingTests : IDisposable
     [Fact]
     public async Task ExistingV21Database_GainsColumnAndPreservesSettings()
     {
-        var path = Path.Combine(_tempDir, "old.db");
+        var path = Path.Combine(_tempDirectory.Path, "old.db");
         using (var conn = new SqliteConnection($"Data Source={path}"))
         {
             conn.Open();
@@ -65,10 +64,10 @@ public class ModListSortSettingTests : IDisposable
 
     public void Dispose()
     {
-        try { Directory.Delete(_tempDir, true); } catch { }
+        try { _tempDirectory.Dispose(); } catch { }
     }
 
-    private DatabaseService NewDb(string file) => new(Path.Combine(_tempDir, file));
+    private DatabaseService NewDb(string file) => new(Path.Combine(_tempDirectory.Path, file));
 
     private static bool ColumnExists(DatabaseService db)
     {

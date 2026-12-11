@@ -89,20 +89,6 @@ namespace SUSModder.ViewModels
             }
         }
 
-        /// <summary>
-        /// Usuwa wszystkie aktywne toasty.
-        /// </summary>
-        public void DismissAll()
-        {
-            foreach (var toast in _activeToasts.ToList())
-            {
-                RemoveToast(toast);
-            }
-            lock (_lock)
-            {
-                _pendingQueue.Clear();
-            }
-        }
 
         /// <summary>
         /// E11: usuwa aktywne i oczekujące toasty czatu (unread spadło do 0 / przeczytano).

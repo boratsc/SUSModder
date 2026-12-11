@@ -75,11 +75,11 @@ namespace SUSModder.ViewModels
         }
 
         // --- DI serwisy (null! — inicjalizowane przez konstruktor DI, design-time konstruktor ich nie używa) ---
-        private readonly IDiscordOAuthService _discordOAuthService = null!;
-        private readonly IClairDiscordService _clairDiscordService = null!;
+        private readonly DiscordOAuthService _discordOAuthService = null!;
+        private readonly ClairDiscordService _clairDiscordService = null!;
         private readonly ISustatsCredentialsRepository _sustatsRepo = null!;
         private readonly IUserSettingsRepository _userSettingsRepo = null!;
-        private readonly IDiscordAuthRepository _discordAuthRepo = null!;
+        private readonly DiscordAuthRepository _discordAuthRepo = null!;
         private readonly IDiagnosticsOutput _diagnosticsOutput = null!;
         private readonly ILocalizationService _localizationService = null!;
         private readonly OAuthLoopbackListener _loopbackListener = null!;
@@ -220,11 +220,11 @@ namespace SUSModder.ViewModels
         /// Konstruktor DI — pełna inicjalizacja z wszystkimi serwisami.
         /// </summary>
         public SUStatsConfigViewModel(
-            IDiscordOAuthService discordOAuthService,
-            IClairDiscordService clairDiscordService,
+            DiscordOAuthService discordOAuthService,
+            ClairDiscordService clairDiscordService,
             ISustatsCredentialsRepository sustatsRepo,
             IUserSettingsRepository userSettingsRepo,
-            IDiscordAuthRepository discordAuthRepo,
+            DiscordAuthRepository discordAuthRepo,
             IDiagnosticsOutput diagnosticsOutput,
             ILocalizationService localizationService,
             OAuthLoopbackListener loopbackListener)
@@ -326,11 +326,15 @@ namespace SUSModder.ViewModels
                 LogDiagnostics($"[SUStats] Nasłuchiwanie na http://127.0.0.1:{startResult.Port}/susmodder/callback");
 
                 // 3. Otwórz przeglądarkę systemową
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                if (!Services.Desktop.OpenUrl(startResult.AuthUrl))
                 {
-                    UseShellExecute = true,
-                    FileName = startResult.AuthUrl
-                });
+                    LogDiagnostics("[SUStats] Nie udało się otworzyć przeglądarki systemowej.");
+                    ErrorMessage = _localizationService?.GetFormatted("DiscordAuth.LoginError",
+                            _localizationService?.Get("DiscordAuth.BrowserOpenFailed") ?? "Nie udało się otworzyć przeglądarki systemowej.")
+                        ?? "Błąd logowania: nie udało się otworzyć przeglądarki.";
+                    IsLoginInProgress = false;
+                    return;
+                }
 
                 LogDiagnostics("[SUStats] Otwarto przeglądarkę systemową (URL OAuth ukryty w logach).");
 

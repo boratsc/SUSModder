@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Concurrent;
 using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using Avalonia.Data;
 using Avalonia.Markup.Xaml;
 using SUSModder.Core.Services.Localization;
@@ -11,6 +13,19 @@ namespace SUSModder.Services.Localization;
 /// </summary>
 public class LocalizeExtension : MarkupExtension
 {
+    // Współdzielone wrappery per (serwis, klucz) — ogranicza subskrypcje singletona do liczby
+    // unikalnych kluczy zamiast jednego wrappera na każde wyrenderowanie (wyciek w szablonach danych).
+    // shortcut: klucze muszą być literałami AXAML; przy dynamicznych kluczach (np. $"UI.Mod.{name}")
+    // cache rośnie bez ograniczeń — wtedy potrzebny cache per-widok.
+    private static readonly ConditionalWeakTable<ILocalizationService, ConcurrentDictionary<string, Lazy<LocalizedBinding>>> Bindings = new();
+
+    internal static LocalizedBinding GetBinding(ILocalizationService locService, string key)
+    {
+        key ??= string.Empty; // ConcurrentDictionary nie akceptuje null klucza
+        return Bindings.GetValue(locService, _ => new ConcurrentDictionary<string, Lazy<LocalizedBinding>>(StringComparer.Ordinal))
+            .GetOrAdd(key, k => new Lazy<LocalizedBinding>(() => new LocalizedBinding(locService, k))).Value;
+    }
+
     public string Key { get; set; }
 
     public LocalizeExtension()
@@ -31,8 +46,7 @@ public class LocalizeExtension : MarkupExtension
         if (locService == null)
             return $"[LOC_SERVICE_NOT_FOUND: {Key}]";
 
-        // Stwórz wrapper który reaguje na zmiany
-        var wrapper = new LocalizedBinding(locService, Key);
+        var wrapper = GetBinding(locService, Key);
 
         // Zwróć binding do właściwości Value wrappera
         return new Avalonia.Data.Binding

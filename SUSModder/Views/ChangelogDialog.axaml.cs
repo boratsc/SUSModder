@@ -138,18 +138,7 @@ namespace SUSModder.Views
         {
             if (!string.IsNullOrWhiteSpace(_changelogData.GithubUrl))
             {
-                try
-                {
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = _changelogData.GithubUrl,
-                        UseShellExecute = true
-                    });
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"[ChangelogDialog] Błąd otwierania URL: {ex.Message}");
-                }
+                Services.Desktop.OpenUrl(_changelogData.GithubUrl);
             }
 
             Close();

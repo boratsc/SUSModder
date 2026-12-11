@@ -1123,7 +1123,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
             btn.Classes.Add("link");
             btn.Click += (_, __) =>
             {
-                try { Process.Start(new ProcessStartInfo(link) { UseShellExecute = true }); } catch { }
+                Services.Desktop.OpenUrl(link);
             };
             panel.Children.Add(btn);
 

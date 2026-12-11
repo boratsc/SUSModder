@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using SUSModder.Core.Api;
@@ -40,18 +41,20 @@ public sealed class FullModAddonPreservationService
     {
         ArgumentNullException.ThrowIfNull(fullMod);
 
-        var map = await InstallationMapManager.LoadInstallationMapAsync(fullMod.InstallPath);
-        if (map == null)
-        {
-            _log.Write($"[DllRestore] Brak mapy instalacji dla {fullMod.ModName}; snapshot pusty");
+        if (string.IsNullOrEmpty(fullMod.InstallPath))
             return FullModAddonSnapshot.Empty(fullMod.Id, fullMod.ModName, fullMod.InstallPath);
-        }
 
-        if (!MatchesFullMod(fullMod, map.FullMod))
-        {
-            _log.Write($"[DllRestore] Mapa instalacji nie pasuje do aktualizowanego moda {fullMod.ModName}; snapshot pusty");
-            return FullModAddonSnapshot.Empty(fullMod.Id, fullMod.ModName, fullMod.InstallPath);
-        }
+        using var document = System.Text.Json.JsonDocument.Parse(
+            await File.ReadAllTextAsync(Path.Combine(fullMod.InstallPath, ".susmodder-install.json")));
+        var map = System.Text.Json.JsonSerializer.Deserialize<InstallationMap>(document.RootElement.GetRawText(), new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+            ?? throw new InvalidDataException("Installation map is invalid.");
+        var properties = document.RootElement.EnumerateObject().ToList();
+        if (!properties.Any(p => string.Equals(p.Name, "fullMod", StringComparison.OrdinalIgnoreCase)) ||
+            !properties.Any(p => string.Equals(p.Name, "installedDlls", StringComparison.OrdinalIgnoreCase)) ||
+            map.FullMod == null || map.InstalledDlls == null ||
+            string.Equals(map.InstalledBy, "SUSModder (migrated)", StringComparison.Ordinal) ||
+            !MatchesFullMod(fullMod, map.FullMod))
+            throw new InvalidDataException("Installation map is incomplete or belongs to a different mod.");
 
         return new FullModAddonSnapshot
         {
@@ -142,33 +145,33 @@ public sealed class FullModAddonPreservationService
 
     public async Task ApplyFullModFlagsAsync(string? updatedInstallPath, FullModAddonSnapshot snapshot)
     {
-        var map = await InstallationMapManager.LoadInstallationMapAsync(updatedInstallPath);
-        if (map == null)
+        if (string.IsNullOrEmpty(updatedInstallPath) || !Directory.Exists(updatedInstallPath))
             return;
 
-        map.FullMod.AutoUpdateEnabled = snapshot.FullModAutoUpdateEnabled;
-        map.FullMod.DontShowPostInstallDialog = snapshot.FullModDontShowPostInstallDialog;
+        await InstallationMapManager.UpdateInstallationMapAsync(updatedInstallPath, map =>
+        {
+            map.FullMod.AutoUpdateEnabled = snapshot.FullModAutoUpdateEnabled;
+            map.FullMod.DontShowPostInstallDialog = snapshot.FullModDontShowPostInstallDialog;
 
-        // DisableAutoUpdatePrompt/PinnedInstallVersion are intentionally not restored here.
-        // They describe a user's decision to stay on an older version; after a successful
-        // update to a newer full mod version, keeping that pin could suppress future update
-        // prompts incorrectly. Auto-update and post-install dialog preferences are stable
-        // user preferences, so they survive the reinstall.
-        await InstallationMapManager.SaveInstallationMapAsync(updatedInstallPath!, map);
+            // Version pins and prompt suppression do not survive a successful update.
+            return true;
+        });
     }
 
     private async Task ApplyDllFlagsAsync(string? updatedInstallPath, PreservedDllAddon preservedDll)
     {
-        var map = await InstallationMapManager.LoadInstallationMapAsync(updatedInstallPath);
-        if (map == null)
+        if (string.IsNullOrEmpty(updatedInstallPath) || !Directory.Exists(updatedInstallPath))
             return;
 
-        var restoredDll = map.InstalledDlls.FirstOrDefault(d => d.ModId == preservedDll.ModId);
-        if (restoredDll == null)
-            return;
+        await InstallationMapManager.UpdateInstallationMapAsync(updatedInstallPath, map =>
+        {
+            var restoredDll = map.InstalledDlls.FirstOrDefault(d => d.ModId == preservedDll.ModId);
+            if (restoredDll == null)
+                return false;
 
-        restoredDll.AutoUpdateEnabled = preservedDll.AutoUpdateEnabled;
-        await InstallationMapManager.SaveInstallationMapAsync(updatedInstallPath!, map);
+            restoredDll.AutoUpdateEnabled = preservedDll.AutoUpdateEnabled;
+            return true;
+        });
     }
 
     private static bool MatchesFullMod(ModConfiguration fullMod, FullModInstallation installedFullMod)
@@ -176,7 +179,9 @@ public sealed class FullModAddonPreservationService
         if (fullMod.Id > 0 && installedFullMod.ModId > 0)
             return fullMod.Id == installedFullMod.ModId;
 
-        return string.Equals(fullMod.ModName, installedFullMod.ModName, StringComparison.OrdinalIgnoreCase);
+        return !string.IsNullOrWhiteSpace(fullMod.ModName) &&
+               !string.IsNullOrWhiteSpace(installedFullMod.ModName) &&
+               string.Equals(fullMod.ModName, installedFullMod.ModName, StringComparison.OrdinalIgnoreCase);
     }
 
     private static DllAddonRestoreItemResult CreateResult(

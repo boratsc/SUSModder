@@ -5,7 +5,7 @@ using SharpCompress.Readers;
 namespace SUSModder.Core.Utilities;
 
 /// <summary>
-/// Implementacja <see cref="IArchiveExtractor"/> oparta na SharpCompress.
+/// Ekstrakcja archiwów oparta na SharpCompress.
 /// Obsługuje 7z (z hasłem), ZIP, RAR i inne formaty.
 /// </summary>
 /// <remarks>
@@ -28,9 +28,9 @@ namespace SUSModder.Core.Utilities;
 /// O(n²) — każdy wpis dekompresuje od początku bloku.
 /// </para>
 /// </remarks>
-public class SharpCompressExtractor : IArchiveExtractor
+public class SharpCompressExtractor
 {
-    /// <inheritdoc />
+    /// <summary>Rozpakowuje archiwum do wskazanego katalogu.</summary>
     public async Task ExtractAsync(
         string archivePath,
         string extractPath,

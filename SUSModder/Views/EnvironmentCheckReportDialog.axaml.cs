@@ -68,14 +68,7 @@ public partial class EnvironmentCheckReportDialog : Window
 
     private static void TryOpen(string uri)
     {
-        try
-        {
-            Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[EnvironmentCheck] Nie udało się otworzyć {uri}: {ex.Message}");
-        }
+        Services.Desktop.OpenUrl(uri);
     }
 
     private async Task RunChecksAsync()

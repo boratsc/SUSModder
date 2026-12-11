@@ -46,9 +46,9 @@ namespace SUSModder.ViewModels
     /// </summary>
     public sealed class StorageOverviewBackend : IStorageOverviewBackend
     {
-        private readonly IStorageSizeMeasurementService _measurement;
+        private readonly StorageSizeMeasurementService _measurement;
 
-        public StorageOverviewBackend(IStorageSizeMeasurementService measurement)
+        public StorageOverviewBackend(StorageSizeMeasurementService measurement)
         {
             _measurement = measurement ?? throw new ArgumentNullException(nameof(measurement));
         }

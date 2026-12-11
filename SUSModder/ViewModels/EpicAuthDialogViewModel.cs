@@ -75,7 +75,6 @@ namespace SUSModder.ViewModels
             if (runtimePath != null)
             {
                 Debug.WriteLine($"[EpicAuthDialog] NativeWebView Runtime znaleziony na dysku: {runtimePath}");
-                _NativeWebViewBrowserExecutableFolder = runtimePath;
                 return true;
             }
 
@@ -127,8 +126,6 @@ namespace SUSModder.ViewModels
         /// Ścieżka do NativeWebView Runtime znaleziona na dysku (gdy rejestr nie ma wpisów).
         /// Null jeśli runtime wykryty przez rejestr (standardowa ścieżka).
         /// </summary>
-        internal string? NativeWebViewBrowserExecutableFolder => _NativeWebViewBrowserExecutableFolder;
-        private string? _NativeWebViewBrowserExecutableFolder;
 
         /// <summary>
         /// Czy dialog działa w trybie NativeWebView (embedded przeglądarka).
@@ -153,6 +150,15 @@ namespace SUSModder.ViewModels
         {
             get => _webViewStatus;
             set => this.RaiseAndSetIfChanged(ref _webViewStatus, value);
+        }
+
+        /// <summary>
+        /// Ustawia lokalizowany status "Zaloguj się..." wyświetlany pod NativeWebView.
+        /// Wywoływane z code-behind zamiast twardego tekstu.
+        /// </summary>
+        public void ShowSignInStatus()
+        {
+            WebViewStatus = _localizationService.Get("Dialogs.EpicAuth.WebViewSignIn");
         }
 
         /// <summary>
@@ -438,27 +444,22 @@ namespace SUSModder.ViewModels
 
         private void OpenBrowser()
         {
-            try
+            if (!_browserOpened)
             {
-                if (!_browserOpened)
+                if (Services.Desktop.OpenUrl(_browserUrl))
                 {
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = _browserUrl,
-                        UseShellExecute = true
-                    });
                     _browserOpened = true;
                     AutoOpenMessage = _localizationService.Get("Dialogs.EpicAuth.BrowserOpened");
                     Debug.WriteLine("[EpicAuthDialog] Przeglądarka otwarta przez użytkownika lub auto-open");
-                    
+
                     // Rozpocznij monitorowanie schowka po ręcznym otwarciu przeglądarki
                     StartClipboardMonitoring();
                 }
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Błąd podczas otwierania przeglądarki: {ex.Message}");
-                AutoOpenMessage = _localizationService.Get("Dialogs.EpicAuth.BrowserOpenFailed");
+                else
+                {
+                    Debug.WriteLine("Błąd podczas otwierania przeglądarki.");
+                    AutoOpenMessage = _localizationService.Get("Dialogs.EpicAuth.BrowserOpenFailed");
+                }
             }
         }
 

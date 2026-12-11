@@ -43,7 +43,9 @@ namespace SUSModder.ViewModels
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Error opening SUStats config panel: {ex.Message}");
-                await ShowErrorDialogAsync($"Nie udało się otworzyć okna konfiguracji SUStats: {ex.Message}", "Błąd");
+                await ShowErrorDialogAsync(
+                    _localizationService.GetFormatted("SUStatsConfig.OpenFailed", ex.Message),
+                    _localizationService.Get("Dialogs.Error.Title"));
             }
         }
 
@@ -487,7 +489,7 @@ namespace SUSModder.ViewModels
 
                     // Pokaż dialog wyboru (jawny wybór + potwierdzenie zostają).
                     var dialog = new FirewallModSelectionDialog(candidates);
-                    var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                    var mainWindow = Services.Desktop.GetMainWindow();
 
                     if (mainWindow != null)
                     {
@@ -710,21 +712,13 @@ namespace SUSModder.ViewModels
         {
             if (SelectedMod?.InstallPath != null && Directory.Exists(SelectedMod.InstallPath))
             {
-                try
+                if (!Services.Desktop.OpenFolder(SelectedMod.InstallPath))
                 {
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = SelectedMod.InstallPath,
-                        UseShellExecute = true,
-                        Verb = "open"
-                    });
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"Nie udało się otworzyć folderu: {ex.Message}");
                     Dispatcher.UIThread.InvokeAsync(async () =>
                     {
-                        await ShowErrorDialogAsync($"Nie udało się otworzyć folderu: {ex.Message}", "Błąd");
+                        await ShowErrorDialogAsync(
+                            _localizationService.Get("UI.Actions.OpenFolderFailed"),
+                            _localizationService.Get("Dialogs.Error.Title"));
                     });
                 }
             }
@@ -732,7 +726,9 @@ namespace SUSModder.ViewModels
             {
                 Dispatcher.UIThread.InvokeAsync(async () =>
                 {
-                    await ShowErrorDialogAsync("Folder instalacji nie istnieje lub mod nie jest zainstalowany.", "Błąd");
+                    await ShowErrorDialogAsync(
+                        _localizationService.Get("UI.Actions.OpenFolderMissing"),
+                        _localizationService.Get("Dialogs.Error.Title"));
                 });
             }
         }
@@ -754,21 +750,13 @@ namespace SUSModder.ViewModels
                 return;
             }
 
-            try
+            if (!Services.Desktop.OpenUrl(permalink, out var openError))
             {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = permalink,
-                    UseShellExecute = true
-                });
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[VT] Nie udało się otworzyć raportu: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"[VT] Nie udało się otworzyć raportu: {openError}");
                 Dispatcher.UIThread.InvokeAsync(async () =>
                 {
                     await ShowErrorDialogAsync(
-                        string.Format(_localizationService.Get("SecurityScan.OpenReportError"), ex.Message),
+                        string.Format(_localizationService.Get("SecurityScan.OpenReportError"), openError ?? string.Empty),
                         _localizationService.Get("Dialogs.Error.Title"));
                 });
             }
@@ -799,7 +787,7 @@ namespace SUSModder.ViewModels
                             // Na innych platformach możesz pokazać komunikat lub zaimplementować inne rozwiązanie
                             System.Diagnostics.Debug.WriteLine("Shortcut creation is only supported on Windows");
                             // Opcjonalnie: pokaż komunikat użytkownikowi
-                            _ = ShowMessageAsync("Informacja", "Tworzenie skrótów jest dostępne tylko na Windows.");
+                            _ = ShowMessageAsync(_localizationService.Get("ModOperations.InfoTitle"), _localizationService.Get("MainWindow.Shortcuts.WindowsOnlyMessage"));
                         }
                     }
                 }
@@ -818,34 +806,39 @@ namespace SUSModder.ViewModels
                 Type? shellType = Type.GetTypeFromProgID("WScript.Shell");
                 if (shellType == null)
                 {
-                    await ShowErrorDialogAsync("Nie można uzyskać dostępu do WScript.Shell", "Błąd");
+                    await ShowShortcutCreateFailedAsync();
                     return;
                 }
 
                 dynamic? shell = Activator.CreateInstance(shellType);
                 if (shell == null)
                 {
-                    await ShowErrorDialogAsync("Nie można utworzyć instancji WScript.Shell", "Błąd");
+                    await ShowShortcutCreateFailedAsync();
                     return;
                 }
 
                 dynamic shortcut = shell.CreateShortcut(shortcutPath);
                 shortcut.TargetPath = targetPath;
                 shortcut.WorkingDirectory = workingDirectory;
-                shortcut.Description = $"Skrót do {Path.GetFileNameWithoutExtension(targetPath)}";
+                shortcut.Description = _localizationService.GetFormatted("MainWindow.Shortcuts.Description", Path.GetFileNameWithoutExtension(targetPath));
                 shortcut.Save();
 
                 System.Diagnostics.Debug.WriteLine($"Shortcut created: {shortcutPath}");
 
                 // Dialog sukcesu
-                await ShowMessageAsync("Sukces", $"Skrót został utworzony na pulpicie:\n{Path.GetFileName(shortcutPath)}");
+                await ShowMessageAsync(_localizationService.Get("ModOperations.SuccessTitle"), _localizationService.GetFormatted("MainWindow.Shortcuts.CreatedMessage", Path.GetFileName(shortcutPath)));
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Error creating Windows shortcut: {ex.Message}");
-                await ShowErrorDialogAsync($"Błąd podczas tworzenia skrótu: {ex.Message}", "Błąd");
+                await ShowShortcutCreateFailedAsync();
             }
         }
+
+        private Task ShowShortcutCreateFailedAsync() =>
+            ShowErrorDialogAsync(
+                _localizationService.Get("MainWindow.Shortcuts.CreateFailed"),
+                _localizationService.Get("Dialogs.Error.Title"));
 
         #endregion
     }

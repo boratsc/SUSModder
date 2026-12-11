@@ -31,7 +31,9 @@ namespace SUSModder.ViewModels
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Error opening app settings panel: {ex.Message}");
-                await ShowErrorDialogAsync($"Nie udało się otworzyć ustawień: {ex.Message}", "Błąd");
+                await ShowErrorDialogAsync(
+                    _localizationService.GetFormatted("Settings.Main.OpenFailed", ex.Message),
+                    _localizationService.Get("Dialogs.Error.Title"));
             }
         }
 
@@ -71,18 +73,12 @@ namespace SUSModder.ViewModels
             await Dispatcher.UIThread.InvokeAsync(async () =>
             {
                 await ShowMessageAsync(
-                    "Restart wymagany", 
-                    "Zmiana kanału aktualizacji wymaga restartu aplikacji.\n\n" +
-                    "Aplikacja zostanie zrestartowana automatycznie."
+                    _localizationService.Get("Settings.UpdateChannel.RestartTitle"),
+                    _localizationService.Get("Settings.UpdateChannel.RestartMessage")
                 );
                 
                 // Restart aplikacji
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = Environment.ProcessPath!,
-                    UseShellExecute = true
-                });
-                Environment.Exit(0);
+                Services.Desktop.RestartApp();
             });
         }
         

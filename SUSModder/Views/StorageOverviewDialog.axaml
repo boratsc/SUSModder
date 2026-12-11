@@ -4,7 +4,7 @@
         xmlns:loc="using:SUSModder.Services.Localization"
         x:Class="SUSModder.Views.StorageOverviewDialog"
         x:DataType="vm:StorageOverviewViewModel"
-        x:CompileBindings="False"
+        x:CompileBindings="True"
         Title="{loc:Localize UI.Storage.Overview.Title}"
         Width="680" Height="620"
         MinWidth="560" MinHeight="480"
@@ -158,7 +158,7 @@
           <ItemsControl ItemsSource="{Binding Categories}"
                         AutomationProperties.Name="{loc:Localize UI.Storage.Overview.CategoriesList}">
             <ItemsControl.ItemTemplate>
-              <DataTemplate>
+              <DataTemplate x:DataType="vm:StorageOverviewCategoryRow">
                 <Border Classes="overview-card" Margin="0,0,0,6"
                         AutomationProperties.Name="{Binding AutomationName}">
                   <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10">

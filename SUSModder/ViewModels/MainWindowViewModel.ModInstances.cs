@@ -82,7 +82,6 @@ namespace SUSModder.ViewModels
                 this.RaisePropertyChanged(nameof(ShowBrowserNoResults));
                 this.RaisePropertyChanged(nameof(ShowDllAddonsEmptyState));
                 ApplyBrowserSearchFilter();
-                this.RaisePropertyChanged(nameof(IsBulkChipVisible));
                 this.RaisePropertyChanged(nameof(IsModPanelVisible));
                 this.RaisePropertyChanged(nameof(IsPackInstancePanelVisible));
                 this.RaisePropertyChanged(nameof(IsDllPanelVisible));
@@ -189,7 +188,6 @@ namespace SUSModder.ViewModels
             IsMyPacksTab && !IsModsLoading && HasPackInstances && !ShowBrowserNoResults;
         public bool IsBrowserGridVisible =>
             IsCatalogTab && !IsModsLoading && !ShowBrowserNoResults;
-        public bool IsBulkChipVisible => !IsModsLoading;
         public bool HasPackInstances => PackInstances.Count > 0;
         public bool ShowPackInstancesEmptyState =>
             IsMyPacksTab && !IsModsLoading && !HasPackInstances && !ShowBrowserNoResults;
@@ -501,8 +499,7 @@ namespace SUSModder.ViewModels
         {
             Dispatcher.UIThread.Post(() =>
             {
-                if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
-                    && desktop.MainWindow is Views.MainWindow mainWindow)
+                if (Services.Desktop.GetMainWindow() is Views.MainWindow mainWindow)
                 {
                     mainWindow.UpdateTrayModsList();
                 }
@@ -842,9 +839,19 @@ namespace SUSModder.ViewModels
 
             try
             {
-                await App.GetService<ModInstanceInstaller>()
+                var result = await App.GetService<ModInstanceInstaller>()
                     .RenameInstanceAsync(pack.InstanceId, newName, _diagnosticsOutput);
-                await RefreshPackInstancesAsync();
+                try
+                {
+                    await RefreshPackInstancesAsync();
+                }
+                finally
+                {
+                    if (result.MapStatus is ModInstanceInstaller.RenameMapStatus.Missing or ModInstanceInstaller.RenameMapStatus.Failed)
+                        await ShowMessageAsync(
+                            _localizationService.Get("UI.Packs.RenamePartial"),
+                            _localizationService.Get("UI.Packs.Rename"));
+                }
             }
             catch (Exception ex)
             {
@@ -1008,18 +1015,7 @@ namespace SUSModder.ViewModels
             if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path))
                 return;
 
-            try
-            {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = path,
-                    UseShellExecute = true
-                });
-            }
-            catch
-            {
-                // Ignoruj błędy otwierania eksploratora
-            }
+            Services.Desktop.OpenFolder(path);
         }
 
         private static string CapitalizeOriginKey(string origin)

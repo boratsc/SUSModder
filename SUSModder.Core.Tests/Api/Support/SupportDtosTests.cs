@@ -76,27 +76,4 @@ public sealed class SupportDtosTests
         Assert.Contains("SUP-2026-000123", json);
     }
 
-    [Fact]
-    public void SupportActionCode_All_ContainsExpected()
-    {
-        Assert.Contains(SupportActionCode.OpenLogs, SupportActionCode.All);
-        Assert.Contains(SupportActionCode.GenerateReport, SupportActionCode.All);
-        Assert.Contains(SupportActionCode.OpenDiscord, SupportActionCode.All);
-        Assert.Contains(SupportActionCode.None, SupportActionCode.All);
-    }
-
-    [Fact]
-    public void SupportActionCode_IsValid_TrueForKnown()
-    {
-        Assert.True(SupportActionCode.IsValid(SupportActionCode.OpenLogs));
-        Assert.True(SupportActionCode.IsValid(SupportActionCode.None));
-    }
-
-    [Fact]
-    public void SupportActionCode_IsValid_FalseForUnknown()
-    {
-        Assert.False(SupportActionCode.IsValid("run_powershell"));
-        Assert.False(SupportActionCode.IsValid(""));
-        Assert.False(SupportActionCode.IsValid(null!));
-    }
 }

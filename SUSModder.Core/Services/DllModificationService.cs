@@ -261,9 +261,8 @@ namespace SUSModder.Core.Services
                 // === NOWY KOD: Zaktualizuj Installation Map ===
                 try
                 {
-                    var installationMap = await InstallationMapManager.LoadInstallationMapAsync(targetMod.InstallPath);
-
-                    if (installationMap != null)
+                    bool updatedExisting = false;
+                    var status = await InstallationMapManager.UpdateInstallationMapAsync(targetMod.InstallPath, installationMap =>
                     {
                         // Sprawdź czy DLL już istnieje w mapie
                         var existingDll = installationMap.InstalledDlls
@@ -275,7 +274,7 @@ namespace SUSModder.Core.Services
                             existingDll.ModVersion = dllMod.ModVersion ?? "unknown";
                             existingDll.LastUpdated = DateTime.Now;
                             existingDll.InstalledFrom = downloadUrl;
-                            _diagnosticsOutput.Write($"[InstallationMap] Zaktualizowano DLL {dllMod.ModName} w mapie");
+                            updatedExisting = true;
                         }
                         else
                         {
@@ -292,13 +291,18 @@ namespace SUSModder.Core.Services
                                 InstalledAt = DateTime.Now,
                                 LastUpdated = DateTime.Now
                             });
-                            _diagnosticsOutput.Write($"[InstallationMap] Dodano DLL {dllMod.ModName} do mapy");
                         }
+                        return true;
+                    });
 
-                        await InstallationMapManager.SaveInstallationMapAsync(targetMod.InstallPath, installationMap);
+                    if (status == InstallationMapManager.UpdateStatus.Updated)
+                    {
+                        _diagnosticsOutput.Write(updatedExisting
+                            ? $"[InstallationMap] Zaktualizowano DLL {dllMod.ModName} w mapie"
+                            : $"[InstallationMap] Dodano DLL {dllMod.ModName} do mapy");
                         _diagnosticsOutput.Write($"[InstallationMap] Zapisano mapę instalacji dla {targetMod.ModName}");
                     }
-                    else
+                    else if (status == InstallationMapManager.UpdateStatus.Missing)
                     {
                         _diagnosticsOutput.Write($"[WARNING] Brak Installation Map dla {targetMod.ModName} - pominięto aktualizację");
                     }
@@ -365,29 +369,19 @@ namespace SUSModder.Core.Services
                 // === NOWY KOD: Zaktualizuj Installation Map ===
                 try
                 {
-                    var installationMap = await InstallationMapManager.LoadInstallationMapAsync(targetMod.InstallPath);
-
-                    if (installationMap != null)
+                    var status = await InstallationMapManager.UpdateInstallationMapAsync(targetMod.InstallPath, installationMap =>
                     {
-                        // Usuń DLL z mapy
                         var dllToRemove = installationMap.InstalledDlls
                             .FirstOrDefault(d => d.ModId == dllMod.Id);
+                        return dllToRemove != null && installationMap.InstalledDlls.Remove(dllToRemove);
+                    });
 
-                        if (dllToRemove != null)
-                        {
-                            installationMap.InstalledDlls.Remove(dllToRemove);
-                            await InstallationMapManager.SaveInstallationMapAsync(targetMod.InstallPath, installationMap);
-                            _diagnosticsOutput.Write($"[InstallationMap] Usunięto DLL {dllMod.ModName} z mapy");
-                        }
-                        else
-                        {
-                            _diagnosticsOutput.Write($"[InstallationMap] DLL {dllMod.ModName} nie był w mapie");
-                        }
-                    }
+                    if (status == InstallationMapManager.UpdateStatus.Updated)
+                        _diagnosticsOutput.Write($"[InstallationMap] Usunięto DLL {dllMod.ModName} z mapy");
+                    else if (status == InstallationMapManager.UpdateStatus.Unchanged)
+                        _diagnosticsOutput.Write($"[InstallationMap] DLL {dllMod.ModName} nie był w mapie");
                     else
-                    {
                         _diagnosticsOutput.Write($"[WARNING] Brak Installation Map dla {targetMod.ModName} - pominięto aktualizację");
-                    }
                 }
                 catch (Exception ex)
                 {

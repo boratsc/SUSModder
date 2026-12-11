@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -28,8 +26,6 @@ namespace SUSModder.Core.Data
         private readonly object _cacheLock = new();
         private readonly object _catalogLock = new();
         private readonly SemaphoreSlim _refreshLock = new(1, 1);
-        private static readonly HttpClient _legacyConfigHttp = new() { Timeout = TimeSpan.FromSeconds(15) };
-        private const string LegacyConfigUrl = "https://susmodder.app/api/susmodder-config";
 
         public ModRepository(DatabaseService db, ISUSModderApiClient apiClient)
         {
@@ -48,41 +44,31 @@ namespace SUSModder.Core.Data
                 if (_cachedMods != null)
                     return _cachedMods;
 
-                var conn = _db.GetConnection();
-                using var cmd = conn.CreateCommand();
-                cmd.CommandText = "SELECT * FROM mods ORDER BY Id;";
-
-                var mods = new List<ModConfiguration>();
-                using var reader = cmd.ExecuteReader();
-                while (reader.Read())
+                var mods = ReadAllModsFromDb();
+                if (mods.Count > 0)
                 {
-                    mods.Add(MapModFromReader(reader));
-                }
-
-                NormalizeIconReferences(mods);
-
-                // Jeśli baza jest pusta, spróbuj załadować z API
-                if (mods.Count == 0)
-                {
-                    var apiMods = Task.Run(async () => await FetchFromApiAsync()).GetAwaiter().GetResult();
-                    if (apiMods.Count > 0)
-                    {
-                        lock (_catalogLock)
-                        {
-                            SaveAllModsInternal(apiMods);
-                            mods = ReadAllModsFromDb();
-                        }
-                    }
-                }
-                else
-                {
-                    // Upewnij się, że Vanilla config istnieje
+                    NormalizeIconReferences(mods);
                     EnsureVanillaConfigPresent(mods);
+                    _cachedMods = mods;
+                    return _cachedMods;
                 }
+            }
 
-                _cachedMods = mods;
-                PersistVanillaPathIfNeeded(mods);
-                return _cachedMods;
+            var apiMods = Task.Run(async () => await FetchFromApiAsync()).GetAwaiter().GetResult();
+            lock (_catalogLock)
+            {
+                lock (_cacheLock)
+                {
+                    var mods = ReadAllModsFromDb();
+                    if (mods.Count == 0 && apiMods.Count > 0)
+                        SaveAllModsInternal(apiMods);
+
+                    _cachedMods = ReadAllModsFromDb();
+                    NormalizeIconReferences(_cachedMods);
+                    if (mods.Count > 0)
+                        EnsureVanillaConfigPresent(_cachedMods);
+                    return _cachedMods;
+                }
             }
         }
 
@@ -145,30 +131,6 @@ namespace SUSModder.Core.Data
         }
 
         /// <inheritdoc/>
-        public void AddMod(ModConfiguration mod)
-        {
-            var conn = _db.GetConnection();
-            using var cmd = conn.CreateCommand();
-            cmd.CommandText = @"
-                INSERT INTO mods (Id, ModName, PngFileName, InstallPath, GitHubRepoOrLink,
-                    EpicGitHubRepoOrLink, ModType, DllInstallPath, ModVersion, AmongVersion,
-                    LastUpdated, Description, HasRoles, LobbyRegionBaseUrl, SupportsLobbySharing,
-                    IsBeta, LatestStableVersion, LatestBetaVersion, AvailableReleases, popularity_30d)
-                VALUES (@Id, @ModName, @PngFileName, @InstallPath, @GitHubRepoOrLink,
-                    @EpicGitHubRepoOrLink, @ModType, @DllInstallPath, @ModVersion, @AmongVersion,
-                    @LastUpdated, @Description, @HasRoles, @LobbyRegionBaseUrl, @SupportsLobbySharing,
-                    @IsBeta, @LatestStableVersion, @LatestBetaVersion, @AvailableReleases, @Popularity30d);";
-
-            BindModParameters(cmd, mod);
-            cmd.ExecuteNonQuery();
-
-            lock (_cacheLock)
-            {
-                _cachedMods?.Add(mod);
-            }
-        }
-
-        /// <inheritdoc/>
         public void DeleteMod(int id)
         {
             var conn = _db.GetConnection();
@@ -184,96 +146,12 @@ namespace SUSModder.Core.Data
         }
 
         /// <inheritdoc/>
-        public void UpsertMod(ModConfiguration mod)
-        {
-            var conn = _db.GetConnection();
-            using var cmd = conn.CreateCommand();
-            cmd.CommandText = @"
-                INSERT INTO mods (Id, ModName, PngFileName, InstallPath, GitHubRepoOrLink,
-                    EpicGitHubRepoOrLink, ModType, DllInstallPath, ModVersion, AmongVersion,
-                    LastUpdated, Description, HasRoles, LobbyRegionBaseUrl, SupportsLobbySharing, popularity_30d)
-                VALUES (@Id, @ModName, @PngFileName, @InstallPath, @GitHubRepoOrLink,
-                    @EpicGitHubRepoOrLink, @ModType, @DllInstallPath, @ModVersion, @AmongVersion,
-                    @LastUpdated, @Description, @HasRoles, @LobbyRegionBaseUrl, @SupportsLobbySharing, @Popularity30d)
-                ON CONFLICT(Id) DO UPDATE SET
-                    ModName = excluded.ModName,
-                    PngFileName = excluded.PngFileName,
-                    InstallPath = excluded.InstallPath,
-                    GitHubRepoOrLink = excluded.GitHubRepoOrLink,
-                    EpicGitHubRepoOrLink = excluded.EpicGitHubRepoOrLink,
-                    ModType = excluded.ModType,
-                    DllInstallPath = excluded.DllInstallPath,
-                    ModVersion = excluded.ModVersion,
-                    AmongVersion = excluded.AmongVersion,
-                    LastUpdated = excluded.LastUpdated,
-                    Description = excluded.Description,
-                    HasRoles = excluded.HasRoles,
-                    LobbyRegionBaseUrl = excluded.LobbyRegionBaseUrl,
-                    SupportsLobbySharing = excluded.SupportsLobbySharing,
-                    popularity_30d = excluded.popularity_30d,
-                    UpdatedAt = datetime('now');";
-
-            BindModParameters(cmd, mod);
-            cmd.ExecuteNonQuery();
-
-            lock (_cacheLock)
-            {
-                if (_cachedMods != null)
-                {
-                    var idx = _cachedMods.FindIndex(m => m.Id == mod.Id);
-                    if (idx >= 0)
-                        _cachedMods[idx] = mod;
-                    else
-                        _cachedMods.Add(mod);
-                }
-            }
-        }
-
-        /// <inheritdoc/>
         public void ClearCache()
         {
             lock (_cacheLock)
             {
                 _cachedMods = null;
             }
-        }
-
-        /// <inheritdoc/>
-        public async Task<List<ModConfiguration>> FetchAndMergeFromApiAsync()
-        {
-            var localMods = GetAllMods();
-            var apiMods = await FetchFromApiAsync();
-
-            if (apiMods.Count == 0)
-                return localMods;
-
-            if (localMods.Count > 0)
-            {
-                MergeCatalogMetadataFromPrevious(apiMods, localMods);
-                MergeInstallDataFromPrevious(apiMods, localMods);
-                PreserveLocalOnlyMods(apiMods, localMods);
-                EnsureVanillaConfigPresent(apiMods, localMods);
-            }
-            else
-            {
-                EnsureVanillaConfigPresent(apiMods);
-            }
-
-            await MergeLegacyIconsFromV1Async(apiMods);
-
-            List<ModConfiguration> mergedMods;
-            lock (_catalogLock)
-            {
-                SaveAllModsInternal(apiMods);
-                lock (_cacheLock)
-                {
-                    _cachedMods = ReadAllModsFromDb();
-                    mergedMods = _cachedMods;
-                }
-            }
-
-            PersistVanillaPathIfNeeded(mergedMods);
-            return mergedMods;
         }
 
         /// <inheritdoc/>
@@ -295,7 +173,7 @@ namespace SUSModder.Core.Data
                 if (apiMods.Count == 0)
                     return false;
 
-                return await ApplyRemoteCatalogAsync(apiMods);
+                return await ApplyRemoteCatalogUnderRefreshLockAsync(apiMods);
             }
             catch (Exception ex)
             {
@@ -319,41 +197,43 @@ namespace SUSModder.Core.Data
 
             try
             {
-                var localMods = GetAllMods();
-
-                if (localMods.Count > 0)
-                {
-                    MergeCatalogMetadataFromPrevious(apiMods, localMods);
-                    MergeInstallDataFromPrevious(apiMods, localMods);
-                    PreserveLocalOnlyMods(apiMods, localMods);
-                    EnsureVanillaConfigPresent(apiMods, localMods);
-                }
-                else
-                {
-                    EnsureVanillaConfigPresent(apiMods);
-                }
-
-                await MergeLegacyIconsFromV1Async(apiMods);
-
-                if (AreConfigsEquivalent(localMods, apiMods))
-                    return false;
-
-                lock (_catalogLock)
-                {
-                    SaveAllModsInternal(apiMods);
-                    lock (_cacheLock)
-                    {
-                        _cachedMods = ReadAllModsFromDb();
-                    }
-                }
-
-                PersistVanillaPathIfNeeded(apiMods);
-                return true;
+                return await ApplyRemoteCatalogUnderRefreshLockAsync(apiMods);
             }
             finally
             {
                 _refreshLock.Release();
             }
+        }
+
+        private async Task<bool> ApplyRemoteCatalogUnderRefreshLockAsync(List<ModConfiguration> apiMods)
+        {
+            var localMods = GetAllMods();
+
+            if (localMods.Count > 0)
+            {
+                MergeCatalogMetadataFromPrevious(apiMods, localMods);
+                MergeInstallDataFromPrevious(apiMods, localMods);
+                PreserveLocalOnlyMods(apiMods, localMods);
+                EnsureVanillaConfigPresent(apiMods, localMods);
+            }
+            else
+            {
+                EnsureVanillaConfigPresent(apiMods);
+            }
+
+            if (AreConfigsEquivalent(localMods, apiMods))
+                return false;
+
+            lock (_catalogLock)
+            {
+                SaveAllModsInternal(apiMods);
+                lock (_cacheLock)
+                {
+                    _cachedMods = ReadAllModsFromDb();
+                }
+            }
+
+            return true;
         }
 
         public bool UpdatePopularity(IReadOnlyDictionary<int, int> popularityById)
@@ -606,34 +486,13 @@ namespace SUSModder.Core.Data
             if (TryGetVanillaInstallPath(configs, out _, out _))
                 return false;
 
-            if (previousConfigs != null && TryGetVanillaInstallPath(previousConfigs, out var prevPath, out var prevVanilla))
+            if (previousConfigs != null && TryGetVanillaInstallPath(previousConfigs, out _, out var prevVanilla))
             {
                 configs.Add(prevVanilla!);
                 return true;
             }
 
             return false;
-        }
-
-        private void PersistVanillaPathIfNeeded(List<ModConfiguration> configs)
-        {
-            if (TryGetVanillaInstallPath(configs, out var installPath, out _))
-            {
-                try
-                {
-                    var settingsPath = Path.Combine(
-                        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                        "SUSModder", "user-settings.json");
-
-                    if (File.Exists(settingsPath))
-                    {
-                        var json = File.ReadAllText(settingsPath);
-                        using var doc = JsonDocument.Parse(json);
-                        // Path is persisted through UserSettingsService, handled elsewhere
-                    }
-                }
-                catch { /* non-critical */ }
-            }
         }
 
         private void MergeCatalogMetadataFromPrevious(
@@ -736,40 +595,6 @@ namespace SUSModder.Core.Data
             }
 
             return true;
-        }
-
-        private async Task MergeLegacyIconsFromV1Async(List<ModConfiguration> apiMods)
-        {
-            try
-            {
-                using var response = await _legacyConfigHttp.GetAsync(LegacyConfigUrl);
-                if (!response.IsSuccessStatusCode)
-                    return;
-
-                var json = await response.Content.ReadAsStringAsync();
-                var legacyMods = JsonSerializer.Deserialize<List<ModConfiguration>>(json, new JsonSerializerOptions
-                {
-                    PropertyNameCaseInsensitive = true
-                });
-                if (legacyMods == null || legacyMods.Count == 0)
-                    return;
-
-                foreach (var apiMod in apiMods)
-                {
-                    if (!string.IsNullOrWhiteSpace(apiMod.PngFileName))
-                        continue;
-
-                    var legacy = legacyMods.FirstOrDefault(m => m.Id == apiMod.Id);
-                    if (legacy == null || string.IsNullOrWhiteSpace(legacy.PngFileName))
-                        continue;
-
-                    apiMod.PngFileName = ResolveIconReference(legacy.PngFileName);
-                }
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[ModRepository] Legacy icon merge failed: {ex.Message}");
-            }
         }
 
         private string ResolveIconReference(string pngFileName, ModConfiguration? mod = null)

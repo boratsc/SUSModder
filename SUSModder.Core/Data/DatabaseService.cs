@@ -4,10 +4,41 @@ using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
+using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 
 namespace SUSModder.Core.Data
 {
+    /// <summary>
+    /// Stałe, bezpieczne do logowania kody statusu migracji schematu (SUS-40). Wyłącznie stały tekst
+    /// i numer wersji – nigdy komunikaty wyjątków, ścieżki ani dane użytkownika. Protokół jest
+    /// publiczny, by adapter UI mógł wyznaczyć poziom z prefiksu, a nie z heurystyki tłumaczenia.
+    /// </summary>
+    public static class MigrationDiagnosticCodes
+    {
+        // Prefiks stały i niezależny od języka: adapter UI rozpoznaje po nim wyłącznie poziom
+        // (błąd/sukces) i usuwa go sprzed lokalizowanej treści. Treść (PL/EN) pochodzi z zasobów
+        // lokalizacji aplikacji (klucze DatabaseUpdate.*), nie z kodu Core.
+
+        /// <summary>Prefiks statusu błędu – publiczny dla adaptera UI (poziom Error).</summary>
+        public const string ErrorPrefix = "[DatabaseService/Error] ";
+
+        /// <summary>Prefiks statusu informacyjnego – publiczny dla adaptera UI (poziom Info).</summary>
+        public const string InfoPrefix = "[DatabaseService] ";
+
+        /// <summary>Start stosowania numerowanych migracji (tylko gdy baza jest starsza niż Latest).</summary>
+        public const string MigrationStarted = InfoPrefix + "Start";
+
+        /// <summary>Nie udało się przygotować schematu (bootstrap) – bez numeru wersji.</summary>
+        public const string BootstrapFailed = ErrorPrefix + "BootstrapFailed:";
+
+        /// <summary>Migracja zakończona: commit i zapis wersji już wykonane.</summary>
+        public static string Succeeded(int version) => InfoPrefix + "Migrated:" + version;
+
+        /// <summary>Migracja nieudana – wersja bez szczegółów wyjątku.</summary>
+        public static string Failed(int version) => ErrorPrefix + "Failed:" + version;
+    }
+
     /// <summary>
     /// Zarządza połączeniem z bazą SQLite, migracjami schematu i inicjalizacją.
     /// Baza: %APPDATA%/SUSModder/susmodder.db
@@ -17,6 +48,24 @@ namespace SUSModder.Core.Data
         private readonly string _dbPath;
         private SqliteConnection? _connection;
         private readonly object _lock = new();
+
+        // Bezpieczna diagnostyka statusu migracji (SUS-40): dostaje WYŁĄCZNIE stały kod protokołu
+        // i numer wersji – bez komunikatów wyjątków, ścieżek ani danych użytkownika. Ustawiane per start
+        // przez InitializeAsync(adapter): adapter ma już wtedy język, więc kolejność jest jednoznaczna.
+        private IDiagnosticsOutput? _migrationDiagnostics;
+
+        // Wewnętrzny szew diagnostyczny migracji (SUS-38/40): pozwala testom obserwować log
+        // sukcesu/błędu i wymusić wyjątek po ustawieniu wersji (kontrola, że sukces dopiero po wersji).
+        // Produkcyjnie zostaje Debug (brak fikcyjnego trwałego logowania).
+        internal Action<string>? DiagnosticSink { get; set; }
+        internal Action<int>? AfterVersionWritten { get; set; }
+        // Szew na sam krok SetUserVersion: test może podstawić delegat rzucający, by sprawdzić
+        // awarię samego zapisu wersji po udanym commicie. Produkcyjnie null → SetUserVersion.
+        internal Action<SqliteConnection, int>? SetUserVersionOverride { get; set; }
+
+        // Test-only: podmiana odbiornika statusu migracji (szew produkcyjny pozostaje readonly –
+        // testy nie tworzą fałszywej bazy w %APPDATA%).
+        internal void SetMigrationDiagnosticsForTests(IDiagnosticsOutput? sink) => _migrationDiagnostics = sink;
 
         // Aktualna wersja schematu bazy danych.
         // Zwiększaj przy każdej zmianie schematu (CREATE TABLE, ALTER TABLE, etc.).
@@ -28,20 +77,30 @@ namespace SUSModder.Core.Data
         // v19 – user_settings.chat_read_watermark_unix_ms.
         // v20 – user_settings.environment_check_prompt_version.
         // v23 – user_settings.chat_anchored.
-        private const int LatestSchemaVersion = 24;
+        internal const int LatestSchemaVersion = 24;
 
         public DatabaseService()
+            : this(databasePath: null, sink: null)
         {
-            var appData = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "SUSModder"
-            );
-            Directory.CreateDirectory(appData);
-            _dbPath = Path.Combine(appData, "susmodder.db");
         }
 
         internal DatabaseService(string databasePath)
+            : this(databasePath, sink: null)
         {
+        }
+
+        internal DatabaseService(string? databasePath, IDiagnosticsOutput? sink)
+        {
+            _migrationDiagnostics = sink;
+
+            if (databasePath == null)
+            {
+                var appData = SUSModder.Core.Services.UserSettingsService.GetAppDataFolder();
+                Directory.CreateDirectory(appData);
+                _dbPath = Path.Combine(appData, "susmodder.db");
+                return;
+            }
+
             if (string.IsNullOrWhiteSpace(databasePath))
                 throw new ArgumentException("Database path cannot be empty.", nameof(databasePath));
 
@@ -84,10 +143,15 @@ namespace SUSModder.Core.Data
         }
 
         /// <summary>
-        /// Inicjalizuje bazę danych: tworzy tabele, wykonuje migracje, importuje dane z JSON.
+        /// Inicjalizuje bazę danych: tworzy tabele i wykonuje migracje schematu.
+        /// <paramref name="migrationStatus"/> (opcjonalny) otrzymuje wyłącznie bezpieczne statusy migracji
+        /// (stały kod + numer wersji). Start aplikacji podaje adapter, który zna już język użytkownika;
+        /// brak adaptera = brak statusu.
         /// </summary>
-        public async Task InitializeAsync()
+        public async Task InitializeAsync(IDiagnosticsOutput? migrationStatus = null)
         {
+            _migrationDiagnostics = migrationStatus;
+
             await Task.Run(() =>
             {
                 var conn = GetConnection();
@@ -95,27 +159,25 @@ namespace SUSModder.Core.Data
 
                 if (isNewDatabase)
                 {
-                    CreateAllTables(conn);
-                    SetUserVersion(conn, LatestSchemaVersion);
+                    WriteDiagnostic("[DatabaseService] Rozpoczęto przygotowanie nowej bazy schematu.");
+                    try
+                    {
+                        CreateAllTables(conn);
+                        SetUserVersion(conn, LatestSchemaVersion);
+                    }
+                    catch (Exception ex)
+                    {
+                        // Bootstrap nowej bazy – nie jest numerowaną migracją, więc bez numeru wersji.
+                        MigrationFailureInfo.MarkBootstrap(ex);
+                        WriteBootstrapStatus();
+                        throw;
+                    }
                     System.Diagnostics.Debug.WriteLine("[DatabaseService] Nowa baza utworzona (v{0}).", LatestSchemaVersion);
-
-                    // Importuj dane ze starych plików JSON
-                    MigrateFromJson(conn);
-
-                    // Po udanej migracji posprzątaj stare pliki JSON
-                    CleanupJsonFiles();
                 }
                 else
                 {
                     // Sprawdź i aplikuj pending migracje
                     ApplyMigrations(conn);
-
-                    // Fallback: jeśli baza istnieje ale tabele są puste (np. z buggy first-run),
-                    // spróbuj zaimportować dane z JSON
-                    if (EnsureDataMigratedIfEmpty(conn))
-                    {
-                        CleanupJsonFiles();
-                    }
                 }
 
                 // Walidacja integralności
@@ -242,21 +304,6 @@ namespace SUSModder.Core.Data
                 );";
             cmd.ExecuteNonQuery();
 
-            // Historia zainstalowanych paczek modów
-            cmd.CommandText = @"
-                CREATE TABLE IF NOT EXISTS mod_pack_history (
-                    id              INTEGER PRIMARY KEY AUTOINCREMENT,
-                    pack_id         TEXT    NOT NULL,
-                    name            TEXT    NOT NULL,
-                    creator_name    TEXT,
-                    installed_at    TEXT    NOT NULL DEFAULT (datetime('now')),
-                    mods_installed  TEXT    NOT NULL DEFAULT '[]'
-                );";
-            cmd.ExecuteNonQuery();
-
-            cmd.CommandText = "CREATE INDEX IF NOT EXISTS idx_mod_pack_history_pack ON mod_pack_history(pack_id);";
-            cmd.ExecuteNonQuery();
-
             // Wstaw domyślny wiersz singleton
             cmd.CommandText = @"
                 INSERT OR IGNORE INTO user_settings (id) VALUES (1);";
@@ -317,34 +364,39 @@ namespace SUSModder.Core.Data
         {
             var currentVersion = GetUserVersion(conn);
             System.Diagnostics.Debug.WriteLine($"[DatabaseService] Aktualna wersja schematu: {currentVersion}");
+            // Start tylko przy realnej pracy: bieżąca baza (current >= Latest) nie emituje statusu.
+            if (currentVersion < LatestSchemaVersion)
+                WriteMigrationDiagnosticsStart();
 
             // Defensive bootstrap for partial/corrupt legacy databases used by older builds or tests.
             // Versioned migrations below assume core tables exist; CREATE IF NOT EXISTS preserves data.
-            CreateAllTables(conn);
-
-            if (currentVersion < 1)
+            try
             {
-                // Pierwsza migracja: utwórz tabele jeśli nie istnieją
-                // CreateAllTables tworzy wszystkie tabele do LatestSchemaVersion
-                BackupDatabase();
                 CreateAllTables(conn);
-                SetUserVersion(conn, LatestSchemaVersion);
+
+                if (currentVersion < 1)
+                {
+                    // Pierwsza migracja: utwórz tabele jeśli nie istnieją
+                    // CreateAllTables tworzy wszystkie tabele do LatestSchemaVersion
+                    BackupDatabase();
+                    CreateAllTables(conn);
+                    SetUserVersion(conn, LatestSchemaVersion);
+                }
+            }
+            catch (Exception ex)
+            {
+                // Bootstrap schematu działa dla dowolnej wersji wejściowej i nie jest migracją v1 –
+                // oznaczamy go bez numeru, by nie mylić go z RunMigration.
+                MigrationFailureInfo.MarkBootstrap(ex);
+                WriteBootstrapStatus();
+                throw;
             }
 
-            if (currentVersion < 2)
-            {
-                // Migracja v2: dodanie kolumny active_sustats_guild_id + tabele Discord OAuth2
-                // Używamy jawnej transakcji — jeśli którykolwiek krok się nie powiedzie,
-                // cała migracja jest wycofywana, a baza pozostaje w stanie v1.
-                BackupDatabase();
-                System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v2 – Discord OAuth2...");
-
-                using var tx = conn.BeginTransaction();
-                try
+            // dodanie kolumny active_sustats_guild_id + tabele Discord OAuth2
+            RunMigration(conn, 2, currentVersion,
+                (conn, tx, cmd) =>
                 {
-                    using var cmd = conn.CreateCommand();
-                    cmd.Transaction = tx;
-
+                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v2 – Discord OAuth2...");
                     // Dodaj kolumnę active_sustats_guild_id do user_settings (jeśli nie istnieje)
                     // SQLite nie ma ALTER TABLE ADD COLUMN IF NOT EXISTS – sprawdzamy przez pragma_table_info
                     cmd.CommandText = @"
@@ -391,31 +443,13 @@ namespace SUSModder.Core.Data
                             updated_at          TEXT NOT NULL DEFAULT (datetime('now'))
                         );";
                     cmd.ExecuteNonQuery();
+                });
 
-                    tx.Commit();
-                    SetUserVersion(conn, 2);
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v2 zakończona pomyślnie.");
-                }
-                catch (Exception ex)
+            // dodanie kolumn LobbyRegionBaseUrl i SupportsLobbySharing do tabeli mods.
+            RunMigration(conn, 3, currentVersion,
+                (conn, tx, cmd) =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"[DatabaseService] BŁĄD migracji do v2: {ex.Message}. Wycofywanie...");
-                    try { tx.Rollback(); } catch { /* ignore rollback errors */ }
-                    throw;
-                }
-            }
-
-            if (currentVersion < 3)
-            {
-                // Migracja v3: dodanie kolumn LobbyRegionBaseUrl i SupportsLobbySharing do tabeli mods.
-                BackupDatabase();
-                System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v3 – lobby board columns...");
-
-                using var tx = conn.BeginTransaction();
-                try
-                {
-                    using var cmd = conn.CreateCommand();
-                    cmd.Transaction = tx;
-
+                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v3 – lobby board columns...");
                     // Dodaj LobbyRegionBaseUrl (jeśli nie istnieje)
                     cmd.CommandText = @"
                         SELECT COUNT(*) FROM pragma_table_info('mods')
@@ -439,186 +473,59 @@ namespace SUSModder.Core.Data
                         cmd.ExecuteNonQuery();
                         System.Diagnostics.Debug.WriteLine("[DatabaseService] Dodano kolumnę SupportsLobbySharing.");
                     }
+                });
 
-                    tx.Commit();
-                    SetUserVersion(conn, 3);
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v3 zakończona pomyślnie.");
-                }
-                catch (Exception ex)
+            RunMigration(conn, 4, currentVersion,
+                (conn, tx, cmd) =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"[DatabaseService] BŁĄD migracji do v3: {ex.Message}. Wycofywanie...");
-                    try { tx.Rollback(); } catch { /* ignore rollback errors */ }
-                    throw;
-                }
-            }
-
-            if (currentVersion < 4)
-            {
-                BackupDatabase();
-                System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v4 – mod pack sharing...");
-
-                using var tx = conn.BeginTransaction();
-                try
-                {
-                    using var cmd = conn.CreateCommand();
-                    cmd.Transaction = tx;
-
+                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v4 – mod pack sharing...");
                     EnsureColumn(cmd, "user_settings", "mod_packs_enabled",
                         "ALTER TABLE user_settings ADD COLUMN mod_packs_enabled INTEGER NOT NULL DEFAULT 1;");
                     EnsureColumn(cmd, "user_settings", "mod_packs_auto_install",
                         "ALTER TABLE user_settings ADD COLUMN mod_packs_auto_install INTEGER NOT NULL DEFAULT 0;");
+                });
 
-                    cmd.CommandText = @"
-                        CREATE TABLE IF NOT EXISTS mod_pack_history (
-                            id              INTEGER PRIMARY KEY AUTOINCREMENT,
-                            pack_id         TEXT    NOT NULL,
-                            name            TEXT    NOT NULL,
-                            creator_name    TEXT,
-                            installed_at    TEXT    NOT NULL DEFAULT (datetime('now')),
-                            mods_installed  TEXT    NOT NULL DEFAULT '[]'
-                        );";
-                    cmd.ExecuteNonQuery();
-
-                    cmd.CommandText = "CREATE INDEX IF NOT EXISTS idx_mod_pack_history_pack ON mod_pack_history(pack_id);";
-                    cmd.ExecuteNonQuery();
-
-                    tx.Commit();
-                    SetUserVersion(conn, 4);
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v4 zakończona pomyślnie.");
-                }
-                catch (Exception ex)
+            RunMigration(conn, 5, currentVersion,
+                (conn, tx, cmd) =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"[DatabaseService] BŁĄD migracji do v4: {ex.Message}. Wycofywanie...");
-                    try { tx.Rollback(); } catch { /* ignore */ }
-                    throw;
-                }
-            }
-
-            if (currentVersion < 5)
-            {
-                BackupDatabase();
-                System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v5 – local modpack instances...");
-
-                using var tx = conn.BeginTransaction();
-                try
-                {
+                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v5 – local modpack instances...");
                     CreateModInstanceTables(conn, tx);
+                });
 
-                    tx.Commit();
-                    SetUserVersion(conn, 5);
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v5 zakończona pomyślnie.");
-                }
-                catch (Exception ex)
+            RunMigration(conn, 6, currentVersion,
+                (conn, tx, cmd) =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"[DatabaseService] BŁĄD migracji do v5: {ex.Message}. Wycofywanie...");
-                    try { tx.Rollback(); } catch { /* ignore */ }
-                    throw;
-                }
-            }
-
-            if (currentVersion < 6)
-            {
-                BackupDatabase();
-                System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v6 – usuwanie legacy mod_instances (katalog ≠ zestawy)...");
-
-                using var tx = conn.BeginTransaction();
-                try
-                {
+                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v6 – usuwanie legacy mod_instances (katalog ≠ zestawy)...");
                     RemoveLegacyCatalogInstances(conn, tx);
-                    tx.Commit();
-                    SetUserVersion(conn, 6);
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v6 zakończona pomyślnie.");
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"[DatabaseService] BŁĄD migracji do v6: {ex.Message}. Wycofywanie...");
-                    try { tx.Rollback(); } catch { /* ignore */ }
-                    throw;
-                }
-            }
+                });
 
-            if (currentVersion < 7)
-            {
-                BackupDatabase();
-                System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v7 – glass_reduce_transparency...");
-
-                using var tx = conn.BeginTransaction();
-                try
+            RunMigration(conn, 7, currentVersion,
+                (conn, tx, cmd) =>
                 {
-                    using var cmd = conn.CreateCommand();
-                    cmd.Transaction = tx;
+                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v7 – glass_reduce_transparency...");
                     EnsureColumn(cmd, "user_settings", "glass_reduce_transparency",
                         "ALTER TABLE user_settings ADD COLUMN glass_reduce_transparency INTEGER NOT NULL DEFAULT 0;");
+                });
 
-                    tx.Commit();
-                    SetUserVersion(conn, 7);
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v7 zakończona pomyślnie.");
-                }
-                catch (Exception ex)
+            RunMigration(conn, 8, currentVersion,
+                (conn, tx, cmd) =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"[DatabaseService] BŁĄD migracji do v7: {ex.Message}. Wycofywanie...");
-                    try { tx.Rollback(); } catch { /* ignore */ }
-                    throw;
-                }
-            }
-
-            if (currentVersion < 8)
-            {
-                BackupDatabase();
-                System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v8 – sync_state + compatibility_cache...");
-
-                using var tx = conn.BeginTransaction();
-                try
-                {
+                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v8 – sync_state + compatibility_cache...");
                     CreateSyncTables(conn, tx);
-                    tx.Commit();
-                    SetUserVersion(conn, 8);
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v8 zakończona pomyślnie.");
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"[DatabaseService] BŁĄD migracji do v8: {ex.Message}. Wycofywanie...");
-                    try { tx.Rollback(); } catch { /* ignore */ }
-                    throw;
-                }
-            }
+                });
 
-            if (currentVersion < 9)
-            {
-                BackupDatabase();
-                System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v9 – prefer_depot_downloader...");
-
-                using var tx = conn.BeginTransaction();
-                try
+            RunMigration(conn, 9, currentVersion,
+                (conn, tx, cmd) =>
                 {
-                    using var cmd = conn.CreateCommand();
-                    cmd.Transaction = tx;
+                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v9 – prefer_depot_downloader...");
                     EnsureColumn(cmd, "user_settings", "prefer_depot_downloader",
                         "ALTER TABLE user_settings ADD COLUMN prefer_depot_downloader INTEGER NOT NULL DEFAULT 0;");
+                });
 
-                    tx.Commit();
-                    SetUserVersion(conn, 9);
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v9 zakończona pomyślnie.");
-                }
-                catch (Exception ex)
+            RunMigration(conn, 10, currentVersion,
+                (conn, tx, cmd) =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"[DatabaseService] BŁĄD migracji do v9: {ex.Message}. Wycofywanie...");
-                    try { tx.Rollback(); } catch { /* ignore */ }
-                    throw;
-                }
-            }
-
-            if (currentVersion < 10)
-            {
-                BackupDatabase();
-                System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v10 – VirusTotal columns...");
-
-                using var tx = conn.BeginTransaction();
-                try
-                {
-                    using var cmd = conn.CreateCommand();
-                    cmd.Transaction = tx;
-
+                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v10 – VirusTotal columns...");
                     EnsureColumn(cmd, "mods", "VtScanStatus",
                         "ALTER TABLE mods ADD COLUMN VtScanStatus TEXT;");
                     EnsureColumn(cmd, "mods", "VtPermalink",
@@ -631,166 +538,61 @@ namespace SUSModder.Core.Data
                         "ALTER TABLE mods ADD COLUMN VtAiReviewStatus TEXT;");
                     EnsureColumn(cmd, "mods", "VtAiReviewSummary",
                         "ALTER TABLE mods ADD COLUMN VtAiReviewSummary TEXT;");
+                });
 
-                    tx.Commit();
-                    SetUserVersion(conn, 10);
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v10 zakończona pomyślnie.");
-                }
-                catch (Exception ex)
+            RunMigration(conn, 11, currentVersion,
+                (conn, tx, cmd) =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"[DatabaseService] BŁĄD migracji do v10: {ex.Message}. Wycofywanie...");
-                    try { tx.Rollback(); } catch { /* ignore */ }
-                    throw;
-                }
-            }
-
-            if (currentVersion < 11)
-            {
-                BackupDatabase();
-                System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v11 – modpack share profile...");
-
-                using var tx = conn.BeginTransaction();
-                try
-                {
-                    using var cmd = conn.CreateCommand();
-                    cmd.Transaction = tx;
-
+                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v11 – modpack share profile...");
                     EnsureColumn(cmd, "user_settings", "mod_pack_share_creator_name",
                         "ALTER TABLE user_settings ADD COLUMN mod_pack_share_creator_name TEXT NOT NULL DEFAULT '';");
                     EnsureColumn(cmd, "user_settings", "mod_pack_share_discord_invite",
                         "ALTER TABLE user_settings ADD COLUMN mod_pack_share_discord_invite TEXT NOT NULL DEFAULT '';");
+                });
 
-                    tx.Commit();
-                    SetUserVersion(conn, 11);
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v11 zakończona pomyślnie.");
-                }
-                catch (Exception ex)
+            RunMigration(conn, 12, currentVersion,
+                (conn, tx, cmd) =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"[DatabaseService] BŁĄD migracji do v11: {ex.Message}. Wycofywanie...");
-                    try { tx.Rollback(); } catch { /* ignore */ }
-                    throw;
-                }
-            }
-
-            if (currentVersion < 12)
-            {
-                BackupDatabase();
-                System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v12 – developer_mode w user_settings...");
-
-                using var tx = conn.BeginTransaction();
-                try
-                {
-                    using var cmd = conn.CreateCommand();
-                    cmd.Transaction = tx;
-
+                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v12 – developer_mode w user_settings...");
                     EnsureColumn(cmd, "user_settings", "developer_mode",
                         "ALTER TABLE user_settings ADD COLUMN developer_mode INTEGER NOT NULL DEFAULT 0;");
+                });
 
-                    tx.Commit();
-                    SetUserVersion(conn, 12);
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v12 zakończona pomyślnie.");
-                }
-                catch (Exception ex)
+            RunMigration(conn, 13, currentVersion,
+                (conn, tx, cmd) =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"[DatabaseService] BŁĄD migracji do v12: {ex.Message}. Wycofywanie...");
-                    try { tx.Rollback(); } catch { /* ignore */ }
-                    throw;
-                }
-            }
-
-            if (currentVersion < 13)
-            {
-                BackupDatabase();
-                System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v13 – support_banner_dismissed_at...");
-
-                using var tx = conn.BeginTransaction();
-                try
-                {
-                    using var cmd = conn.CreateCommand();
-                    cmd.Transaction = tx;
-
+                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v13 – support_banner_dismissed_at...");
                     EnsureColumn(cmd, "user_settings", "support_banner_dismissed_at",
                         "ALTER TABLE user_settings ADD COLUMN support_banner_dismissed_at TEXT NOT NULL DEFAULT '';");
+                });
 
-                    tx.Commit();
-                    SetUserVersion(conn, 13);
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v13 zakończona pomyślnie.");
-                }
-                catch (Exception ex)
+            RunMigration(conn, 14, currentVersion,
+                (conn, tx, cmd) =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"[DatabaseService] BŁĄD migracji do v13: {ex.Message}. Wycofywanie...");
-                    try { tx.Rollback(); } catch { /* ignore */ }
-                    throw;
-                }
-            }
-
-            if (currentVersion < 14)
-            {
-                BackupDatabase();
-                System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v14 – favorite_mods (ulubione mody)...");
-
-                using var tx = conn.BeginTransaction();
-                try
-                {
+                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v14 – favorite_mods (ulubione mody)...");
                     // Osobna tabela ulubionych: preferencja użytkownika powinna przetrwać
                     // odświeżenie katalogu, instalację, aktualizację i usunięcie moda.
                     // Brak klucza obcego do `mods` – zapisane Id nieznanego katalogu
                     // ma zostać zachowane, a nie skasowane.
                     CreateFavoriteModsTable(conn, tx);
+                });
 
-                    tx.Commit();
-                    SetUserVersion(conn, 14);
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v14 zakończona pomyślnie.");
-                }
-                catch (Exception ex)
+            RunMigration(conn, 15, currentVersion,
+                (conn, tx, cmd) =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"[DatabaseService] BŁĄD migracji do v14: {ex.Message}. Wycofywanie...");
-                    try { tx.Rollback(); } catch { /* ignore */ }
-                    throw;
-                }
-            }
-
-            if (currentVersion < 15)
-            {
-                BackupDatabase();
-                System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v15 – icon_assignments + sync_state.schema_version...");
-
-                using var tx = conn.BeginTransaction();
-                try
-                {
-                    using var cmd = conn.CreateCommand();
-                    cmd.Transaction = tx;
-
+                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v15 – icon_assignments + sync_state.schema_version...");
                     // Potwierdzona wersja schematu kontraktu ikon — potrzebna do interpretacji
                     // odpowiedzi 304 metadanych po restarcie (tryb legacy vs. wersjonowany).
                     EnsureColumn(cmd, "sync_state", "schema_version",
                         "ALTER TABLE sync_state ADD COLUMN schema_version INTEGER NOT NULL DEFAULT 0;");
 
                     CreateIconAssignmentsTable(conn, tx);
+                });
 
-                    tx.Commit();
-                    SetUserVersion(conn, 15);
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v15 zakończona pomyślnie.");
-                }
-                catch (Exception ex)
+            RunMigration(conn, 16, currentVersion,
+                (conn, tx, cmd) =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"[DatabaseService] BŁĄD migracji do v15: {ex.Message}. Wycofywanie...");
-                    try { tx.Rollback(); } catch { /* ignore */ }
-                    throw;
-                }
-            }
-
-            if (currentVersion < 16)
-            {
-                BackupDatabase();
-                System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v16 – wersje beta w katalogu (3.1-11)...");
-
-                using var tx = conn.BeginTransaction();
-                try
-                {
-                    using var cmd = conn.CreateCommand();
-                    cmd.Transaction = tx;
-
+                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v16 – wersje beta w katalogu (3.1-11)...");
                     EnsureColumn(cmd, "mods", "IsBeta",
                         "ALTER TABLE mods ADD COLUMN IsBeta INTEGER NOT NULL DEFAULT 0;");
                     EnsureColumn(cmd, "mods", "LatestStableVersion",
@@ -799,56 +601,20 @@ namespace SUSModder.Core.Data
                         "ALTER TABLE mods ADD COLUMN LatestBetaVersion TEXT;");
                     EnsureColumn(cmd, "mods", "AvailableReleases",
                         "ALTER TABLE mods ADD COLUMN AvailableReleases TEXT NOT NULL DEFAULT '[]';");
+                });
 
-                    tx.Commit();
-                    SetUserVersion(conn, 16);
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v16 zakończona pomyślnie.");
-                }
-                catch (Exception ex)
+            RunMigration(conn, 17, currentVersion,
+                (conn, tx, cmd) =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"[DatabaseService] BŁĄD migracji do v16: {ex.Message}. Wycofywanie...");
-                    try { tx.Rollback(); } catch { /* ignore */ }
-                    throw;
-                }
-            }
-
-            if (currentVersion < 17)
-            {
-                BackupDatabase();
-                System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v17 – chat_rules_acknowledged_version...");
-
-                using var tx = conn.BeginTransaction();
-                try
-                {
-                    using var cmd = conn.CreateCommand();
-                    cmd.Transaction = tx;
-
+                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v17 – chat_rules_acknowledged_version...");
                     EnsureColumn(cmd, "user_settings", "chat_rules_acknowledged_version",
                         "ALTER TABLE user_settings ADD COLUMN chat_rules_acknowledged_version INTEGER NOT NULL DEFAULT 0;");
+                });
 
-                    tx.Commit();
-                    SetUserVersion(conn, 17);
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v17 zakończona pomyślnie.");
-                }
-                catch (Exception ex)
+            RunMigration(conn, 18, currentVersion,
+                (conn, tx, cmd) =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"[DatabaseService] BŁĄD migracji do v17: {ex.Message}. Wycofywanie...");
-                    try { tx.Rollback(); } catch { /* ignore */ }
-                    throw;
-                }
-            }
-
-            if (currentVersion < 18)
-            {
-                BackupDatabase();
-                System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v18 – wybór wersji legendary...");
-
-                using var tx = conn.BeginTransaction();
-                try
-                {
-                    using var cmd = conn.CreateCommand();
-                    cmd.Transaction = tx;
-
+                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v18 – wybór wersji legendary...");
                     EnsureColumn(cmd, "user_settings", "legendary_use_pinned",
                         "ALTER TABLE user_settings ADD COLUMN legendary_use_pinned INTEGER NOT NULL DEFAULT 1;");
                     EnsureColumn(cmd, "user_settings", "legendary_release_source",
@@ -859,142 +625,173 @@ namespace SUSModder.Core.Data
                         "ALTER TABLE user_settings ADD COLUMN legendary_release_asset TEXT NOT NULL DEFAULT '';");
                     EnsureColumn(cmd, "user_settings", "legendary_release_sha256",
                         "ALTER TABLE user_settings ADD COLUMN legendary_release_sha256 TEXT NOT NULL DEFAULT '';");
+                });
 
-                    tx.Commit();
-                    SetUserVersion(conn, 18);
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v18 zakończona pomyślnie.");
-                }
-                catch (Exception ex)
+            RunMigration(conn, 19, currentVersion,
+                (conn, tx, cmd) =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"[DatabaseService] BŁĄD migracji do v18: {ex.Message}. Wycofywanie...");
-                    try { tx.Rollback(); } catch { /* ignore */ }
-                    throw;
-                }
-            }
-
-            if (currentVersion < 19)
-            {
-                BackupDatabase();
-                System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v19 – chat_read_watermark_unix_ms...");
-                using var tx = conn.BeginTransaction();
-                try
-                {
-                    using var cmd = conn.CreateCommand();
-                    cmd.Transaction = tx;
+                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v19 – chat_read_watermark_unix_ms...");
                     EnsureColumn(cmd, "user_settings", "chat_read_watermark_unix_ms",
                         "ALTER TABLE user_settings ADD COLUMN chat_read_watermark_unix_ms INTEGER NOT NULL DEFAULT 0;");
-                    tx.Commit();
-                    SetUserVersion(conn, 19);
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v19 zakończona pomyślnie.");
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"[DatabaseService] BŁĄD migracji do v19: {ex.Message}. Wycofywanie...");
-                    try { tx.Rollback(); } catch { /* ignore */ }
-                    throw;
-                }
-            }
+                });
 
-            if (currentVersion < 20)
-            {
-                BackupDatabase();
-                using var tx = conn.BeginTransaction();
-                try
+            RunMigration(conn, 20, currentVersion, logFailure: false,
+                body: (conn, tx, cmd) =>
                 {
-                    using var cmd = conn.CreateCommand();
-                    cmd.Transaction = tx;
                     EnsureColumn(cmd, "user_settings", "environment_check_prompt_version",
                         "ALTER TABLE user_settings ADD COLUMN environment_check_prompt_version INTEGER NOT NULL DEFAULT 0;");
-                    tx.Commit();
-                    SetUserVersion(conn, 20);
-                }
-                catch
-                {
-                    try { tx.Rollback(); } catch { }
-                    throw;
-                }
-            }
+                });
 
-            if (currentVersion < 21)
-            {
-                BackupDatabase();
-                using var tx = conn.BeginTransaction();
-                try
+            RunMigration(conn, 21, currentVersion, logFailure: false,
+                body: (conn, tx, cmd) =>
                 {
-                    using var cmd = conn.CreateCommand();
-                    cmd.Transaction = tx;
                     EnsureColumn(cmd, "mods", "popularity_30d",
                         "ALTER TABLE mods ADD COLUMN popularity_30d INTEGER NOT NULL DEFAULT 0;");
-                    tx.Commit();
-                    SetUserVersion(conn, 21);
-                }
-                catch
-                {
-                    try { tx.Rollback(); } catch { }
-                    throw;
-                }
-            }
+                });
 
-            if (currentVersion < 22)
-            {
-                BackupDatabase();
-                using var tx = conn.BeginTransaction();
-                try
+            RunMigration(conn, 22, currentVersion, logFailure: false,
+                body: (conn, tx, cmd) =>
                 {
-                    using var cmd = conn.CreateCommand();
-                    cmd.Transaction = tx;
                     EnsureColumn(cmd, "user_settings", "mod_list_sort",
                         "ALTER TABLE user_settings ADD COLUMN mod_list_sort TEXT NOT NULL DEFAULT 'PopularityDesc';");
-                    tx.Commit();
-                    SetUserVersion(conn, 22);
-                }
-                catch
-                {
-                    try { tx.Rollback(); } catch { }
-                    throw;
-                }
-            }
+                });
 
-            if (currentVersion < 23)
-            {
-                BackupDatabase();
-                using var tx = conn.BeginTransaction();
-                try
+            RunMigration(conn, 23, currentVersion, logFailure: false,
+                body: (conn, tx, cmd) =>
                 {
-                    using var cmd = conn.CreateCommand();
-                    cmd.Transaction = tx;
                     EnsureColumn(cmd, "user_settings", "chat_anchored",
                         "ALTER TABLE user_settings ADD COLUMN chat_anchored INTEGER NOT NULL DEFAULT 0;");
-                    tx.Commit();
-                    SetUserVersion(conn, 23);
-                }
-                catch
-                {
-                    try { tx.Rollback(); } catch { }
-                    throw;
-                }
-            }
+                });
 
-            if (currentVersion < 24)
-            {
-                BackupDatabase();
-                using var tx = conn.BeginTransaction();
-                try
+            RunMigration(conn, 24, currentVersion, logFailure: false,
+                body: (conn, tx, cmd) =>
                 {
-                    using var cmd = conn.CreateCommand();
-                    cmd.Transaction = tx;
                     // Oryginalne źródło zestawu zachowane podczas wstrzymanej naprawy (origin trzyma wtedy stan naprawy).
                     EnsureColumn(cmd, "mod_instances", "repair_paused_origin",
                         "ALTER TABLE mod_instances ADD COLUMN repair_paused_origin TEXT;");
-                    tx.Commit();
-                    SetUserVersion(conn, 24);
-                }
-                catch
-                {
-                    try { tx.Rollback(); } catch { }
-                    throw;
-                }
+                });
+        }
+
+        /// <summary>
+        /// Aplikuje pojedynczą migrację w jawnej transakcji: backup przed, rollback przy błędzie,
+        /// ustawienie wersji po commicie. <paramref name="entryVersion"/> to migawka wersji z wejścia
+        /// do <see cref="ApplyMigrations"/> – migracja już obecna w bazie jest pomijana (bez backupu).
+        /// <paramref name="logFailure"/> włącza log błędu i sukcesu migracji (bloki v2–v19);
+        /// bloki v20+ go wyłączają. Log sukcesu następuje wyłącznie po commicie i SetUserVersion.
+        /// </summary>
+        private void RunMigration(
+            SqliteConnection conn,
+            int version,
+            int entryVersion,
+            Action<SqliteConnection, SqliteTransaction, SqliteCommand> body,
+            bool logFailure = true,
+            Action<SqliteConnection, int>? setUserVersion = null)
+        {
+            if (entryVersion >= version)
+                return;
+
+            BackupDatabase();
+            SqliteTransaction? tx = null;
+            try
+            {
+                tx = conn.BeginTransaction();
+                using var cmd = conn.CreateCommand();
+                cmd.Transaction = tx;
+                body(conn, tx, cmd);
+                tx.Commit();
+                (setUserVersion ?? SetUserVersion)(conn, version);
+                AfterVersionWritten?.Invoke(version);
+                // Sukces logujemy dopiero po commicie i SetUserVersion (dziedziczony log v2–v19).
+                if (logFailure)
+                    WriteDiagnostic($"[DatabaseService] Migracja do v{version} zakończona pomyślnie.");
+                WriteMigrationStatus(true, version);
             }
+            catch (Exception ex) when (logFailure)
+            {
+                MigrationFailureInfo.Mark(ex, version); // numer dla diagnostyki startowej (SUS-40)
+                WriteDiagnostic($"[DatabaseService] BŁĄD migracji do v{version}: {ex.Message}. Wycofywanie...");
+                try { tx?.Rollback(); } catch { /* ignore */ }
+                WriteMigrationStatus(false, version);
+                throw;
+            }
+            catch (Exception ex)
+            {
+                MigrationFailureInfo.Mark(ex, version); // numer dla diagnostyki startowej (SUS-40)
+                try { tx?.Rollback(); } catch { /* ignore */ }
+                WriteMigrationStatus(false, version);
+                throw;
+            }
+            finally
+            {
+                tx?.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Wywołuje <see cref="RunMigration"/> dla dowolnego numeru wersji – wyłącznie dla testów
+        /// (obserwacja kolejności logu sukcesu i symulacja awarii). Nie zmienia logiki produkcyjnej.
+        /// </summary>
+        internal void RunMigrationForTests(
+            SqliteConnection conn,
+            int version,
+            int entryVersion,
+            Action<SqliteConnection, SqliteTransaction, SqliteCommand> body,
+            bool logFailure = true)
+            => RunMigration(conn, version, entryVersion, body, logFailure, SetUserVersionOverride);
+
+        /// <summary>
+        /// Zapisuje linię diagnostyczną migracji: do <see cref="DiagnosticSink"/> gdy ustawiony (testy),
+        /// w przeciwnym razie do <see cref="System.Diagnostics.Debug"/> (produkcja).
+        /// Best-effort: wyjątek odbiorcy diagnostyki nie zmienia wyniku migracji ani nie maskuje
+        /// pierwotnego wyjątku (SUS-40).
+        /// </summary>
+        private void WriteDiagnostic(string line)
+        {
+            var sink = DiagnosticSink;
+            if (sink == null)
+            {
+                System.Diagnostics.Debug.WriteLine(line);
+                return;
+            }
+            try { sink(line); }
+            catch { /* diagnostyka nie może zmienić wyniku migracji */ }
+        }
+
+        /// <summary>
+        /// Bezpieczny status migracji (SUS-40) dla <see cref="IDiagnosticsOutput"/>: wyłącznie stały
+        /// kod i numer wersji (2–24), bez komunikatów wyjątków ani ścieżek. Best-effort – wyjątek
+        /// odbiorcy nigdy nie maskuje pierwotnego wyjątku ani nie przeszkadza rollbackowi.
+        /// </summary>
+        private void WriteMigrationStatus(bool success, int version)
+        {
+            var sink = _migrationDiagnostics;
+            if (sink == null || version < MigrationFailureInfo.MinVersion || version > MigrationFailureInfo.MaxVersion)
+                return;
+            try { sink.Write(success ? MigrationDiagnosticCodes.Succeeded(version) : MigrationDiagnosticCodes.Failed(version)); }
+            catch { /* diagnostyka nie może zmienić wyniku migracji */ }
+        }
+
+        /// <summary>Status startu migracji (bez wersji docelowej – wersje pojawiają się per migracja).</summary>
+        private void WriteMigrationDiagnosticsStart()
+        {
+            var sink = _migrationDiagnostics;
+            if (sink == null)
+                return;
+            try { sink.Write(MigrationDiagnosticCodes.MigrationStarted); }
+            catch { /* diagnostyka nie może zmienić wyniku migracji */ }
+        }
+
+        /// <summary>
+        /// Odrębny status bootstrapu schematu – bez numeru (to nie migracja v1). Wywoływany wyłącznie
+        /// w catch bootstrapu; udany start po nim nie jest osobno raportowany.
+        /// </summary>
+        private void WriteBootstrapStatus()
+        {
+            var sink = _migrationDiagnostics;
+            if (sink == null)
+                return;
+            try { sink.Write(MigrationDiagnosticCodes.BootstrapFailed); }
+            catch { /* diagnostyka nie może zmienić wyniku migracji */ }
         }
 
         /// <summary>
@@ -1264,458 +1061,5 @@ namespace SUSModder.Core.Data
                 _connection = null;
             }
         }
-
-        #region JSON → SQLite Migration
-
-        /// <summary>
-        /// Sprawdza czy tabele są puste i jeśli tak, próbuje zaimportować dane z JSON.
-        /// Obsługuje przypadek buggy first-run gdzie tabele utworzono bez migracji danych.
-        /// </summary>
-        private bool EnsureDataMigratedIfEmpty(SqliteConnection conn)
-        {
-            try
-            {
-                using var cmd = conn.CreateCommand();
-                cmd.CommandText = "SELECT COUNT(*) FROM mods;";
-                var modCount = Convert.ToInt32(cmd.ExecuteScalar());
-
-                cmd.CommandText = "SELECT mode FROM user_settings WHERE id = 1;";
-                var mode = cmd.ExecuteScalar()?.ToString() ?? string.Empty;
-
-                bool needsUserSettingsMigration = string.IsNullOrEmpty(mode);
-                bool needsModsMigration = modCount == 0;
-
-                if (needsUserSettingsMigration || needsModsMigration)
-                {
-                    System.Diagnostics.Debug.WriteLine($"[DatabaseService] Wykryto puste tabele (mods={modCount}, mode='{mode}') – próbuję migracji z JSON...");
-                    MigrateFromJson(conn);
-                    return true;
-                }
-
-                return false;
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[DatabaseService] EnsureDataMigratedIfEmpty error: {ex.Message}");
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// Po udanej migracji: przemianowuje stare pliki JSON na .bak (backup) i tworzy flagę .sqlite-migrated.
-        /// </summary>
-        private void CleanupJsonFiles()
-        {
-            try
-            {
-                var appData = _dbPath.Replace("susmodder.db", "");
-                var exeDir = Path.GetDirectoryName(Environment.ProcessPath) ?? Environment.CurrentDirectory;
-
-                // Lista plików do sprzątnięcia: [ścieżka, nazwa]
-                var filesToClean = new (string path, string name)[]
-                {
-                    (Path.Combine(appData, "user-settings.json"), "user-settings.json"),
-                    (Path.Combine(appData, "touConfigsBase.json"), "touConfigsBase.json"),
-                    (Path.Combine(exeDir, "config.json"), "config.json"),
-                };
-
-                foreach (var (path, name) in filesToClean)
-                {
-                    if (File.Exists(path))
-                    {
-                        var bakPath = path + ".bak";
-                        try
-                        {
-                            // Usuń stary .bak jeśli istnieje
-                            if (File.Exists(bakPath))
-                                File.Delete(bakPath);
-
-                            File.Move(path, bakPath);
-                            System.Diagnostics.Debug.WriteLine($"[DatabaseService] {name} → {name}.bak");
-                        }
-                        catch (Exception ex)
-                        {
-                            System.Diagnostics.Debug.WriteLine($"[DatabaseService] Nie można przenieść {name}: {ex.Message}");
-                        }
-                    }
-                }
-
-                // Utwórz flagę .sqlite-migrated
-                var flagPath = Path.Combine(appData, ".sqlite-migrated");
-                File.WriteAllText(flagPath, DateTime.Now.ToString("O"));
-                System.Diagnostics.Debug.WriteLine("[DatabaseService] Flaga .sqlite-migrated utworzona.");
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[DatabaseService] CleanupJsonFiles error: {ex.Message}");
-            }
-        }
-
-        /// <summary>
-        /// Importuje dane ze starych plików JSON do nowo utworzonej bazy SQLite.
-        /// </summary>
-        private void MigrateFromJson(SqliteConnection conn)
-        {
-            System.Diagnostics.Debug.WriteLine("[DatabaseService] Rozpoczynam migrację JSON → SQLite...");
-
-            ImportUserSettingsFromJson(conn);
-            ImportModsFromJson(conn);
-            ImportTouConfigsFromJson(conn);
-
-            System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja JSON → SQLite zakończona.");
-        }
-
-        private void MigrateLegacyModInstances(SqliteConnection conn, SqliteTransaction? tx = null)
-        {
-            try
-            {
-                var legacyMods = new List<LegacyModInstall>();
-                using (var selectCmd = conn.CreateCommand())
-                {
-                    selectCmd.Transaction = tx;
-                    selectCmd.CommandText = @"
-                        SELECT Id, ModName, InstallPath, ModVersion, AmongVersion
-                        FROM mods
-                        WHERE ModType = 'full'
-                          AND InstallPath IS NOT NULL
-                          AND TRIM(InstallPath) <> '';";
-
-                    using var reader = selectCmd.ExecuteReader();
-                    while (reader.Read())
-                    {
-                        legacyMods.Add(new LegacyModInstall(
-                            reader.GetInt32(0),
-                            reader.GetString(1),
-                            reader.GetString(2),
-                            reader.IsDBNull(3) ? string.Empty : reader.GetString(3),
-                            reader.IsDBNull(4) ? string.Empty : reader.GetString(4)));
-                    }
-                }
-
-                if (legacyMods.Count == 0)
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Brak legacy InstallPath do migracji mod_instances.");
-                    return;
-                }
-
-                var fallbackPlatform = GetUserSettingsMode(conn, tx);
-                foreach (var legacy in legacyMods)
-                {
-                    if (LegacyInstanceExists(conn, tx, legacy.InstallPath))
-                        continue;
-
-                    var instanceId = Guid.NewGuid().ToString("D");
-                    var map = LoadLegacyInstallationMap(legacy.InstallPath);
-                    var now = DateTime.UtcNow.ToString("O");
-                    var createdAt = map?.InstalledAt != default ? map!.InstalledAt.ToUniversalTime().ToString("O") : now;
-                    var platform = !string.IsNullOrWhiteSpace(map?.Platform) ? map!.Platform : fallbackPlatform;
-                    var fullMod = map?.FullMod;
-
-                    using (var insertCmd = conn.CreateCommand())
-                    {
-                        insertCmd.Transaction = tx;
-                        insertCmd.CommandText = @"
-                            INSERT INTO mod_instances (
-                                instance_id, display_name, base_mod_id, base_mod_name, full_mod_version,
-                                among_version, platform, install_path, origin, pinned_version,
-                                auto_update_enabled, notes, created_at, updated_at
-                            ) VALUES (
-                                @instance_id, @display_name, @base_mod_id, @base_mod_name, @full_mod_version,
-                                @among_version, @platform, @install_path, 'legacy', @pinned_version,
-                                @auto_update_enabled, @notes, @created_at, @updated_at
-                            );";
-                        insertCmd.Parameters.AddWithValue("@instance_id", instanceId);
-                        insertCmd.Parameters.AddWithValue("@display_name", legacy.ModName);
-                        insertCmd.Parameters.AddWithValue("@base_mod_id", legacy.Id);
-                        insertCmd.Parameters.AddWithValue("@base_mod_name", legacy.ModName);
-                        insertCmd.Parameters.AddWithValue("@full_mod_version", !string.IsNullOrWhiteSpace(fullMod?.ModVersion) ? fullMod!.ModVersion : legacy.ModVersion);
-                        insertCmd.Parameters.AddWithValue("@among_version", !string.IsNullOrWhiteSpace(fullMod?.AmongVersion) ? fullMod!.AmongVersion : legacy.AmongVersion);
-                        insertCmd.Parameters.AddWithValue("@platform", platform ?? string.Empty);
-                        insertCmd.Parameters.AddWithValue("@install_path", legacy.InstallPath);
-                        insertCmd.Parameters.AddWithValue("@pinned_version", (object?)fullMod?.PinnedInstallVersion ?? DBNull.Value);
-                        insertCmd.Parameters.AddWithValue("@auto_update_enabled", fullMod?.AutoUpdateEnabled == true ? 1 : 0);
-                        insertCmd.Parameters.AddWithValue("@notes", map?.Metadata?.Notes ?? string.Empty);
-                        insertCmd.Parameters.AddWithValue("@created_at", createdAt);
-                        insertCmd.Parameters.AddWithValue("@updated_at", now);
-                        insertCmd.ExecuteNonQuery();
-                    }
-
-                    if (map?.InstalledDlls != null)
-                    {
-                        foreach (var dll in map.InstalledDlls)
-                        {
-                            using var dllCmd = conn.CreateCommand();
-                            dllCmd.Transaction = tx;
-                            dllCmd.CommandText = @"
-                                INSERT INTO mod_instance_dlls (
-                                    instance_id, dll_mod_id, dll_name, dll_version, source,
-                                    installed_path, created_at
-                                ) VALUES (
-                                    @instance_id, @dll_mod_id, @dll_name, @dll_version, 'catalog',
-                                    @installed_path, @created_at
-                                );";
-                            dllCmd.Parameters.AddWithValue("@instance_id", instanceId);
-                            dllCmd.Parameters.AddWithValue("@dll_mod_id", dll.ModId == 0 ? DBNull.Value : (object)dll.ModId);
-                            dllCmd.Parameters.AddWithValue("@dll_name", dll.ModName ?? string.Empty);
-                            dllCmd.Parameters.AddWithValue("@dll_version", dll.ModVersion ?? string.Empty);
-                            dllCmd.Parameters.AddWithValue("@installed_path", dll.InstallPath ?? string.Empty);
-                            dllCmd.Parameters.AddWithValue("@created_at", dll.InstalledAt != default ? dll.InstalledAt.ToUniversalTime().ToString("O") : now);
-                            dllCmd.ExecuteNonQuery();
-                        }
-                    }
-                }
-
-                System.Diagnostics.Debug.WriteLine($"[DatabaseService] Migracja legacy mod_instances zakończona (kandydaci={legacyMods.Count}).");
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[DatabaseService] MigrateLegacyModInstances error: {ex.Message}");
-                throw;
-            }
-        }
-
-        private static bool LegacyInstanceExists(SqliteConnection conn, SqliteTransaction? tx, string installPath)
-        {
-            using var cmd = conn.CreateCommand();
-            cmd.Transaction = tx;
-            cmd.CommandText = "SELECT COUNT(*) FROM mod_instances WHERE install_path = @install_path;";
-            cmd.Parameters.AddWithValue("@install_path", installPath);
-            return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
-        }
-
-        private static string GetUserSettingsMode(SqliteConnection conn, SqliteTransaction? tx)
-        {
-            try
-            {
-                using var cmd = conn.CreateCommand();
-                cmd.Transaction = tx;
-                cmd.CommandText = "SELECT mode FROM user_settings WHERE id = 1;";
-                return cmd.ExecuteScalar()?.ToString() ?? string.Empty;
-            }
-            catch
-            {
-                return string.Empty;
-            }
-        }
-
-        private static InstallationMap? LoadLegacyInstallationMap(string installPath)
-        {
-            try
-            {
-                var mapPath = Path.Combine(installPath, ".susmodder-install.json");
-                if (!File.Exists(mapPath))
-                    return null;
-
-                var json = File.ReadAllText(mapPath);
-                return JsonSerializer.Deserialize<InstallationMap>(json, new JsonSerializerOptions
-                {
-                    PropertyNameCaseInsensitive = true
-                });
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[DatabaseService] Nie udało się odczytać legacy InstallationMap: {ex.Message}");
-                return null;
-            }
-        }
-
-        private sealed record LegacyModInstall(
-            int Id,
-            string ModName,
-            string InstallPath,
-            string ModVersion,
-            string AmongVersion);
-
-        /// <summary>
-        /// Importuje user-settings.json → tabela user_settings.
-        /// </summary>
-        private void ImportUserSettingsFromJson(SqliteConnection conn)
-        {
-            try
-            {
-                var jsonPath = Path.Combine(_dbPath.Replace("susmodder.db", ""), "user-settings.json");
-                if (!File.Exists(jsonPath))
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] user-settings.json nie istnieje – pomijam.");
-                    return;
-                }
-
-                var json = File.ReadAllText(jsonPath);
-                var settings = System.Text.Json.JsonSerializer.Deserialize<SUSModder.Core.Configuration.UserSettings>(json);
-                if (settings == null)
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] user-settings.json pusty – pomijam.");
-                    return;
-                }
-
-                using var cmd = conn.CreateCommand();
-                cmd.CommandText = @"
-                    INSERT OR REPLACE INTO user_settings (
-                        id, mode, last_launch_id, theme, language, telemetry_enabled,
-                        mods_install_path, license_accepted, first_run_date, update_channel,
-                        vanilla_install_path, av_warning_sig, last_seen_version,
-                        minimize_to_tray, show_quick_launch_tray, tray_first_minimize_shown,
-                        settings_version, environment_check_prompt_version, chat_anchored
-                    ) VALUES (
-                        1, @mode, @last_launch_id, @theme, @language, @telemetry_enabled,
-                        @mods_install_path, @license_accepted, @first_run_date, @update_channel,
-                        @vanilla_install_path, @av_warning_sig, @last_seen_version,
-                        @minimize_to_tray, @show_quick_launch_tray, @tray_first_minimize_shown,
-                        @settings_version, @environment_check_prompt_version, @chat_anchored
-                    );";
-
-                cmd.Parameters.AddWithValue("@mode", settings.Mode ?? string.Empty);
-                cmd.Parameters.AddWithValue("@last_launch_id", settings.LastLaunchId);
-                cmd.Parameters.AddWithValue("@theme", settings.Theme ?? "dark");
-                cmd.Parameters.AddWithValue("@language", settings.Language ?? string.Empty);
-                cmd.Parameters.AddWithValue("@telemetry_enabled", settings.TelemetryEnabled ? 1 : 0);
-                cmd.Parameters.AddWithValue("@mods_install_path", settings.ModsInstallPath ?? string.Empty);
-                cmd.Parameters.AddWithValue("@license_accepted", settings.LicenseAccepted ? 1 : 0);
-                cmd.Parameters.AddWithValue("@first_run_date", settings.FirstRunDate ?? string.Empty);
-                cmd.Parameters.AddWithValue("@update_channel", settings.UpdateChannel ?? "release");
-                cmd.Parameters.AddWithValue("@vanilla_install_path", settings.VanillaInstallPath ?? string.Empty);
-                cmd.Parameters.AddWithValue("@av_warning_sig", settings.AntivirusWarningAcknowledgedSignature ?? string.Empty);
-                cmd.Parameters.AddWithValue("@last_seen_version", settings.LastSeenVersion ?? string.Empty);
-                cmd.Parameters.AddWithValue("@minimize_to_tray", settings.MinimizeToTray ? 1 : 0);
-                cmd.Parameters.AddWithValue("@show_quick_launch_tray", settings.ShowQuickLaunchInTray ? 1 : 0);
-                cmd.Parameters.AddWithValue("@tray_first_minimize_shown", settings.TrayFirstMinimizeShown ? 1 : 0);
-                cmd.Parameters.AddWithValue("@settings_version", settings.SettingsVersion);
-                cmd.Parameters.AddWithValue("@environment_check_prompt_version", settings.EnvironmentCheckPromptVersion);
-                cmd.Parameters.AddWithValue("@chat_anchored", settings.ChatAnchored ? 1 : 0);
-
-                cmd.ExecuteNonQuery();
-                System.Diagnostics.Debug.WriteLine($"[DatabaseService] Zaimportowano user-settings.json → user_settings (mode={settings.Mode}, theme={settings.Theme}, lang={settings.Language})");
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[DatabaseService] Błąd importu user-settings.json: {ex.Message}");
-            }
-        }
-
-        /// <summary>
-        /// Importuje config.json → tabela mods.
-        /// </summary>
-        private void ImportModsFromJson(SqliteConnection conn)
-        {
-            try
-            {
-                var exeDir = Path.GetDirectoryName(Environment.ProcessPath) ?? Environment.CurrentDirectory;
-                var configPath = Path.Combine(exeDir, "config.json");
-                if (!File.Exists(configPath))
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] config.json nie istnieje – pomijam.");
-                    return;
-                }
-
-                var json = File.ReadAllText(configPath);
-                var mods = System.Text.Json.JsonSerializer.Deserialize<List<SUSModder.Core.Configuration.ModConfiguration>>(json);
-                if (mods == null || mods.Count == 0)
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] config.json pusty – pomijam.");
-                    return;
-                }
-
-                int imported = 0;
-                foreach (var mod in mods)
-                {
-                    try
-                    {
-                        using var cmd = conn.CreateCommand();
-                        cmd.CommandText = @"
-                            INSERT OR IGNORE INTO mods (
-                                Id, ModName, PngFileName, InstallPath, GitHubRepoOrLink,
-                                EpicGitHubRepoOrLink, ModType, DllInstallPath, ModVersion, AmongVersion,
-                                LastUpdated, Description, HasRoles
-                            ) VALUES (
-                                @Id, @ModName, @PngFileName, @InstallPath, @GitHubRepoOrLink,
-                                @EpicGitHubRepoOrLink, @ModType, @DllInstallPath, @ModVersion, @AmongVersion,
-                                @LastUpdated, @Description, @HasRoles
-                            );";
-
-                        cmd.Parameters.AddWithValue("@Id", mod.Id);
-                        cmd.Parameters.AddWithValue("@ModName", mod.ModName ?? string.Empty);
-                        cmd.Parameters.AddWithValue("@PngFileName", mod.PngFileName ?? string.Empty);
-                        cmd.Parameters.AddWithValue("@InstallPath", (object?)mod.InstallPath ?? DBNull.Value);
-                        cmd.Parameters.AddWithValue("@GitHubRepoOrLink", mod.GitHubRepoOrLink ?? string.Empty);
-                        cmd.Parameters.AddWithValue("@EpicGitHubRepoOrLink", (object?)mod.EpicGitHubRepoOrLink ?? DBNull.Value);
-                        cmd.Parameters.AddWithValue("@ModType", mod.ModType ?? string.Empty);
-                        cmd.Parameters.AddWithValue("@DllInstallPath", (object?)mod.DllInstallPath ?? DBNull.Value);
-                        cmd.Parameters.AddWithValue("@ModVersion", mod.ModVersion ?? string.Empty);
-                        cmd.Parameters.AddWithValue("@AmongVersion", mod.AmongVersion ?? string.Empty);
-                        cmd.Parameters.AddWithValue("@LastUpdated", mod.LastUpdated?.ToString("O") ?? (object)DBNull.Value);
-                        cmd.Parameters.AddWithValue("@Description", mod.Description ?? string.Empty);
-                        cmd.Parameters.AddWithValue("@HasRoles", mod.HasRoles.HasValue ? (object)(mod.HasRoles.Value ? 1 : 0) : DBNull.Value);
-
-                        cmd.ExecuteNonQuery();
-                        imported++;
-                    }
-                    catch (Exception ex)
-                    {
-                        System.Diagnostics.Debug.WriteLine($"[DatabaseService] Błąd importu moda Id={mod.Id}: {ex.Message}");
-                    }
-                }
-
-                System.Diagnostics.Debug.WriteLine($"[DatabaseService] Zaimportowano config.json → mods: {imported}/{mods.Count} modów.");
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[DatabaseService] Błąd importu config.json: {ex.Message}");
-            }
-        }
-
-        /// <summary>
-        /// Importuje touConfigsBase.json → tabela tou_configs.
-        /// </summary>
-        private void ImportTouConfigsFromJson(SqliteConnection conn)
-        {
-            try
-            {
-                var jsonPath = Path.Combine(_dbPath.Replace("susmodder.db", ""), "touConfigsBase.json");
-                if (!File.Exists(jsonPath))
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] touConfigsBase.json nie istnieje – pomijam.");
-                    return;
-                }
-
-                var json = File.ReadAllText(jsonPath);
-                var configs = Newtonsoft.Json.JsonConvert.DeserializeObject<List<dynamic>>(json);
-                if (configs == null || configs.Count == 0)
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] touConfigsBase.json pusty – pomijam.");
-                    return;
-                }
-
-                int imported = 0;
-                foreach (var config in configs)
-                {
-                    try
-                    {
-                        var hash = config.hash?.ToString();
-                        var date = config.date?.ToString();
-                        if (string.IsNullOrEmpty(hash)) continue;
-
-                        using var cmd = conn.CreateCommand();
-                        cmd.CommandText = "INSERT INTO tou_configs (hash, created_at) VALUES (@hash, @date);";
-                        cmd.Parameters.AddWithValue("@hash", hash);
-                        cmd.Parameters.AddWithValue("@date", date ?? DateTime.Now.ToString("yyyy-MM-dd, HH:mm"));
-                        cmd.ExecuteNonQuery();
-                        imported++;
-                    }
-                    catch (Exception ex)
-                    {
-                        System.Diagnostics.Debug.WriteLine($"[DatabaseService] Błąd importu tou_config: {ex.Message}");
-                    }
-                }
-
-                System.Diagnostics.Debug.WriteLine($"[DatabaseService] Zaimportowano touConfigsBase.json → tou_configs: {imported}/{configs.Count} wpisów.");
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[DatabaseService] Błąd importu touConfigsBase.json: {ex.Message}");
-            }
-        }
-
-        #endregion
-
     }
 }
