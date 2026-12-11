@@ -6,6 +6,15 @@ namespace SUSModder.Core.Tests.Services;
 public class VersionComparisonTests
 {
     [Theory]
+    [InlineData("1.6.4", "1.6.3b", true)]
+    [InlineData("1.6.3b", "1.6.4", false)]
+    [InlineData("1.6.3", "1.6.3b", false)]
+    [InlineData("1.6.3c", "1.6.3b", false)]
+    [InlineData("1.6.4", "v1.6.3B2+build", true)]
+    [InlineData("1.6.4", " 1.6.3rc1 ", true)]
+    [InlineData("1.6.4", "1.6.3beta-rc", true)]
+    [InlineData("1.6.3b", "1.6.3", false)]
+    [InlineData("1.6.3b-rc", "1.6.3", false)]
     [InlineData("1.2.0", "1.2", false)]
     [InlineData("1.2", "1.2.0.0", false)]
     [InlineData("1.10-beta", "1.9-beta", true)]
