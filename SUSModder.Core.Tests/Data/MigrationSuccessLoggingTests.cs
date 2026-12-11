@@ -533,8 +533,7 @@ public class MigrationSuccessLoggingTests : IDisposable
         Assert.Equal(24, GetUserVersion(db));
 
         var sink = new RecordingDiagnosticsOutput();
-        db.SetMigrationDiagnosticsForTests(sink);
-        await db.InitializeAsync(); // druga inicjalizacja bieżącej bazy
+        await db.InitializeAsync(sink); // druga inicjalizacja bieżącej bazy z aktywnym odbiornikiem
 
         Assert.Empty(sink.Lines);
     }
