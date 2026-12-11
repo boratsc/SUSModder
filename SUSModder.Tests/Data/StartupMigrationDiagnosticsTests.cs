@@ -158,6 +158,10 @@ public sealed class StartupMigrationDiagnosticsTests
         public override string ToString() => "original failure";
     }
 
-    private static string NewTempFilePath() =>
-        Path.Combine(Path.GetTempPath(), "SUSModder.Tests", Guid.NewGuid().ToString("N") + ".log");
+    private static string NewTempFilePath()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "SUSModder.Tests");
+        Directory.CreateDirectory(directory);
+        return Path.Combine(directory, Guid.NewGuid().ToString("N") + ".log");
+    }
 }
