@@ -7,8 +7,8 @@ internal static class VersionComparison
 {
     internal static bool IsNewer(string? candidate, string? baseline)
     {
-        if (!TryParse(candidate, out var candidateParts, out var candidatePre) ||
-            !TryParse(baseline, out var baselineParts, out var baselinePre))
+        if (!TryParse(candidate, out var candidateParts, out var candidatePre, out var candidateSuffix) ||
+            !TryParse(baseline, out var baselineParts, out var baselinePre, out var baselineSuffix))
             return false;
 
         for (var i = 0; i < Math.Max(candidateParts.Length, baselineParts.Length); i++)
@@ -18,6 +18,10 @@ internal static class VersionComparison
             if (comparison != 0)
                 return comparison > 0;
         }
+
+        // Suffixes like 3b may be hotfixes or prereleases; equal numeric versions have no safe ordering.
+        if (candidateSuffix || baselineSuffix)
+            return false;
 
         if (candidatePre == null || baselinePre == null)
             return candidatePre == null && baselinePre != null;
@@ -37,10 +41,11 @@ internal static class VersionComparison
         return candidatePre.Length > baselinePre.Length;
     }
 
-    private static bool TryParse(string? value, out string[] parts, out string[]? prerelease)
+    private static bool TryParse(string? value, out string[] parts, out string[]? prerelease, out bool attachedSuffix)
     {
         parts = Array.Empty<string>();
         prerelease = null;
+        attachedSuffix = false;
         if (string.IsNullOrWhiteSpace(value))
             return false;
 
@@ -67,7 +72,22 @@ internal static class VersionComparison
         }
 
         parts = version.Split('.');
-        return parts.Length >= 2 && parts.All(part => part.Length > 0 && part.All(IsDigit));
+        if (parts.Length < 2 || parts.Any(part => part.Length == 0))
+            return false;
+
+        var last = parts[^1];
+        var digitCount = 0;
+        while (digitCount < last.Length && IsDigit(last[digitCount]))
+            digitCount++;
+        if (digitCount > 0 && digitCount < last.Length
+            && (last[digitCount] is >= 'a' and <= 'z' or >= 'A' and <= 'Z')
+            && last[digitCount..].All(c => IsDigit(c) || c is >= 'a' and <= 'z' or >= 'A' and <= 'Z'))
+        {
+            attachedSuffix = true;
+            parts[^1] = last[..digitCount];
+        }
+
+        return parts.All(part => part.All(IsDigit));
     }
 
     private static bool ValidIdentifiers(string value) => value.Split('.').All(part =>
