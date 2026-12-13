@@ -31,6 +31,7 @@ bootstrap="$(mktemp)"
 trap 'rm -f "$bootstrap"' EXIT
 cat >"$bootstrap" <<EOF
 \$ErrorActionPreference = "Stop"
+trap { Write-Host "[e2e] bootstrap error: \$_"; exit 2 }
 \$clone = "C:\\Development\\SUSModder-e2e"
 if (-not (Test-Path \$clone)) { git clone -q "$remote_url" \$clone; if (\$LASTEXITCODE) { exit 2 } }
 git -C \$clone fetch -q origin "$branch"; if (\$LASTEXITCODE) { exit 2 }

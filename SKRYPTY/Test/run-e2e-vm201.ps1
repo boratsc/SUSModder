@@ -14,6 +14,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+trap { Write-Host "[e2e] setup error: $_"; exit 2 }
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 
 $fullRoot = [IO.Path]::GetFullPath($Root).TrimEnd('\')
@@ -51,10 +52,13 @@ Write-Host "[e2e] root=$testsRoot filter=$testFilter"
 
 $project = Join-Path $repoRoot "SUSModder.E2E.Tests\SUSModder.E2E.Tests.csproj"
 $started = Get-Date
+# PS 5.1 turns native stderr into error records; with "Stop" that would abort the run mid-test.
+$ErrorActionPreference = "Continue"
 & dotnet test $project -c Release --filter $testFilter `
     --logger "trx;LogFileName=e2e.trx" --logger "console;verbosity=normal" `
-    --results-directory $resultsDir 2>&1 | Tee-Object -FilePath (Join-Path $resultsDir "dotnet-test.log")
+    --results-directory $resultsDir 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath (Join-Path $resultsDir "dotnet-test.log")
 $code = $LASTEXITCODE
+$ErrorActionPreference = "Stop"
 
 # Collect per-suite reports (markdown/json/txt) next to the trx.
 Get-ChildItem $testsRoot -Recurse -File -Include *.md, *.txt, *.json |
