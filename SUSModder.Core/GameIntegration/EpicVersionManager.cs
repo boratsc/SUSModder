@@ -1920,8 +1920,9 @@ namespace SUSModder.Core.GameIntegration
         {
             Write("[Preflight] Legendary ma zarejestrowany inny zestaw - zwalniam wpis bez usuwania jego plików.");
 
-            if (modConfig.Id != 0
-                && LegendaryBaseUrlState.HasBaseUrlsOnlyInInstalledJson(legendaryConfigDirectory, EpicAppId)
+            // Adresy zwalnianego wpisu chronimy zawsze: potrzebuje ich zestaw, który go zajmował,
+            // niezależnie od tego, czy przejmuje go mod czy vanilla.
+            if (LegendaryBaseUrlState.HasBaseUrlsOnlyInInstalledJson(legendaryConfigDirectory, EpicAppId)
                 && !LegendaryBaseUrlState.PreserveInstalledBaseUrls(legendaryConfigDirectory, EpicAppId))
             {
                 Write("[BaseUrls] Adresy CDN istnieją tylko w installed.json, który uninstall usunie - reinstalacja przerwana.");
