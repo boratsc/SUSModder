@@ -1763,6 +1763,18 @@ namespace SUSModder.Core.GameIntegration
 
                 Write("Instalowanie gry...");
                 bool gameInstalled = await InstallGameAsync(modConfig, amongVersionFormatted);
+
+                // Po zwolnieniu wpisu innego zestawu start jest dozwolony tylko dla naszej rejestracji:
+                // launch idzie po identyfikatorze gry, więc inaczej uruchomiłby cudzy katalog
+                // (dotyczy też vanilla, która toleruje nieudaną instalację).
+                if (_requireFreeRegistrationBeforeInstall
+                    && CheckRegisteredInstallPath(ResolveEpicBaseInstallDirectory(modConfig)) != RegisteredInstallPathStatus.Matches)
+                {
+                    Write("[Preflight] Po reinstalacji legendary nie wskazuje katalogu tego zestawu - uruchomienie przerwane.");
+                    ReportEpicFailure(modConfig,
+                        "BŁĄD: legendary nie zarejestrował katalogu tego zestawu - uruchomienie przerwane.");
+                    return false;
+                }
                 if (!gameInstalled && modConfig.Id != 0)
                 {
                     Write("BŁĄD: instalacja nie powiodła się - reinstalacja przerwana.");

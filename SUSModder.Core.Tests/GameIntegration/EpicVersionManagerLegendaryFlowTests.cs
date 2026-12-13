@@ -523,6 +523,36 @@ public class EpicVersionManagerLegendaryFlowTests
     }
 
     [Fact]
+    public async Task VanillaReinstallation_WhenAnotherPackRegistersDuringRelease_DoesNotLaunch()
+    {
+        using var sandbox = new LegendaryConfigSandbox();
+        using var gameDirectory = new TempDirectory();
+        sandbox.WriteMetadata(AppId, MetadataWithBaseUrls);
+        sandbox.WriteInstalledRegistered(AppId, @"C:\Games\InnyZestaw");
+        string exeDirectory = Path.Combine(gameDirectory.Path, "AmongUs");
+        Directory.CreateDirectory(exeDirectory);
+        File.WriteAllText(Path.Combine(exeDirectory, "Among Us.exe"), "exe");
+
+        // Wpis znika po uninstall --keep-files, a install rejestruje inny zestaw (np. równoległa operacja).
+        var runner = new FakeLegendaryRunner(arguments =>
+        {
+            if (arguments.StartsWith("uninstall", StringComparison.Ordinal))
+                sandbox.RemoveInstalledEntry(AppId);
+            else if (arguments.StartsWith("install", StringComparison.Ordinal))
+                sandbox.WriteInstalledRegistered(AppId, @"C:\Games\TrzeciZestaw");
+            return LegendaryRunResult.Success();
+        });
+        var manager = CreateManager(runner, sandbox, gameDirectory.Path);
+        var vanilla = CreateModConfig(gameDirectory.Path);
+        vanilla.Id = 0;
+
+        bool result = await manager.PerformReinstallationSequence(vanilla);
+
+        Assert.False(result);
+        Assert.DoesNotContain(runner.Commands, c => c.StartsWith("launch", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Reinstallation_WhenForeignEntryCannotBeReleased_StopsBeforeInstall()
     {
         using var sandbox = new LegendaryConfigSandbox();
