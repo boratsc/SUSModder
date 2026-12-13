@@ -625,8 +625,12 @@ namespace SUSModder.ViewModels
                 // Nie podmieniaj moda głównego, gdy DLL zestawu nie ma wydania dla nowej wersji gry.
                 if (await ModInstanceUpdateChecker.IsUpdateBlockedByDllsAsync(instance, updatedMod,
                         repo.GetDlls(instance.InstanceId), catalog,
-                        new DllReleaseResolver(App.GetService<ISUSModderApiClient>())))
+                        new DllReleaseResolver(App.GetService<ISUSModderApiClient>()), DeterminePlatform()))
+                {
+                    pack.HasUpdateAvailable = false;
+                    ToastService.ShowWarning($"{pack.DisplayName}: {_localizationService.Get("UI.Packs.UpdateBlockedByDll")}");
                     return false;
+                }
 
                 var progressReporter = new UIProgressReporter((percent, _) =>
                 {

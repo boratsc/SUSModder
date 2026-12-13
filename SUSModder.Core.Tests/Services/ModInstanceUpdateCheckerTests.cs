@@ -23,7 +23,7 @@ public class ModInstanceUpdateCheckerTests
         var blocked = await ModInstanceUpdateChecker.IsUpdateBlockedByDllsAsync(
             new ModInstance { Platform = "steam", BaseModId = 13 }, mira,
             [new ModInstanceDll { DllModId = 21, DllVersion = "1.4.3" }], catalog,
-            new DllReleaseResolver(api.Object), TestContext.Current.CancellationToken);
+            new DllReleaseResolver(api.Object), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, blocked);
     }

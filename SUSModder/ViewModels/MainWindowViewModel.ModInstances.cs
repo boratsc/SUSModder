@@ -468,6 +468,7 @@ namespace SUSModder.ViewModels
             try
             {
                 var resolver = new DllReleaseResolver(App.GetService<ISUSModderApiClient>());
+                var platform = DeterminePlatform(); // ta sama platforma co instalator przy aktualizacji
                 foreach (var item in items.Where(i => i.HasUpdateAvailable))
                 {
                     var instance = repo.GetInstance(item.InstanceId);
@@ -476,12 +477,15 @@ namespace SUSModder.ViewModels
                         continue;
                     var catalogMod = catalog.FirstOrDefault(c => c.Id == instance.BaseModId);
                     if (!await ModInstanceUpdateChecker.IsUpdateBlockedByDllsAsync(
-                            instance, catalogMod, repo.GetDlls(instance.InstanceId), catalog, resolver))
+                            instance, catalogMod, repo.GetDlls(instance.InstanceId), catalog, resolver, platform))
                         continue;
                     await Dispatcher.UIThread.InvokeAsync(() =>
                     {
                         if (generation == _packRefreshGeneration && !item.HasManifestPackUpdate)
+                        {
                             item.HasUpdateAvailable = false;
+                            RaiseBulkUiProperties();
+                        }
                     });
                 }
             }
@@ -656,7 +660,7 @@ namespace SUSModder.ViewModels
                 var catalog = catalogConfigService.LoadConfig();
                 if (await ModInstanceUpdateChecker.IsUpdateBlockedByDllsAsync(instance, updatedMod,
                         repo.GetDlls(instance.InstanceId), catalog,
-                        new DllReleaseResolver(App.GetService<ISUSModderApiClient>())))
+                        new DllReleaseResolver(App.GetService<ISUSModderApiClient>()), DeterminePlatform()))
                 {
                     pack.HasUpdateAvailable = false;
                     ToastService.ShowWarning(_localizationService.Get("UI.Packs.UpdateBlockedByDll"));

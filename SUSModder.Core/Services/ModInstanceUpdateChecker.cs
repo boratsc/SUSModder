@@ -35,6 +35,7 @@ namespace SUSModder.Core.Services
             IEnumerable<ModInstanceDll> dlls,
             IReadOnlyList<ModConfiguration> catalog,
             DllReleaseResolver resolver,
+            string? platform = null,
             CancellationToken ct = default)
         {
             var target = StableUpdateTarget.Resolve(catalogMod);
@@ -46,7 +47,7 @@ namespace SUSModder.Core.Services
                 var dllMod = catalog.FirstOrDefault(c => c.Id == dll.DllModId);
                 if (dllMod == null)
                     continue;
-                var resolution = await resolver.ResolveAsync(dllMod, target.AmongVersion, instance.Platform, dll.DllVersion, ct);
+                var resolution = await resolver.ResolveAsync(dllMod, target.AmongVersion, platform ?? instance.Platform, dll.DllVersion, ct);
                 if (resolution.Kind == DllResolutionKind.NoCompatibleRelease)
                     return true;
             }
