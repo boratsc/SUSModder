@@ -293,8 +293,8 @@ namespace SUSModder.ViewModels
             LaunchPackInstanceCommand = ReactiveCommand.CreateFromTask(LaunchSelectedPackInstanceAsync);
             UpdatePackInstanceCommand = ReactiveCommand.CreateFromTask(
                 UpdateSelectedPackInstanceAsync,
-                this.WhenAnyValue(x => x.SelectedPackInstance)
-                    .Select(p => p != null && p.HasUpdateAvailable));
+                Observable.Switch(this.WhenAnyValue(x => x.SelectedPackInstance)
+                    .Select(p => p == null ? Observable.Return(false) : p.WhenAnyValue(i => i.HasUpdateAvailable))));
             RepairPackInstanceCommand = ReactiveCommand.CreateFromTask(RepairSelectedPackInstanceAsync);
             RecheckPackInstanceCommand = ReactiveCommand.CreateFromTask(RecheckSelectedPackInstanceAsync);
             RenamePackInstanceCommand = ReactiveCommand.CreateFromTask(RenameSelectedPackInstanceAsync);
@@ -471,7 +471,8 @@ namespace SUSModder.ViewModels
                 foreach (var item in items.Where(i => i.HasUpdateAvailable))
                 {
                     var instance = repo.GetInstance(item.InstanceId);
-                    if (instance == null)
+                    // Zestawy udostępnione aktualizują się z manifestu (np. sam config ToU) — nie z katalogu.
+                    if (instance == null || !string.IsNullOrEmpty(instance.SourcePackCode))
                         continue;
                     var catalogMod = catalog.FirstOrDefault(c => c.Id == instance.BaseModId);
                     if (!await ModInstanceUpdateChecker.IsUpdateBlockedByDllsAsync(
@@ -479,7 +480,7 @@ namespace SUSModder.ViewModels
                         continue;
                     await Dispatcher.UIThread.InvokeAsync(() =>
                     {
-                        if (generation == _packRefreshGeneration)
+                        if (generation == _packRefreshGeneration && !item.HasManifestPackUpdate)
                             item.HasUpdateAvailable = false;
                     });
                 }
@@ -653,6 +654,14 @@ namespace SUSModder.ViewModels
                 }
 
                 var catalog = catalogConfigService.LoadConfig();
+                if (await ModInstanceUpdateChecker.IsUpdateBlockedByDllsAsync(instance, updatedMod,
+                        repo.GetDlls(instance.InstanceId), catalog,
+                        new DllReleaseResolver(App.GetService<ISUSModderApiClient>())))
+                {
+                    pack.HasUpdateAvailable = false;
+                    ToastService.ShowWarning(_localizationService.Get("UI.Packs.UpdateBlockedByDll"));
+                    return;
+                }
 
                 await App.GetService<ModInstanceInstaller>().UpdateInstanceAsync(
                     pack.InstanceId,

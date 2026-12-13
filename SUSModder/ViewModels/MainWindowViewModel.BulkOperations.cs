@@ -8,6 +8,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using ReactiveUI;
+using SUSModder.Core.Api;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Data;
 using SUSModder.Core.Diagnostics;
@@ -620,6 +621,11 @@ namespace SUSModder.ViewModels
 
                 var updatedMod = await configService.CheckInstanceUpdateAsync(instance);
                 if (updatedMod == null)
+                    return false;
+                // Nie podmieniaj moda głównego, gdy DLL zestawu nie ma wydania dla nowej wersji gry.
+                if (await ModInstanceUpdateChecker.IsUpdateBlockedByDllsAsync(instance, updatedMod,
+                        repo.GetDlls(instance.InstanceId), catalog,
+                        new DllReleaseResolver(App.GetService<ISUSModderApiClient>())))
                     return false;
 
                 var progressReporter = new UIProgressReporter((percent, _) =>

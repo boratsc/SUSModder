@@ -549,6 +549,8 @@ namespace SUSModder.ViewModels
             {
                 this.RaiseAndSetIfChanged(ref _hasUpdateAvailable, value);
                 this.RaisePropertyChanged(nameof(ShowStatusUpdate));
+                this.RaisePropertyChanged(nameof(ShowLaunchPack));
+                this.RaisePropertyChanged(nameof(ShowUpdatePack));
                 this.RaisePropertyChanged(nameof(ShowStatusInstalled));
                 this.RaisePropertyChanged(nameof(PackStatusBadge));
                 this.RaisePropertyChanged(nameof(PackCompatIsReady));
@@ -575,6 +577,8 @@ namespace SUSModder.ViewModels
                 this.RaisePropertyChanged(nameof(HasManifestPackUpdate));
                 this.RaisePropertyChanged(nameof(ShowStatusInstalled));
                 this.RaisePropertyChanged(nameof(ShowStatusUpdate));
+                this.RaisePropertyChanged(nameof(ShowLaunchPack));
+                this.RaisePropertyChanged(nameof(ShowUpdatePack));
                 this.RaisePropertyChanged(nameof(PackStatusBadge));
                 this.RaisePropertyChanged(nameof(PackCompatIsReady));
                 this.RaisePropertyChanged(nameof(PackCompatHasMismatch));
