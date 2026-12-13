@@ -660,7 +660,7 @@ namespace SUSModder.ViewModels
                 var catalog = catalogConfigService.LoadConfig();
                 if (await ModInstanceUpdateChecker.IsUpdateBlockedByDllsAsync(instance, updatedMod,
                         repo.GetDlls(instance.InstanceId), catalog,
-                        new DllReleaseResolver(App.GetService<ISUSModderApiClient>()), DeterminePlatform()))
+                        new DllReleaseResolver(App.GetService<ISUSModderApiClient>()), platform))
                 {
                     pack.HasUpdateAvailable = false;
                     ToastService.ShowWarning(_localizationService.Get("UI.Packs.UpdateBlockedByDll"));
