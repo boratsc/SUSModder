@@ -64,8 +64,8 @@ $ErrorActionPreference = "Stop"
 Get-ChildItem $testsRoot -Recurse -File -Include *.md, *.txt, *.json |
     Where-Object { $_.DirectoryName -like "*\artifacts" } |
     ForEach-Object {
-        $suite = $_.FullName.Substring($testsRoot.Length + 1).Split('\')[0]
-        Copy-Item $_.FullName (Join-Path $resultsDir "$suite-$($_.Name)")
+        $parts = $_.FullName.Substring($testsRoot.Length + 1).Split('\')   # suite\run\artifacts\file
+        Copy-Item $_.FullName (Join-Path $resultsDir "$($parts[0])-$($parts[1].Substring($parts[1].Length - 8))-$($_.Name)")
     }
 
 $elapsed = [int]((Get-Date) - $started).TotalSeconds
