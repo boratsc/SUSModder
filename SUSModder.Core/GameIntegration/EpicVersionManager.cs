@@ -1728,6 +1728,7 @@ namespace SUSModder.Core.GameIntegration
                     return false;
                 }
 
+                bool releasedForeignEntry = false;
                 if (registrationStatus == RegisteredInstallPathStatus.Mismatch)
                 {
                     // Legendary trzyma jedną instalację gry - zarejestrowany jest inny zestaw.
@@ -1736,6 +1737,7 @@ namespace SUSModder.Core.GameIntegration
                     if (!await ReleaseForeignRegistrationAsync(modConfig))
                         return false;
                     registrationStatus = RegisteredInstallPathStatus.Missing;
+                    releasedForeignEntry = true;
                 }
 
                 // Destrukcyjny uninstall kasuje pliki gry i wpis z installed.json wraz z adresami CDN.
@@ -1756,6 +1758,17 @@ namespace SUSModder.Core.GameIntegration
                 {
                     // Brak wpisu w legendary - nie ma czego kasować, przechodzimy do instalacji.
                     Write("[Preflight] Brak wpisu instalacji w legendary - pomijam uninstall i przechodzę do instalacji.");
+                }
+
+                // Po zwolnieniu obcego wpisu inna operacja mogła już zarejestrować zestaw,
+                // a install trafiłby wtedy w jego katalog - sprawdzamy tuż przed instalacją.
+                if (releasedForeignEntry
+                    && CheckRegisteredInstallPath(ResolveEpicBaseInstallDirectory(modConfig)) != RegisteredInstallPathStatus.Missing)
+                {
+                    Write("[Preflight] Po zwolnieniu wpisu legendary pojawiła się inna rejestracja - reinstalacja przerwana.");
+                    ReportEpicFailure(modConfig,
+                        "BŁĄD: w trakcie reinstalacji legendary zarejestrował inny zestaw - reinstalacja przerwana.");
+                    return false;
                 }
 
                 Write("Instalowanie gry...");
