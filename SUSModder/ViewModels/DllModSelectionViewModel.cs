@@ -320,7 +320,8 @@ namespace SUSModder.ViewModels
             if (_compatibilityCache.TryGetValue(dllModId, out var cached))
                 return cached;
 
-            var compatibility = await _compatibilityService.CheckCompatibilityAsync(dllModId, _targetMod.Id);
+            var compatibility = await _compatibilityService.CheckCompatibilityAsync(
+                dllModId, null, _targetMod.Id, _targetMod.ModVersion);
             _compatibilityCache[dllModId] = compatibility;
             return compatibility;
         }
@@ -369,7 +370,8 @@ namespace SUSModder.ViewModels
             try
             {
                 System.Diagnostics.Debug.WriteLine($"🔍 Ładowanie macierzy kompatybilności dla moda FULL ID={_targetMod.Id}");
-                var matrix = await _compatibilityService.GetCompatibilityMatrixForFullModAsync(_targetMod.Id);
+                // The target's own main-mod version: an older version has its own statuses
+                var matrix = await _compatibilityService.GetCompatibilityMatrixForFullModAsync(_targetMod.Id, _targetMod.ModVersion);
                 System.Diagnostics.Debug.WriteLine($"✅ Załadowano dane kompatybilności dla {matrix.Count} modów DLL");
                 
                 foreach (var kvp in matrix)
