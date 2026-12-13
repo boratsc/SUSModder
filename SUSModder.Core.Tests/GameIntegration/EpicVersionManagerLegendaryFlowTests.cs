@@ -548,7 +548,11 @@ public class EpicVersionManagerLegendaryFlowTests
 
         bool result = await manager.PerformReinstallationSequence(vanilla);
 
+        // Gałąź zwolnienia faktycznie wykonana: jeden uninstall --keep-files, potem install.
         Assert.False(result);
+        var uninstall = Assert.Single(runner.Commands, c => c.StartsWith("uninstall", StringComparison.Ordinal));
+        Assert.Contains("--keep-files", uninstall);
+        Assert.Contains(runner.Commands, c => c.StartsWith("install", StringComparison.Ordinal));
         Assert.DoesNotContain(runner.Commands, c => c.StartsWith("launch", StringComparison.Ordinal));
     }
 
