@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SUSModder.Core.Configuration;
 using SUSModder.Core.Models;
 using SUSModder.ViewModels;
 using Xunit;
@@ -38,5 +39,16 @@ public class DllInstanceCompatibilityTests
 
         Assert.Same(current, MainWindowViewModel.ChooseInstanceCompatibility(current, new Dictionary<int, CompatibilityInfo>(), Mce));
         Assert.Same(current, MainWindowViewModel.ChooseInstanceCompatibility(current, null, Mce));
+    }
+
+    [Fact]
+    public void SelectionDialogUsesInstalledMainModVersion()
+    {
+        var target = new ModConfiguration { ModVersion = "1.7.9-beta2" };
+        var installed = new InstallationMap { FullMod = new FullModInstallation { ModVersion = "1.6.2" } };
+
+        Assert.Equal("1.6.2", DllModSelectionViewModel.TargetFullModVersion(installed, target));
+        Assert.Equal("1.7.9-beta2", DllModSelectionViewModel.TargetFullModVersion(null, target));
+        Assert.Equal("1.7.9-beta2", DllModSelectionViewModel.TargetFullModVersion(new InstallationMap(), target));
     }
 }
