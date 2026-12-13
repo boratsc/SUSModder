@@ -339,6 +339,9 @@ namespace SUSModder.ViewModels
                 var instancePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 var catalog = new ConfigService().LoadConfig();
                 var hiddenIncompatible = 0;
+                // Per-version matrices: an instance on an older main-mod version has its own
+                // statuses, the per-mod matrix above only reflects the current version.
+                var versionMatrices = new Dictionary<(int, string), Dictionary<int, CompatibilityInfo>>();
 
                 foreach (var instance in instances)
                 {
@@ -346,7 +349,10 @@ namespace SUSModder.ViewModels
                     var catalogMod = catalog.FirstOrDefault(c => c.Id == instance.BaseModId);
                     var target = BuildDllTargetConfig(instance, catalogMod);
                     var fullModId = catalogMod?.Id ?? instance.BaseModId;
-                    matrix.TryGetValue(fullModId, out var compat);
+                    var compat = await GetInstanceCompatibilityAsync(
+                        matrix, versionMatrices, SelectedDllMod.Id, fullModId, instance.FullModVersion, token);
+                    if (token.IsCancellationRequested)
+                        return;
                     var installed = _dllModificationService.IsDllInstalledInMod(dllConfig, target, platform);
 
                     var item = ModItemAdapter.FromConfig(target);
@@ -390,6 +396,43 @@ namespace SUSModder.ViewModels
                 IsDllCompatibilityLoading = false;
                 NotifyDllInspectorProperties();
             }
+        }
+
+        private async Task<CompatibilityInfo?> GetInstanceCompatibilityAsync(
+            Dictionary<int, CompatibilityInfo> modMatrix,
+            Dictionary<(int, string), Dictionary<int, CompatibilityInfo>> versionMatrices,
+            int dllModId,
+            int fullModId,
+            string? fullModVersion,
+            CancellationToken token)
+        {
+            modMatrix.TryGetValue(fullModId, out var modCompat);
+            if (_dllCompatibilityService == null || string.IsNullOrWhiteSpace(fullModVersion))
+                return modCompat;
+
+            var key = (fullModId, fullModVersion);
+            if (!versionMatrices.TryGetValue(key, out var versionMatrix))
+            {
+                versionMatrix = await _dllCompatibilityService.GetCompatibilityMatrixForFullModAsync(fullModId, fullModVersion, token);
+                versionMatrices[key] = versionMatrix;
+            }
+
+            return ChooseInstanceCompatibility(modCompat, versionMatrix, dllModId);
+        }
+
+        /// <summary>
+        /// Status of a DLL for an instance: the matrix of the instance's main-mod version wins;
+        /// a DLL missing there is unknown (not the current version's status). Only with no
+        /// data for that version at all (offline, unknown version) the per-mod status stays.
+        /// </summary>
+        internal static CompatibilityInfo? ChooseInstanceCompatibility(
+            CompatibilityInfo? modCompat,
+            IReadOnlyDictionary<int, CompatibilityInfo>? versionMatrix,
+            int dllModId)
+        {
+            if (versionMatrix == null || versionMatrix.Count == 0)
+                return modCompat;
+            return versionMatrix.TryGetValue(dllModId, out var compat) ? compat : null;
         }
 
         private DllInstallTargetItem CreateDllInstallTargetRow(

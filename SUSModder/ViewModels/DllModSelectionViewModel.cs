@@ -257,7 +257,7 @@ namespace SUSModder.ViewModels
                     continue;
                 }
                 var compat = _compatibilityService == null ? null : await _compatibilityService.CheckCompatibilityAsync(
-                    dllMod.Id, resolution.Version, _targetMod.Id, installationMap?.FullMod?.ModVersion ?? _targetMod.ModVersion);
+                    dllMod.Id, resolution.Version, _targetMod.Id, TargetFullModVersion(installationMap, _targetMod));
                 if (compat?.Status == CompatibilityStatus.NotWork)
                 {
                     summaryLines.Add(_localizationService.GetFormatted("UI.DllManager.InstallBlockedIncompatible", dllMod.ModName ?? ""));
@@ -310,6 +310,21 @@ namespace SUSModder.ViewModels
         public string Platform { get; }
 
         /// <summary>
+        /// Main-mod version the list and the install check both use: the installed one from
+        /// the installation map, else the target's configured version.
+        /// </summary>
+        internal static string? TargetFullModVersion(InstallationMap? map, ModConfiguration target) =>
+            string.IsNullOrWhiteSpace(map?.FullMod?.ModVersion) ? target.ModVersion : map!.FullMod!.ModVersion;
+
+        private async Task<string?> GetTargetFullModVersionAsync()
+        {
+            var map = string.IsNullOrEmpty(_targetMod.InstallPath)
+                ? null
+                : await InstallationMapManager.LoadInstallationMapAsync(_targetMod.InstallPath);
+            return TargetFullModVersion(map, _targetMod);
+        }
+
+        /// <summary>
         /// Pobiera informacje o kompatybilności dla danego moda DLL
         /// </summary>
         public async Task<CompatibilityInfo?> GetCompatibilityAsync(int dllModId)
@@ -320,7 +335,8 @@ namespace SUSModder.ViewModels
             if (_compatibilityCache.TryGetValue(dllModId, out var cached))
                 return cached;
 
-            var compatibility = await _compatibilityService.CheckCompatibilityAsync(dllModId, _targetMod.Id);
+            var compatibility = await _compatibilityService.CheckCompatibilityAsync(
+                dllModId, null, _targetMod.Id, await GetTargetFullModVersionAsync());
             _compatibilityCache[dllModId] = compatibility;
             return compatibility;
         }
@@ -369,7 +385,8 @@ namespace SUSModder.ViewModels
             try
             {
                 System.Diagnostics.Debug.WriteLine($"🔍 Ładowanie macierzy kompatybilności dla moda FULL ID={_targetMod.Id}");
-                var matrix = await _compatibilityService.GetCompatibilityMatrixForFullModAsync(_targetMod.Id);
+                // The target's own main-mod version: an older version has its own statuses
+                var matrix = await _compatibilityService.GetCompatibilityMatrixForFullModAsync(_targetMod.Id, await GetTargetFullModVersionAsync());
                 System.Diagnostics.Debug.WriteLine($"✅ Załadowano dane kompatybilności dla {matrix.Count} modów DLL");
                 
                 foreach (var kvp in matrix)
