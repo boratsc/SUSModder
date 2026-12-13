@@ -38,6 +38,26 @@ public static class CompatibilityMerger
         return PickBestFromInfos(entries.Select(FromEntry));
     }
 
+    /// <summary>
+    /// Gdy pytamy o konkretną wersję DLL (np. dobraną przez resolve), wpis dla tej wersji jest odpowiedzią,
+    /// nawet jeśli nie jest to bieżąca wersja katalogu. Bez takiego wpisu: jak <see cref="PickBestFromEntries"/>.
+    /// </summary>
+    public static CompatibilityInfo? PickForDllVersion(IEnumerable<CompatibilityEntry>? entries, string? dllVersion)
+    {
+        var list = entries?.ToList();
+        var exact = string.IsNullOrWhiteSpace(dllVersion) || list == null
+            ? null
+            : list.Where(e => string.Equals(e.DllMod?.Version, dllVersion, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(e => e.Id)
+                .FirstOrDefault();
+        if (exact == null)
+            return PickBestFromEntries(list);
+
+        var info = FromEntry(exact);
+        info.IsCurrentVersion = true; // dokładna para wersji = dane potwierdzone dla tego pytania
+        return info;
+    }
+
     public static CompatibilityInfo? PickBestFromInfos(IEnumerable<CompatibilityInfo> entries)
     {
         var list = entries.ToList();

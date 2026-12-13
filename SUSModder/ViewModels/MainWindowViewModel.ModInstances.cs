@@ -11,6 +11,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using ReactiveUI;
+using SUSModder.Core.Api;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Data;
 using SUSModder.Core.GameIntegration;
@@ -454,6 +455,39 @@ namespace SUSModder.ViewModels
             });
 
             _ = CheckPackRepairStatesAsync();
+            _ = ClearUpdatesBlockedByDllsAsync(items, repo, catalog, generation);
+        }
+
+        /// <summary>
+        /// Odznaka „Aktualizuj” tylko gdy wszystkie DLL zestawu mają wydanie dla nowej wersji gry
+        /// (np. Mira 1.6.2 + dodatek tylko do 1.6.x zostaje przy „Uruchom”).
+        /// </summary>
+        private async Task ClearUpdatesBlockedByDllsAsync(
+            List<ModInstanceItem> items, IModInstanceRepository repo, IReadOnlyList<ModConfiguration> catalog, int generation)
+        {
+            try
+            {
+                var resolver = new DllReleaseResolver(App.GetService<ISUSModderApiClient>());
+                foreach (var item in items.Where(i => i.HasUpdateAvailable))
+                {
+                    var instance = repo.GetInstance(item.InstanceId);
+                    if (instance == null)
+                        continue;
+                    var catalogMod = catalog.FirstOrDefault(c => c.Id == instance.BaseModId);
+                    if (!await ModInstanceUpdateChecker.IsUpdateBlockedByDllsAsync(
+                            instance, catalogMod, repo.GetDlls(instance.InstanceId), catalog, resolver))
+                        continue;
+                    await Dispatcher.UIThread.InvokeAsync(() =>
+                    {
+                        if (generation == _packRefreshGeneration)
+                            item.HasUpdateAvailable = false;
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[Packs] Sprawdzenie DLL przed aktualizacją: {ex.Message}");
+            }
         }
 
         /// <summary>
