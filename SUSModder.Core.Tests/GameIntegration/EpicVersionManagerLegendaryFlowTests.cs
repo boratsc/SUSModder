@@ -493,6 +493,36 @@ public class EpicVersionManagerLegendaryFlowTests
     }
 
     [Fact]
+    public async Task Reinstallation_WhenBaseUrlRefreshRegistersAnotherPack_DoesNotInstall()
+    {
+        using var sandbox = new LegendaryConfigSandbox();
+        using var manifestDirectory = new TempDirectory();
+        // Brak base_urls: przed install ruszy pomocniczy import, w trakcie którego inny zestaw się rejestruje.
+        sandbox.WriteMetadata(AppId, MetadataWithoutBaseUrls);
+        sandbox.WriteInstalledRegistered(AppId, @"C:\Games\InnyZestaw");
+        manifestDirectory.WriteFile($"{AppId}_{AmongVersion}.manifest", "manifest");
+
+        var runner = new FakeLegendaryRunner(arguments =>
+        {
+            if (arguments.StartsWith("uninstall", StringComparison.Ordinal))
+                sandbox.RemoveInstalledEntry(AppId);
+            else if (arguments.StartsWith("import", StringComparison.Ordinal))
+            {
+                sandbox.WriteMetadata(AppId, MetadataWithBaseUrls);
+                sandbox.WriteInstalledRegistered(AppId, @"C:\Games\TrzeciZestaw");
+            }
+            return LegendaryRunResult.Success();
+        });
+        using var downloads = PrepareManifestDownload(available: true);
+        var manager = CreateManager(runner, sandbox, manifestDirectory.Path);
+
+        bool result = await manager.PerformReinstallationSequence(CreateModConfig(manifestDirectory.Path));
+
+        Assert.False(result);
+        Assert.DoesNotContain(runner.Commands, c => c.StartsWith("install", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Reinstallation_WhenForeignEntryCannotBeReleased_StopsBeforeInstall()
     {
         using var sandbox = new LegendaryConfigSandbox();
