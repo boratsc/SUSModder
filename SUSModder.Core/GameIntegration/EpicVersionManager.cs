@@ -1730,10 +1730,12 @@ namespace SUSModder.Core.GameIntegration
 
                 if (registrationStatus == RegisteredInstallPathStatus.Mismatch)
                 {
-                    Write("[Preflight] Zarejestrowana ścieżka instalacji wskazuje na inny katalog - reinstalacja przerwana.");
-                    ReportEpicFailure(modConfig,
-                        "BŁĄD: ścieżka instalacji w legendary nie zgadza się z katalogiem gry - reinstalacja przerwana.");
-                    return false;
+                    // Legendary trzyma jedną instalację gry - zarejestrowany jest inny zestaw.
+                    // Zwalniamy wpis bez kasowania jego plików (jak przy zwykłym uruchomieniu),
+                    // destrukcyjny uninstall nigdy nie dotyka obcego katalogu.
+                    if (!await ReleaseForeignRegistrationAsync(modConfig))
+                        return false;
+                    registrationStatus = RegisteredInstallPathStatus.Missing;
                 }
 
                 // Destrukcyjny uninstall kasuje pliki gry i wpis z installed.json wraz z adresami CDN.
@@ -1909,6 +1911,37 @@ namespace SUSModder.Core.GameIntegration
         /// <summary>
         /// Czy wpis instalacji zniknął z <c>installed.json</c> (po uninstall --keep-files).
         /// </summary>
+        /// <summary>
+        /// Zwalnia wpis legendary wskazujący na katalog innego zestawu: <c>uninstall --keep-files</c>
+        /// (pliki tamtego zestawu zostają), po wcześniejszym zabezpieczeniu adresów CDN, które
+        /// istnieją tylko w installed.json. False = stan niepewny, operację trzeba przerwać.
+        /// </summary>
+        private async Task<bool> ReleaseForeignRegistrationAsync(ModConfiguration modConfig)
+        {
+            Write("[Preflight] Legendary ma zarejestrowany inny zestaw - zwalniam wpis bez usuwania jego plików.");
+
+            if (modConfig.Id != 0
+                && LegendaryBaseUrlState.HasBaseUrlsOnlyInInstalledJson(legendaryConfigDirectory, EpicAppId)
+                && !LegendaryBaseUrlState.PreserveInstalledBaseUrls(legendaryConfigDirectory, EpicAppId))
+            {
+                Write("[BaseUrls] Adresy CDN istnieją tylko w installed.json, który uninstall usunie - reinstalacja przerwana.");
+                ReportEpicFailure(modConfig,
+                    "BŁĄD: adresy CDN istnieją tylko w installed.json - reinstalacja przerwana przed zwolnieniem wpisu.");
+                return false;
+            }
+
+            await RunLegendaryCommandAsync($"uninstall {EpicAppId} --keep-files -y");
+
+            if (!IsRegistrationRemoved())
+            {
+                ReportEpicFailure(modConfig,
+                    "BŁĄD: wpis instalacji w legendary nie zniknął po uninstall --keep-files - reinstalacja przerwana.");
+                return false;
+            }
+
+            return true;
+        }
+
         private bool IsRegistrationRemoved()
         {
             var state = LegendaryBaseUrlState.GetRegisteredInstallPath(legendaryConfigDirectory, EpicAppId, out _);

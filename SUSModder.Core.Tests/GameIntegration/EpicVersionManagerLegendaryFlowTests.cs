@@ -467,23 +467,50 @@ public class EpicVersionManagerLegendaryFlowTests
     }
 
     [Fact]
-    public async Task Reinstallation_WhenRegisteredPathDiffers_DoesNotRunUninstall()
+    public async Task Reinstallation_WhenAnotherPackIsRegistered_ReleasesItWithoutDeletingAndInstalls()
     {
         using var sandbox = new LegendaryConfigSandbox();
         using var manifestDirectory = new TempDirectory();
         sandbox.WriteMetadata(AppId, MetadataWithBaseUrls);
-        sandbox.WriteInstalledRegistered(AppId, @"C:\Games\ObcaInstalacja");
+        sandbox.WriteInstalledRegistered(AppId, @"C:\Games\InnyZestaw");
+        manifestDirectory.WriteFile($"{AppId}_{AmongVersion}.manifest", "manifest");
+        string gameDirectory = Path.Combine(manifestDirectory.Path, "AmongUs");
+        Directory.CreateDirectory(gameDirectory);
+        File.WriteAllText(Path.Combine(gameDirectory, "Among Us.exe"), "exe");
 
+        var runner = CreateSimulatedRunner(sandbox, new SimulatedLegendaryState { PathOnInstall = manifestDirectory.Path });
+        using var downloads = PrepareManifestDownload(available: true);
+        var manager = CreateManager(runner, sandbox, manifestDirectory.Path);
+
+        bool result = await manager.PerformReinstallationSequence(CreateModConfig(manifestDirectory.Path));
+
+        // Wpis innego zestawu zwolniony bez kasowania jego plików, potem instalacja w naszym katalogu.
+        Assert.True(result);
+        var uninstalls = runner.Commands.Where(c => c.StartsWith("uninstall", StringComparison.Ordinal)).ToList();
+        Assert.Single(uninstalls);
+        Assert.Contains("--keep-files", uninstalls[0]);
+        Assert.Contains(runner.Commands, c => c.StartsWith("install", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Reinstallation_WhenForeignEntryCannotBeReleased_StopsBeforeInstall()
+    {
+        using var sandbox = new LegendaryConfigSandbox();
+        using var manifestDirectory = new TempDirectory();
+        sandbox.WriteMetadata(AppId, MetadataWithBaseUrls);
+        sandbox.WriteInstalledRegistered(AppId, @"C:\Games\InnyZestaw");
+
+        // legendary nie usuwa wpisu (uninstall bez efektu)
         var runner = new FakeLegendaryRunner(_ => LegendaryRunResult.Success());
         using var downloads = PrepareManifestDownload(available: true);
         var manager = CreateManager(runner, sandbox, manifestDirectory.Path);
-        var modConfig = CreateModConfig(manifestDirectory.Path);
 
-        bool result = await manager.PerformReinstallationSequence(modConfig);
+        bool result = await manager.PerformReinstallationSequence(CreateModConfig(manifestDirectory.Path));
 
-        // Preflight: zarejestrowana ścieżka wskazuje na obcą instalację - nie kasujemy.
         Assert.False(result);
-        Assert.DoesNotContain(runner.Commands, c => c.Contains("uninstall"));
+        Assert.All(runner.Commands.Where(c => c.StartsWith("uninstall", StringComparison.Ordinal)),
+            c => Assert.Contains("--keep-files", c));
+        Assert.DoesNotContain(runner.Commands, c => c.StartsWith("install", StringComparison.Ordinal));
     }
 
     [Fact]
