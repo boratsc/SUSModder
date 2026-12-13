@@ -627,7 +627,8 @@ namespace SUSModder.ViewModels
                         repo.GetDlls(instance.InstanceId), catalog,
                         new DllReleaseResolver(App.GetService<ISUSModderApiClient>()), DeterminePlatform()))
                 {
-                    pack.HasUpdateAvailable = false;
+                    if (!pack.HasManifestPackUpdate) // aktualizacja z manifestu nie zależy od celu katalogowego
+                        pack.HasUpdateAvailable = false;
                     ToastService.ShowWarning($"{pack.DisplayName}: {_localizationService.Get("UI.Packs.UpdateBlockedByDll")}");
                     return false;
                 }
