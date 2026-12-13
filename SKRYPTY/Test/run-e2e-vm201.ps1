@@ -1,0 +1,69 @@
+# SUS-64: E2E tests (API, download, extraction, install) without launching the game.
+# Runs on the Windows test VM (vm201) inside a dedicated clone, normally via run-e2e-vm201.sh.
+#
+# All test state lives under -Root (SUSMODDER_E2E_ROOT). Launch tests are never run here:
+# they need Steam/Epic and would touch the real game install.
+#
+# Usage: .\SKRYPTY\Test\run-e2e-vm201.ps1 [-Root C:\E2E-work] [-Filter "FullyQualifiedName~Api"]
+# Exit code: 0 = all selected tests passed, otherwise dotnet test exit code (or 2 on setup error).
+# File is ASCII on purpose: Windows PowerShell 5.1 reads BOM-less scripts as ANSI.
+
+param(
+    [string]$Root = "C:\E2E-work",
+    [string]$Filter = ""
+)
+
+$ErrorActionPreference = "Stop"
+$repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+
+$fullRoot = [IO.Path]::GetFullPath($Root).TrimEnd('\')
+$forbidden = @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:windir, $env:APPDATA) | Where-Object { $_ }
+foreach ($f in $forbidden) {
+    if ($fullRoot.StartsWith($f.TrimEnd('\'), [StringComparison]::OrdinalIgnoreCase)) {
+        Write-Error "Unsafe E2E root (under $f): $fullRoot"; exit 2
+    }
+}
+if ($fullRoot -match '\\steamapps\\|Epic Games' -or $fullRoot.Length -le 3) {
+    Write-Error "Unsafe E2E root: $fullRoot"; exit 2
+}
+if (-not (Test-Path (Join-Path $repoRoot "SUSModder.Core\Secrets.cs"))) {
+    Write-Error "SUSModder.Core\Secrets.cs missing (gitignored, copy it first)"; exit 2
+}
+
+$stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+$testsRoot = Join-Path $fullRoot "tests"
+$resultsDir = Join-Path $fullRoot "results\$stamp"
+
+# Previous run's installs are big; results/ is kept for history.
+if (Test-Path $testsRoot) { Remove-Item -Recurse -Force $testsRoot }
+New-Item -ItemType Directory -Force -Path $testsRoot, $resultsDir | Out-Null
+
+$env:SUSMODDER_E2E_ROOT = $testsRoot
+$env:SUSMODDER_E2E_NO_CLEANUP = "1"   # keep per-suite reports; testsRoot is wiped at the next run
+Remove-Item Env:SUSMODDER_E2E_LAUNCH -ErrorAction SilentlyContinue
+
+# Never run launch tests on this VM, whatever filter the caller passes.
+$testFilter = "FullyQualifiedName!~SUSModder.E2E.Tests.Launch"
+if ($Filter) { $testFilter = "$testFilter&$Filter" }
+
+Write-Host "[e2e] repo=$repoRoot commit=$(git -C $repoRoot rev-parse --short HEAD)"
+Write-Host "[e2e] root=$testsRoot filter=$testFilter"
+
+$project = Join-Path $repoRoot "SUSModder.E2E.Tests\SUSModder.E2E.Tests.csproj"
+$started = Get-Date
+& dotnet test $project -c Release --filter $testFilter `
+    --logger "trx;LogFileName=e2e.trx" --logger "console;verbosity=normal" `
+    --results-directory $resultsDir 2>&1 | Tee-Object -FilePath (Join-Path $resultsDir "dotnet-test.log")
+$code = $LASTEXITCODE
+
+# Collect per-suite reports (markdown/json/txt) next to the trx.
+Get-ChildItem $testsRoot -Recurse -File -Include *.md, *.txt, *.json |
+    Where-Object { $_.DirectoryName -like "*\artifacts" } |
+    ForEach-Object {
+        $suite = $_.FullName.Substring($testsRoot.Length + 1).Split('\')[0]
+        Copy-Item $_.FullName (Join-Path $resultsDir "$suite-$($_.Name)")
+    }
+
+$elapsed = [int]((Get-Date) - $started).TotalSeconds
+Write-Host "[e2e] exit=$code elapsed=${elapsed}s results=$resultsDir"
+exit $code
