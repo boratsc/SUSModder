@@ -21,9 +21,9 @@ public sealed class SteamVanillaProviderCancellationTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
 
-    private sealed class ProgressReporter : IProgressReporter
+    private sealed class ProgressReporter(Action<int, string?>? onReport = null) : IProgressReporter
     {
-        public void Report(int percent, string? message = null) { }
+        public void Report(int percent, string? message = null) => onReport?.Invoke(percent, message);
     }
 
     [Fact]
@@ -122,16 +122,17 @@ public sealed class SteamVanillaProviderCancellationTests : IDisposable
             new[] { new KeyValuePair<string, string>("X-SUSModder-SHA256", sha) });
         var target = Path.Combine(_root, "target");
         var log = new RecordingDiagnosticsOutput();
+        var extracted = new List<(string Source, string Hash)>();
 
-        // Archiwum testowe nie zawiera struktury gry, więc walidacja publikacji ją odrzuca —
-        // producent nie tworzy markera, a zweryfikowane archiwum zostaje do odzyskania.
-        var result = await InvokeFallbackAsync("test", CancellationToken.None, new ModManagerUserCallbacks(), target: target, apiBaseUrl: ApiBaseUrlOf(server.Url), log: log);
+        var result = await InvokeFallbackAsync("test", CancellationToken.None, new ModManagerUserCallbacks(), target: target, log: log,
+            provider: RecordingProvider(ApiBaseUrlOf(server.Url), extracted));
 
-        Assert.False(result.Success, "Payload bez struktury gry nie może uchodzić za cache.");
-        Assert.False(File.Exists(Path.Combine(target, "f0.txt")), "Niekompletny payload nie jest kopiowany do celu.");
-        Assert.Equal(archiveBytes.Length, new FileInfo(ArchivePath("test")).Length);
-        // Dyskryminator: archiwum zostało zweryfikowane i nie zostało usunięte jako błąd rozpakowywania.
-        Assert.True(File.Exists(ArchivePath("test")), "Zgodne z SHA archiwum nie może być kasowane.");
+        // Dyskryminator: zweryfikowane archiwum faktycznie trafia do ekstraktora i instalacja się udaje.
+        Assert.True(result.Success, Failure(result, log));
+        var (source, hash) = Assert.Single(extracted);
+        Assert.Equal(ArchivePath("test"), source);
+        Assert.Equal(sha, hash);
+        Assert.Equal("game", File.ReadAllText(Path.Combine(target, "Among Us.exe")));
         Assert.Contains(log.Messages, m => m.Contains("SHA256 archiwum 7z OK", StringComparison.Ordinal));
     }
 
@@ -152,11 +153,14 @@ public sealed class SteamVanillaProviderCancellationTests : IDisposable
             ConfirmAsync = (_, _) => Task.FromResult(false)
         };
 
-        var result = await InvokeFallbackAsync("test", CancellationToken.None, callbacks, target: target, apiBaseUrl: ApiBaseUrlOf(server.Url));
+        var extracted = new List<(string Source, string Hash)>();
+        var result = await InvokeFallbackAsync("test", CancellationToken.None, callbacks, target: target,
+            provider: RecordingProvider(ApiBaseUrlOf(server.Url), extracted));
 
         Assert.False(result.Success);
         Assert.False(File.Exists(ArchivePath("test")), "Plik z niezgodnym SHA musi być usunięty.");
-        Assert.False(File.Exists(Path.Combine(target, "f0.txt")), "Niezgodne archiwum nie może zostać rozpakowane.");
+        Assert.Empty(extracted);
+        Assert.False(Directory.Exists(target), "Niezgodne archiwum nie może zostać rozpakowane.");
     }
 
     [Fact]
@@ -167,12 +171,14 @@ public sealed class SteamVanillaProviderCancellationTests : IDisposable
         using var server = new SingleResponseHttpServer(archiveBytes, "/downloads/vanilla/test");
         var target = Path.Combine(_root, "target");
 
-        var result = await InvokeFallbackAsync("test", CancellationToken.None, new ModManagerUserCallbacks(), target: target, apiBaseUrl: ApiBaseUrlOf(server.Url));
+        var extracted = new List<(string Source, string Hash)>();
+        var result = await InvokeFallbackAsync("test", CancellationToken.None, new ModManagerUserCallbacks(), target: target,
+            provider: RecordingProvider(ApiBaseUrlOf(server.Url), extracted));
 
-        // Brak nagłówka SHA nie blokuje pobrania ani rozpakowania — archiwum przechodzi dalej,
-        // a jedynym powodem odrzucenia jest brak struktury gry w teście.
-        Assert.False(result.Success, "Payload bez struktury gry nie może uchodzić za cache.");
-        Assert.True(File.Exists(ArchivePath("test")), "Archiwum bez nagłówka SHA nie jest kasowane.");
+        // Brak nagłówka SHA nie blokuje pobrania ani rozpakowania — bajty serwera trafiają do ekstraktora.
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal(Sha256Verifier.ComputeHex(archiveBytes), Assert.Single(extracted).Hash);
+        Assert.Equal("game", File.ReadAllText(Path.Combine(target, "Among Us.exe")));
     }
 
     [Fact]
@@ -186,14 +192,17 @@ public sealed class SteamVanillaProviderCancellationTests : IDisposable
             new[] { new KeyValuePair<string, string>("X-SUSModder-SHA256", "not-a-hash") });
         var target = Path.Combine(_root, "target");
 
-        var result = await InvokeFallbackAsync("test", CancellationToken.None, new ModManagerUserCallbacks(), target: target, apiBaseUrl: ApiBaseUrlOf(server.Url));
+        var extracted = new List<(string Source, string Hash)>();
+        var result = await InvokeFallbackAsync("test", CancellationToken.None, new ModManagerUserCallbacks(), target: target,
+            provider: RecordingProvider(ApiBaseUrlOf(server.Url), extracted));
 
-        // Jedynym powodem odrzucenia jest brak struktury gry w archiwum testowym, nie nagłówek.
-        Assert.False(result.Success, "Payload bez struktury gry nie może uchodzić za cache.");
-        Assert.True(File.Exists(ArchivePath("test")), "Zły format nagłówka nie blokuje rozpakowania.");
+        // Zły format nagłówka nie blokuje rozpakowania — bajty serwera trafiają do ekstraktora.
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal(Sha256Verifier.ComputeHex(archiveBytes), Assert.Single(extracted).Hash);
+        Assert.Equal("game", File.ReadAllText(Path.Combine(target, "Among Us.exe")));
     }
 
-    [Fact]
+    [Fact(Timeout = 30000)]
     public async Task Fallback_CancelDuringDownload_DeletesPartialFile_WithoutPrompts()
     {
         // Serwer wysyła nagłówki + 100 B i staje: plik częściowy powstaje, anulowanie ma go sprzątnąć,
@@ -205,12 +214,23 @@ public sealed class SteamVanillaProviderCancellationTests : IDisposable
             ConfirmAsync = (_, _) => { prompts++; return Task.FromResult(true); }
         };
         using var cts = new CancellationTokenSource();
-        cts.CancelAfter(TimeSpan.FromSeconds(2));
+        // Anulujemy po zapisie pierwszych bajtów; gdy zapis nie ruszy, limit czasu testu go obleje.
+        var partialWritten = false;
+        var progress = new ProgressReporter((_, message) =>
+        {
+            if (message == "Pobieranie vanilla (7z)...")
+            {
+                partialWritten = true;
+                cts.Cancel();
+            }
+        });
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            InvokeFallbackAsync("test", cts.Token, callbacks, target: Path.Combine(_root, "target"), apiBaseUrl: stall.BaseUrl));
+            InvokeFallbackAsync("test", cts.Token, callbacks, target: Path.Combine(_root, "target"), apiBaseUrl: stall.BaseUrl, progress: progress));
 
+        Assert.True(partialWritten, "Anulowanie musi nastąpić po zapisie części pliku.");
         Assert.Equal(0, prompts);
+        Assert.Empty(Directory.GetFiles(_root, "*.download", SearchOption.AllDirectories));
         Assert.Empty(Directory.GetFiles(_root, "*.7z", SearchOption.AllDirectories));
     }
 
@@ -315,7 +335,8 @@ public sealed class SteamVanillaProviderCancellationTests : IDisposable
         string? target = null,
         string? apiBaseUrl = null,
         IDiagnosticsOutput? log = null,
-        SteamVanillaProvider? provider = null)
+        SteamVanillaProvider? provider = null,
+        IProgressReporter? progress = null)
     {
         vanillaRoot ??= _root;
         target ??= Path.Combine(_root, "target");
@@ -329,10 +350,24 @@ public sealed class SteamVanillaProviderCancellationTests : IDisposable
         var task = (Task<VanillaAcquireResult>)method.Invoke(provider, new object?[]
         {
             storageVersion, storageVersion, vanillaRoot, extractedPath, target, null,
-            new ProgressReporter(), log ?? new NullDiagnosticsOutput(), callbacks, ct, null
+            progress ?? new ProgressReporter(), log ?? new NullDiagnosticsOutput(), callbacks, ct, null, false
         })!;
 
         return await task;
+    }
+
+    /// <summary>Provider z ekstraktorem, który zapisuje źródło i SHA-256 wejścia oraz tworzy kompletną strukturę gry.</summary>
+    private static SteamVanillaProvider RecordingProvider(string apiBaseUrl, List<(string Source, string Hash)> extracted)
+    {
+        var provider = new SteamVanillaProvider(ConfigurationFor(apiBaseUrl));
+        provider.ExtractForTests = (source, payload, _, _, _) =>
+        {
+            extracted.Add((source, Sha256Verifier.ComputeHex(File.ReadAllBytes(source))));
+            Directory.CreateDirectory(Path.Combine(payload, "Among Us_Data"));
+            File.WriteAllText(Path.Combine(payload, "Among Us.exe"), "game");
+            return Task.CompletedTask;
+        };
+        return provider;
     }
 
     private string ArchivePath(string storageVersion) =>

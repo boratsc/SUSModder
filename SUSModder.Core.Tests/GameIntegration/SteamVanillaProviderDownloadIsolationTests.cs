@@ -48,24 +48,34 @@ public sealed class SteamVanillaProviderDownloadIsolationTests : IDisposable
         Assert.Contains(log.Messages, m => m.Contains("Błąd rozpakowywania 7z", StringComparison.Ordinal));
     }
 
-    [Fact]
+    [Fact(Timeout = 30000)]
     public async Task Fallback_CancelDuringDownload_LeavesNoPartialTempOrSharedArchive()
     {
         Directory.CreateDirectory(_root);
         using var stall = new StallAfterBytesServer(100);
         using var cts = new CancellationTokenSource();
-        cts.CancelAfter(TimeSpan.FromSeconds(2));
         var provider = new SteamVanillaProvider(ConfigurationFor(stall.BaseUrl));
+        // Anulujemy dopiero po zapisaniu pierwszych bajtów do pliku pobrania; gdy zapis nie ruszy, limit testu go obleje.
+        var partialWritten = false;
+        var progress = new ProgressReporter((_, message) =>
+        {
+            if (message == "Pobieranie vanilla (7z)...")
+            {
+                partialWritten = true;
+                cts.Cancel();
+            }
+        });
 
         // Anulowanie w trakcie pobierania nie może pozostawić częściowego pliku (prywatnego ani wspólnego).
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            InvokeAsync(new ModManagerUserCallbacks(), cts.Token, stall.BaseUrl, provider));
+            InvokeAsync(new ModManagerUserCallbacks(), cts.Token, stall.BaseUrl, provider, progress: progress));
 
+        Assert.True(partialWritten, "Anulowanie musi nastąpić po zapisie części pliku.");
         Assert.False(File.Exists(Archive), "Częściowe pobranie nie może stać się wspólnym archiwum.");
         Assert.Empty(Directory.GetFiles(_root, "*.download", SearchOption.TopDirectoryOnly));
     }
 
-    [Fact]
+    [Fact(Timeout = 60000)]
     public async Task Fallback_TwoParallelDownloads_PublishOnce_AndLoserNeverDeletesWinner()
     {
         var archiveBytes = CreateSevenZip();
@@ -75,37 +85,195 @@ public sealed class SteamVanillaProviderDownloadIsolationTests : IDisposable
             archiveBytes, DownloadPath, new[] { new KeyValuePair<string, string>("X-SUSModder-SHA256", sha) });
         using var serverB = new SingleResponseHttpServer(
             archiveBytes, DownloadPath, new[] { new KeyValuePair<string, string>("X-SUSModder-SHA256", sha) });
-        using var extractionGate = new ManualResetEventSlim(false);
-        var started = 0;
+        // Bariera tuż przed publikacją: obie operacje mają ukończone, zweryfikowane pobranie i publikują naraz.
+        using var publishBarrier = new Barrier(2);
+        var reachedPublish = 0;
+        var barrierTimeouts = 0;
+        var extractionSources = new System.Collections.Concurrent.ConcurrentBag<string>();
 
         SteamVanillaProvider ProviderFor(string baseUrl)
         {
             var provider = new SteamVanillaProvider(ConfigurationFor(ApiBaseUrlOf(baseUrl)));
-            provider.ExtractForTests = async (_, payload, _, _, _) =>
+            provider.BeforeArchivePublishForTests = _ =>
             {
-                if (Interlocked.Increment(ref started) == 2)
-                    extractionGate.Set();
-
-                // Obie operacje czekają, aż równoległa rozpocznie pracę — deterministyczne współbieżne rozpakowanie.
-                await Task.Run(() => extractionGate.Wait(TimeSpan.FromSeconds(20)));
+                Interlocked.Increment(ref reachedPublish);
+                if (!publishBarrier.SignalAndWait(TimeSpan.FromSeconds(20)))
+                    Interlocked.Increment(ref barrierTimeouts);
+            };
+            provider.ExtractForTests = (source, payload, _, _, _) =>
+            {
+                extractionSources.Add(source);
                 // Pusty payload: cache nie powstaje, więc sprzątanie archiwum nie zaciera wyniku publikacji.
                 Directory.CreateDirectory(payload);
+                return Task.CompletedTask;
             };
             return provider;
         }
 
-        var first = InvokeAsync(new ModManagerUserCallbacks(), CancellationToken.None, ApiBaseUrlOf(serverA.Url), ProviderFor(serverA.Url));
-        var second = InvokeAsync(new ModManagerUserCallbacks(), CancellationToken.None, ApiBaseUrlOf(serverB.Url), ProviderFor(serverB.Url));
+        var first = Task.Run(() => InvokeAsync(new ModManagerUserCallbacks(), CancellationToken.None, ApiBaseUrlOf(serverA.Url), ProviderFor(serverA.Url)));
+        var second = Task.Run(() => InvokeAsync(new ModManagerUserCallbacks(), CancellationToken.None, ApiBaseUrlOf(serverB.Url), ProviderFor(serverB.Url)));
         var results = await Task.WhenAll(first, second);
 
-        // Payload nie jest publikowany, więc operacje kończą się porażką, ale pobieranie i publikacja
-        // archiwum muszą się udać dokładnie raz — zwycięzcą jest treść serwera, nikt jej nie nadpisał.
         var diagnostics = $"{Failure(results[0].Result, results[0].Log)}{Environment.NewLine}{Failure(results[1].Result, results[1].Log)}";
+        Assert.Equal(2, Volatile.Read(ref reachedPublish));
+        Assert.Equal(0, Volatile.Read(ref barrierTimeouts));
+        // Dokładnie jedna operacja przegrała publikację; zwycięzca rozpakowuje wspólny plik, przegrany własny.
+        Assert.True(1 == results.Count(r => r.Log.Messages.Any(m => m.Contains("Równoległe pobranie opublikowało archiwum", StringComparison.Ordinal))), diagnostics);
+        Assert.Single(extractionSources, s => s == Archive);
+        Assert.Single(extractionSources, s => s.EndsWith(".download", StringComparison.Ordinal));
+        // Payload nie jest publikowany, więc obie operacje kończą się porażką rozpakowania, nie pobrania.
         Assert.False(results[0].Result.Success, diagnostics);
         Assert.False(results[1].Result.Success, diagnostics);
         Assert.True(File.Exists(Archive), $"Archiwum zniknęło.{Environment.NewLine}{diagnostics}");
         Assert.Equal(sha, Sha256Verifier.ComputeHex(File.ReadAllBytes(Archive)));
         Assert.Empty(Directory.GetFiles(_root, "*.download", SearchOption.TopDirectoryOnly));
+    }
+
+    [Fact]
+    public async Task Fallback_ShaMismatch_UndeletableTemp_IsNeverExtracted()
+    {
+        Directory.CreateDirectory(_root);
+        // Katalog stagingu zostaje zapisywalny, żeby ewentualna ekstrakcja mogła się zacząć (dyskryminator).
+        Directory.CreateDirectory(Path.GetDirectoryName(VanillaCacheService.GetExtractedPath(_root, "test"))!);
+        var provider = new SteamVanillaProvider(ConfigurationFor(null));
+        var foreign = new byte[1200];
+        Random.Shared.NextBytes(foreign);
+        FileStream? lockHandle = null;
+        provider.DownloadArchiveForTests = (tempPath, _) =>
+        {
+            var bad = new byte[1500];
+            Random.Shared.NextBytes(bad);
+            File.WriteAllBytes(tempPath, bad);
+            // Równoległa operacja publikuje inne bajty, a usunięcie odrzuconego pliku się nie udaje
+            // (Windows: otwarty uchwyt; Unix: katalog tylko do odczytu).
+            File.WriteAllBytes(Archive, foreign);
+            if (OperatingSystem.IsWindows())
+                lockHandle = new FileStream(tempPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            else
+                File.SetUnixFileMode(_root, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            return Task.FromResult<string?>(new string('0', 64));
+        };
+        var extractions = 0;
+        provider.ExtractForTests = (_, payload, _, _, _) =>
+        {
+            extractions++;
+            FillGame(payload);
+            return Task.CompletedTask;
+        };
+
+        try
+        {
+            var (result, log) = await InvokeAsync(new ModManagerUserCallbacks(), CancellationToken.None, null, provider);
+
+            Assert.False(result.Success, Failure(result, log));
+            Assert.Equal(0, extractions);
+            Assert.Equal(foreign, File.ReadAllBytes(Archive));
+        }
+        finally
+        {
+            lockHandle?.Dispose();
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(_root, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task Fallback_RetryAfterOwnPublishedArchiveFails_DownloadsFreshBytes()
+    {
+        Directory.CreateDirectory(_root);
+        var provider = new SteamVanillaProvider(ConfigurationFor(null));
+        var downloads = new[] { RandomBytes(1500), RandomBytes(1600) };
+        var downloadCount = 0;
+        provider.DownloadArchiveForTests = (tempPath, _) =>
+        {
+            var bytes = downloads[downloadCount++];
+            File.WriteAllBytes(tempPath, bytes);
+            return Task.FromResult<string?>(Sha256Verifier.ComputeHex(bytes));
+        };
+        var extracted = new List<(string Source, string Hash)>();
+        provider.ExtractForTests = (source, payload, _, _, _) =>
+        {
+            extracted.Add((source, Sha256Verifier.ComputeHex(File.ReadAllBytes(source))));
+            if (extracted.Count == 1)
+                throw new InvalidOperationException("symulowany błąd rozpakowywania");
+            FillGame(payload);
+            return Task.CompletedTask;
+        };
+        var callbacks = new ModManagerUserCallbacks { ConfirmAsync = (_, _) => Task.FromResult(true) };
+
+        var (result, log) = await InvokeAsync(callbacks, CancellationToken.None, null, provider);
+
+        Assert.True(result.Success, Failure(result, log));
+        Assert.Equal(2, downloadCount);
+        // Pierwsza próba rozpakowała archiwum opublikowane przez tę operację; ponowienie nie wraca do tych bajtów.
+        Assert.Equal(Archive, extracted[0].Source);
+        Assert.Equal(Sha256Verifier.ComputeHex(downloads[0]), extracted[0].Hash);
+        Assert.Equal(Sha256Verifier.ComputeHex(downloads[1]), extracted[1].Hash);
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task Fallback_RetryAfterPrivateCopyFails_DownloadsFresh_InsteadOfForeignShared()
+    {
+        Directory.CreateDirectory(_root);
+        var provider = new SteamVanillaProvider(ConfigurationFor(null));
+        var foreign = RandomBytes(1200);
+        var downloads = new[] { RandomBytes(1500), RandomBytes(1600) };
+        var downloadCount = 0;
+        provider.DownloadArchiveForTests = (tempPath, _) =>
+        {
+            var bytes = downloads[downloadCount++];
+            File.WriteAllBytes(tempPath, bytes);
+            return Task.FromResult<string?>(Sha256Verifier.ComputeHex(bytes));
+        };
+        // Pierwsza publikacja przegrywa z obcym plikiem, więc pierwsza ekstrakcja dotyczy prywatnej kopii.
+        provider.BeforeArchivePublishForTests = path =>
+        {
+            if (!File.Exists(path))
+                File.WriteAllBytes(path, foreign);
+        };
+        var extracted = new List<(string Source, string Hash)>();
+        provider.ExtractForTests = (source, payload, _, _, _) =>
+        {
+            extracted.Add((source, Sha256Verifier.ComputeHex(File.ReadAllBytes(source))));
+            if (extracted.Count == 1)
+                throw new InvalidOperationException("symulowany błąd rozpakowywania");
+            FillGame(payload);
+            return Task.CompletedTask;
+        };
+        var callbacks = new ModManagerUserCallbacks { ConfirmAsync = (_, _) => Task.FromResult(true) };
+
+        var (result, log) = await InvokeAsync(callbacks, CancellationToken.None, null, provider);
+
+        Assert.True(result.Success, Failure(result, log));
+        Assert.Equal(2, downloadCount);
+        Assert.NotEqual(Archive, extracted[0].Source);
+        // Błąd prywatnej kopii nie przenosi decyzji na obcy wspólny plik: ponowienie pobiera świeże bajty.
+        Assert.Equal(Sha256Verifier.ComputeHex(downloads[1]), extracted[1].Hash);
+        Assert.Equal(foreign, File.ReadAllBytes(Archive));
+    }
+
+    [Fact]
+    public async Task Fallback_CancelDuringExtractionError_ThrowsWithoutRetryPrompt()
+    {
+        Directory.CreateDirectory(_root);
+        File.WriteAllBytes(Archive, RandomBytes(1200));
+        using var cts = new CancellationTokenSource();
+        var provider = new SteamVanillaProvider(ConfigurationFor(null));
+        provider.ExtractForTests = (_, _, _, _, _) =>
+        {
+            // Zwykły błąd ekstraktora w chwili, gdy użytkownik już anulował.
+            cts.Cancel();
+            throw new InvalidOperationException("symulowany błąd rozpakowywania");
+        };
+        var prompts = 0;
+        var callbacks = new ModManagerUserCallbacks
+        {
+            ConfirmAsync = (_, _) => { prompts++; return Task.FromResult(true); }
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            InvokeAsync(callbacks, cts.Token, null, provider));
+        Assert.Equal(0, prompts);
     }
 
     [Fact]
@@ -330,7 +498,8 @@ public sealed class SteamVanillaProviderDownloadIsolationTests : IDisposable
         string? apiBaseUrl = null,
         SteamVanillaProvider? provider = null,
         string? vanillaRoot = null,
-        string storageVersion = "test")
+        string storageVersion = "test",
+        IProgressReporter? progress = null)
     {
         // Pobieranie kick-offu testu kolizji: archivePath musi nie istnieć w momencie startu dwóch operacji,
         // więc katalogi wspólne zakładamy wcześniej tam, gdzie to potrzebne.
@@ -343,34 +512,17 @@ public sealed class SteamVanillaProviderDownloadIsolationTests : IDisposable
         var task = (Task<VanillaAcquireResult>)method.Invoke(provider, new object?[]
         {
             "test", storageVersion, root, VanillaCacheService.GetExtractedPath(root, storageVersion), target, null,
-            new ProgressReporter(), log, callbacks, ct, null
+            progress ?? new ProgressReporter(), log, callbacks, ct, null, false
         })!;
 
         return (await task, log);
     }
 
-    /// <summary>Wywołuje core rozpakowania z przeoczonym hashem operacji — bez sieci i bez DD.</summary>
-    private async Task<(VanillaAcquireResult Result, RecordingDiagnosticsOutput Log)> InvokeFallbackCoreAsync(
-        SteamVanillaProvider provider,
-        byte[] archiveBytes,
-        string? failedHash,
-        SteamManifestInfo manifest)
+    private static byte[] RandomBytes(int length)
     {
-        Directory.CreateDirectory(_root);
-        var storage = manifest.ManifestId;
-        var archive = VanillaCacheService.GetArchivePath(_root, storage);
-        File.WriteAllBytes(archive, archiveBytes);
-        var log = new RecordingDiagnosticsOutput();
-        var method = typeof(SteamVanillaProvider).GetMethod(
-            "ExtractAndPublishFallbackCoreAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        var task = (Task<VanillaAcquireResult>)method.Invoke(provider, new object?[]
-        {
-            "test", storage, _root, VanillaCacheService.GetExtractedPath(_root, storage),
-            Path.Combine(_root, "target-" + storage), archive, failedHash, manifest,
-            new ProgressReporter(), log, new ModManagerUserCallbacks(), CancellationToken.None
-        })!;
-
-        return (await task, log);
+        var bytes = new byte[length];
+        Random.Shared.NextBytes(bytes);
+        return bytes;
     }
 
     private static void FillGame(string directory)
@@ -477,8 +629,8 @@ public sealed class SteamVanillaProviderDownloadIsolationTests : IDisposable
         }
     }
 
-    private sealed class ProgressReporter : IProgressReporter
+    private sealed class ProgressReporter(Action<int, string?>? onReport = null) : IProgressReporter
     {
-        public void Report(int percent, string? message = null) { }
+        public void Report(int percent, string? message = null) => onReport?.Invoke(percent, message);
     }
 }

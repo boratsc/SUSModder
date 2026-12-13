@@ -7,6 +7,9 @@ namespace SUSModder.Core.GameIntegration;
 public sealed class VanillaCacheService
 {
     public const string CacheMarkerFileName = ".vanilla-cache.json";
+    private const string StagingPrefix = ".staging-";
+    /// <summary>Od tylu pozostawionych stagingów log ostrzega o zajętym miejscu (pełne kopie gry).</summary>
+    internal const int LeftoverStagingWarningThreshold = 2;
 
     public static string GetVanillaRoot(string modsInstallPath) =>
         Path.Combine(modsInstallPath, "Among Us - Vanilla");
@@ -24,7 +27,7 @@ public sealed class VanillaCacheService
     public static string GetStagingPath(string vanillaRoot, string storageVersion) =>
         Path.Combine(
             Path.GetDirectoryName(GetExtractedPath(vanillaRoot, storageVersion))!,
-            $".staging-{storageVersion}-{Guid.NewGuid():N}");
+            $"{StagingPrefix}{storageVersion}-{Guid.NewGuid():N}");
 
     /// <summary>
     /// Katalog z kompletną strukturą gry i bez markera to poprawny cache legacy (starsze wersje
@@ -131,12 +134,17 @@ public sealed class VanillaCacheService
     }
 
     /// <summary>Tworzy prywatny katalog stagingu producenta (waliduje granicę katalogu cache).</summary>
-    public string CreateStaging(string vanillaRoot, string storageVersion)
+    public string CreateStaging(string vanillaRoot, string storageVersion, Action<string>? log = null)
     {
         var extractedParent = Path.GetDirectoryName(GetExtractedPath(vanillaRoot, storageVersion))!;
         Directory.CreateDirectory(extractedParent);
         if (FileSystemUtilities.IsReparsePoint(extractedParent) || HasReparsePointInAncestors(extractedParent))
             throw new IOException("Katalog cache vanilla jest dowiązaniem lub nie można go sprawdzić.");
+
+        // Pozostawione stagingi (anulowany producent) nie są kasowane automatycznie — tylko wskazujemy je w logu.
+        var leftovers = Directory.GetDirectories(extractedParent, StagingPrefix + "*");
+        if (leftovers.Length >= LeftoverStagingWarningThreshold)
+            log?.Invoke($"[Vanilla] Uwaga: {leftovers.Length} pozostawionych stagingów zajmuje miejsce (do ręcznego sprawdzenia): {string.Join(", ", leftovers)}");
 
         var stagingPath = GetStagingPath(vanillaRoot, storageVersion);
         Directory.CreateDirectory(stagingPath).CreateSubdirectory("payload");
@@ -146,8 +154,9 @@ public sealed class VanillaCacheService
     /// <summary>
     /// Publikuje ukończony staging jako cache: walidacja payloadu, marker, potem przeniesienie do
     /// nieistniejącego celu. Niekompletny payload nie jest publikowany. Istniejący (także
-    /// niepoprawny) cel nie jest nadpisywany ani usuwany. Zwraca false przy przegranej wyścigu;
-    /// wywołujący waliduje wtedy istniejący cel. Staging nie jest automatycznie usuwany (brak dowodu własności).
+    /// niepoprawny) cel nie jest nadpisywany ani usuwany: cel, który nie przechodzi walidacji, jest
+    /// przenoszony obok (<c>.invalid-*</c>) i dopiero wtedy publikujemy. Zwraca false przy przegranej
+    /// wyścigu; wywołujący waliduje wtedy istniejący cel.
     /// </summary>
     public bool TryPublishStaging(
         string stagingPath,
@@ -192,7 +201,30 @@ public sealed class VanillaCacheService
             return false;
         }
 
-        // Bez warunku wstępnego i bez nadpisywania: Move do istniejącego celu zawsze kończy się błędem.
+        // Niepoprawny cel (np. pusty po przerwanej starszej wersji) blokowałby instalację na stałe.
+        // Odkładamy go pod nową nazwą zamiast kasować; poprawny cel (także legacy bez markera) zostaje.
+        // shortcut: walidacja i przeniesienie nie są atomowe — dwie operacje mogą odłożyć sobie nawzajem
+        // świeży cel (dane zostają w .invalid-*, nic nie ginie); blokada międzyprocesowa, jeśli to wystąpi.
+        if ((Directory.Exists(extractedPath) || File.Exists(extractedPath))
+            && !IsValidExtractedCache(extractedPath, manifestId))
+        {
+            var quarantine = Path.Combine(parent, $".invalid-{Path.GetFileName(extractedPath)}-{Guid.NewGuid():N}");
+            try
+            {
+                if (Directory.Exists(extractedPath))
+                    Directory.Move(extractedPath, quarantine);
+                else
+                    File.Move(extractedPath, quarantine);
+                log?.Invoke($"[Vanilla] Niepoprawny cache odłożony (nie usunięty): {quarantine}");
+            }
+            catch (Exception ex)
+            {
+                log?.Invoke($"[Vanilla] Nie udało się odłożyć niepoprawnego cache: {ex.Message}");
+                return false;
+            }
+        }
+
+        // Bez nadpisywania: Move do istniejącego celu zawsze kończy się błędem.
         if (Directory.Exists(extractedPath) || File.Exists(extractedPath))
             return false;
 
@@ -213,16 +245,31 @@ public sealed class VanillaCacheService
     }
 
     /// <summary>
-    /// Nie usuwa katalogu stagingu: sama nazwa <c>.staging-*</c> nie jest dowodem własności —
-    /// dowolny katalog (także obcy lub z odzyskiwalnymi danymi) mógł powstać pod tą ścieżką.
-    /// Porzucony staging zostaje na dysku do ręcznego sprawdzenia; nie jest udostępniany jako cache.
+    /// Usuwa staging, który utworzyła ta sama operacja (ścieżka z <see cref="CreateStaging"/> z losowym GUID)
+    /// i którego producent już skończył. Wywołujący gwarantuje oba warunki — sama nazwa nie jest dowodem
+    /// własności, więc nigdy nie wołamy tego dla katalogów znalezionych na dysku. Ścieżka bez prefiksu
+    /// stagingu albo z dowiązaniem jest odrzucana.
     /// </summary>
-    public void TryDeleteOwnStaging(string stagingPath, Action<string>? log = null)
+    public void DeleteOwnStaging(string stagingPath, Action<string>? log = null)
     {
         if (!Directory.Exists(stagingPath))
             return;
 
-        log?.Invoke($"[Vanilla] Porzucony staging pozostawiony do sprawdzenia (brak dowodu własności): {stagingPath}");
+        if (!Path.GetFileName(stagingPath).StartsWith(StagingPrefix, StringComparison.Ordinal)
+            || FileSystemUtilities.IsReparsePoint(stagingPath) || HasReparsePointInAncestors(stagingPath))
+        {
+            log?.Invoke($"[Vanilla] Odmowa usunięcia — to nie jest własny staging: {stagingPath}");
+            return;
+        }
+
+        try
+        {
+            Directory.Delete(stagingPath, recursive: true);
+        }
+        catch (Exception ex)
+        {
+            log?.Invoke($"[Vanilla] Nie udało się usunąć własnego stagingu {stagingPath}: {ex.Message}");
+        }
     }
 
     public static void CopyDirectory(string sourceDir, string destDir)
