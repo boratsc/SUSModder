@@ -15,6 +15,29 @@ public sealed class VanillaCacheSafetyTests : IDisposable
     private readonly VanillaCacheService _cache = new();
 
     [Fact]
+    public void MarkerlessLegacyCache_WithCompleteGameStructure_IsAccepted()
+    {
+        // Kompatybilność z cache sprzed markera: pełna struktura gry bez markera to nadal poprawny cache.
+        var legacy = CreateCache();
+
+        Assert.True(_cache.IsValidExtractedCache(legacy));
+        Assert.False(File.Exists(Path.Combine(legacy, VanillaCacheService.CacheMarkerFileName)));
+    }
+
+    [Fact]
+    public void MarkerlessLegacyCache_PreservesArchive()
+    {
+        // Stary cache można użyć, ale bez znacznika nie dowodzi ukończonego pobrania.
+        var legacy = CreateCache();
+        var archive = VanillaCacheService.GetArchivePath(_root, "test");
+        File.WriteAllText(archive, "recoverable archive");
+
+        Assert.False(_cache.TryDeleteArchiveWhenExtractedCacheValid(_root, "test"));
+        Assert.True(File.Exists(archive));
+        Assert.Equal("game", File.ReadAllText(Path.Combine(legacy, "Among Us.exe")));
+    }
+
+    [Fact]
     public void Copy_NonEmptyTarget_PreservesTargetAndCache()
     {
         var source = CreateCache();
@@ -120,7 +143,7 @@ public sealed class VanillaCacheSafetyTests : IDisposable
         var method = typeof(SteamVanillaProvider).GetMethod("AcquireViaFallback7zAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
         var task = (Task<VanillaAcquireResult>)method.Invoke(provider, new object?[]
         {
-            "test", "test", _root, source, target, null, new ProgressReporter(), new NullDiagnosticsOutput(), callbacks, CancellationToken.None
+            "test", "test", _root, source, target, null, new ProgressReporter(), new NullDiagnosticsOutput(), callbacks, CancellationToken.None, null
         })!;
 
         await Assert.ThrowsAsync<IOException>(() => task);
@@ -142,7 +165,7 @@ public sealed class VanillaCacheSafetyTests : IDisposable
         using var locked = new FileStream(Path.Combine(source, "Among Us.exe"), FileMode.Open, FileAccess.Read, FileShare.None);
         var task = (Task<VanillaAcquireResult>)method.Invoke(provider, new object?[]
         {
-            "test", "test", _root, source, target, null, new ProgressReporter(), new NullDiagnosticsOutput(), new ModManagerUserCallbacks(), CancellationToken.None
+            "test", "test", _root, source, target, null, new ProgressReporter(), new NullDiagnosticsOutput(), new ModManagerUserCallbacks(), CancellationToken.None, null
         })!;
 
         await Assert.ThrowsAsync<IOException>(() => task);

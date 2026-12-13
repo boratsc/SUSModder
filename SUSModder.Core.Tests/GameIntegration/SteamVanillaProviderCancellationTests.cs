@@ -64,7 +64,55 @@ public sealed class SteamVanillaProviderCancellationTests : IDisposable
     }
 
     [Fact]
-    public async Task Fallback_ArchiveHashMatchesHeader_ReturnsSuccess()
+    public async Task Fallback_InterruptedExtraction_MustNotReusePartialCacheOrDeleteArchive()
+    {
+        var archive = ArchivePath("test");
+        Directory.CreateDirectory(_root);
+        File.WriteAllBytes(archive, new byte[1000]);
+        using var cts = new CancellationTokenSource();
+        var provider = new SteamVanillaProvider(ConfigurationFor(null));
+        provider.ExtractForTests = (_, path, _, _, token) =>
+        {
+            Directory.CreateDirectory(Path.Combine(path, "Among Us_Data"));
+            File.WriteAllText(Path.Combine(path, "Among Us.exe"), "partial");
+            cts.Cancel();
+            token.ThrowIfCancellationRequested();
+            return Task.CompletedTask;
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            InvokeFallbackAsync("test", cts.Token, new ModManagerUserCallbacks(), provider: provider));
+
+        var cache = new VanillaCacheService();
+        var extracted = VanillaCacheService.GetExtractedPath(_root, "test");
+        Assert.False(cache.IsValidExtractedCache(extracted));
+        Assert.False(Directory.Exists(extracted), "Częściowe rozpakowanie nie może pojawić się jako cache.");
+        Assert.False(cache.TryDeleteArchiveWhenExtractedCacheValid(_root, "test"));
+        Assert.True(File.Exists(archive));
+
+        // Ponowienie po anulowaniu nie jest cache hit: musi rozpakować od zera z zachowanego archiwum.
+        var extractions = 0;
+        var retryProvider = new SteamVanillaProvider(ConfigurationFor(null));
+        retryProvider.ExtractForTests = (_, path, _, _, _) =>
+        {
+            extractions++;
+            Directory.CreateDirectory(Path.Combine(path, "Among Us_Data"));
+            File.WriteAllText(Path.Combine(path, "Among Us.exe"), "game");
+            return Task.CompletedTask;
+        };
+
+        var retry = await InvokeFallbackAsync(
+            "test", CancellationToken.None, new ModManagerUserCallbacks(),
+            target: Path.Combine(_root, "retry-target"), provider: retryProvider);
+
+        Assert.True(retry.Success, retry.ErrorMessage);
+        Assert.Equal(1, extractions);
+        Assert.Equal("game", File.ReadAllText(Path.Combine(_root, "retry-target", "Among Us.exe")));
+        Assert.True(cache.IsValidExtractedCache(extracted));
+    }
+
+    [Fact]
+    public async Task Fallback_ArchiveHashMatchesHeader_VerifiesArchiveAndDoesNotDeleteIt()
     {
         var archiveBytes = CreateSevenZip();
         var sha = Sha256Verifier.ComputeHex(archiveBytes);
@@ -75,11 +123,13 @@ public sealed class SteamVanillaProviderCancellationTests : IDisposable
         var target = Path.Combine(_root, "target");
         var log = new RecordingDiagnosticsOutput();
 
+        // Archiwum testowe nie zawiera struktury gry, więc walidacja publikacji ją odrzuca —
+        // producent nie tworzy markera, a zweryfikowane archiwum zostaje do odzyskania.
         var result = await InvokeFallbackAsync("test", CancellationToken.None, new ModManagerUserCallbacks(), target: target, apiBaseUrl: ApiBaseUrlOf(server.Url), log: log);
 
-        Assert.True(result.Success, Failure(result, log));
+        Assert.False(result.Success, "Payload bez struktury gry nie może uchodzić za cache.");
+        Assert.False(File.Exists(Path.Combine(target, "f0.txt")), "Niekompletny payload nie jest kopiowany do celu.");
         Assert.Equal(archiveBytes.Length, new FileInfo(ArchivePath("test")).Length);
-        Assert.Equal(new string('a', 2000), File.ReadAllText(Path.Combine(target, "f0.txt")));
         // Dyskryminator: archiwum zostało zweryfikowane i nie zostało usunięte jako błąd rozpakowywania.
         Assert.True(File.Exists(ArchivePath("test")), "Zgodne z SHA archiwum nie może być kasowane.");
         Assert.Contains(log.Messages, m => m.Contains("SHA256 archiwum 7z OK", StringComparison.Ordinal));
@@ -119,14 +169,16 @@ public sealed class SteamVanillaProviderCancellationTests : IDisposable
 
         var result = await InvokeFallbackAsync("test", CancellationToken.None, new ModManagerUserCallbacks(), target: target, apiBaseUrl: ApiBaseUrlOf(server.Url));
 
-        Assert.True(result.Success, Failure(result, new RecordingDiagnosticsOutput()));
-        Assert.True(File.Exists(Path.Combine(target, "f0.txt")), "Bez nagłówka archiwum ma się rozpakować jak dawniej.");
+        // Brak nagłówka SHA nie blokuje pobrania ani rozpakowania — archiwum przechodzi dalej,
+        // a jedynym powodem odrzucenia jest brak struktury gry w teście.
+        Assert.False(result.Success, "Payload bez struktury gry nie może uchodzić za cache.");
+        Assert.True(File.Exists(ArchivePath("test")), "Archiwum bez nagłówka SHA nie jest kasowane.");
     }
 
     [Fact]
-    public async Task Fallback_MalformedShaHeader_ReturnsSuccess()
+    public async Task Fallback_MalformedShaHeader_IgnoresHeaderAndProceeds()
     {
-        // Śmieć zamiast heksa: nagłówek ignorowany, stare zachowanie.
+        // Śmieć zamiast heksa: nagłówek ignorowany, archiwum przechodzi jak bez nagłówka.
         var archiveBytes = CreateSevenZip();
         using var server = new SingleResponseHttpServer(
             archiveBytes,
@@ -136,8 +188,9 @@ public sealed class SteamVanillaProviderCancellationTests : IDisposable
 
         var result = await InvokeFallbackAsync("test", CancellationToken.None, new ModManagerUserCallbacks(), target: target, apiBaseUrl: ApiBaseUrlOf(server.Url));
 
-        Assert.True(result.Success, Failure(result, new RecordingDiagnosticsOutput()));
-        Assert.True(File.Exists(Path.Combine(target, "f0.txt")), "Zły format nagłówka nie może blokować instalacji.");
+        // Jedynym powodem odrzucenia jest brak struktury gry w archiwum testowym, nie nagłówek.
+        Assert.False(result.Success, "Payload bez struktury gry nie może uchodzić za cache.");
+        Assert.True(File.Exists(ArchivePath("test")), "Zły format nagłówka nie blokuje rozpakowania.");
     }
 
     [Fact]
@@ -261,20 +314,22 @@ public sealed class SteamVanillaProviderCancellationTests : IDisposable
         string? vanillaRoot = null,
         string? target = null,
         string? apiBaseUrl = null,
-        IDiagnosticsOutput? log = null)
+        IDiagnosticsOutput? log = null,
+        SteamVanillaProvider? provider = null)
     {
         vanillaRoot ??= _root;
         target ??= Path.Combine(_root, "target");
         Directory.CreateDirectory(vanillaRoot);
 
-        var provider = new SteamVanillaProvider(ConfigurationFor(apiBaseUrl));
+        // Szew tylko dla testów potrzebujących własnego producenta (np. anulowanie w trakcie rozpakowania).
+        provider ??= new SteamVanillaProvider(ConfigurationFor(apiBaseUrl));
         var extractedPath = VanillaCacheService.GetExtractedPath(vanillaRoot, storageVersion);
         var method = typeof(SteamVanillaProvider).GetMethod(
             "AcquireViaFallback7zAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
         var task = (Task<VanillaAcquireResult>)method.Invoke(provider, new object?[]
         {
             storageVersion, storageVersion, vanillaRoot, extractedPath, target, null,
-            new ProgressReporter(), log ?? new NullDiagnosticsOutput(), callbacks, ct
+            new ProgressReporter(), log ?? new NullDiagnosticsOutput(), callbacks, ct, null
         })!;
 
         return await task;
