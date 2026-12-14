@@ -1693,8 +1693,8 @@ namespace SUSModder.Core.GameIntegration
         {
             var fullMod = (await InstallationMapManager.LoadInstallationMapAsync(modConfig.InstallPath))?.FullMod;
             string? version = fullMod?.ModId == modConfig.Id
-                              && !string.IsNullOrWhiteSpace(fullMod.AmongVersion)
-                              && fullMod.AmongVersion != "unknown"
+                              // Wartość z pliku trafia do nazwy manifestu - tylko format rrrr-m-d / rrrr.m.d.
+                              && System.Text.RegularExpressions.Regex.IsMatch(fullMod.AmongVersion ?? "", @"^\d+([.-]\d+){2}$")
                 ? fullMod.AmongVersion
                 : modConfig.AmongVersion;
             return version?.Replace("-", ".") ?? string.Empty;
