@@ -332,7 +332,9 @@ public sealed class ModExtractionTests : IDisposable
         {
             var ext = Path.GetExtension(file).ToLowerInvariant();
             var fileName = Path.GetFileName(file);
-            if (ext == ".exe" && !allowedExes.Contains(fileName))
+            // BepInEx.SplashScreen bywa przemianowany na nazwę gry (np. "Among Us.SplashScreen.GUI.exe" w Town of Us Mira).
+            if (ext == ".exe" && !allowedExes.Contains(fileName)
+                && !fileName.EndsWith(".SplashScreen.GUI.exe", StringComparison.OrdinalIgnoreCase))
             {
                 issues.Add($"Unexpected executable: {fileName}");
             }
