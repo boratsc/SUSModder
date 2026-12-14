@@ -317,11 +317,7 @@ namespace SUSModder.ViewModels
                 AppDiagnostics.Write("[FixCertificates] Krok 2: Importowanie certyfikatów do magazynu...");
 
                 // Krok 2: Import certyfikatów do magazynu LocalMachine\Root (PowerShell)
-                // -LiteralPath + escapowany literał: '[' to wildcard dla -Path, apostrof zamknąłby literał.
-                string psScript = $@"
-                    $sstStore = Get-ChildItem -LiteralPath '{FileSystemUtilities.EscapePowerShellSingleQuoted(tempSstFile)}'
-                    $sstStore | Import-Certificate -CertStoreLocation Cert:\LocalMachine\Root
-                ";
+                string psScript = FileSystemUtilities.BuildCertificateImportScript(tempSstFile);
 
                 var psProcess = new ProcessStartInfo
                 {
