@@ -101,7 +101,7 @@ namespace SUSModder.Core.Data
             cmd.CommandText = "DELETE FROM mod_instances WHERE origin = 'legacy';";
             var deleted = cmd.ExecuteNonQuery();
             if (deleted > 0)
-                System.Diagnostics.Debug.WriteLine($"[DatabaseService] Usunięto {deleted} wpisów legacy z mod_instances.");
+                AppDiagnostics.Write($"[DatabaseService] Usunięto {deleted} wpisów legacy z mod_instances.");
         }
 
         private static void CreateModInstanceTables(SqliteConnection conn, SqliteTransaction? tx = null)
@@ -216,7 +216,7 @@ namespace SUSModder.Core.Data
             using var cmd = conn.CreateCommand();
             cmd.CommandText = $"PRAGMA user_version = {version};";
             cmd.ExecuteNonQuery();
-            System.Diagnostics.Debug.WriteLine($"[DatabaseService] Ustawiono user_version = {version}");
+            AppDiagnostics.Write($"[DatabaseService] Ustawiono user_version = {version}");
         }
 
         /// <summary>
@@ -229,11 +229,11 @@ namespace SUSModder.Core.Data
                 using var cmd = conn.CreateCommand();
                 cmd.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
                 var result = cmd.ExecuteScalar();
-                System.Diagnostics.Debug.WriteLine($"[DatabaseService] WAL checkpoint result: {result}");
+                AppDiagnostics.Write($"[DatabaseService] WAL checkpoint result: {result}");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[DatabaseService] WAL checkpoint error: {ex.Message}");
+                AppDiagnostics.Write($"[DatabaseService] WAL checkpoint error: {ex.Message}");
             }
         }
 
@@ -248,11 +248,11 @@ namespace SUSModder.Core.Data
 
             if (result != "ok")
             {
-                System.Diagnostics.Debug.WriteLine($"[DatabaseService] OSTRZEŻENIE - integrity_check: {result}");
+                AppDiagnostics.Write($"[DatabaseService] OSTRZEŻENIE - integrity_check: {result}");
             }
             else
             {
-                System.Diagnostics.Debug.WriteLine("[DatabaseService] integrity_check: OK");
+                AppDiagnostics.Write("[DatabaseService] integrity_check: OK");
             }
         }
 
@@ -276,12 +276,12 @@ namespace SUSModder.Core.Data
                     }.ToString());
                     dest.Open();
                     GetConnection().BackupDatabase(dest);
-                    System.Diagnostics.Debug.WriteLine($"[DatabaseService] Backup utworzony: {backupPath}");
+                    AppDiagnostics.Write($"[DatabaseService] Backup utworzony: {backupPath}");
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[DatabaseService] Błąd tworzenia backupu: {ex.Message}");
+                AppDiagnostics.Write($"[DatabaseService] Błąd tworzenia backupu: {ex.Message}");
             }
         }
     }

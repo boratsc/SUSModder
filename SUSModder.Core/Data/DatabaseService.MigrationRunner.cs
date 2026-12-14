@@ -89,7 +89,7 @@ namespace SUSModder.Core.Data
             var sink = DiagnosticSink;
             if (sink == null)
             {
-                System.Diagnostics.Debug.WriteLine(line);
+                AppDiagnostics.Write(line);
                 return;
             }
             try { sink(line); }

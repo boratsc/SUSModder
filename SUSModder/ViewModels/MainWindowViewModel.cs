@@ -20,7 +20,6 @@ using System.Threading.Tasks;
 using System.IO;
 using SUSModder.Core.GameIntegration;
 using System.Collections.Generic;
-using System.Diagnostics;
 using SUSModder.Services;
 using System.Windows.Input;
 using SUSModder.ViewModels.Helpers;
@@ -715,7 +714,7 @@ public ReactiveCommand<Unit, Unit> CreateLocalPackCommand { get; } = null!;
 
             _diagnosticsOutput = new UIDiagnosticsOutput((message) =>
             {
-                System.Diagnostics.Debug.WriteLine($"[DLL Service] {message}");
+                AppDiagnostics.Write($"[DLL Service] {message}");
             });
 
             var configService = new ConfigService();
@@ -791,12 +790,12 @@ public ReactiveCommand<Unit, Unit> CreateLocalPackCommand { get; } = null!;
             FixBlackScreenCommand.ThrownExceptions.Subscribe(HandleCommandError);
             CheckForAppUpdatesCommand.ThrownExceptions.Subscribe(HandleCommandError);
 
-            System.Diagnostics.Debug.WriteLine("[MainWindowViewModel] Starting Discord icon preloader...");
+            AppDiagnostics.Write("[MainWindowViewModel] Starting Discord icon preloader...");
             _ = Task.Run(async () =>
             {
-                System.Diagnostics.Debug.WriteLine("[MainWindowViewModel] Preloader task started");
+                AppDiagnostics.Write("[MainWindowViewModel] Preloader task started");
                 await DiscordIconPreloader.PreloadDiscordIconsAsync();
-                System.Diagnostics.Debug.WriteLine("[MainWindowViewModel] Preloader task completed");
+                AppDiagnostics.Write("[MainWindowViewModel] Preloader task completed");
             });
 
             // ClearEpicLogsOnStartup przeniesione do InitializeServicesAsync (tworzy ciężki EpicVersionManager)
@@ -843,7 +842,7 @@ public ReactiveCommand<Unit, Unit> CreateLocalPackCommand { get; } = null!;
 
         private void HandleCommandError(Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Command error: {ex.Message}");
+            AppDiagnostics.Write($"Command error: {ex.Message}");
 
             Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(async () =>
             {
@@ -855,7 +854,7 @@ public ReactiveCommand<Unit, Unit> CreateLocalPackCommand { get; } = null!;
                 }
                 catch (Exception innerEx)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Error showing error dialog: {innerEx.Message}");
+                    AppDiagnostics.Write($"Error showing error dialog: {innerEx.Message}");
                 }
             });
         }

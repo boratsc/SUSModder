@@ -140,7 +140,7 @@ namespace SUSModder.Core.Services
                 
                 if (string.IsNullOrEmpty(modsBasePath) || !Directory.Exists(modsBasePath))
                 {
-                    System.Diagnostics.Debug.WriteLine($"[Telemetry] ModsBasePath nie istnieje: {modsBasePath}");
+                    AppDiagnostics.Write($"[Telemetry] ModsBasePath nie istnieje: {modsBasePath}");
                     return new List<int>();
                 }
 

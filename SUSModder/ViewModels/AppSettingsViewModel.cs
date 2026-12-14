@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using ReactiveUI;
 using System.Reactive;
 using System.Reactive.Linq;
@@ -25,7 +26,6 @@ using LegendarySwitchResult = SUSModder.Core.GameIntegration.LegendarySwitchResu
 using LegendaryErrorCodes = SUSModder.Core.GameIntegration.LegendaryErrorCodes;
 using ILegendaryVersionProvider = SUSModder.Core.GameIntegration.ILegendaryVersionProvider;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Threading;
 
 namespace SUSModder.ViewModels
@@ -481,7 +481,7 @@ namespace SUSModder.ViewModels
             catch (Exception ex)
             {
                 // Brak stanu = brak zgadywania trybu — sekcja zostaje zablokowana, użytkownik widzi błąd i retry.
-                Debug.WriteLine($"[LegendaryVersion] Nie udało się wczytać stanu: {ex.Message}");
+                AppDiagnostics.Write($"[LegendaryVersion] Nie udało się wczytać stanu: {ex.Message}");
                 HasLegendaryStateError = true;
             }
             finally
@@ -710,7 +710,7 @@ namespace SUSModder.ViewModels
             this.RaisePropertyChanged(nameof(LegendarySwitchStatus));
             this.RaisePropertyChanged(nameof(LegendaryStateError));
 
-            System.Diagnostics.Debug.WriteLine($"Język zmieniony na: {_selectedLanguage.Code}");
+            AppDiagnostics.Write($"Język zmieniony na: {_selectedLanguage.Code}");
         }
 
         public bool HasUnsavedChanges
@@ -775,11 +775,11 @@ namespace SUSModder.ViewModels
                 _updateChannel = userSettings.UpdateChannel;
                 _originalUpdateChannel = _updateChannel;
 
-                System.Diagnostics.Debug.WriteLine($"Loaded current settings - ModsInstallPath: {_modsInstallPath}, DeveloperMode: {_developerMode}, GameMode: {_gameMode}");
+                AppDiagnostics.Write($"Loaded current settings - ModsInstallPath: {_modsInstallPath}, DeveloperMode: {_developerMode}, GameMode: {_gameMode}");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error loading settings: {ex.Message}");
+                AppDiagnostics.Write($"Error loading settings: {ex.Message}");
                 _settingsLoadFailed = true;
                 _modsInstallPath = PathSettings.DefaultModsPath;
                 _originalModsInstallPath = _modsInstallPath;
@@ -822,7 +822,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Failed to load telemetry settings: {ex.Message}");
+                AppDiagnostics.Write($"Failed to load telemetry settings: {ex.Message}");
                 _settingsLoadFailed = true;
                 _telemetryEnabled = true;
                 _originalTelemetryEnabled = true;
@@ -874,12 +874,12 @@ namespace SUSModder.ViewModels
                     var updatedJson = JsonSerializer.Serialize(updatedSettings, options);
                     File.WriteAllText(appSettingsPath, updatedJson);
 
-                    System.Diagnostics.Debug.WriteLine($"Telemetry {(enabled ? "enabled" : "disabled")}");
+                    AppDiagnostics.Write($"Telemetry {(enabled ? "enabled" : "disabled")}");
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Failed to save telemetry setting: {ex.Message}");
+                AppDiagnostics.Write($"Failed to save telemetry setting: {ex.Message}");
             }
         }
 
@@ -912,12 +912,12 @@ namespace SUSModder.ViewModels
                 if (result?.Count > 0)
                 {
                     ModsInstallPath = result[0].Path.LocalPath;
-                    System.Diagnostics.Debug.WriteLine($"Selected folder: {ModsInstallPath}");
+                    AppDiagnostics.Write($"Selected folder: {ModsInstallPath}");
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error in folder picker: {ex.Message}");
+                AppDiagnostics.Write($"Error in folder picker: {ex.Message}");
                 await ShowErrorAsync(_localizationService?.Get("Settings.Paths.ModsInstallPath.PickerErrorTitle") ?? "Błąd podczas wybierania folderu", ex.Message);
             }
         }
@@ -1049,7 +1049,7 @@ namespace SUSModder.ViewModels
                             ?? "Twoje zmiany zostały zapisane.");
                 }
 
-                System.Diagnostics.Debug.WriteLine($"Settings saved successfully. ModsInstallPath: {ModsInstallPath}, DeveloperMode: {DeveloperMode}, GameMode: {GameMode}");
+                AppDiagnostics.Write($"Settings saved successfully. ModsInstallPath: {ModsInstallPath}, DeveloperMode: {DeveloperMode}, GameMode: {GameMode}");
             }
             catch (SUSModder.Core.Data.UserSettingsConflictException)
             {
@@ -1060,7 +1060,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error saving settings: {ex.Message}");
+                AppDiagnostics.Write($"Error saving settings: {ex.Message}");
                 var title = _localizationService?.Get("AppSettings.SaveError") ?? "Błąd zapisu";
                 var message = _localizationService?.Get("AppSettings.SaveErrorMessage") ?? "Nie udało się zapisać ustawień:\n{0}";
                 await ShowErrorAsync(title, string.Format(message, ex.Message));
@@ -1131,7 +1131,7 @@ namespace SUSModder.ViewModels
             if (mainWindowViewModel != null)
                 return await mainWindowViewModel.ShowInlineConfirmAsync(title, message);
 
-            Debug.WriteLine($"[AppSettingsViewModel] Brak MainWindow do pokazania potwierdzenia: {message}");
+            AppDiagnostics.Write($"[AppSettingsViewModel] Brak MainWindow do pokazania potwierdzenia: {message}");
             return false;
         }
 

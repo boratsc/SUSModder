@@ -269,7 +269,7 @@ namespace SUSModder.ViewModels
                 bool proceed = await ShowConfirmDialogAsync(message, title);
                 if (!proceed)
                 {
-                    System.Diagnostics.Debug.WriteLine(
+                    AppDiagnostics.Write(
                         $"[BulkInstall] Anulowano z powodu ostrzeżeń VT dla {riskyMods.Count} modów.");
                     return;
                 }
@@ -345,7 +345,7 @@ namespace SUSModder.ViewModels
             var approval = await ApproveBulkUpdateTargetsAsync(bulkUpdates);
             if (approval == null)
             {
-                System.Diagnostics.Debug.WriteLine("[BulkUpdate] Anulowano wspólne podsumowanie aktualizacji.");
+                AppDiagnostics.Write("[BulkUpdate] Anulowano wspólne podsumowanie aktualizacji.");
                 return;
             }
 
@@ -498,7 +498,7 @@ namespace SUSModder.ViewModels
 
                     if (UpdateTargetApproval.Decide(validation) != UpdateTargetApproval.Decision.Approved)
                     {
-                        System.Diagnostics.Debug.WriteLine(
+                        AppDiagnostics.Write(
                             $"[BulkUpdate] {update.ModName}: wersja docelowa zmieniła się " +
                             $"({version} → {validation.AvailableVersion}) — pozycja pominięta.");
                         skipped.Add(update.ModName);
@@ -679,7 +679,7 @@ namespace SUSModder.ViewModels
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[BulkDeletePacks] {ex}");
+                    AppDiagnostics.Write($"[BulkDeletePacks] {ex}");
                     return false;
                 }
             });
@@ -732,7 +732,7 @@ namespace SUSModder.ViewModels
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"[BulkPacks] {ex}");
+                        AppDiagnostics.Write($"[BulkPacks] {ex}");
                         failed.Add(pack.DisplayName);
                     }
                     finally
@@ -817,7 +817,7 @@ namespace SUSModder.ViewModels
             {
 
                 var diagnosticsOutput = new UIDiagnosticsOutput(msg =>
-                    System.Diagnostics.Debug.WriteLine($"[BulkUninstall] {msg}"));
+                    AppDiagnostics.Write($"[BulkUninstall] {msg}"));
 
                 bool deleteSuccess = await FileSystemUtilities.SafeDeleteDirectoryAsync(
                     currentSelectedMod.InstallPath,
@@ -842,7 +842,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[BulkUninstall] {ex.Message}");
+                AppDiagnostics.Write($"[BulkUninstall] {ex.Message}");
                 return false;
             }
             finally

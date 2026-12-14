@@ -87,7 +87,7 @@ namespace SUSModder.Core.Services
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine(
+                        AppDiagnostics.Write(
                             $"[ConfigService] Nie udało się odczytać InstallationMap dla instancji {instance.InstanceId}: {ex.Message}");
                     }
                 }
@@ -95,13 +95,13 @@ namespace SUSModder.Core.Services
                 if (!IsNewerVersion(latestMod.ModVersion, installedVersion))
                     return null;
 
-                System.Diagnostics.Debug.WriteLine(
+                AppDiagnostics.Write(
                     $"[ConfigService] ✓ Aktualizacja instancji {instance.DisplayName}: {installedVersion} → {latestMod.ModVersion}");
                 return latestMod;
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine(
+                AppDiagnostics.Write(
                     $"[ConfigService] Błąd sprawdzania aktualizacji instancji {instance.InstanceId}: {ex.Message}");
                 return null;
             }
@@ -135,7 +135,7 @@ namespace SUSModder.Core.Services
                         if (installMap?.FullMod != null && !string.IsNullOrEmpty(installMap.FullMod.ModVersion))
                         {
                             installedVersion = installMap.FullMod.ModVersion;
-                            System.Diagnostics.Debug.WriteLine($"[ConfigService] {modName} - rzeczywista wersja z InstallationMap: {installedVersion}");
+                            AppDiagnostics.Write($"[ConfigService] {modName} - rzeczywista wersja z InstallationMap: {installedVersion}");
                         }
                     }
                     catch (Exception ex)
@@ -152,11 +152,11 @@ namespace SUSModder.Core.Services
                     latestMod.InstallPath = currentMod.InstallPath;
                     latestMod.LastUpdated = currentMod.LastUpdated;
 
-                    System.Diagnostics.Debug.WriteLine($"[ConfigService] ✓ Wykryto aktualizację: {modName} ({installedVersion} → {latestMod.ModVersion})");
+                    AppDiagnostics.Write($"[ConfigService] ✓ Wykryto aktualizację: {modName} ({installedVersion} → {latestMod.ModVersion})");
                     return latestMod;
                 }
 
-                System.Diagnostics.Debug.WriteLine($"[ConfigService] Brak aktualizacji dla {modName} (zainstalowana: {installedVersion}, najnowsza: {latestMod.ModVersion})");
+                AppDiagnostics.Write($"[ConfigService] Brak aktualizacji dla {modName} (zainstalowana: {installedVersion}, najnowsza: {latestMod.ModVersion})");
                 return null; // Brak aktualizacji
             }
             catch (Exception ex)

@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -78,7 +79,7 @@ namespace SUSModder.ViewModels
         {
             _modConfig = modConfig;
             _localizationService = localizationService;
-            var diagnostics = new UIDiagnosticsOutput(msg => System.Diagnostics.Debug.WriteLine(msg));
+            var diagnostics = new UIDiagnosticsOutput(msg => AppDiagnostics.Write(msg));
             _versionService = new ModVersionService(diagnostics);
 
             ConfirmCommand = ReactiveCommand.Create(

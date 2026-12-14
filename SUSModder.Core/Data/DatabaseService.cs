@@ -172,7 +172,7 @@ namespace SUSModder.Core.Data
                         WriteBootstrapStatus();
                         throw;
                     }
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Nowa baza utworzona (v{0}).", LatestSchemaVersion);
+                    AppDiagnostics.Write($"[DatabaseService] Nowa baza utworzona (v{LatestSchemaVersion}).");
                 }
                 else
                 {
@@ -211,7 +211,7 @@ namespace SUSModder.Core.Data
             cmd.CommandText = "PRAGMA busy_timeout=5000;";
             cmd.ExecuteNonQuery();
 
-            System.Diagnostics.Debug.WriteLine("[DatabaseService] PRAGMA skonfigurowane (WAL, NORMAL, FK, busy_timeout=5000)");
+            AppDiagnostics.Write("[DatabaseService] PRAGMA skonfigurowane (WAL, NORMAL, FK, busy_timeout=5000)");
         }
 
         public void Dispose()

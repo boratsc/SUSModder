@@ -1,5 +1,5 @@
+using SUSModder.Core.Diagnostics;
 using System;
-using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
@@ -48,7 +48,7 @@ namespace SUSModder.ViewModels
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[SteamLoginCheck] Auto: wyjątek ({ex.Message}).");
+                    AppDiagnostics.Write($"[SteamLoginCheck] Auto: wyjątek ({ex.Message}).");
                 }
             });
         }
@@ -193,7 +193,7 @@ namespace SUSModder.ViewModels
             {
                 var verifier = new SteamHeadlessLoginVerifier();
                 var result = await verifier.RunAsync(_activeSteamLoginCheck.Token, allowUnknownBranch);
-                System.Diagnostics.Debug.WriteLine(
+                AppDiagnostics.Write(
                     $"[SteamLoginCheck] Wynik: {result.Status} (log: {result.LogPath ?? "-"}, " +
                     $"zamknięto: {result.OwnInstanceStopped}, niepotwierdzony: {result.OwnInstanceUnconfirmed}).");
                 return result;

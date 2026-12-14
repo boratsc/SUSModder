@@ -1,5 +1,6 @@
-﻿using System;
+﻿using SUSModder.Core.Diagnostics;
 using System.Diagnostics;
+using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -102,7 +103,7 @@ namespace SUSModder.Core.GameIntegration
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Legendary] Nie udało się utworzyć serwisa wersji: {ex.Message}");
+                AppDiagnostics.Write($"[Legendary] Nie udało się utworzyć serwisa wersji: {ex.Message}");
                 return null;
             }
         }

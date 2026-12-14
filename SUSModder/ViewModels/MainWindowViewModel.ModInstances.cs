@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -341,7 +342,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Tray] Instancje: {ex.Message}");
+                AppDiagnostics.Write($"[Tray] Instancje: {ex.Message}");
             }
 
             return Mods?
@@ -489,7 +490,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Packs] Sprawdzenie DLL przed aktualizacją: {ex.Message}");
+                AppDiagnostics.Write($"[Packs] Sprawdzenie DLL przed aktualizacją: {ex.Message}");
             }
         }
 
@@ -513,7 +514,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Packs] Wstrzymane naprawy: {ex.Message}");
+                AppDiagnostics.Write($"[Packs] Wstrzymane naprawy: {ex.Message}");
             }
 
             var items = new List<ModInstanceItem>();
@@ -568,7 +569,7 @@ namespace SUSModder.ViewModels
                     pack.Progress = percent;
                 });
                 var diagnostics = new UIDiagnosticsOutput(msg =>
-                    System.Diagnostics.Debug.WriteLine($"[PackUpdate] {msg}"));
+                    AppDiagnostics.Write($"[PackUpdate] {msg}"));
 
                 var silentInteraction = new InstallationSilentUserInteraction();
                 var callbacks = new ModManagerUserCallbacks
@@ -1146,7 +1147,7 @@ namespace SUSModder.ViewModels
 
                 if (modPackService == null || instanceRepo == null)
                 {
-                    System.Diagnostics.Debug.WriteLine("[ModPackUpdates] Brak wymaganych serwisów, pomijam");
+                    AppDiagnostics.Write("[ModPackUpdates] Brak wymaganych serwisów, pomijam");
                     return;
                 }
 
@@ -1159,7 +1160,7 @@ namespace SUSModder.ViewModels
 
                 if (!results.Any())
                 {
-                    System.Diagnostics.Debug.WriteLine("[ModPackUpdates] Brak instancji shared_pack do sprawdzenia");
+                    AppDiagnostics.Write("[ModPackUpdates] Brak instancji shared_pack do sprawdzenia");
                     return;
                 }
 
@@ -1184,18 +1185,18 @@ namespace SUSModder.ViewModels
                 _notifiedPackUpdateInstanceIds = next;
                 if (toastCount > 0)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[ModPackUpdates] Nowe aktualizacje paczek: {toastCount} instancji");
+                    AppDiagnostics.Write($"[ModPackUpdates] Nowe aktualizacje paczek: {toastCount} instancji");
                     ToastService.ShowInfo(
                         _localizationService.GetFormatted("ModPacks.UpdateAvailableCount", toastCount));
                 }
                 else
                 {
-                    System.Diagnostics.Debug.WriteLine("[ModPackUpdates] Brak nowych aktualizacji paczek");
+                    AppDiagnostics.Write("[ModPackUpdates] Brak nowych aktualizacji paczek");
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[ModPackUpdates] Błąd: {ex.Message}");
+                AppDiagnostics.Write($"[ModPackUpdates] Błąd: {ex.Message}");
             }
             finally
             {
@@ -1251,7 +1252,7 @@ namespace SUSModder.ViewModels
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"Auto-refresh pack updates error: {ex.Message}");
+                        AppDiagnostics.Write($"Auto-refresh pack updates error: {ex.Message}");
                     }
                 }
             });

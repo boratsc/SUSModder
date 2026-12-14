@@ -35,7 +35,7 @@ namespace SUSModder.Core.Data
             {
                 // Debug.WriteLine jest [Conditional]: efekt uboczny EnsureColumn musi być poza jego argumentami.
                 var added = EnsureColumn(cmd, "ALTER TABLE user_settings ADD COLUMN active_sustats_guild_id TEXT DEFAULT NULL;");
-                System.Diagnostics.Debug.WriteLine(added
+                AppDiagnostics.Write(added
                     ? "[DatabaseService] Dodano kolumnę active_sustats_guild_id."
                     : "[DatabaseService] Kolumna active_sustats_guild_id już istnieje - pomijam.");
 
@@ -68,9 +68,9 @@ namespace SUSModder.Core.Data
             new(3, "lobby board columns", (conn, tx, cmd) =>
             {
                 if (EnsureColumn(cmd, "ALTER TABLE mods ADD COLUMN LobbyRegionBaseUrl TEXT;"))
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Dodano kolumnę LobbyRegionBaseUrl.");
+                    AppDiagnostics.Write("[DatabaseService] Dodano kolumnę LobbyRegionBaseUrl.");
                 if (EnsureColumn(cmd, "ALTER TABLE mods ADD COLUMN SupportsLobbySharing INTEGER NOT NULL DEFAULT 0;"))
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Dodano kolumnę SupportsLobbySharing.");
+                    AppDiagnostics.Write("[DatabaseService] Dodano kolumnę SupportsLobbySharing.");
             }),
             AddColumns(4, "mod pack sharing",
                 "ALTER TABLE user_settings ADD COLUMN mod_packs_enabled INTEGER NOT NULL DEFAULT 1;",

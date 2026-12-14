@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
@@ -89,7 +90,7 @@ namespace SUSModder.Core.Data
                 _cachedToken = info;
             }
 
-            System.Diagnostics.Debug.WriteLine("[DiscordAuthRepository] Token Discord OAuth2 zapisany.");
+            AppDiagnostics.Write("[DiscordAuthRepository] Token Discord OAuth2 zapisany.");
         }
 
         /// <inheritdoc/>
@@ -106,7 +107,7 @@ namespace SUSModder.Core.Data
                 _cachedToken = null;
             }
 
-            System.Diagnostics.Debug.WriteLine("[DiscordAuthRepository] Token Discord OAuth2 usunięty.");
+            AppDiagnostics.Write("[DiscordAuthRepository] Token Discord OAuth2 usunięty.");
         }
 
         /// <summary>

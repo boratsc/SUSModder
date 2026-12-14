@@ -1,5 +1,5 @@
+using SUSModder.Core.Diagnostics;
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.Runtime.Versioning;
 using System.Threading.Tasks;
@@ -29,7 +29,7 @@ namespace SUSModder.Core.Services
         private void Log(string message)
         {
             _log?.Invoke(message);
-            Debug.WriteLine($"[DeepLink] {message}");
+            AppDiagnostics.Write($"[DeepLink] {message}");
         }
 
         /// <summary>
@@ -207,7 +207,7 @@ namespace SUSModder.Core.Services
             var exePath = GetRegisteredExePath();
             if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath))
             {
-                Debug.WriteLine($"[DeepLink] IsProtocolRegistered: zarejestrowana ścieżka EXE nie istnieje: {exePath}");
+                AppDiagnostics.Write($"[DeepLink] IsProtocolRegistered: zarejestrowana ścieżka EXE nie istnieje: {exePath}");
                 return false;
             }
 

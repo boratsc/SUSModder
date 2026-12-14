@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 
 using System.Linq;
@@ -48,13 +49,13 @@ public partial class MainWindowViewModel
 
             {
 
-                System.Diagnostics.Debug.WriteLine($"[ModPacks-IPC] Odebrano deep link przez pipe: {code} (autoInstall={auto})");
+                AppDiagnostics.Write($"[ModPacks-IPC] Odebrano deep link przez pipe: {code} (autoInstall={auto})");
 
                 var vm = _modPackDeepLinkTarget;
 
                 if (vm == null)
                 {
-                    System.Diagnostics.Debug.WriteLine("[ModPacks-IPC] _modPackDeepLinkTarget jest null!");
+                    AppDiagnostics.Write("[ModPacks-IPC] _modPackDeepLinkTarget jest null!");
                     return;
                 }
 
@@ -98,7 +99,7 @@ public partial class MainWindowViewModel
 
     public async Task HandlePendingModPackDeepLinkAsync(string packCode, bool autoInstall = false)
     {
-        System.Diagnostics.Debug.WriteLine($"[DeepLink-Handler] Otrzymano kod paczki: {packCode}, autoInstall={autoInstall}");
+        AppDiagnostics.Write($"[DeepLink-Handler] Otrzymano kod paczki: {packCode}, autoInstall={autoInstall}");
 
         for (var i = 0; i < 50; i++)
         {
@@ -106,11 +107,11 @@ public partial class MainWindowViewModel
                 break;
 
             if (i == 0)
-                System.Diagnostics.Debug.WriteLine("[DeepLink-Handler] Oczekiwanie na gotowość UI...");
+                AppDiagnostics.Write("[DeepLink-Handler] Oczekiwanie na gotowość UI...");
             await Task.Delay(100);
         }
 
-        System.Diagnostics.Debug.WriteLine($"[DeepLink-Handler] UI gotowe (window visible={GetMainWindow()?.IsVisible}, mods={Mods.Count}), otwieram flow...");
+        AppDiagnostics.Write($"[DeepLink-Handler] UI gotowe (window visible={GetMainWindow()?.IsVisible}, mods={Mods.Count}), otwieram flow...");
 
         await Dispatcher.UIThread.InvokeAsync(async () =>
         {
@@ -572,7 +573,7 @@ private async Task ShowModPackCreatorDialogAsync(ModPackCreatorMode mode)
 
         if (!System.IO.File.Exists(currentExe))
         {
-            System.Diagnostics.Debug.WriteLine("[ModPacks] Bieżąca ścieżka EXE nie istnieje, pomijam rejestrację protokołu.");
+            AppDiagnostics.Write("[ModPacks] Bieżąca ścieżka EXE nie istnieje, pomijam rejestrację protokołu.");
             return;
         }
 
@@ -582,19 +583,19 @@ private async Task ShowModPackCreatorDialogAsync(ModPackCreatorMode mode)
 
         if (!needsRegistration)
         {
-            System.Diagnostics.Debug.WriteLine("[ModPacks] Protokół susmodder:// jest aktualny.");
+            AppDiagnostics.Write("[ModPacks] Protokół susmodder:// jest aktualny.");
             return;
         }
 
-        System.Diagnostics.Debug.WriteLine("[ModPacks] Protokół susmodder:// wymaga rejestracji lub aktualizacji...");
+        AppDiagnostics.Write("[ModPacks] Protokół susmodder:// wymaga rejestracji lub aktualizacji...");
         try
         {
-            await new DeepLinkService(m => System.Diagnostics.Debug.WriteLine($"[ModPacks] {m}"))
+            await new DeepLinkService(m => AppDiagnostics.Write($"[ModPacks] {m}"))
                 .RegisterProtocolHandlerAsync(currentExe);
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[ModPacks] Błąd rejestracji protokołu: {ex.Message}");
+            AppDiagnostics.Write($"[ModPacks] Błąd rejestracji protokołu: {ex.Message}");
         }
     }
 

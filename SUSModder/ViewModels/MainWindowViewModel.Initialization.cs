@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -52,7 +51,7 @@ namespace SUSModder.ViewModels
                 progressCallback?.Invoke(0.0, _localizationService.Get("Splash.Progress.ModConfig"));
                 var configService = new ConfigService();
                 var configs = await configService.LoadConfigAsync();
-                System.Diagnostics.Debug.WriteLine($"Loaded {configs.Count} configs from service");
+                AppDiagnostics.Write($"Loaded {configs.Count} configs from service");
                 _loadedConfigs = configs;
 
                 // KROK 2: Wyszukiwanie i konfiguracja Vanilla Among Us (30%)
@@ -100,7 +99,7 @@ namespace SUSModder.ViewModels
                         }
                         catch (Exception ex)
                         {
-                            System.Diagnostics.Debug.WriteLine($"[SUStats] Błąd podczas auto-logowania w tle: {ex.Message}");
+                            AppDiagnostics.Write($"[SUStats] Błąd podczas auto-logowania w tle: {ex.Message}");
                         }
                     }),
 
@@ -136,7 +135,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error during application initialization: {ex.Message}");
+                AppDiagnostics.Write($"Error during application initialization: {ex.Message}");
                 await ShowDetailedErrorDialogAsync(_localizationService.Get("App.InitErrorTitle"), ex);
             }
         }
@@ -145,7 +144,7 @@ namespace SUSModder.ViewModels
         {
             try
             {
-                System.Diagnostics.Debug.WriteLine("Starting Vanilla game setup...");
+                AppDiagnostics.Write("Starting Vanilla game setup...");
 
                 var vanillaMod = await GameLocator.CheckAndSetupVanillaModAsync(_loadedConfigs);
 
@@ -156,7 +155,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error during Vanilla setup: {ex.Message}");
+                AppDiagnostics.Write($"Error during Vanilla setup: {ex.Message}");
                 return true;
             }
         }
@@ -170,7 +169,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error checking for app updates: {ex.Message}");
+                AppDiagnostics.Write($"Error checking for app updates: {ex.Message}");
             }
         }
 
@@ -188,14 +187,14 @@ namespace SUSModder.ViewModels
 
                 var diagnosticsOutput = new UIDiagnosticsOutput(message =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"[AppUpdate] {message}");
+                    AppDiagnostics.Write($"[AppUpdate] {message}");
                 });
 
                 await TryHandleVelopackAppUpdatesAsync(configuration, diagnosticsOutput, notifyWhenNoUpdates, showErrorsToUser);
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error checking for app updates: {ex.Message}");
+                AppDiagnostics.Write($"Error checking for app updates: {ex.Message}");
 
                 if (showErrorsToUser)
                 {
@@ -326,11 +325,11 @@ namespace SUSModder.ViewModels
                 WindowTitle = string.Equals(userSettings.UpdateChannel, "beta", StringComparison.OrdinalIgnoreCase)
                     ? $"SUSModder | {platform} | {_localizationService.GetFormatted("App.WindowTitle.BetaVersion", AppVersion)}"
                     : $"SUSModder | {platform}";
-                System.Diagnostics.Debug.WriteLine($"Window title set to: {WindowTitle}");
+                AppDiagnostics.Write($"Window title set to: {WindowTitle}");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error loading window title: {ex.Message}");
+                AppDiagnostics.Write($"Error loading window title: {ex.Message}");
                 WindowTitle = "SUSModder"; // Fallback
             }
         }
@@ -345,19 +344,19 @@ namespace SUSModder.ViewModels
                 {
                     var diagnosticsOutput = new UIDiagnosticsOutput((message) =>
                     {
-                        System.Diagnostics.Debug.WriteLine($"[Epic Startup] {message}");
+                        AppDiagnostics.Write($"[Epic Startup] {message}");
                     });
 
                     var epicUserInteraction = new EpicUserInteractionAdapter(_userInteractionService);
                     var epicManager = new EpicVersionManager(diagnosticsOutput, epicUserInteraction);
 
                     epicManager.ClearLegendaryLog();
-                    System.Diagnostics.Debug.WriteLine("Epic legendary log cleared on startup");
+                    AppDiagnostics.Write("Epic legendary log cleared on startup");
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Failed to clear Epic logs on startup: {ex.Message}");
+                AppDiagnostics.Write($"Failed to clear Epic logs on startup: {ex.Message}");
             }
         }
 
@@ -368,7 +367,7 @@ namespace SUSModder.ViewModels
         {
             try
             {
-                System.Diagnostics.Debug.WriteLine("[Post-Init] Rozpoczynam sprawdzanie aktualizacji po załadowaniu głównego okna...");
+                AppDiagnostics.Write("[Post-Init] Rozpoczynam sprawdzanie aktualizacji po załadowaniu głównego okna...");
 
                 // Zwiększone opóźnienie aby UI był w pełni zainicjalizowany i uniknąć błędów PlatformImpl
                 await Task.Delay(1500);
@@ -379,7 +378,7 @@ namespace SUSModder.ViewModels
                 // Sprawdź aktualizacje SEKWENCYJNIE - najpierw mody FULL, potem DLL
                 if (ShouldRunInteractiveModUpdateCheck())
                 {
-                    System.Diagnostics.Debug.WriteLine("[Post-Init] Sprawdzanie aktualizacji modów FULL...");
+                    AppDiagnostics.Write("[Post-Init] Sprawdzanie aktualizacji modów FULL...");
 
                     // KROK 1: Sprawdź dostępne aktualizacje
                     var updateManager = new ModUpdateManager();
@@ -396,7 +395,7 @@ namespace SUSModder.ViewModels
                         // KROK 2: Auto-aktualizuj mody z włączoną auto-aktualizacją (ciche, w tle)
                         // IsModAutoUpdateEnabledAsync ładuje ustawienie bezpośrednio z Installation Map,
                         // omijając asynchroniczne ładowanie w RefreshModsListAsync (fire-and-forget).
-                        System.Diagnostics.Debug.WriteLine($"[Post-Init] Auto-aktualizuję mody z włączoną auto-aktualizacją...");
+                        AppDiagnostics.Write($"[Post-Init] Auto-aktualizuję mody z włączoną auto-aktualizacją...");
                         await ProcessAutoUpdatesSilentlyAsync(result.InstalledModUpdates);
 
                         // KROK 3: Odśwież licznik statusu — ProcessAutoUpdatesSilentlyAsync już zaktualizował
@@ -412,21 +411,21 @@ namespace SUSModder.ViewModels
                 }
                 else
                 {
-                    System.Diagnostics.Debug.WriteLine("[Post-Init] Pomijam sprawdzanie modów FULL (niedawno wykonane).");
+                    AppDiagnostics.Write("[Post-Init] Pomijam sprawdzanie modów FULL (niedawno wykonane).");
                 }
 
-                System.Diagnostics.Debug.WriteLine("[Post-Init] Sprawdzanie aktualizacji modów DLL...");
+                AppDiagnostics.Write("[Post-Init] Sprawdzanie aktualizacji modów DLL...");
                 await CheckDllUpdates();
 
-                System.Diagnostics.Debug.WriteLine("[Post-Init] Sprawdzanie aktualizacji modpacków...");
+                AppDiagnostics.Write("[Post-Init] Sprawdzanie aktualizacji modpacków...");
                 await CheckModPackUpdatesAsync();
                 StartPackUpdatesAutoRefresh(); // F3g: live monit co 30 min po pierwszym checku
 
-                System.Diagnostics.Debug.WriteLine("[Post-Init] Sprawdzanie aktualizacji zakończone");
+                AppDiagnostics.Write("[Post-Init] Sprawdzanie aktualizacji zakończone");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Post-Init] Błąd podczas sprawdzania aktualizacji: {ex.Message}");
+                AppDiagnostics.Write($"[Post-Init] Błąd podczas sprawdzania aktualizacji: {ex.Message}");
                 // Nie pokazujemy błędu użytkownikowi - aktualizacje nie są krytyczne
             }
         }
@@ -453,7 +452,7 @@ namespace SUSModder.ViewModels
                 if (string.IsNullOrWhiteSpace(lastSeenVersion))
                 {
                     _userSettingsService.SaveLastSeenVersion(AppVersion);
-                    System.Diagnostics.Debug.WriteLine($"[Changelog] Pierwszy start — zapisano lastSeenVersion = {AppVersion} (bez toasta)");
+                    AppDiagnostics.Write($"[Changelog] Pierwszy start - zapisano lastSeenVersion = {AppVersion} (bez toasta)");
                     return;
                 }
 
@@ -462,11 +461,11 @@ namespace SUSModder.ViewModels
 
                 if (!isNewVersion)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[Changelog] Wersja {AppVersion} już wyświetlona (lastSeen: {lastSeenVersion})");
+                    AppDiagnostics.Write($"[Changelog] Wersja {AppVersion} już wyświetlona (lastSeen: {lastSeenVersion})");
                     return;
                 }
 
-                System.Diagnostics.Debug.WriteLine($"[Changelog] Nowa wersja {AppVersion} (lastSeen: {lastSeenVersion})");
+                AppDiagnostics.Write($"[Changelog] Nowa wersja {AppVersion} (lastSeen: {lastSeenVersion})");
 
                 // Zapisz od razu — żeby toast nie wracał po restarcie nawet gdy UI się wywali
                 _userSettingsService.SaveLastSeenVersion(AppVersion);
@@ -513,14 +512,14 @@ namespace SUSModder.ViewModels
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"[Changelog] Błąd toasta: {ex.Message}");
+                        AppDiagnostics.Write($"[Changelog] Błąd toasta: {ex.Message}");
                     }
                 });
 
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Changelog] Błąd: {ex.Message}");
+                AppDiagnostics.Write($"[Changelog] Błąd: {ex.Message}");
                 // Nie blokujemy startu aplikacji
             }
         }
@@ -548,19 +547,19 @@ namespace SUSModder.ViewModels
         {
             try
             {
-                System.Diagnostics.Debug.WriteLine("[Changelog] Próba GitHub API...");
+                AppDiagnostics.Write("[Changelog] Próba GitHub API...");
                 var result = await changelogService.FetchFromGitHubAsync("boratsc", "SUSModder");
 
                 if (result != null)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[Changelog] GitHub API sukces: wersja {result.Version}, {result.Sections.Count} sekcji");
+                    AppDiagnostics.Write($"[Changelog] GitHub API sukces: wersja {result.Version}, {result.Sections.Count} sekcji");
                 }
 
                 return result;
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Changelog] GitHub API błąd: {ex.Message}");
+                AppDiagnostics.Write($"[Changelog] GitHub API błąd: {ex.Message}");
                 return null;
             }
         }
@@ -605,12 +604,12 @@ namespace SUSModder.ViewModels
             try
             {
                 Console.WriteLine("[InstallationMap] ===== ROZPOCZĘCIE MIGRACJI =====");
-                System.Diagnostics.Debug.WriteLine("[InstallationMap] Rozpoczynam migrację istniejących instalacji...");
+                AppDiagnostics.Write("[InstallationMap] Rozpoczynam migrację istniejących instalacji...");
 
                 var diagnosticsOutput = new UIDiagnosticsOutput((message) =>
                 {
                     Console.WriteLine($"[Migration] {message}");
-                    System.Diagnostics.Debug.WriteLine($"[Migration] {message}");
+                    AppDiagnostics.Write($"[Migration] {message}");
                 });
 
                 var configService = new ConfigService();
@@ -698,7 +697,7 @@ namespace SUSModder.ViewModels
                         installedBeforeValidation.Where(c => string.IsNullOrEmpty(c.InstallPath)).ToList(),
                         installPathsBefore, clearInstall: true);
                     Console.WriteLine($"[InstallationMap] ✅ Wyczyszczono {cleaned} modów z config.json");
-                    System.Diagnostics.Debug.WriteLine($"[InstallationMap] Wyczyszczono {cleaned} modów z config.json");
+                    AppDiagnostics.Write($"[InstallationMap] Wyczyszczono {cleaned} modów z config.json");
 
                     // Odśwież UI po oczyszczeniu (pomiń jeśli trwa instalacja)
                     if (_activeInstallationsCount == 0)
@@ -727,13 +726,13 @@ namespace SUSModder.ViewModels
                 );
 
                 Console.WriteLine($"[InstallationMap] ===== MIGRACJA ZAKOŃCZONA: {migrated} modów zmigrowano =====");
-                System.Diagnostics.Debug.WriteLine($"[InstallationMap] Migracja zakończona: {migrated} modów zmigrowano");
+                AppDiagnostics.Write($"[InstallationMap] Migracja zakończona: {migrated} modów zmigrowano");
             }
             catch (Exception ex)
             {
                 Console.WriteLine($"[InstallationMap] ❌ BŁĄD podczas migracji: {ex.Message}");
                 Console.WriteLine($"[InstallationMap] Stack trace: {ex.StackTrace}");
-                System.Diagnostics.Debug.WriteLine($"[InstallationMap] Błąd podczas migracji: {ex.Message}");
+                AppDiagnostics.Write($"[InstallationMap] Błąd podczas migracji: {ex.Message}");
                 // Nie pokazujemy błędu użytkownikowi - migracja nie jest krytyczna
             }
         }
@@ -750,13 +749,13 @@ namespace SUSModder.ViewModels
 
                 if (RegistryInstaller.IsRegistered())
                 {
-                    System.Diagnostics.Debug.WriteLine("[Registry] Application already registered in Windows");
+                    AppDiagnostics.Write("[Registry] Application already registered in Windows");
                     _diagnosticsOutput?.Write("[Registry] Aplikacja jest już zarejestrowana w systemie Windows");
                     return;
                 }
 
                 _diagnosticsOutput?.Write("[Registry] Aplikacja nie jest zarejestrowana w systemie Windows");
-                System.Diagnostics.Debug.WriteLine("[Registry] Application not registered, asking user...");
+                AppDiagnostics.Write("[Registry] Application not registered, asking user...");
 
                 // Pokaż dialog pytając użytkownika
                 var shouldRegister = await ShowInlineConfirmAsync(
@@ -767,13 +766,13 @@ namespace SUSModder.ViewModels
 
                 if (shouldRegister)
                 {
-                    System.Diagnostics.Debug.WriteLine("[Registry] User chose to register");
+                    AppDiagnostics.Write("[Registry] User chose to register");
                     var success = RegistryInstaller.RegisterApplication(AppVersion);
 
                     if (success)
                     {
                         _diagnosticsOutput?.Write("[Registry] Aplikacja została zarejestrowana pomyślnie");
-                        System.Diagnostics.Debug.WriteLine("[Registry] Application registered successfully");
+                        AppDiagnostics.Write("[Registry] Application registered successfully");
 
                         await Dispatcher.UIThread.InvokeAsync(async () =>
                         {
@@ -783,7 +782,7 @@ namespace SUSModder.ViewModels
                     else
                     {
                         _diagnosticsOutput?.Write("[Registry] Nie udało się zarejestrować aplikacji");
-                        System.Diagnostics.Debug.WriteLine("[Registry] Failed to register application");
+                        AppDiagnostics.Write("[Registry] Failed to register application");
 
                         await Dispatcher.UIThread.InvokeAsync(async () =>
                         {
@@ -795,13 +794,13 @@ namespace SUSModder.ViewModels
                 }
                 else
                 {
-                    System.Diagnostics.Debug.WriteLine("[Registry] User skipped registration");
+                    AppDiagnostics.Write("[Registry] User skipped registration");
                     _diagnosticsOutput?.Write("[Registry] Użytkownik pominął rejestrację");
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Registry] Error during registration check: {ex.Message}");
+                AppDiagnostics.Write($"[Registry] Error during registration check: {ex.Message}");
                 _diagnosticsOutput?.Write($"[Registry] Błąd podczas sprawdzania rejestracji: {ex.Message}");
                 // Nie pokazujemy błędu użytkownikowi - rejestracja nie jest krytyczna
             }
@@ -826,7 +825,7 @@ namespace SUSModder.ViewModels
                 if (fullMods.Count == 0)
                     return;
 
-                System.Diagnostics.Debug.WriteLine(
+                AppDiagnostics.Write(
                     $"[SecurityScan] Rozpoczynam batch VT fetch dla {fullMods.Count} modów...");
 
                 await _securityScanService.FetchAndStoreVtForCatalogAsync(fullMods, platform);
@@ -839,7 +838,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[SecurityScan] Batch VT fetch failed: {ex.Message}");
+                AppDiagnostics.Write($"[SecurityScan] Batch VT fetch failed: {ex.Message}");
             }
         }
     }

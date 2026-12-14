@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using SUSModder.Core.Diagnostics;
+using Avalonia.Controls;
 using Avalonia.Interactivity;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -92,7 +93,7 @@ namespace SUSModder.Views
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[LoadServerConfigDialog] Błąd wczytywania zapisanych konfiguracji: {ex.Message}");
+                AppDiagnostics.Write($"[LoadServerConfigDialog] Błąd wczytywania zapisanych konfiguracji: {ex.Message}");
             }
         }
 

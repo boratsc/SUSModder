@@ -151,7 +151,7 @@ namespace SUSModder.Core.Data
             CreateFavoriteModsTable(conn);
             CreateIconAssignmentsTable(conn);
 
-            System.Diagnostics.Debug.WriteLine("[DatabaseService] Wszystkie tabele utworzone (v15 – icon_assignments).");
+            AppDiagnostics.Write("[DatabaseService] Wszystkie tabele utworzone (v15 - icon_assignments).");
         }
 
         /// <summary>
@@ -160,7 +160,7 @@ namespace SUSModder.Core.Data
         private void ApplyMigrations(SqliteConnection conn)
         {
             var currentVersion = GetUserVersion(conn);
-            System.Diagnostics.Debug.WriteLine($"[DatabaseService] Aktualna wersja schematu: {currentVersion}");
+            AppDiagnostics.Write($"[DatabaseService] Aktualna wersja schematu: {currentVersion}");
             // Start tylko przy realnej pracy: bieżąca baza (current >= Latest) nie emituje statusu.
             if (currentVersion < LatestSchemaVersion)
                 WriteMigrationDiagnosticsStart();
@@ -196,7 +196,7 @@ namespace SUSModder.Core.Data
                     body: (conn, tx, cmd) =>
                     {
                         if (description != null)
-                            System.Diagnostics.Debug.WriteLine($"[DatabaseService] Migracja do v{migration.Version} - {description}...");
+                            AppDiagnostics.Write($"[DatabaseService] Migracja do v{migration.Version} - {description}...");
                         migration.Body(conn, tx, cmd);
                     });
             }

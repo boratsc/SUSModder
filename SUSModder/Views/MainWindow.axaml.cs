@@ -1,10 +1,10 @@
+using SUSModder.Core.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using ReactiveUI.Avalonia.Reactive;
 using ReactiveUI;
 using SUSModder.ViewModels;
 using System;
-using System.Diagnostics;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.IO;
@@ -817,11 +817,11 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
             await ShowInfoDialogAsync(L("Dialogs.Success.Title"),
                 LF("MainWindow.SingleInstance.Removed", selectedMod.Name));
 
-            Debug.WriteLine($"Successfully removed SingleInstance from mod: {selectedMod.Name}");
+            AppDiagnostics.Write($"Successfully removed SingleInstance from mod: {selectedMod.Name}");
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Error removing SingleInstance: {ex.Message}");
+            AppDiagnostics.Write($"Error removing SingleInstance: {ex.Message}");
             await ShowErrorDialogAsync(L("MainWindow.ErrorTitle"), LF("MainWindow.SingleInstance.RemoveFailed", ex.Message));
         }
     }
@@ -883,7 +883,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
             {
                 try
                 {
-                    Debug.WriteLine($"Launching instance {i + 1} of {instanceCount} for mod: {selectedMod.Name}");
+                    AppDiagnostics.Write($"Launching instance {i + 1} of {instanceCount} for mod: {selectedMod.Name}");
 
                     // Wywołaj bezpośrednio metodę Launch z ViewModel
                     await vm.LaunchAsync();
@@ -898,7 +898,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"Failed to launch instance {i + 1} of {selectedMod.Name}: {ex.Message}");
+                    AppDiagnostics.Write($"Failed to launch instance {i + 1} of {selectedMod.Name}: {ex.Message}");
                     errors.Add(LF("MainWindow.MultipleInstances.InstanceError", i + 1, ex.Message));
                 }
             }
@@ -930,7 +930,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Error launching multiple instances: {ex.Message}");
+            AppDiagnostics.Write($"Error launching multiple instances: {ex.Message}");
             await ShowErrorDialogAsync(L("MainWindow.ErrorTitle"), LF("MainWindow.MultipleInstances.Failed", ex.Message));
         }
     }

@@ -1,4 +1,5 @@
-﻿using System;
+﻿using SUSModder.Core.Diagnostics;
+using System;
 using System.IO;
 using System.Text.Json;
 using SUSModder.Core.Services;
@@ -38,7 +39,7 @@ namespace SUSModder.Core.Configuration
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error refreshing DeveloperModeSettings: {ex.Message}");
+                AppDiagnostics.Write($"Error refreshing DeveloperModeSettings: {ex.Message}");
                 _cachedDeveloperMode = false;
             }
         }
@@ -50,11 +51,11 @@ namespace SUSModder.Core.Configuration
                 var service = new UserSettingsService();
                 service.UpdateUserSetting(s => s.DeveloperMode = enabled);
                 _cachedDeveloperMode = enabled;
-                System.Diagnostics.Debug.WriteLine($"DeveloperMode set to: {enabled}");
+                AppDiagnostics.Write($"DeveloperMode set to: {enabled}");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error setting DeveloperMode: {ex.Message}");
+                AppDiagnostics.Write($"Error setting DeveloperMode: {ex.Message}");
             }
         }
 
@@ -83,7 +84,7 @@ namespace SUSModder.Core.Configuration
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Legacy DeveloperMode read failed: {ex.Message}");
+                AppDiagnostics.Write($"Legacy DeveloperMode read failed: {ex.Message}");
             }
 
             return false;

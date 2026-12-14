@@ -82,7 +82,7 @@ public sealed class UpdatePreviewService
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine(
+            AppDiagnostics.Write(
                 $"[UpdatePreview] Serwis kompatybilności niedostępny: {ex.Message}");
         }
 

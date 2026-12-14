@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using SUSModder.Core.Diagnostics;
+using Avalonia.Controls;
 using Avalonia.Interactivity;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -37,12 +38,12 @@ namespace SUSModder.Views
 
                 if (!Directory.Exists(targetDir))
                 {
-                    System.Diagnostics.Debug.WriteLine($"[ChangePresetNames] Katalog nie istnieje: {targetDir}");
+                    AppDiagnostics.Write($"[ChangePresetNames] Katalog nie istnieje: {targetDir}");
                     return;
                 }
 
                 var txtFiles = Directory.GetFiles(targetDir, "*.txt");
-                System.Diagnostics.Debug.WriteLine($"[ChangePresetNames] Znaleziono {txtFiles.Length} plików .txt");
+                AppDiagnostics.Write($"[ChangePresetNames] Znaleziono {txtFiles.Length} plików .txt");
 
                 foreach (var file in txtFiles.OrderBy(f => Path.GetFileNameWithoutExtension(f)))
                 {
@@ -58,12 +59,12 @@ namespace SUSModder.Views
 
                 if (PresetFiles.Count == 0)
                 {
-                    System.Diagnostics.Debug.WriteLine("[ChangePresetNames] Brak plików .txt do wyświetlenia");
+                    AppDiagnostics.Write("[ChangePresetNames] Brak plików .txt do wyświetlenia");
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[ChangePresetNames] Błąd wczytywania plików: {ex.Message}");
+                AppDiagnostics.Write($"[ChangePresetNames] Błąd wczytywania plików: {ex.Message}");
             }
         }
 
@@ -113,13 +114,13 @@ namespace SUSModder.Views
                         File.Move(fileItem.FullPath, newFilePath);
                         successCount++;
 
-                        System.Diagnostics.Debug.WriteLine($"[ChangePresetNames] Zmieniono: {fileItem.OriginalName} → {fileItem.NewName}");
+                        AppDiagnostics.Write($"[ChangePresetNames] Zmieniono: {fileItem.OriginalName} → {fileItem.NewName}");
                     }
                     catch (Exception ex)
                     {
                         errors.Add(_loc.GetFormatted("ChangePresetNames.ErrorRenameFailed", fileItem.OriginalName, ex.Message));
                         errorCount++;
-                        System.Diagnostics.Debug.WriteLine($"[ChangePresetNames] Błąd zmiany nazwy {fileItem.OriginalName}: {ex.Message}");
+                        AppDiagnostics.Write($"[ChangePresetNames] Błąd zmiany nazwy {fileItem.OriginalName}: {ex.Message}");
                     }
                 }
 
@@ -131,7 +132,7 @@ namespace SUSModder.Views
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[ChangePresetNames] Błąd podczas zapisywania: {ex.Message}");
+                AppDiagnostics.Write($"[ChangePresetNames] Błąd podczas zapisywania: {ex.Message}");
                 await ShowErrorDialog(_loc.GetFormatted("ChangePresetNames.SaveFailed", ex.Message));
             }
         }

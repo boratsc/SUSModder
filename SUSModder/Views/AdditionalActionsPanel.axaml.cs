@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using SUSModder.Core.Diagnostics;
+using Avalonia.Controls;
 using Avalonia.Interactivity;
 using SUSModder.ViewModels;
 using SUSModder.Core.Configuration;
@@ -107,14 +108,14 @@ namespace SUSModder.Views
             }
             catch (UnsafeConfigArchiveException ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[UI] UnsafeConfigArchiveException: {ex.Message}");
+                AppDiagnostics.Write($"[UI] UnsafeConfigArchiveException: {ex.Message}");
                 await ShowErrorDialogAsync(
                     _localizationService.Get("Tools.UnsafeConfigArchive"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
             catch (InvalidDataException ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[UI] InvalidDataException: {ex.Message}");
+                AppDiagnostics.Write($"[UI] InvalidDataException: {ex.Message}");
                 await ShowErrorDialogAsync(
                     _localizationService.Get("Tools.CorruptConfigArchive"),
                     _localizationService.Get("Dialogs.Error.Title"));
@@ -131,12 +132,12 @@ namespace SUSModder.Views
         {
             try
             {
-                System.Diagnostics.Debug.WriteLine("[UI] Rozpoczynam zapisywanie konfiguracji na serwerze...");
+                AppDiagnostics.Write("[UI] Rozpoczynam zapisywanie konfiguracji na serwerze...");
 
                 // Wywołaj metodę która zwraca hash
                 string hash = await ModConfigHandler.SaveServerConfigAsync();
 
-                System.Diagnostics.Debug.WriteLine($"[UI] Zapisywanie zakończone sukcesem, hash: {hash}");
+                AppDiagnostics.Write($"[UI] Zapisywanie zakończone sukcesem, hash: {hash}");
 
                 // Pokaż dialog z hashem
                 var hashDialog = new HashDisplayDialog(hash);
@@ -149,31 +150,31 @@ namespace SUSModder.Views
             }
             catch (FileNotFoundException ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[UI] FileNotFoundException: {ex.Message}");
+                AppDiagnostics.Write($"[UI] FileNotFoundException: {ex.Message}");
                 await ShowErrorDialogAsync(ex.Message, _localizationService.Get("Errors.FileNotFound"));
             }
             catch (InvalidOperationException ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[UI] InvalidOperationException: {ex.Message}");
+                AppDiagnostics.Write($"[UI] InvalidOperationException: {ex.Message}");
                 await ShowErrorDialogAsync(ex.Message, _localizationService.Get("Dialogs.Error.Title"));
             }
             catch (HttpRequestException ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[UI] HttpRequestException: {ex.Message}");
+                AppDiagnostics.Write($"[UI] HttpRequestException: {ex.Message}");
                 await ShowErrorDialogAsync(
                     _localizationService.GetFormatted("Tools.NetworkError", ex.Message),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
             catch (TimeoutException ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[UI] TimeoutException: {ex.Message}");
+                AppDiagnostics.Write($"[UI] TimeoutException: {ex.Message}");
                 await ShowErrorDialogAsync(
                     _localizationService.Get("Tools.TimeoutError"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[UI] Exception: {ex}");
+                AppDiagnostics.Write($"[UI] Exception: {ex}");
                 await ShowErrorDialogAsync(
                     _localizationService.GetFormatted("Tools.UnexpectedError", ex.Message),
                     _localizationService.Get("Dialogs.Error.Title"));
@@ -184,7 +185,7 @@ namespace SUSModder.Views
         {
             try
             {
-                System.Diagnostics.Debug.WriteLine("[UI] Otwieranie dialogu wczytywania konfiguracji...");
+                AppDiagnostics.Write("[UI] Otwieranie dialogu wczytywania konfiguracji...");
 
                 // Pokaż dialog wyboru hash
                 var loadDialog = new LoadServerConfigDialog();
@@ -196,12 +197,12 @@ namespace SUSModder.Views
 
                     if (loadDialog.DialogResult && !string.IsNullOrWhiteSpace(loadDialog.ResultHash))
                     {
-                        System.Diagnostics.Debug.WriteLine($"[UI] Rozpoczynam wczytywanie konfiguracji, hash: {loadDialog.ResultHash}");
+                        AppDiagnostics.Write($"[UI] Rozpoczynam wczytywanie konfiguracji, hash: {loadDialog.ResultHash}");
 
                         // Wywołaj metodę wczytywania z hash
                         await ModConfigHandler.LoadServerConfigAsync(loadDialog.ResultHash);
 
-                        System.Diagnostics.Debug.WriteLine("[UI] Konfiguracja wczytana pomyślnie");
+                        AppDiagnostics.Write("[UI] Konfiguracja wczytana pomyślnie");
 
                         // Pokaż komunikat sukcesu - musimy ponownie pobrać okno bo mogło się zmienić
                         await ShowMessageAsync(
@@ -212,47 +213,47 @@ namespace SUSModder.Views
             }
             catch (ArgumentException ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[UI] ArgumentException: {ex.Message}");
+                AppDiagnostics.Write($"[UI] ArgumentException: {ex.Message}");
                 await ShowErrorDialogAsync(
                     _localizationService.Get("Tools.InvalidConfigCode"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
             catch (UnsafeConfigArchiveException ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[UI] UnsafeConfigArchiveException: {ex.Message}");
+                AppDiagnostics.Write($"[UI] UnsafeConfigArchiveException: {ex.Message}");
                 await ShowErrorDialogAsync(
                     _localizationService.Get("Tools.UnsafeConfigArchive"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
             catch (InvalidDataException ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[UI] InvalidDataException: {ex.Message}");
+                AppDiagnostics.Write($"[UI] InvalidDataException: {ex.Message}");
                 await ShowErrorDialogAsync(
                     _localizationService.Get("Tools.CorruptConfigArchive"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
             catch (InvalidOperationException ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[UI] InvalidOperationException: {ex.Message}");
+                AppDiagnostics.Write($"[UI] InvalidOperationException: {ex.Message}");
                 await ShowErrorDialogAsync(ex.Message, _localizationService.Get("Dialogs.Error.Title"));
             }
             catch (HttpRequestException ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[UI] HttpRequestException: {ex.Message}");
+                AppDiagnostics.Write($"[UI] HttpRequestException: {ex.Message}");
                 await ShowErrorDialogAsync(
                     _localizationService.GetFormatted("Tools.NetworkError", ex.Message),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
             catch (TimeoutException ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[UI] TimeoutException: {ex.Message}");
+                AppDiagnostics.Write($"[UI] TimeoutException: {ex.Message}");
                 await ShowErrorDialogAsync(
                     _localizationService.Get("Tools.TimeoutError"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[UI] Exception: {ex}");
+                AppDiagnostics.Write($"[UI] Exception: {ex}");
                 await ShowErrorDialogAsync(
                     _localizationService.GetFormatted("Tools.UnexpectedError", ex.Message),
                     _localizationService.Get("Dialogs.Error.Title"));
@@ -287,7 +288,7 @@ namespace SUSModder.Views
         {
             try
             {
-                System.Diagnostics.Debug.WriteLine("[UI] Otwieranie dialogu zmiany nazw presetów...");
+                AppDiagnostics.Write("[UI] Otwieranie dialogu zmiany nazw presetów...");
 
                 var changeNamesDialog = new ChangePresetNamesDialog();
                 var mainWindow = GetMainWindow();
@@ -298,18 +299,18 @@ namespace SUSModder.Views
 
                     if (changeNamesDialog.DialogResult)
                     {
-                        System.Diagnostics.Debug.WriteLine("[UI] Dialog zamknięty z sukcesem");
+                        AppDiagnostics.Write("[UI] Dialog zamknięty z sukcesem");
                         // Dialog już pokazał swoje komunikaty o sukcesie/błędach
                     }
                     else
                     {
-                        System.Diagnostics.Debug.WriteLine("[UI] Dialog anulowany przez użytkownika");
+                        AppDiagnostics.Write("[UI] Dialog anulowany przez użytkownika");
                     }
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[UI] Exception w OnChangePresetNamesClick: {ex}");
+                AppDiagnostics.Write($"[UI] Exception w OnChangePresetNamesClick: {ex}");
                 await ShowErrorDialogAsync(
                     _localizationService.GetFormatted("Tools.UnexpectedError", ex.Message),
                     _localizationService.Get("Dialogs.Error.Title"));
@@ -409,7 +410,7 @@ namespace SUSModder.Views
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error in file dialog: {ex.Message}");
+                AppDiagnostics.Write($"Error in file dialog: {ex.Message}");
                 return null;
             }
         }
