@@ -9,6 +9,45 @@ public sealed class BepInExLogAnalyzerTests
     // ── Line classification tests ─────────────────────────────
 
     [Fact]
+    public void Analyze_HarmonyTypeScanNoise_IsNotCritical()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"LogOutput-{Guid.NewGuid():N}.log");
+        try
+        {
+            File.WriteAllText(path,
+                "[Info   :   BepInEx] Loading [Mod 1.0]\n" +
+                "[Warning:  HarmonyX] AccessTools.GetTypesFromAssembly: assembly Il2CppSystem => System.Reflection.ReflectionTypeLoadException: x\n" +
+                "System.TypeLoadException: Type 'IAdviseSink' cannot extend from any other type.\n" +
+                "[Info   :   BepInEx] Done\n");
+
+            var result = new BepInExLogAnalyzer().Analyze(path);
+
+            Assert.Empty(result.CriticalLines);
+            Assert.DoesNotContain(DiagnosisCode.BepInExPluginLoadFailed, result.DiagnosisCodes);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void Analyze_LogOpenForWriteByGame_IsUpdatedNotMissing()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"LogOutput-{Guid.NewGuid():N}.log");
+        try
+        {
+            // Jak BepInEx: plik otwarty do zapisu przez cały czas działania gry.
+            using var writer = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read);
+            var bytes = System.Text.Encoding.UTF8.GetBytes("[Info   :   BepInEx] Loading\n");
+            writer.Write(bytes);
+            writer.Flush();
+
+            var result = new BepInExLogAnalyzer().Analyze(path);
+
+            Assert.Equal(BepInExLogStatus.Updated, result.LogStatus);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void ClassifyLine_BenignUnityError_ReturnsInfo()
     {
         var line = "[Error  : Unity Log] MissingFieldException: Field not found";
