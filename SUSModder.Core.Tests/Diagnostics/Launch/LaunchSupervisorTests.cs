@@ -172,10 +172,8 @@ public sealed class LaunchSupervisorTests : IDisposable
     }
 
     [Fact]
-    public async Task CriticalLogLineWithoutKnownExceptionName_IsRecordedButDoesNotFailLaunch()
+    public async Task CouldNotLoadAssemblyLine_MapsToPluginLoadFailedAndFailsLaunch()
     {
-        // BUG?: ClassifyLine uznaje "Could not load file or assembly" za krytyczne, ale MapLineToCode nie ma dla
-        // niego kodu (tylko dla nazw wyjątków), więc sama taka linia nie daje diagnozy ani Critical.
         var sup = new TestSupervisor
         {
             Start = WriteLogThenStart("[Error  :   BepInEx] Could not load file or assembly 'Missing.dll'\n")
@@ -184,8 +182,8 @@ public sealed class LaunchSupervisorTests : IDisposable
         var result = await sup.LaunchAndObserveAsync(Context(), TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(result.BepInExCriticalLines);
-        Assert.DoesNotContain(DiagnosisCode.BepInExPluginLoadFailed, result.DiagnosisCodes);
-        Assert.True(result.IsSuccessful);
+        Assert.Contains(DiagnosisCode.BepInExPluginLoadFailed, result.DiagnosisCodes);
+        Assert.False(result.IsSuccessful);
     }
 
     // --- vanilla ---

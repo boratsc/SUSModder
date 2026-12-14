@@ -217,19 +217,21 @@ public sealed class ModPackInstallerExternalDllTests : IDisposable
         Assert.True(File.Exists(Path.Combine(PluginsDir, "Custom", "ext.dll")));
     }
 
-    [Fact]
-    public async Task EmptySha_InstallsUnverifiedBytes()
+    [Theory]
+    [InlineData("")]
+    [InlineData("abc123")]
+    public async Task MissingOrMalformedSha_RejectsDll_WithoutDownloadingOrWriting(string sha)
     {
-        // BUG?: pusty Sha256 w deklaracji wyłącza weryfikację skrótu, więc dowolne bajty z DownloadUrl
-        // trafiają do pluginów (gate to tylko status skanu "clean"). Charakteryzujemy obecne zachowanie.
         var handler = new FakeHttpMessageHandler(_ => Ok("anything"u8.ToArray()));
         var dll = Ext();
-        dll.Sha256 = string.Empty;
+        dll.Sha256 = sha;
 
         var result = await InstallAsync(handler, [dll], TestContext.Current.CancellationToken);
 
-        Assert.Contains("ext.dll", result.InstalledMods);
-        Assert.Equal("anything"u8.ToArray(), await File.ReadAllBytesAsync(Path.Combine(PluginsDir, "ext.dll"), TestContext.Current.CancellationToken));
+        Assert.Contains("ext.dll", result.FailedMods);
+        Assert.DoesNotContain("ext.dll", result.InstalledMods);
+        Assert.False(File.Exists(Path.Combine(PluginsDir, "ext.dll")));
+        Assert.Empty(LeftoverTemps());
     }
 
     [Fact]

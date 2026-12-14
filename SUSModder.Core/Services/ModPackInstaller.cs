@@ -722,6 +722,12 @@ namespace SUSModder.Core.Services
         {
             try
             {
+                if (!Sha256Verifier.IsWellFormedHash(ext.Sha256))
+                {
+                    _log.Write($"[ModPackInstaller] External DLL without valid SHA256 rejected: {ext.FileName}");
+                    return false;
+                }
+
                 var downloadUrl = ext.DownloadUrl;
                 if (string.IsNullOrEmpty(downloadUrl))
                 {
@@ -742,8 +748,7 @@ namespace SUSModder.Core.Services
                 }
 
                 var bytes = await response.Content.ReadAsByteArrayAsync(ct);
-                if (!string.IsNullOrWhiteSpace(ext.Sha256) &&
-                    !Sha256Verifier.VerifyBytes(bytes, ext.Sha256))
+                if (!Sha256Verifier.VerifyBytes(bytes, ext.Sha256))
                 {
                     _log.Write($"[ModPackInstaller] External DLL SHA256 mismatch: {ext.FileName}");
                     return false;

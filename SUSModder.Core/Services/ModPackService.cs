@@ -733,10 +733,28 @@ namespace SUSModder.Core.Services
                 }
             }
 
-            if (pack.Installable == false ||
+            var pendingScan = pack.Installable == false ||
                 (isCustomFull && string.Equals(pack.Status, "draft", StringComparison.OrdinalIgnoreCase)) ||
                 string.Equals(pack.Status, "scanning", StringComparison.OrdinalIgnoreCase) ||
-                (isCustomFull && string.Equals(pack.CustomFullMod!.Status, "pending", StringComparison.OrdinalIgnoreCase)))
+                (isCustomFull && string.Equals(pack.CustomFullMod!.Status, "pending", StringComparison.OrdinalIgnoreCase));
+
+            // Zablokowany zestaw albo odrzucony/podejrzany artefakt lub DLL to odrzucenie, nie "jeszcze skanowane".
+            // Artefakty "pending" (HasNonCleanCustomArtifact) celowo zostają w gałęzi skanowania.
+            if (pendingScan && (string.Equals(pack.Status, "blocked", StringComparison.OrdinalIgnoreCase) ||
+                pack.CustomArtifacts.Any(a => IsRejectedOrSuspicious(a.Status)) ||
+                pack.ExternalDlls.Any(d => IsRejectedOrSuspicious(d.VtStatus))))
+            {
+                return new ModPackValidationResult
+                {
+                    IsValid = false,
+                    ErrorCode = "CUSTOM_CONTENT_REJECTED",
+                    ErrorMessage = "Custom content is not clean - installation blocked.",
+                    RequiresExternalDllConsent = pack.HasCustomContent,
+                    BlocksExternalDllInstall = true
+                };
+            }
+
+            if (pendingScan)
             {
                 return new ModPackValidationResult
                 {
@@ -789,6 +807,10 @@ namespace SUSModder.Core.Services
 
             return new ModPackValidationResult { IsValid = true, RequiresExternalDllConsent = true };
         }
+
+        private static bool IsRejectedOrSuspicious(string? status) =>
+            string.Equals(status, "rejected", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(status, "suspicious", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
         /// Oblicza SHA256 pliku (deklaracja external DLL przy tworzeniu paczki).

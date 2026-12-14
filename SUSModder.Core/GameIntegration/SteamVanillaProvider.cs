@@ -389,7 +389,16 @@ public sealed class SteamVanillaProvider
             }
 
             if (!File.Exists(extractionSourcePath) || new FileInfo(extractionSourcePath).Length < 1000)
+            {
+                // Wspólne archiwum zostaje na dysku, ale kolejna próba ma pobrać plik od nowa.
+                if (File.Exists(extractionSourcePath)
+                    && string.Equals(extractionSourcePath, archivePath, StringComparison.Ordinal))
+                {
+                    var tinyHash = await TryGetFileHashAsync(archivePath, ct);
+                    RecordFailedSharedArchive(vanillaRoot, storageVersion, tinyHash, false, log);
+                }
                 return VanillaAcquireResult.Fail("Paczka vanilla 7z jest nieprawidłowa lub pusta.");
+            }
 
             // Sprzątanie wspólnego pliku dozwolone tylko, gdy ta operacja sama go opublikowała.
             // sourceOwned = plik nie istniał przy starcie i nie wypadliśmy na ścieżkę kolizji.

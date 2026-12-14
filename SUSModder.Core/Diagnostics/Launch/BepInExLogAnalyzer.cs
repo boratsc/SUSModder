@@ -238,7 +238,8 @@ public sealed class BepInExLogAnalyzer
     {
         if (line.Contains("FileNotFoundException") || line.Contains("DllNotFoundException")
             || line.Contains("BadImageFormatException") || line.Contains("MissingMethodException")
-            || line.Contains("TypeLoadException"))
+            || line.Contains("TypeLoadException")
+            || line.Contains("Could not load file or assembly"))
             return DiagnosisCode.BepInExPluginLoadFailed;
 
         if (line.Contains("Access to the path") || line.Contains("Access is denied")
