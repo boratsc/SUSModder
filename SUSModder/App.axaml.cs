@@ -29,12 +29,18 @@ namespace SUSModder;
 
 /// <summary>
 /// Prosta implementacja IDiagnosticsOutput dla startu aplikacji (przed inicjalizacją UI).
-/// Przekierowuje komunikaty do Debug.WriteLine.
+/// Debug.WriteLine (tylko DEBUG) + plik logu %APPDATA%\SUSModder\logs\susmodder.log (SUS-38 faza 2).
 /// </summary>
 internal class DebugDiagnosticsOutput : IDiagnosticsOutput
 {
     public static readonly DebugDiagnosticsOutput Instance = new();
-    public void Write(string message) => System.Diagnostics.Debug.WriteLine($"[App/Diag] {message}");
+    private readonly FileDiagnosticsOutput _file = new(AppPaths.Roaming("logs", "susmodder.log"));
+
+    public void Write(string message)
+    {
+        System.Diagnostics.Debug.WriteLine($"[App/Diag] {message}");
+        _file.Write(message);
+    }
 }
 
 /// <summary>
