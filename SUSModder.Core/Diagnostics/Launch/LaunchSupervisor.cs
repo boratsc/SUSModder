@@ -404,7 +404,6 @@ public abstract class LaunchSupervisor
         else if (result.DiagnosisCodes.Contains(DiagnosisCode.BepInExLogMissing)
                  || result.DiagnosisCodes.Contains(DiagnosisCode.BepInExLogStale)
                  || result.DiagnosisCodes.Contains(DiagnosisCode.FirewallRuleMissingOrBlocked)
-                 || result.DiagnosisCodes.Contains(DiagnosisCode.ModVersionMismatch)
                  || result.DiagnosisCodes.Contains(DiagnosisCode.DefenderEventsUnavailable))
         {
             result.Severity = DiagnosisSeverity.Warning;

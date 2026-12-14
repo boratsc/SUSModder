@@ -210,31 +210,6 @@
 										   TextWrapping="Wrap"/>
 							</StackPanel>
 						</Border>
-
-						<!-- Przełącznik statystyk -->
-						<Border IsVisible="{Binding IsStatsToggleVisible}"
-								Background="{DynamicResource TertiaryBackgroundBrush}"
-								BorderBrush="{DynamicResource BorderBrush}"
-								BorderThickness="1"
-								CornerRadius="6"
-								Padding="14">
-							<Grid ColumnDefinitions="*,Auto">
-								<StackPanel Grid.Column="0" VerticalAlignment="Center">
-									<TextBlock Text="{local:Localize SUStatsConfig.EnableStats}"
-											   FontSize="14" FontWeight="SemiBold"
-											   Foreground="{DynamicResource TextPrimaryBrush}"/>
-									<TextBlock Text="{local:Localize SUStatsConfig.EnableStatsDescription}"
-											   FontSize="11"
-											   Foreground="{DynamicResource TextSecondaryBrush}"
-											   Margin="0,2,0,0"/>
-								</StackPanel>
-
-								<ToggleSwitch Grid.Column="1"
-											  IsChecked="{Binding IsStatsEnabled}"
-											  VerticalAlignment="Center"
-											  Margin="10,0,0,0"/>
-							</Grid>
-						</Border>
 					</StackPanel>
 
 					<!-- ============================================================ -->
