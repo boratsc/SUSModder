@@ -663,7 +663,6 @@ namespace SUSModder.ViewModels
                         new DllReleaseResolver(App.GetService<ISUSModderApiClient>()), platform))
                 {
                     pack.HasUpdateAvailable = false;
-                    RaiseBulkUiProperties();
                     ToastService.ShowWarning(_localizationService.Get("UI.Packs.UpdateBlockedByDll"));
                     return;
                 }
@@ -692,6 +691,7 @@ namespace SUSModder.ViewModels
                 pack.IsBusy = false;
                 pack.Progress = 0;
                 pack.StatusMessage = string.Empty;
+                RaiseBulkUiProperties(); // po IsBusy=false, żeby licznik zbiorczy znów widział zestaw
             }
         }
 
