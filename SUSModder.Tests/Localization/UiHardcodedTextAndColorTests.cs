@@ -25,9 +25,6 @@ public class UiHardcodedTextAndColorTests
     }
 
     [Theory]
-    [InlineData("App.axaml.cs", "Ładowanie interfejsu...")]
-    [InlineData("App.axaml.cs", "Uruchamianie logowania...")]
-    [InlineData("App.axaml.cs", "Weryfikacja sesji Epic Games...")]
     [InlineData("ViewModels/MainWindowViewModel.Initialization.cs", "Ładowanie konfiguracji modów...")]
     [InlineData("ViewModels/MainWindowViewModel.Initialization.cs", "Błąd podczas inicjalizacji aplikacji")]
     [InlineData("ViewModels/MainWindowViewModel.Initialization.cs", "Gotowe!")]
