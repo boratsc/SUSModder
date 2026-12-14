@@ -12,6 +12,9 @@ namespace SUSModder.Core.Api.Support;
 /// </summary>
 public sealed class SupportDiagnosticContextBuilder
 {
+    /// <summary>Minimalna długość opisu problemu; zgodna z backendem (support.js: Joi min(20)).</summary>
+    public const int MinProblemLength = 20;
+
     private const int MaxBepInExLines = 20;
     private const int MaxBepInExLineLength = 300;
     private const int MaxDiagnosisCodes = 10;

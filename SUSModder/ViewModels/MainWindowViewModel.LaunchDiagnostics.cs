@@ -376,7 +376,7 @@ public partial class MainWindowViewModel
 
     public async Task AnalyzeProblemAsync()
     {
-        if (string.IsNullOrWhiteSpace(AiSupportProblem) || AiSupportProblem.Length < 10)
+        if (string.IsNullOrWhiteSpace(AiSupportProblem) || AiSupportProblem.Length < SUSModder.Core.Api.Support.SupportDiagnosticContextBuilder.MinProblemLength)
         {
             AiSupportResultSummary = _localizationService.Get("AiSupport.Errors.Validation");
             return;

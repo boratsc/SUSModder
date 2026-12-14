@@ -323,6 +323,9 @@ public sealed class SUSModderApiClient : ISUSModderApiClient
         }
     }
 
+    // Wersja nie zmienia się w trakcie procesu; Resolve czyta pliki, więc liczymy raz.
+    private static readonly Lazy<string> UserAgent = new(() => $"SUSModder/{AppVersionResolver.Resolve()}");
+
     public async Task<HttpResponseMessage> SendAsync(
         SusModderApiRequest request,
         CancellationToken cancellationToken = default)
@@ -330,7 +333,7 @@ public sealed class SUSModderApiClient : ISUSModderApiClient
         var url = BuildUrl(request.RelativePath, request.Query);
         using var httpRequest = new HttpRequestMessage(request.Method, url);
 
-        httpRequest.Headers.TryAddWithoutValidation("User-Agent", "SUSModder/3.0");
+        httpRequest.Headers.TryAddWithoutValidation("User-Agent", UserAgent.Value);
         if (!string.IsNullOrWhiteSpace(request.IfNoneMatch))
             httpRequest.Headers.TryAddWithoutValidation("If-None-Match", request.IfNoneMatch);
         if (!string.IsNullOrWhiteSpace(request.UserHash))

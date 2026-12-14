@@ -57,6 +57,17 @@ public sealed class OldOverlayLayoutLaunchWiringTests
     }
 
     [Fact]
+    public void CancellingSUStatsChoiceDoesNotDeleteApiSet()
+    {
+        var continueLaunch = Method(Source(), "private async Task ContinueLaunchAsync");
+
+        var cancelCheck = continueLaunch.IndexOf("statsChoice == null", StringComparison.Ordinal);
+        var firstRemove = continueLaunch.IndexOf("RemoveApiSetFileIfExists", StringComparison.Ordinal);
+        Assert.True(cancelCheck >= 0 && firstRemove > cancelCheck,
+            "Usuwanie ApiSet.ini musi następować po obsłudze anulowania.");
+    }
+
+    [Fact]
     public void DialogUsesTheLocalizedWarningAndBothButtons()
     {
         var confirm = Method(Source(), "private Task<bool> ConfirmLaunchWithOldModLayoutAsync");
