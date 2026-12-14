@@ -467,6 +467,27 @@ public class EpicVersionManagerLegendaryFlowTests
     }
 
     [Fact]
+    public async Task Reinstallation_UsesAmongVersionFromInstallationMap_NotFromCatalogRow()
+    {
+        using var sandbox = new LegendaryConfigSandbox();
+        using var manifestDirectory = new TempDirectory();
+        sandbox.WriteMetadata(AppId, MetadataWithBaseUrls);
+
+        // Katalog wskazuje bieżące wydanie (np. betę na nowszej grze), a zainstalowany jest mod pod 2026.8.18.
+        var modConfig = CreateModConfig(manifestDirectory.Path);
+        manifestDirectory.WriteFile(".susmodder-install.json",
+            "{\"fullMod\":{\"modId\":42,\"amongVersion\":\"2026-8-18\"}}");
+
+        var runner = new FakeLegendaryRunner(_ => LegendaryRunResult.Success());
+        using var downloads = PrepareManifestDownload(available: false);
+        var manager = CreateManager(runner, sandbox, manifestDirectory.Path);
+
+        await manager.PerformReinstallationSequence(modConfig);
+
+        Assert.EndsWith($"{AppId}_2026.8.18.manifest", Assert.Single(downloads.DownloadedUrls));
+    }
+
+    [Fact]
     public async Task Reinstallation_WhenAnotherPackIsRegistered_ReleasesItWithoutDeletingAndInstalls()
     {
         using var sandbox = new LegendaryConfigSandbox();
