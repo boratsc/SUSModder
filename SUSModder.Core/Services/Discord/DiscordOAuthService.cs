@@ -45,14 +45,35 @@ public class DiscordOAuthService
     // Tymczasowo przechowywany state parameter między StartLoginAsync a CompleteLoginAsync (anti-CSRF)
     private string? _lastOAuthState;
 
+    // Szwy testowe: klient HTTP i szyfrowanie tokenów (DPAPI działa tylko na Windows).
+    private readonly HttpClient _api;
+    private readonly HttpClient _userInfoApi;
+    private readonly Func<string, string> _protect;
+    private readonly Func<string, string> _unprotect;
+
     public DiscordOAuthService(
         IConfiguration configuration,
         DiscordAuthRepository authRepository,
         IDiagnosticsOutput diagnosticsOutput)
+        : this(configuration, authRepository, diagnosticsOutput, null, null, null)
+    {
+    }
+
+    internal DiscordOAuthService(
+        IConfiguration configuration,
+        DiscordAuthRepository authRepository,
+        IDiagnosticsOutput diagnosticsOutput,
+        HttpClient? httpClient,
+        Func<string, string>? protect,
+        Func<string, string>? unprotect)
     {
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
         _authRepository = authRepository ?? throw new ArgumentNullException(nameof(authRepository));
         _diagnosticsOutput = diagnosticsOutput ?? throw new ArgumentNullException(nameof(diagnosticsOutput));
+        _api = httpClient ?? _httpClient;
+        _userInfoApi = httpClient ?? _userInfoHttpClient;
+        _protect = protect ?? CredentialProtector.Protect;
+        _unprotect = unprotect ?? CredentialProtector.Unprotect;
     }
 
     /// <inheritdoc />
@@ -153,8 +174,8 @@ public class DiscordOAuthService
             var expiresAt = DateTime.UtcNow.AddSeconds(tokenResponse.ExpiresIn);
 
             // 4. Zaszyfruj tokeny
-            var encryptedAccessToken = CredentialProtector.Protect(tokenResponse.AccessToken);
-            var encryptedRefreshToken = CredentialProtector.Protect(tokenResponse.RefreshToken);
+            var encryptedAccessToken = _protect(tokenResponse.AccessToken);
+            var encryptedRefreshToken = _protect(tokenResponse.RefreshToken);
 
             // 5. Zapisz do bazy
             var tokenInfo = new DiscordTokenInfo
@@ -252,7 +273,7 @@ public class DiscordOAuthService
             string refreshToken;
             try
             {
-                refreshToken = CredentialProtector.Unprotect(tokenInfo.RefreshTokenEncrypted);
+                refreshToken = _unprotect(tokenInfo.RefreshTokenEncrypted);
             }
             catch (Exception ex)
             {
@@ -283,7 +304,7 @@ public class DiscordOAuthService
             };
 
             using var requestContent = new FormUrlEncodedContent(formData);
-            using var response = await _httpClient.PostAsync(
+            using var response = await _api.PostAsync(
                 "https://discord.com/api/oauth2/token", requestContent);
 
             if (!response.IsSuccessStatusCode)
@@ -311,9 +332,9 @@ public class DiscordOAuthService
             }
 
             // Aktualizuj tokeny
-            var encryptedAccessToken = CredentialProtector.Protect(tokenResponse.AccessToken);
+            var encryptedAccessToken = _protect(tokenResponse.AccessToken);
             var encryptedNewRefreshToken = !string.IsNullOrEmpty(tokenResponse.RefreshToken)
-                ? CredentialProtector.Protect(tokenResponse.RefreshToken)
+                ? _protect(tokenResponse.RefreshToken)
                 : tokenInfo.RefreshTokenEncrypted; // zachowaj stary refresh token jeśli nie dostałeś nowego
 
             tokenInfo.AccessTokenEncrypted = encryptedAccessToken;
@@ -348,7 +369,7 @@ public class DiscordOAuthService
                 // Odszyfruj access token i odwołaj go po stronie Discord
                 try
                 {
-                    var accessToken = CredentialProtector.Unprotect(tokenInfo.AccessTokenEncrypted);
+                    var accessToken = _unprotect(tokenInfo.AccessTokenEncrypted);
                     await RevokeTokenAsync(accessToken);
                     _diagnosticsOutput.Write("[DiscordOAuth] Token revoked on Discord side.");
                 }
@@ -400,7 +421,7 @@ public class DiscordOAuthService
 
         _diagnosticsOutput.Write($"[DiscordOAuth] Fetching OAuth config from {configUrl}");
 
-        using var response = await _httpClient.GetAsync(configUrl);
+        using var response = await _api.GetAsync(configUrl);
         response.EnsureSuccessStatusCode();
 
         var json = await response.Content.ReadAsStringAsync();
@@ -448,7 +469,7 @@ public class DiscordOAuthService
         };
 
         using var requestContent = new FormUrlEncodedContent(formData);
-        using var response = await _httpClient.PostAsync(
+        using var response = await _api.PostAsync(
             "https://discord.com/api/oauth2/token", requestContent);
 
         var responseBody = await response.Content.ReadAsStringAsync();
@@ -470,7 +491,7 @@ public class DiscordOAuthService
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://discord.com/api/users/@me");
         request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
 
-        using var response = await _userInfoHttpClient.SendAsync(request);
+        using var response = await _userInfoApi.SendAsync(request);
         var responseBody = await response.Content.ReadAsStringAsync();
 
         if (!response.IsSuccessStatusCode)
@@ -501,7 +522,7 @@ public class DiscordOAuthService
         }
 
         using var requestContent = new FormUrlEncodedContent(formData);
-        using var response = await _httpClient.PostAsync(
+        using var response = await _api.PostAsync(
             "https://discord.com/api/oauth2/token/revoke", requestContent);
 
         if (!response.IsSuccessStatusCode)

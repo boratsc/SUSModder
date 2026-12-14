@@ -119,7 +119,12 @@ namespace SUSModder.Core.Data
                 AccessTokenEncrypted = reader.GetString(reader.GetOrdinal("access_token_enc")),
                 RefreshTokenEncrypted = reader.GetString(reader.GetOrdinal("refresh_token_enc")),
                 TokenType = reader.GetString(reader.GetOrdinal("token_type")),
-                ExpiresAt = DateTime.Parse(reader.GetString(reader.GetOrdinal("expires_at"))),
+                // Zapis jest w formacie "O" z sufiksem Z: bez RoundtripKind Parse zwraca czas lokalny,
+                // a porównanie z DateTime.UtcNow przesuwa wygaśnięcie o przesunięcie strefy.
+                ExpiresAt = DateTime.Parse(
+                    reader.GetString(reader.GetOrdinal("expires_at")),
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.RoundtripKind),
                 DiscordUserId = reader.IsDBNull(reader.GetOrdinal("discord_user_id"))
                     ? null
                     : reader.GetString(reader.GetOrdinal("discord_user_id")),
