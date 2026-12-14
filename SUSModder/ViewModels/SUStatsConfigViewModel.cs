@@ -88,11 +88,9 @@ namespace SUSModder.ViewModels
         private bool _isLoggedIn;
         private string? _discordUsername;
         private bool _isLoadingGuilds;
-        private bool _isStatsEnabled;
         private bool _hasError;
         private string _errorMessage = string.Empty;
         private bool _isLoginInProgress;
-        private bool _isStatsToggleVisible;
 
         // --- Guild selection ---
         public ObservableCollection<DiscordGuildInfo> AvailableGuilds { get; } = new();
@@ -149,12 +147,6 @@ namespace SUSModder.ViewModels
             }
         }
 
-        public bool IsStatsEnabled
-        {
-            get => _isStatsEnabled;
-            set => this.RaiseAndSetIfChanged(ref _isStatsEnabled, value);
-        }
-
         public bool HasError
         {
             get => _hasError;
@@ -169,12 +161,6 @@ namespace SUSModder.ViewModels
                 this.RaiseAndSetIfChanged(ref _errorMessage, value);
                 HasError = !string.IsNullOrEmpty(value);
             }
-        }
-
-        public bool IsStatsToggleVisible
-        {
-            get => _isStatsToggleVisible;
-            set => this.RaiseAndSetIfChanged(ref _isStatsToggleVisible, value);
         }
 
         public DiscordGuildInfo? SelectedGuild
@@ -419,8 +405,6 @@ namespace SUSModder.ViewModels
                 IsLoggedIn = false;
                 DiscordUsername = null;
                 AvailableGuilds.Clear();
-                IsStatsEnabled = false;
-                IsStatsToggleVisible = false;
                 ClearGlobalSelection();
                 this.RaisePropertyChanged(nameof(ShowLoginPanel));
                 this.RaisePropertyChanged(nameof(ShowLoggedInPanel));
@@ -500,8 +484,6 @@ namespace SUSModder.ViewModels
                 if (!guild.HasSustats)
                 {
                     LogDiagnostics($"[SUStats] Serwer {guild.GuildName} nie ma aktywnego SUStats.");
-                    IsStatsEnabled = false;
-                    IsStatsToggleVisible = false;
                     return;
                 }
 
@@ -544,9 +526,6 @@ namespace SUSModder.ViewModels
                     Secret = creds.Secret,
                     Endpoint = creds.Endpoint,
                 };
-
-                IsStatsEnabled = true;
-                IsStatsToggleVisible = true;
 
                 LogDiagnostics($"[SUStats] Credentials zapisane dla serwera: {creds.ServerName}");
             }
@@ -593,8 +572,6 @@ namespace SUSModder.ViewModels
                                 fresh.SecretEncrypted = CredentialProtector.Protect(fresh.Secret);
                                 await _sustatsRepo.SaveAsync(fresh);
                                 GlobalSelectedServer = new AmongToken { Id = 0, ServerName = fresh.ServerName, Token = fresh.Token, Secret = fresh.Secret, Endpoint = fresh.Endpoint };
-                                IsStatsEnabled = true;
-                                IsStatsToggleVisible = true;
                                 LogDiagnostics($"[SUStats] Credentials odświeżone dla: {fresh.ServerName}");
                             }
                         }

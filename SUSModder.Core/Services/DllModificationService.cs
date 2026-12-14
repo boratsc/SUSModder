@@ -136,8 +136,15 @@ namespace SUSModder.Core.Services
                 return new List<ModConfiguration>();
             }
         }
+        /// <summary>
+        /// Kod ostatniej porażki weryfikacji (DownloadVerificationCodes) z InstallDllToModAsync.
+        /// Stan współdzielony: ważny tylko tuż po wywołaniu, przy równoległych instalacjach nie wiadomo, której dotyczy.
+        /// </summary>
+        public string? LastFailureCode { get; private set; }
+
         public async Task<string?> InstallDllToModAsync(ModConfiguration dllMod, ModConfiguration targetMod, string platform)
         {
+            LastFailureCode = null;
             try
             {
                 _diagnosticsOutput.Write($"Starting DLL installation: {dllMod.ModName} to {targetMod.ModName}");
@@ -213,6 +220,7 @@ namespace SUSModder.Core.Services
                 if (!string.IsNullOrWhiteSpace(downloadResolution.ExpectedSha256) &&
                     !Sha256Verifier.VerifyBytes(content, downloadResolution.ExpectedSha256))
                 {
+                    LastFailureCode = DownloadVerificationCodes.HashMismatch;
                     _diagnosticsOutput.Write($"[ERROR] DLL SHA256 mismatch ({DownloadVerificationCodes.HashMismatch}): {fileName}");
                     return null;
                 }

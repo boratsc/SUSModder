@@ -1299,8 +1299,6 @@
     "FetchError": "Błąd podczas pobierania wersji: {0}"
   },
   "SUStatsConfig": {
-    "EnableStats": "Włącz rejestrowanie statystyk",
-    "EnableStatsDescription": "Gra będzie zapisywać statystyki na serwerze SUStats",
     "CloseButton": "Zamknij",
     "OpenFailed": "Nie udało się otworzyć ustawień SUStats: {0}"
     },

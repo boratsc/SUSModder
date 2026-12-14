@@ -106,8 +106,8 @@ namespace SUSModder.Core.GameIntegration
                 AddCandidate(scannedPath);
 
             return candidates
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderByDescending(p => p.Length);
+                // kolejność źródeł = priorytet
+                .Distinct(StringComparer.OrdinalIgnoreCase);
         }
 
         private static IEnumerable<string> DiscoverSteamInstallPaths()

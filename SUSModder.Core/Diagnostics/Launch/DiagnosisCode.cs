@@ -22,10 +22,8 @@ public static class DiagnosisCode
     public const string DefenderEventsUnavailable = "launch.defender.events_unavailable";
 
     // ── Firewall ────────────────────────────────────────────
+    // Kod zarezerwowany: backend/AI Support go mapuje, detektor jeszcze nie jest zaimplementowany.
     public const string FirewallRuleMissingOrBlocked = "launch.firewall.rule_missing_or_blocked";
-
-    // ── Mod ─────────────────────────────────────────────────
-    public const string ModVersionMismatch = "launch.mod.version_mismatch";
 
     // ── Fallback ────────────────────────────────────────────
     public const string Unknown = "launch.unknown";
@@ -45,7 +43,6 @@ public static class DiagnosisCode
         DefenderCfaBlocked,
         DefenderEventsUnavailable,
         FirewallRuleMissingOrBlocked,
-        ModVersionMismatch,
         Unknown
     };
 }

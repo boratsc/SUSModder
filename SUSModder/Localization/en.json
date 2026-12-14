@@ -1299,8 +1299,6 @@
     "FetchError": "Error fetching versions: {0}"
   },
   "SUStatsConfig": {
-    "EnableStats": "Enable statistics recording",
-    "EnableStatsDescription": "Game will save statistics to SUStats server",
     "CloseButton": "Close",
     "OpenFailed": "Couldn't open SUStats settings: {0}"
     },

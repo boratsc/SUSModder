@@ -57,6 +57,7 @@ public class DllModificationServiceHashTests
             var dllPath = Path.Combine(temp.Path, "BepInEx", "plugins", "Alpha.dll");
             Assert.Equal(matching, result != null);
             Assert.Equal(matching, File.Exists(dllPath));
+            Assert.Equal(matching ? null : DownloadVerificationCodes.HashMismatch, service.LastFailureCode);
         }
         finally
         {

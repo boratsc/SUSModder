@@ -606,8 +606,10 @@ namespace SUSModder.ViewModels
                 }
                 else
                 {
+                    // LastFailureCode to stan współdzielony serwisu: czytamy go od razu po wywołaniu.
                     await ShowErrorDialogAsync(
-                        _localizationService.Get("UI.DllManager.InstallFailed"),
+                        MapDownloadVerificationMessage(_dllModificationService.LastFailureCode)
+                            ?? _localizationService.Get("UI.DllManager.InstallFailed"),
                         _localizationService.Get("UI.DllManager.InstallTitle"));
                 }
             }
