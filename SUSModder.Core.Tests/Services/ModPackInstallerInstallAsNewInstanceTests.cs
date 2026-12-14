@@ -117,6 +117,45 @@ public class ModPackInstallerInstallAsNewInstanceTests : IDisposable
     }
 
     [Fact]
+    public async Task InstallPack_CancelledDuringInstall_ReportsCancelledNotError()
+    {
+        await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);
+        var apiClient = new SUSModderApiClient(new ConfigurationBuilder().Build(), new RecordingDiagnosticsOutput());
+        ConfigManager.SetRepository(new ModRepository(db, apiClient));
+        new ModRepository(db, apiClient).SaveAllMods(new List<ModConfiguration>
+        {
+            ModInstanceInstallerTestsHelpers.CreateFullMod(),
+            ModInstanceInstallerTestsHelpers.CreateDllMod()
+        });
+        var instanceRepo = new ModInstanceRepository(db);
+        var instanceInstaller = new ModInstanceInstaller(
+            instanceRepo, new FakeFullModInstaller(), new ModInstanceInstallerTestsHelpers.FakeDllInstaller());
+        var configService = new ConfigService();
+        var log = new RecordingDiagnosticsOutput();
+        var installer = new ModPackInstaller(
+            new ConfigurationBuilder().Build(), configService,
+            new DllModificationService(configService, log), log, instanceInstaller, instanceRepo);
+        var pack = new ModPack
+        {
+            PackCode = "CANCEL-1", ModName = "Cancel pack",
+            FullMod = new ModPackFullMod { Id = 10, Version = "5.5.0" },
+            DllMods = new[] { new ModPackDllMod { DllModId = 20, DllModVersion = "2.0" } }
+        };
+        using var cts = new CancellationTokenSource();
+
+        var result = await installer.InstallPackAsync(
+            pack, "steam", new CancelOnFirstReport(cts), ct: cts.Token);
+
+        Assert.False(result.Success);
+        Assert.Equal(ModPackInstaller.CancelledErrorCode, result.ErrorMessage);
+    }
+
+    private sealed class CancelOnFirstReport(CancellationTokenSource cts) : IProgress<(int percent, string message)>
+    {
+        public void Report((int percent, string message) value) => cts.Cancel();
+    }
+
+    [Fact]
     public async Task InstallPack_SamePack_AsSteamAndEpic_CreatesTwoInstancesWithDifferentPlatforms()
     {
         await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_tempDir);

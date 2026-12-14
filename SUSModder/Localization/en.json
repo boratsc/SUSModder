@@ -1636,6 +1636,7 @@
     "InstallSuccess": "Pack installed successfully!",
     "InstallPartial": "Pack partially installed (some items skipped)",
     "InstallFailed": "Failed to install pack",
+    "InstallCancelled": "Pack installation was cancelled.",
     "PreviewEmptyFallback": "No detailed metadata — pack contains only the pack code.",
     "TtlDaysSuffix": "days",
     "TtlLabel": "Duration",

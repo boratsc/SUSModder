@@ -538,6 +538,7 @@ private async Task ShowModPackCreatorDialogAsync(ModPackCreatorMode mode)
 
             "mod_pack_full_mod_download_failed" => _localizationService.Get("ModPacks.FullModDownloadFailed"),
 
+            "mod_pack_install_cancelled" => _localizationService.Get("ModPacks.InstallCancelled"),
             "mod_pack_full_mod_sha256_mismatch" => _localizationService.Get("ModPacks.FullModSha256Mismatch"),
 
             "mod_pack_full_mod_no_files" => _localizationService.Get("ModPacks.FullModNoFiles"),

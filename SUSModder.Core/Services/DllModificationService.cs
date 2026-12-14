@@ -150,7 +150,8 @@ namespace SUSModder.Core.Services
                 }
 
                 // Wybierz odpowiedni link do pobrania
-                string downloadUrl = await GetDllDownloadUrlAsync(dllMod, platform);
+                var downloadResolution = await ModDownloadUrlBuilder.ResolveWithHashAsync(dllMod, platform);
+                string downloadUrl = downloadResolution.Url;
                 if (string.IsNullOrEmpty(downloadUrl))
                 {
                     _diagnosticsOutput.Write("No download URL available for this platform");
@@ -207,6 +208,14 @@ namespace SUSModder.Core.Services
                 response.EnsureSuccessStatusCode();
 
                 var content = await response.Content.ReadAsByteArrayAsync();
+
+                // Serwer katalogu podaje SHA256 wariantu: niezgodny plik nie trafia na dysk.
+                if (!string.IsNullOrWhiteSpace(downloadResolution.ExpectedSha256) &&
+                    !Sha256Verifier.VerifyBytes(content, downloadResolution.ExpectedSha256))
+                {
+                    _diagnosticsOutput.Write($"[ERROR] DLL SHA256 mismatch ({DownloadVerificationCodes.HashMismatch}): {fileName}");
+                    return null;
+                }
 
                 // Zapisz do pliku tymczasowego (w tym samym katalogu co docelowy, żeby
                 // rename był atomowy – na tym samym wolumenie)
@@ -428,11 +437,6 @@ namespace SUSModder.Core.Services
                 _diagnosticsOutput.Write($"Error checking DLL installation status: {ex.Message}");
                 return false;
             }
-        }
-
-        private async Task<string> GetDllDownloadUrlAsync(ModConfiguration dllMod, string platform)
-        {
-            return await ModDownloadUrlBuilder.ResolveAsync(dllMod, platform);
         }
 
         private string GetDllFileName(ModConfiguration dllMod, string platform)
