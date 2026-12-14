@@ -4,7 +4,7 @@
     Testy warstwy UI (SUSModder.Tests). Projekt był już zarezerwowany w SUSModder.sln
     (GUID {811122C4-7A17-44B3-B715-A66BFC103100}); ten plik go realizuje.
     Testujemy C#-owe silniki stanu (ModPackWizard) bez inicjalizacji Avalonii.
-    Pakiety xunit/Moq w tych samych wersjach co SUSModder.Core.Tests — bez nowych zależności w repo.
+    xunit.v3 przypięty do 3.2.2 (Avalonia.Headless.XUnit 12.x jest zbudowany przeciw 3.2.2; 4.0.x daje MissingMethodException w discovery).
   -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -15,9 +15,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Avalonia.Headless.XUnit" Version="12.1.4" />
     <PackageReference Include="coverlet.collector" Version="10.1.0" PrivateAssets="all" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
-    <PackageReference Include="xunit.v3.mtp-off" Version="4.0.2" />
+    <PackageReference Include="xunit.v3.mtp-off" Version="3.2.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" PrivateAssets="all" />
   </ItemGroup>
 
