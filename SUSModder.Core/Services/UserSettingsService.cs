@@ -13,7 +13,8 @@ namespace SUSModder.Core.Services
     /// </summary>
     public class UserSettingsService
     {
-        private static readonly string AppDataFolder = Path.Combine(
+        // Internal, nie readonly: szew dla testów, żeby flagi resetu fabrycznego nie lądowały w prawdziwym %APPDATA%.
+        internal static string AppDataFolder = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "SUSModder"
         );
