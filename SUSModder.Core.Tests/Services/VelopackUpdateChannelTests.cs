@@ -41,4 +41,15 @@ public sealed class VelopackUpdateChannelTests
 
         Assert.Contains(log.Lines, l => l.Contains("Initializing UpdateManager", StringComparison.Ordinal) && l.Contains("channel: beta", StringComparison.Ordinal));
     }
+
+    [Theory]
+    [InlineData("release")]
+    [InlineData("beta")]
+    public void UpdateOptions_DoNotAllowDowngrade_AndKeepExplicitChannel(string channel)
+    {
+        var options = VelopackUpdateService.BuildUpdateOptions(channel);
+
+        Assert.False(options.AllowVersionDowngrade);
+        Assert.Equal(channel, options.ExplicitChannel);
+    }
 }

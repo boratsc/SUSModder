@@ -40,6 +40,14 @@ public sealed class ChatDockingLayoutTests
     public void WidenedWidth_AddsColumn_ClampedToWorkArea(double current, double workArea, double expected) =>
         Assert.Equal(expected, ChatDockingLayout.WidenedWidth(current, workArea));
 
+    [Theory]
+    [InlineData(1270, 1280, 1270)] // mieści się
+    [InlineData(960, 800, 800)]    // wyższe niż obszar roboczy 1280x800
+    [InlineData(1270, 1000, 1000)]
+    [InlineData(960, 0, 960)]      // brak danych o ekranie: bez zmiany
+    public void FitToWorkArea_ClampsStartupSize(double size, double workArea, double expected) =>
+        Assert.Equal(expected, ChatDockingLayout.FitToWorkArea(size, workArea));
+
     [Fact]
     public void ShouldRevertAutoWidth_OnlyWhenWidthUntouched()
     {
