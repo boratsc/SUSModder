@@ -264,7 +264,7 @@ namespace SUSModder.ViewModels
                     Id = 1001,
                     Name = "Among Us Polska",
                     InviteLink = "https://discord.gg/example1",
-                    Description = "Największa polska społeczność Among Us. Znajdziesz tu graczy, turnieje i najnowsze informacje o grze.",
+                    Description = Loc("RecommendedDiscords.SampleDescPolska"),
                     IconPath = null,
                     MemberCount = 420
                 },
@@ -273,7 +273,7 @@ namespace SUSModder.ViewModels
                     Id = 1002,
                     Name = "Town of Us Community",
                     InviteLink = "https://discord.gg/example2",
-                    Description = "Oficjalny serwer moda Town of Us. Wsparcie techniczne, aktualizacje i społeczność.",
+                    Description = Loc("RecommendedDiscords.SampleDescTownOfUs"),
                     IconPath = null,
                     MemberCount = 320
                 },
@@ -282,7 +282,7 @@ namespace SUSModder.ViewModels
                     Id = 1003,
                     Name = "The Other Roles",
                     InviteLink = "https://discord.gg/example3",
-                    Description = "Społeczność moda The Other Roles. Dyskusje o nowych rolach i strategiach gry.",
+                    Description = Loc("RecommendedDiscords.SampleDescOtherRoles"),
                     IconPath = null,
                     MemberCount = 280
                 },
@@ -291,7 +291,7 @@ namespace SUSModder.ViewModels
                     Id = 1004,
                     Name = "SUSModder Support",
                     InviteLink = "https://discord.gg/example4",
-                    Description = "Oficjalny serwer wsparcia dla SUSModder. Pomoc techniczna i zgłaszanie błędów.",
+                    Description = Loc("RecommendedDiscords.SampleDescSupport"),
                     IconPath = null,
                     MemberCount = 180
                 }

@@ -129,6 +129,28 @@
 	<SolidColorBrush x:Key="WarningBannerFillBrush" Color="{StaticResource WarningBannerFillColor}"/>
 	<SolidColorBrush x:Key="ErrorBannerFillBrush" Color="{StaticResource ErrorBannerFillColor}"/>
 
+
+	<!-- SUS-46: zasoby wyniesione z axaml (wartości bez zmian) -->
+	<SolidColorBrush x:Key="ScrimBrush" Color="#99000000"/>
+	<SolidColorBrush x:Key="ScrimStrongBrush" Color="#AA000000"/>
+	<SolidColorBrush x:Key="ScrimSoftBrush" Color="#80000000"/>
+	<SolidColorBrush x:Key="FabMenuGroupBrush" Color="#3335373C"/>
+	<SolidColorBrush x:Key="FabMenuGroupFaintBrush" Color="#1035373C"/>
+	<SolidColorBrush x:Key="LinkBrush" Color="#80CFFF"/>
+	<SolidColorBrush x:Key="LinkHoverBrush" Color="#B0DFFF"/>
+	<SolidColorBrush x:Key="CloseButtonHoverBrush" Color="#40FFFFFF"/>
+	<SolidColorBrush x:Key="BorderHoverBrush" Color="#43454A"/>
+	<SolidColorBrush x:Key="SplashTrackBrush" Color="#30FFFFFF"/>
+	<Color x:Key="ShineTransparentColor">#00FFFFFF</Color>
+	<Color x:Key="ShineHighlightColor">#66FFFFFF</Color>
+	<Color x:Key="InfoHeroGradientStartColor">#222B3A</Color>
+	<Color x:Key="InfoHeroGradientEndColor">#1B1F2B</Color>
+	<SolidColorBrush x:Key="HeroTextSecondaryBrush" Color="#C7FFFFFF"/>
+	<SolidColorBrush x:Key="HeroGlassFillBrush" Color="#26FFFFFF"/>
+	<SolidColorBrush x:Key="HeroGlassBorderBrush" Color="#44FFFFFF"/>
+	<SolidColorBrush x:Key="InfoAvatarIndigoBrush" Color="#3A4BA3"/>
+	<SolidColorBrush x:Key="InfoAvatarGreenBrush" Color="#2E7D5B"/>
+
 	<!-- Subtelna złota ramka inspektora (bez neonu) -->
 	<LinearGradientBrush x:Key="ModDetailBorderGradientBrush" StartPoint="0%,0%" EndPoint="100%,100%">
 		<GradientStop Color="#55F7AE27" Offset="0"/>

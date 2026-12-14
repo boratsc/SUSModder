@@ -189,7 +189,7 @@
         
         <!-- Panel potwierdzenia instalacji - na samym końcu -->
         <Grid IsVisible="{Binding IsInstallationComplete}"
-              Background="#99000000"
+              Background="{DynamicResource ScrimBrush}"
               ZIndex="100">
             <Border Background="{DynamicResource CardBackgroundBrush}"
                     BorderBrush="{DynamicResource AccentBrush}"

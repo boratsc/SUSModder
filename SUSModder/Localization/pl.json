@@ -1321,6 +1321,10 @@
     "DpapiUnprotectFailed": "Nie udało się odczytać zapisanych danych logowania (DPAPI). Wyloguj się i zaloguj ponownie przez Discord."
   },
   "RecommendedDiscords": {
+    "SampleDescPolska": "Największa polska społeczność Among Us. Znajdziesz tu graczy, turnieje i najnowsze informacje o grze.",
+    "SampleDescTownOfUs": "Oficjalny serwer moda Town of Us. Wsparcie techniczne, aktualizacje i społeczność.",
+    "SampleDescOtherRoles": "Społeczność moda The Other Roles. Dyskusje o nowych rolach i strategiach gry.",
+    "SampleDescSupport": "Oficjalny serwer wsparcia dla SUSModder. Pomoc techniczna i zgłaszanie błędów.",
     "Header": "Polecane Discordy",
     "Subtitle": "Dołącz do społeczności Among Us i modów",
     "JoinButton": "Dołącz",

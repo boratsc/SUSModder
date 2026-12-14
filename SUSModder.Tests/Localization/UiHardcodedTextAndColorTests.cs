@@ -10,8 +10,6 @@ namespace SUSModder.Tests.Localization;
 /// </summary>
 public class UiHardcodedTextAndColorTests
 {
-    private static readonly Regex HexColor = new("\"#[0-9A-Fa-f]{6,8}\"", RegexOptions.Compiled);
-
     [Fact]
     public void PolishAndEnglishHaveTheSameKeysAndPlaceholders()
     {
@@ -41,16 +39,43 @@ public class UiHardcodedTextAndColorTests
         Assert.DoesNotContain($"$\"{literal}", source, StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData("Views/ConsoleWindow.axaml")]
-    [InlineData("Views/VersionSelectionPanel.axaml")]
-    [InlineData("Views/SUStatsConfigView.axaml", "#5865F2", "#57F287")] // kolory marki Discord - celowo poza motywem
-    [InlineData("Views/SplashWindow.axaml", "#30FFFFFF")]
-    public void MigratedViewsUseThemeResourcesInsteadOfHexColors(string file, params string[] allowed)
+    [Fact]
+    public void RecommendedDiscordsSampleDescriptionsAreLocalized()
     {
-        var xaml = File.ReadAllText(Path.Combine(RepoRoot(), "SUSModder", file.Replace('/', Path.DirectorySeparatorChar)));
-        var hardcoded = HexColor.Matches(xaml).Select(m => m.Value.Trim('"')).Where(c => !allowed.Contains(c, StringComparer.OrdinalIgnoreCase));
-        Assert.Empty(hardcoded);
+        var source = File.ReadAllText(Path.Combine(RepoRoot(), "SUSModder", "ViewModels", "RecommendedDiscordsViewModel.cs"));
+        Assert.DoesNotContain("Description = \"", source, StringComparison.Ordinal);
+    }
+
+    private static readonly Regex HexAny = new("#[0-9A-Fa-f]{6,8}\\b", RegexOptions.Compiled);
+    private static readonly Regex XmlComment = new("<!--.*?-->", RegexOptions.Compiled | RegexOptions.Singleline);
+    // BoxShadow nie przyjmuje zasobu (tylko literał), więc cienie są poza regułą.
+    private static readonly Regex BoxShadow = new("BoxShadow(=\"[^\"]*\"|\"\\s+Value=\"[^\"]*\")", RegexOptions.Compiled);
+
+    // Celowe kolory poza motywem: tożsamość marki/flagi/ikony, nie paleta aplikacji.
+    private static readonly Dictionary<string, string[]> AllowedOutsideTheme = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Views/SUStatsConfigView.axaml"] = ["#5865F2", "#57F287"], // kolory marki Discord
+        ["Views/LanguageSelectionDialog.axaml"] = ["#DC143C", "#012169", "#C8102E"], // flagi PL/EN
+        ["Views/RepairOptionsPanel.axaml"] = ["#0288D1", "#4CAF50", "#9C27B0", "#00AAFF", "#00897B", "#E91E63", "#D32F2F"], // kolory tożsamości kafelków napraw
+    };
+
+    [Fact]
+    public void AxamlOutsideThemeHasNoHardcodedHexColors()
+    {
+        var root = Path.Combine(RepoRoot(), "SUSModder");
+        var offenders = new List<string>();
+        foreach (var path in Directory.EnumerateFiles(root, "*.axaml", SearchOption.AllDirectories))
+        {
+            var rel = Path.GetRelativePath(root, path).Replace('\\', '/');
+            if (rel.StartsWith("Themes/", StringComparison.Ordinal) || rel.Contains("/obj/") || rel.Contains("/bin/")
+                || rel.StartsWith("obj/", StringComparison.Ordinal) || rel.StartsWith("bin/", StringComparison.Ordinal)) continue;
+            var xaml = BoxShadow.Replace(XmlComment.Replace(File.ReadAllText(path), ""), "");
+            AllowedOutsideTheme.TryGetValue(rel, out var allowed);
+            offenders.AddRange(HexAny.Matches(xaml).Select(m => m.Value)
+                .Where(c => allowed is null || !allowed.Contains(c, StringComparer.OrdinalIgnoreCase))
+                .Select(c => $"{rel}: {c}"));
+        }
+        Assert.Empty(offenders);
     }
 
     private static string RepoRoot()

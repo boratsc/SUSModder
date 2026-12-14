@@ -67,8 +67,8 @@
 			<Border Classes="info-hero">
 				<Border.Background>
 					<LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-						<GradientStop Color="#222B3A" Offset="0"/>
-						<GradientStop Color="#1B1F2B" Offset="1"/>
+						<GradientStop Color="{DynamicResource InfoHeroGradientStartColor}" Offset="0"/>
+						<GradientStop Color="{DynamicResource InfoHeroGradientEndColor}" Offset="1"/>
 					</LinearGradientBrush>
 				</Border.Background>
 				<Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
@@ -80,13 +80,13 @@
 						<StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
 							<TextBlock Text="{Binding InfoPanelVersionText}"
 									   FontSize="13"
-									   Foreground="#C7FFFFFF"
+									   Foreground="{DynamicResource HeroTextSecondaryBrush}"
 									   VerticalAlignment="Center"/>
 							<Button Content="{loc:Localize UI.Menu.CheckAppUpdates}"
 									Command="{Binding CheckForAppUpdatesCommand}"
-									Background="#26FFFFFF"
+									Background="{DynamicResource HeroGlassFillBrush}"
 									Foreground="White"
-									BorderBrush="#44FFFFFF"
+									BorderBrush="{DynamicResource HeroGlassBorderBrush}"
 									BorderThickness="1"
 									CornerRadius="4"
 									Padding="8,3"
@@ -94,7 +94,7 @@
 						</StackPanel>
 					</StackPanel>
 					<Border Grid.Column="1"
-							Background="#26FFFFFF"
+							Background="{DynamicResource HeroGlassFillBrush}"
 							CornerRadius="999"
 							Padding="10,6"
 							VerticalAlignment="Center">
@@ -143,7 +143,7 @@
 						<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
 							<Border Width="28"
 									Height="28"
-									Background="#3A4BA3"
+									Background="{DynamicResource InfoAvatarIndigoBrush}"
 									CornerRadius="14"
 									VerticalAlignment="Center">
 								<TextBlock Text="🎨" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -162,7 +162,7 @@
 						<Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
 							<Border Width="28"
 									Height="28"
-									Background="#2E7D5B"
+									Background="{DynamicResource InfoAvatarGreenBrush}"
 									CornerRadius="14"
 									VerticalAlignment="Center">
 								<TextBlock Text="🤝" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
