@@ -18,7 +18,6 @@ public sealed class FullModAddonPreservationServiceTests : IDisposable
     [InlineData("missing")]
     [InlineData("corrupt")]
     [InlineData("foreign")]
-    [InlineData("migrated")]
     [InlineData("noFullMod")]
     [InlineData("noDlls")]
     [InlineData("nullFullMod")]
@@ -33,13 +32,6 @@ public sealed class FullModAddonPreservationServiceTests : IDisposable
         var mapPath = Path.Combine(modPath, ".susmodder-install.json");
         if (scenario == "foreign")
             await InstallationMapManager.SaveInstallationMapAsync(modPath, CreateMap(modPath, fullModId: 999));
-        else if (scenario == "migrated")
-        {
-            var migrated = CreateMap(modPath);
-            migrated.InstalledBy = "SUSModder (migrated)";
-            migrated.InstalledDlls.Clear();
-            await InstallationMapManager.SaveInstallationMapAsync(modPath, migrated);
-        }
         else if (scenario != "missing")
             await File.WriteAllTextAsync(mapPath, scenario switch
             {
@@ -59,6 +51,23 @@ public sealed class FullModAddonPreservationServiceTests : IDisposable
             Assert.False(File.Exists(mapPath));
         else
             Assert.Equal(mapBytes, await File.ReadAllBytesAsync(mapPath));
+    }
+
+    [Fact]
+    public async Task CaptureFromInstallationMapAsync_MigratedMapOfSameMod_ReturnsSnapshot()
+    {
+        var modPath = Path.Combine(_tempDir, "Town of Us");
+        Directory.CreateDirectory(modPath);
+        var migrated = CreateMap(modPath);
+        migrated.InstalledBy = "SUSModder (migrated)";
+        migrated.InstalledDlls.Clear();
+        await InstallationMapManager.SaveInstallationMapAsync(modPath, migrated);
+
+        var snapshot = await CreateService(Array.Empty<ModConfiguration>())
+            .CaptureFromInstallationMapAsync(CreateFullMod(modPath));
+
+        Assert.Equal(10, snapshot.FullModId);
+        Assert.Empty(snapshot.DllAddons);
     }
 
     [Fact]
