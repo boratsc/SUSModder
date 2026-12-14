@@ -72,7 +72,7 @@ internal static class VersionComparison
         }
 
         parts = version.Split('.');
-        if (parts.Length < 2 || parts.Any(part => part.Length == 0))
+        if (parts.Any(part => part.Length == 0))
             return false;
 
         var last = parts[^1];
