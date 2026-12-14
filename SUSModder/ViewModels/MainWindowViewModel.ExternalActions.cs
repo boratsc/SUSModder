@@ -280,8 +280,9 @@ namespace SUSModder.ViewModels
                 
                 var certutilProcess = new ProcessStartInfo
                 {
-                    FileName = "cmd.exe",
-                    Arguments = $"/c certutil.exe -generateSSTFromWU \"{tempSstFile}\"",
+                    // Bez cmd /c: '%' w ścieżce TEMP rozwinąłby się w cmd (SUS-57).
+                    FileName = "certutil.exe",
+                    Arguments = $"-generateSSTFromWU \"{tempSstFile}\"",
                     UseShellExecute = true,
                     Verb = "runas", // Wymaga uprawnień administratora
                     CreateNoWindow = true
@@ -311,15 +312,16 @@ namespace SUSModder.ViewModels
                 System.Diagnostics.Debug.WriteLine("[FixCertificates] Krok 2: Importowanie certyfikatów do magazynu...");
 
                 // Krok 2: Import certyfikatów do magazynu LocalMachine\Root (PowerShell)
+                // -LiteralPath + escapowany literał: '[' to wildcard dla -Path, apostrof zamknąłby literał.
                 string psScript = $@"
-                    $sstStore = Get-ChildItem -Path '{tempSstFile}'
+                    $sstStore = Get-ChildItem -LiteralPath '{FileSystemUtilities.EscapePowerShellSingleQuoted(tempSstFile)}'
                     $sstStore | Import-Certificate -CertStoreLocation Cert:\LocalMachine\Root
                 ";
 
                 var psProcess = new ProcessStartInfo
                 {
                     FileName = "powershell.exe",
-                    Arguments = $"-ExecutionPolicy Bypass -Command \"{psScript}\"",
+                    Arguments = FileSystemUtilities.BuildPowerShellEncodedArguments(psScript),
                     UseShellExecute = true,
                     Verb = "runas", // Wymaga uprawnień administratora
                     CreateNoWindow = true
@@ -558,6 +560,8 @@ namespace SUSModder.ViewModels
                 var tempBaseName = Path.Combine(Path.GetTempPath(), "susmodder-firewall-" + Guid.NewGuid().ToString("N"));
                 scriptPath = tempBaseName + ".txt";
                 outPath = tempBaseName + ".out";
+                if (!FileSystemUtilities.IsSafeForCmdQuotedArgument(tempBaseName))
+                    throw new InvalidOperationException($"Ścieżka TEMP nie nadaje się do cmd (zawiera % lub \"): {tempBaseName}");
                 // Acceptance 2026-11-16 (Win11 26300 PL): netsh -f przyjmuje skrypt wyłącznie jako UTF-8 bez BOM
                 // (UTF-16 LE BOM = "command not found", OEM = zniekształcone polskie znaki).
                 File.WriteAllText(scriptPath, script, new UTF8Encoding(false));

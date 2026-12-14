@@ -30,6 +30,14 @@ namespace SUSModder.Core.Utilities
         }
 
         /// <summary>
+        /// UninstallString dla instalacji bez deinstalatora: tylko komunikat w cmd. Ścieżka w cudzysłowie,
+        /// więc '&amp;' i '|' są literalne; '%' (nie do escapowania w cudzysłowie cmd) zamieniamy na '_',
+        /// bo inaczej rozwinąłby zmienną środowiskową w wyświetlanym tekście (SUS-57).
+        /// </summary>
+        internal static string BuildManualUninstallCommand(string installLocation) =>
+            $"cmd.exe /c echo Aby usunąć aplikację, usuń katalog: \"{installLocation.Replace('%', '_').Replace("\"", "")}\" && pause";
+
+        /// <summary>
         /// Rejestruje aplikację w Windows "Dodaj/usuń programy"
         /// </summary>
         /// <param name="appVersion">Wersja aplikacji (np. "2.2.0")</param>
@@ -82,7 +90,7 @@ namespace SUSModder.Core.Utilities
                     else
                     {
                         // Fallback - informuj użytkownika o ręcznym usunięciu
-                        uninstallCommand = $"cmd.exe /c echo Aby usunąć aplikację, usuń katalog: {installLocation} && pause";
+                        uninstallCommand = BuildManualUninstallCommand(installLocation);
                         key.SetValue("UninstallString", uninstallCommand);
                         key.SetValue("NoModify", 1, RegistryValueKind.DWord);
                         System.Diagnostics.Debug.WriteLine($"[Registry] No uninstaller found, using manual message");
