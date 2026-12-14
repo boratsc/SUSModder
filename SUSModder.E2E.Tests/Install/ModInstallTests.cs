@@ -48,7 +48,7 @@ public sealed class ModInstallTests : IDisposable
     public async Task Install_EveryFullModSteam_ToIsolatedDirectory()
     {
         // Vanilla Among Us jest w archiwum 7z chronionym hasłem z Secrets.cs; z atrapą ("dummy", np. VM 202) nie da się go rozpakować.
-        Assert.SkipWhen(SecretProvider.Get7zPassword() == "dummy", "Secrets.cs ma atrapę hasła 7z: instalacja Steam wymaga prawdziwego sekretu (vm201)");
+        Assert.SkipWhen(SUSModder.Core.SecretProvider.Get7zPassword() == "dummy", "Secrets.cs ma atrapę hasła 7z: instalacja Steam wymaga prawdziwego sekretu (vm201)");
         Assert.NotNull(_client);
         var catalog = await _client.GetCatalogAsync(new() { Limit = 200 }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotNull(catalog.Data);
