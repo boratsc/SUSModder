@@ -37,4 +37,8 @@ public static class ChatDockingLayout
     /// <summary>Cofnięcie tylko gdy bieżąca szerokość to wciąż ta nadana automatycznie (ręczny resize → nie ruszaj).</summary>
     public static bool ShouldRevertAutoWidth(double currentWidth, double? autoGrantedWidth) =>
         autoGrantedWidth is double granted && Math.Abs(currentWidth - granted) < 0.5;
+
+    /// <summary>Rozmiar startowy okna ograniczony do obszaru roboczego ekranu (DIP); pamiętany rozmiar mniejszy niż obszar zostaje bez zmian.</summary>
+    public static double FitToWorkArea(double size, double workAreaDip) =>
+        workAreaDip > 0 ? Math.Min(size, workAreaDip) : size;
 }

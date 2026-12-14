@@ -1163,6 +1163,7 @@
 		<Border Grid.Row="0"
 				Grid.RowSpan="3"
 				Classes="tool-modal-overlay"
+				KeyboardNavigation.TabNavigation="Cycle"
 				IsVisible="{Binding IsAnyToolModalOpen}"
 				PointerPressed="OnToolModalOverlayPressed">
 			<Border Classes="tool-modal-card"
@@ -1386,6 +1387,7 @@
 		<Border Grid.Row="0"
 				Grid.RowSpan="3"
 				Classes="tool-modal-overlay"
+				KeyboardNavigation.TabNavigation="Cycle"
 				IsVisible="{Binding IsInlineDialogVisible}"
 				PointerPressed="OnInlineDialogOverlayPressed">
 			<Border Classes="tool-modal-card"
@@ -1467,6 +1469,7 @@
 		<Border Grid.Row="0"
 				Grid.RowSpan="3"
 				Classes="tool-modal-overlay"
+				KeyboardNavigation.TabNavigation="Cycle"
 				IsVisible="{Binding IsAntivirusWarningVisible}">
 			<Border Classes="tool-modal-card"
 					Width="620"

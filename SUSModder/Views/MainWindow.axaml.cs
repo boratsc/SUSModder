@@ -21,6 +21,7 @@ using System.Reactive.Linq;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 using FluentIcons.Common;
 using FluentIcons.Avalonia;
 
@@ -431,12 +432,53 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
     // a Opened może zajść ponownie (np. Show() po ukryciu w tray).
     private bool _chatAnchorStartupApplied;
 
+    // Okno startuje z Width/Height z XAML (1270x960), co przekracza np. obszar roboczy 1280x800.
+    private void FitToWorkArea()
+    {
+        if (WindowState != WindowState.Normal || Screens.ScreenFromWindow(this) is not { } screen)
+            return;
+
+        var area = screen.WorkingArea;
+        var scale = RenderScaling;
+        Width = ChatDockingLayout.FitToWorkArea(Width, area.Width / scale);
+        Height = ChatDockingLayout.FitToWorkArea(Height, area.Height / scale);
+
+        var size = PixelSize.FromSize(new Size(Width, Height), scale);
+        Position = new PixelPoint(
+            Math.Max(area.X, Math.Min(Position.X, area.Right - size.Width)),
+            Math.Max(area.Y, Math.Min(Position.Y, area.Bottom - size.Height)));
+    }
+
+    // Overlaye (Tab zapętlony w XAML) przejmują fokus po pokazaniu, żeby Tab nie trafiał w elementy pod spodem.
+    private void TrapFocusInModalOverlays()
+    {
+        foreach (var overlay in this.GetLogicalDescendants().OfType<Border>().Where(b => b.Classes.Contains("tool-modal-overlay")))
+        {
+            overlay.GetObservable(IsVisibleProperty).Subscribe(visible =>
+            {
+                if (visible)
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() => FocusFirstIn(overlay), Avalonia.Threading.DispatcherPriority.Loaded);
+            });
+            if (overlay.IsVisible)
+                FocusFirstIn(overlay);
+        }
+    }
+
+    private static void FocusFirstIn(Control overlay)
+    {
+        var target = overlay.GetVisualDescendants().OfType<InputElement>()
+            .FirstOrDefault(c => c.Focusable && c.IsEffectivelyVisible && c.IsEffectivelyEnabled && c.IsTabStop);
+        (target ?? overlay).Focus();
+    }
+
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
         if (Design.IsDesignMode || _chatAnchorStartupApplied)
             return;
         _chatAnchorStartupApplied = true;
+        TrapFocusInModalOverlays();
+        FitToWorkArea();
 
         // Po restarcie preferencja jest już w VM, ale okno startuje wąskie — przywróć dokowanie.
         if (DataContext is MainWindowViewModel vm && vm.ChatAnchored)
