@@ -52,7 +52,6 @@ public sealed class FullModAddonPreservationService
         if (!properties.Any(p => string.Equals(p.Name, "fullMod", StringComparison.OrdinalIgnoreCase)) ||
             !properties.Any(p => string.Equals(p.Name, "installedDlls", StringComparison.OrdinalIgnoreCase)) ||
             map.FullMod == null || map.InstalledDlls == null ||
-            string.Equals(map.InstalledBy, "SUSModder (migrated)", StringComparison.Ordinal) ||
             !MatchesFullMod(fullMod, map.FullMod))
             throw new InvalidDataException("Installation map is incomplete or belongs to a different mod.");
 
