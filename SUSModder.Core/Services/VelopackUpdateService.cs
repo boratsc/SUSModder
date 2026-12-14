@@ -19,14 +19,21 @@ namespace SUSModder.Core.Services
     private readonly object _initializationLock = new();
     private UpdateManager? _updateManager;
     private VelopackApiSource? _apiSource;
+    // Kanał, na którym skonfigurowano UpdateManager; zmiana kanału w ustawieniach restartuje aplikację.
+    private string? _updateChannel;
         private bool _disposed;
 
         public VelopackUpdateService(string currentVersion, IConfiguration configuration, IDiagnosticsOutput diagnosticsOutput)
+            : this(currentVersion, configuration, diagnosticsOutput, new UserSettingsService())
+        {
+        }
+
+        internal VelopackUpdateService(string currentVersion, IConfiguration configuration, IDiagnosticsOutput diagnosticsOutput, UserSettingsService userSettingsService)
         {
             _currentVersion = string.IsNullOrWhiteSpace(currentVersion) ? "0.0.0" : currentVersion;
             _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
             _diagnosticsOutput = diagnosticsOutput ?? throw new ArgumentNullException(nameof(diagnosticsOutput));
-            _userSettingsService = new UserSettingsService();
+            _userSettingsService = userSettingsService;
         }
 
         public async Task InitializeAsync()
@@ -40,7 +47,9 @@ namespace SUSModder.Core.Services
                     return;
 
                 var updateFeedUri = GetUpdateFeedUri();
-                var updateChannel = GetUpdateChannel();
+                // Błąd odczytu ustawień przerywa inicjalizację: menedżer na kanale zastępczym
+                // zaoferowałby wydanie z innego kanału niż zapisany. Następne wywołanie ponowi próbę.
+                var updateChannel = ReadUpdateChannel();
                 _diagnosticsOutput.Write($"[Velopack] Initializing UpdateManager with feed: {updateFeedUri}, channel: {updateChannel}");
 
                 _apiSource = new VelopackApiSource(updateFeedUri);
@@ -52,6 +61,7 @@ namespace SUSModder.Core.Services
                 };
 
                 _updateManager = new UpdateManager(_apiSource, updateOptions);
+                _updateChannel = updateChannel;
             }
 
             await Task.CompletedTask;
@@ -63,7 +73,7 @@ namespace SUSModder.Core.Services
             {
                 await EnsureInitializedAsync();
 
-                var currentChannel = GetUpdateChannel();
+                var currentChannel = _updateChannel!;
                 _diagnosticsOutput.Write($"[Velopack] Checking for updates... (channel: {currentChannel}, current version: {_currentVersion})");
                 
                 var updateInfo = await _updateManager!.CheckForUpdatesAsync().ConfigureAwait(false);
@@ -256,21 +266,25 @@ namespace SUSModder.Core.Services
             return EnsureAbsoluteUri($"{apiBaseUrl}/releases");
         }
 
+        private string ReadUpdateChannel()
+        {
+            var channel = _userSettingsService.LoadUserSettings().UpdateChannel;
+
+            // Walidacja kanału - dopuszczamy tylko "release" lub "beta"
+            if (string.IsNullOrWhiteSpace(channel) || (channel != "release" && channel != "beta"))
+            {
+                _diagnosticsOutput.Write($"[Velopack] Invalid update channel '{channel}', defaulting to 'release'");
+                return "release";
+            }
+
+            return channel;
+        }
+
         private string GetUpdateChannel()
         {
             try
             {
-                var userSettings = _userSettingsService.LoadUserSettings();
-                var channel = userSettings.UpdateChannel;
-
-                // Walidacja kanału - dopuszczamy tylko "release" lub "beta"
-                if (string.IsNullOrWhiteSpace(channel) || (channel != "release" && channel != "beta"))
-                {
-                    _diagnosticsOutput.Write($"[Velopack] Invalid update channel '{channel}', defaulting to 'release'");
-                    return "release";
-                }
-
-                return channel;
+                return ReadUpdateChannel();
             }
             catch (Exception ex)
             {

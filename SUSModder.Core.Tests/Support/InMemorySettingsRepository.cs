@@ -10,7 +10,7 @@ public class InMemorySettingsRepository : IUserSettingsRepository
 {
     private UserSettings _settings = new();
 
-    public UserSettings LoadSettings() => _settings;
+    public virtual UserSettings LoadSettings() => _settings;
 
     public virtual void SaveSettings(UserSettings settings) => _settings = settings;
 
