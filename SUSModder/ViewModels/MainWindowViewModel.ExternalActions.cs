@@ -418,8 +418,7 @@ namespace SUSModder.ViewModels
                 if (!confirmResult)
                     return;
 
-                string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-                string regionInfoPath = Path.Combine(userProfile, @"AppData\LocalLow\Innersloth\Among Us\regionInfo.json");
+                string regionInfoPath = AppPaths.AmongUsData("regionInfo.json");
 
                 AppDiagnostics.Write($"[FixRegions] Próba usunięcia pliku: {regionInfoPath}");
 

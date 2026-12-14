@@ -46,7 +46,7 @@ public sealed class FullModAddonPreservationService
 
         using var document = System.Text.Json.JsonDocument.Parse(
             await File.ReadAllTextAsync(Path.Combine(fullMod.InstallPath, ".susmodder-install.json")));
-        var map = System.Text.Json.JsonSerializer.Deserialize<InstallationMap>(document.RootElement.GetRawText(), new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+        var map = System.Text.Json.JsonSerializer.Deserialize<InstallationMap>(document.RootElement.GetRawText(), SUSModder.Core.Utilities.JsonPresets.CaseInsensitive)
             ?? throw new InvalidDataException("Installation map is invalid.");
         var properties = document.RootElement.EnumerateObject().ToList();
         if (!properties.Any(p => string.Equals(p.Name, "fullMod", StringComparison.OrdinalIgnoreCase)) ||

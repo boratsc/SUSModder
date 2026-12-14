@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System;
 using SUSModder.ViewModels;
+using SUSModder.Core.Utilities;
 using SUSModder.Core.Services.Localization;
 using System.Threading.Tasks;
 using System.Collections.Generic;
@@ -34,7 +35,7 @@ namespace SUSModder.Views
         {
             try
             {
-                string targetDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\LocalLow\Innersloth\Among Us");
+                string targetDir = AppPaths.AmongUsData();
 
                 if (!Directory.Exists(targetDir))
                 {

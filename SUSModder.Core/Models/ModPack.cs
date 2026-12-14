@@ -103,19 +103,24 @@ namespace SUSModder.Core.Models
         public IReadOnlyList<string> StructureWarnings { get; set; } = Array.Empty<string>();
     }
 
+    /// <summary>Wspólne pola wyniku operacji na paczkach (nie są serializowane do JSON).</summary>
+    public abstract class ModPackResultBase
+    {
+        public bool Success { get; set; }
+        public string? ErrorCode { get; set; }
+        public string? ErrorMessage { get; set; }
+    }
+
     /// <summary>
     /// Wynik tworzenia paczki (POST /api/mod-packs).
     /// </summary>
-    public sealed class ModPackCreateResult
+    public sealed class ModPackCreateResult : ModPackResultBase
     {
-        public bool Success { get; set; }
         public string? PackId { get; set; }
         public string? PackCode { get; set; }
         public string? ShareUrl { get; set; }
         public string? DeepLink { get; set; }
         public DateTimeOffset? ExpiresAt { get; set; }
-        public string? ErrorCode { get; set; }
-        public string? ErrorMessage { get; set; }
         public string Status { get; set; } = "ready";
         public bool? Installable { get; set; }
         public IReadOnlyList<ModPackCustomArtifact> CustomArtifacts { get; set; } = Array.Empty<ModPackCustomArtifact>();
@@ -150,14 +155,11 @@ namespace SUSModder.Core.Models
     /// Rozszerzony wynik listowania paczek użytkownika (GET /api/v2/modpacks?creatorHash=...).
     /// Zawiera listę paczek oraz metadane limitu (activeCount / maxAllowed) zwracane przez API.
     /// </summary>
-    public sealed class ModPackListResult
+    public sealed class ModPackListResult : ModPackResultBase
     {
-        public bool Success { get; set; }
         public IReadOnlyList<ModPackListEntry> Packs { get; set; } = Array.Empty<ModPackListEntry>();
         public int ActiveCount { get; set; }
         public int MaxAllowed { get; set; } = 10;
-        public string? ErrorCode { get; set; }
-        public string? ErrorMessage { get; set; }
         public int StatusCode { get; set; }
     }
 
@@ -165,11 +167,8 @@ namespace SUSModder.Core.Models
     /// Wynik operacji usunięcia paczki (DELETE /api/v2/modpacks/:packCode).
     /// Pozwala UI odróżnić brak paczki, brak autoryzacji i błąd sieci.
     /// </summary>
-    public sealed class ModPackDeleteResult
+    public sealed class ModPackDeleteResult : ModPackResultBase
     {
-        public bool Success { get; set; }
-        public string? ErrorCode { get; set; }
-        public string? ErrorMessage { get; set; }
         public int StatusCode { get; set; }
     }
 
@@ -237,22 +236,16 @@ namespace SUSModder.Core.Models
         public string? DllInstallPath { get; set; }
     }
 
-    public sealed class ModPackArtifactStatusResult
+    public sealed class ModPackArtifactStatusResult : ModPackResultBase
     {
-        public bool Success { get; set; }
-        public string? ErrorCode { get; set; }
-        public string? ErrorMessage { get; set; }
         public string Status { get; set; } = "unknown";
         public bool DownloadAvailable { get; set; }
         public ModPackExternalDll? DllEntry { get; set; }
         public ModPackCustomArtifact? CustomArtifact { get; set; }
     }
 
-    public sealed class ModPackFinalizeResult
+    public sealed class ModPackFinalizeResult : ModPackResultBase
     {
-        public bool Success { get; set; }
-        public string? ErrorCode { get; set; }
-        public string? ErrorMessage { get; set; }
         public string Status { get; set; } = "unknown";
         public bool Installable { get; set; }
         public string? ShareUrl { get; set; }

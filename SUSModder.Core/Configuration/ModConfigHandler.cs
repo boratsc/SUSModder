@@ -37,7 +37,7 @@ namespace SUSModder.Core.Configuration
 
         public static void SaveLocalConfig(string? configName = null)
         {
-            string sourceDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\LocalLow\Innersloth\Among Us");
+            string sourceDir = AppPaths.AmongUsData();
             string configDir = Path.Combine(PathSettings.ModsInstallPath, "Konfiguracje");
 
             if (!Directory.Exists(configDir))
@@ -108,7 +108,7 @@ namespace SUSModder.Core.Configuration
             if (_userInteraction == null)
                 throw new InvalidOperationException("UserInteraction has not been initialized. Call Initialize() method first.");
 
-            string sourceDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\LocalLow\Innersloth\Among Us");
+            string sourceDir = AppPaths.AmongUsData();
             string tempDir = Path.Combine(Path.GetTempPath(), "AmongUsMods");
 
             return await SaveServerConfigAsync(
@@ -445,7 +445,7 @@ namespace SUSModder.Core.Configuration
                 (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'));
 
         private static void LoadConfigFromFile(string filePath) =>
-            ExtractConfig(filePath, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\LocalLow\Innersloth\Among Us"));
+            ExtractConfig(filePath, AppPaths.AmongUsData());
 
         internal static void ExtractConfig(string filePath, string destinationDir)
         {
@@ -578,7 +578,7 @@ namespace SUSModder.Core.Configuration
                 throw new ArgumentException("Nie wybrano pliku do wczytania.");
             }
 
-            string targetDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\LocalLow\Innersloth\Among Us");
+            string targetDir = AppPaths.AmongUsData();
             string destinationFilePath = Path.Combine(targetDir, Path.GetFileName(selectedFilePath));
             File.Copy(selectedFilePath, destinationFilePath, overwrite: true);
         }
