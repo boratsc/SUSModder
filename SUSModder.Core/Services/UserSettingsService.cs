@@ -18,7 +18,8 @@ namespace SUSModder.Core.Services
             "SUSModder"
         );
 
-        private static readonly string VersionFilePath = Path.Combine(AppContext.BaseDirectory, "version.json");
+        // Internal, nie readonly: szew dla testów, żeby nie pisać version.json do katalogu bin.
+        internal static string VersionFilePath = Path.Combine(AppContext.BaseDirectory, "version.json");
 
         private readonly IUserSettingsRepository? _repository;
         private UserSettings? _cachedSettings;
@@ -166,7 +167,7 @@ namespace SUSModder.Core.Services
                 }
                 else
                 {
-                    _cachedVersion = MigrateVersionFromAppSettings() ?? new AppVersion();
+                    _cachedVersion = new AppVersion();
                     SaveAppVersion(_cachedVersion);
                 }
 
@@ -316,38 +317,5 @@ namespace SUSModder.Core.Services
             return true;
         }
 
-        /// <summary>
-        /// Migruje wersję z appsettings.json do version.json.
-        /// </summary>
-        private AppVersion? MigrateVersionFromAppSettings()
-        {
-            try
-            {
-                var appSettingsPath = Path.Combine(AppContext.BaseDirectory, "appsettings.json");
-                if (!File.Exists(appSettingsPath))
-                    return null;
-
-                var json = File.ReadAllText(appSettingsPath);
-                using var doc = JsonDocument.Parse(json);
-                var root = doc.RootElement;
-
-                if (root.TryGetProperty("Configuration", out var config))
-                {
-                    var version = new AppVersion();
-                    if (config.TryGetProperty("CurrentVersion", out var verProp))
-                        version.CurrentVersion = verProp.GetString() ?? string.Empty;
-
-                    System.Diagnostics.Debug.WriteLine("[UserSettingsService] Zmigrowano wersję z appsettings.json");
-                    return version;
-                }
-
-                return null;
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[UserSettingsService] Błąd migracji wersji: {ex.Message}");
-                return null;
-            }
-        }
     }
 }
