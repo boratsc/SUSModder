@@ -38,6 +38,7 @@ namespace SUSModder.ViewModels
         private string _modsInstallPath = string.Empty;
         private bool _developerMode = false;
         private string _updateChannel = "release";
+        private bool _settingsLoadFailed;
         private string _gameMode = "steam";
         private LanguageOption? _selectedLanguage;
         private string _originalModsInstallPath = string.Empty;
@@ -88,13 +89,9 @@ namespace SUSModder.ViewModels
 
             _availableUpdateChannels = BuildUpdateChannelOptions();
 
-            // Załaduj obecne ustawienia
+            // Załaduj obecne ustawienia (jeden odczyt; błąd nie może przerwać budowy głównego okna)
             LoadCurrentSettings();
 
-            // Załaduj kanał aktualizacji
-            var userSettings = _userSettingsService.LoadUserSettings();
-            _updateChannel = userSettings.UpdateChannel;
-            _originalUpdateChannel = _updateChannel;
             _selectedUpdateChannel = AvailableUpdateChannels.FirstOrDefault(c => c.Code == _updateChannel);
             this.RaisePropertyChanged(nameof(SelectedUpdateChannel));
             this.RaisePropertyChanged(nameof(AvailableUpdateChannels));
@@ -775,11 +772,15 @@ namespace SUSModder.ViewModels
                 _gameMode = userSettings.Mode;
                 _originalGameMode = _gameMode;
 
+                _updateChannel = userSettings.UpdateChannel;
+                _originalUpdateChannel = _updateChannel;
+
                 System.Diagnostics.Debug.WriteLine($"Loaded current settings - ModsInstallPath: {_modsInstallPath}, DeveloperMode: {_developerMode}, GameMode: {_gameMode}");
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Error loading settings: {ex.Message}");
+                _settingsLoadFailed = true;
                 _modsInstallPath = PathSettings.DefaultModsPath;
                 _originalModsInstallPath = _modsInstallPath;
                 _developerMode = false;
@@ -822,6 +823,7 @@ namespace SUSModder.ViewModels
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Failed to load telemetry settings: {ex.Message}");
+                _settingsLoadFailed = true;
                 _telemetryEnabled = true;
                 _originalTelemetryEnabled = true;
             }
@@ -923,6 +925,13 @@ namespace SUSModder.ViewModels
 
         private async Task SaveSettings()
         {
+            // Po nieudanym odczycie panel pokazuje wartości zastępcze - zapis nadpisałby nimi ustawienia użytkownika.
+            if (_settingsLoadFailed)
+            {
+                await ShowErrorAsync(_localizationService?.Get("AppSettings.SaveError") ?? "Błąd zapisu",
+                    _localizationService?.Get("AppSettings.LoadFailed") ?? "Nie udało się wczytać ustawień. Uruchom aplikację ponownie.");
+                return;
+            }
             if (InstallActivity.IsBusy)
             {
                 await ShowErrorAsync(_localizationService?.Get("AppSettings.ValidationError") ?? "Błąd",
