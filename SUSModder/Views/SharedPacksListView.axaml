@@ -4,7 +4,6 @@
              xmlns:loc="using:SUSModder.Services.Localization"
              xmlns:ic="using:FluentIcons.Avalonia"
              xmlns:fic="using:FluentIcons.Common"
-             xmlns:labs="using:Avalonia.Labs.Panels"
              xmlns:i="using:Avalonia.Xaml.Interactivity"
              xmlns:behaviors="using:SUSModder.Behaviors"
              x:Class="SUSModder.Views.SharedPacksListView"
@@ -94,7 +93,7 @@
 			<ItemsControl ItemsSource="{Binding Packs}">
 				<ItemsControl.ItemsPanel>
 					<ItemsPanelTemplate>
-						<labs:FlexPanel Direction="Row"
+						<FlexPanel Direction="Row"
 										Wrap="Wrap"
 										JustifyContent="FlexStart"
 										AlignItems="FlexStart"
@@ -104,7 +103,7 @@
 							<i:Interaction.Behaviors>
 								<behaviors:LayoutAnimationBehavior/>
 							</i:Interaction.Behaviors>
-						</labs:FlexPanel>
+						</FlexPanel>
 					</ItemsPanelTemplate>
 				</ItemsControl.ItemsPanel>
 				<ItemsControl.ItemTemplate>
