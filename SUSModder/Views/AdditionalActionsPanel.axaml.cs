@@ -23,40 +23,13 @@ namespace SUSModder.Views
 {
     public partial class AdditionalActionsPanel : UserControl
     {
-        private ConfigRepository? _configRepository;
-        private UserInteractionService? _userInteractionService;
         private readonly ILocalizationService _localizationService;
 
         public AdditionalActionsPanel()
         {
             InitializeComponent();
             _localizationService = App.GetService<ILocalizationService>();
-            InitializeServices();
-        }
-
-        private void InitializeServices()
-        {
-            try
-            {
-                // Inicjalizuj ConfigRepository
-                _configRepository = new ConfigRepository();
-
-                // Inicjalizuj UserInteractionService
-                _userInteractionService = new UserInteractionService(
-                    ShowConfirmDialogAsync,
-                    ShowMessageAsync,
-                    ShowErrorDialogAsync,
-                    ShowPromptDialogAsync,
-                    ShowSelectFileDialogAsync
-                );
-
-                // Inicjalizuj ModConfigHandler
-                ModConfigHandler.Initialize(_configRepository, _userInteractionService);
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Error initializing AdditionalActionsPanel services: {ex.Message}");
-            }
+            // ModConfigHandler inicjalizuje MainWindowViewModel (jedno miejsce, z pełnym IUserInteraction).
         }
 
         // Event handlers dla przycisków

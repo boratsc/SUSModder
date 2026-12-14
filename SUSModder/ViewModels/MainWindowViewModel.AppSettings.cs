@@ -68,18 +68,26 @@ namespace SUSModder.ViewModels
         private async void OnUpdateChannelChanged(string newChannel)
         {
             System.Diagnostics.Debug.WriteLine($"Update channel changed to: {newChannel}");
-            
-            // Pokaż dialog o konieczności restartu
-            await Dispatcher.UIThread.InvokeAsync(async () =>
+
+            try
             {
-                await ShowMessageAsync(
-                    _localizationService.Get("Settings.UpdateChannel.RestartTitle"),
-                    _localizationService.Get("Settings.UpdateChannel.RestartMessage")
-                );
-                
-                // Restart aplikacji
-                Services.Desktop.RestartApp();
-            });
+                // Pokaż dialog o konieczności restartu
+                await Dispatcher.UIThread.InvokeAsync(async () =>
+                {
+                    await ShowMessageAsync(
+                        _localizationService.Get("Settings.UpdateChannel.RestartTitle"),
+                        _localizationService.Get("Settings.UpdateChannel.RestartMessage")
+                    );
+
+                    // Restart aplikacji
+                    Services.Desktop.RestartApp();
+                });
+            }
+            catch (Exception ex)
+            {
+                // async void: wyjątek nie wraca do wołającego, więc go logujemy zamiast zrywać proces
+                System.Diagnostics.Debug.WriteLine($"Error handling update channel change: {ex}");
+            }
         }
         
         public void HandleUpdateChannelChange(string newChannel)
