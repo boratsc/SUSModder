@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using SUSModder.Core.Configuration;
+using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Services;
 using SUSModder.Core.Repositories;
 using System.IO;
@@ -27,7 +28,7 @@ namespace SUSModder.Core.Services
         {
             try
             {
-                System.Diagnostics.Debug.WriteLine("Checking for mod updates...");
+                AppDiagnostics.Write("Checking for mod updates...");
 
                 var currentConfigs = _configService.LoadConfig();
                 var installedConfigs = currentConfigs.Where(c => !string.IsNullOrEmpty(c.InstallPath)).ToList();
@@ -47,7 +48,7 @@ namespace SUSModder.Core.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error during update check: {ex.Message}");
+                AppDiagnostics.Write($"Error during update check: {ex.Message}");
                 return new ModUpdateResult
                 {
                     Success = false,
@@ -69,7 +70,7 @@ namespace SUSModder.Core.Services
 
             if (remoteConfigs == null || remoteConfigs.Count == 0)
             {
-                System.Diagnostics.Debug.WriteLine("❌ remoteConfigs is NULL or empty!");
+                AppDiagnostics.Write("❌ remoteConfigs is NULL or empty!");
                 return availableUpdates;
             }
 
@@ -82,17 +83,17 @@ namespace SUSModder.Core.Services
                 {
                     bool updated = false;
 
-                    System.Diagnostics.Debug.WriteLine($"[DEBUG] {config.ModName} (ID: {config.Id}) - Local PngFileName: '{config.PngFileName}', Remote PngFileName: '{updatedConfig.PngFileName}'");
+                    AppDiagnostics.Write($"[DEBUG] {config.ModName} (ID: {config.Id}) - Local PngFileName: '{config.PngFileName}', Remote PngFileName: '{updatedConfig.PngFileName}'");
 
                     if (string.IsNullOrEmpty(config.PngFileName) && !string.IsNullOrEmpty(updatedConfig.PngFileName))
                     {
-                        System.Diagnostics.Debug.WriteLine($"[DEBUG] UZUPEŁNIAM PngFileName dla {config.ModName} (ID: {config.Id}) z '{config.PngFileName}' na '{updatedConfig.PngFileName}'");
+                        AppDiagnostics.Write($"[DEBUG] UZUPEŁNIAM PngFileName dla {config.ModName} (ID: {config.Id}) z '{config.PngFileName}' na '{updatedConfig.PngFileName}'");
                         config.PngFileName = updatedConfig.PngFileName;
                         updated = true;
                     }
                     if (string.IsNullOrEmpty(config.DllInstallPath) && !string.IsNullOrEmpty(updatedConfig.DllInstallPath))
                     {
-                        System.Diagnostics.Debug.WriteLine($"[DEBUG] UZUPEŁNIAM DllInstallPath dla {config.ModName} (ID: {config.Id}) z '{config.DllInstallPath}' na '{updatedConfig.DllInstallPath}'");
+                        AppDiagnostics.Write($"[DEBUG] UZUPEŁNIAM DllInstallPath dla {config.ModName} (ID: {config.Id}) z '{config.DllInstallPath}' na '{updatedConfig.DllInstallPath}'");
                         config.DllInstallPath = updatedConfig.DllInstallPath;
                         updated = true;
                     }
@@ -111,26 +112,26 @@ namespace SUSModder.Core.Services
                         var installMap = await InstallationMapManager.LoadInstallationMapAsync(config.InstallPath);
                         if (IsPackOriginInstallation(installMap))
                         {
-                            System.Diagnostics.Debug.WriteLine($"[ModUpdateManager] Pomijam zwykłe sprawdzanie aktualizacji dla moda z paczki: {config.ModName}");
+                            AppDiagnostics.Write($"[ModUpdateManager] Pomijam zwykłe sprawdzanie aktualizacji dla moda z paczki: {config.ModName}");
                             continue;
                         }
                         if (installMap?.FullMod != null && !string.IsNullOrEmpty(installMap.FullMod.ModVersion))
                         {
                             if (!InstallationMapMatchesMod(installMap.FullMod, config))
                             {
-                                System.Diagnostics.Debug.WriteLine($"[ModUpdateManager] Pomijam niespójny wpis instalacji dla {config.ModName}: mapa wskazuje {installMap.FullMod.ModName} (ID: {installMap.FullMod.ModId})");
+                                AppDiagnostics.Write($"[ModUpdateManager] Pomijam niespójny wpis instalacji dla {config.ModName}: mapa wskazuje {installMap.FullMod.ModName} (ID: {installMap.FullMod.ModId})");
                                 continue;
                             }
 
                             installedVersion = installMap.FullMod.ModVersion;
                             disableAutoUpdatePrompt = installMap.FullMod.DisableAutoUpdatePrompt;
                             pinnedInstallVersion = installMap.FullMod.PinnedInstallVersion;
-                            System.Diagnostics.Debug.WriteLine($"[ModUpdateManager] {config.ModName} - rzeczywista wersja z InstallationMap: {installedVersion}");
+                            AppDiagnostics.Write($"[ModUpdateManager] {config.ModName} - rzeczywista wersja z InstallationMap: {installedVersion}");
                         }
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"[ModUpdateManager] Nie udało się odczytać InstallationMap dla {config.ModName}: {ex.Message}");
+                        AppDiagnostics.Write($"[ModUpdateManager] Nie udało się odczytać InstallationMap dla {config.ModName}: {ex.Message}");
                         // Fallback do config.json
                     }
 
@@ -142,13 +143,13 @@ namespace SUSModder.Core.Services
 
                     if (pinnedToCurrentVersion)
                     {
-                        System.Diagnostics.Debug.WriteLine($"[ModUpdateManager] Pomijam auto-update check dla przypiętej wersji moda {config.ModName}: {installedVersion}");
+                        AppDiagnostics.Write($"[ModUpdateManager] Pomijam auto-update check dla przypiętej wersji moda {config.ModName}: {installedVersion}");
                         continue;
                     }
 
                     if (IsUpdateCandidate(installedVersion, updatedConfig))
                     {
-                        System.Diagnostics.Debug.WriteLine($"[ModUpdateManager] ✓ Znaleziono aktualizację dla {config.ModName}: {installedVersion} → {updatedConfig.ModVersion}");
+                        AppDiagnostics.Write($"[ModUpdateManager] ✓ Znaleziono aktualizację dla {config.ModName}: {installedVersion} → {updatedConfig.ModVersion}");
 
                         availableUpdates.Add(new ModUpdateInfo
                         {
@@ -164,23 +165,23 @@ namespace SUSModder.Core.Services
                 }
                 else
                 {
-                    System.Diagnostics.Debug.WriteLine($"[DEBUG] Brak remoteConfig dla {config.ModName} (ID: {config.Id})");
+                    AppDiagnostics.Write($"[DEBUG] Brak remoteConfig dla {config.ModName} (ID: {config.Id})");
                 }
             }
 
             if (configChanged)
             {
-                System.Diagnostics.Debug.WriteLine("[DEBUG] Zapisuję config po uzupełnieniu PngFileName/DllInstallPath dla zainstalowanych modów");
+                AppDiagnostics.Write("[DEBUG] Zapisuję config po uzupełnieniu PngFileName/DllInstallPath dla zainstalowanych modów");
                 ConfigManager.SaveConfig(currentConfigs);
 
-                System.Diagnostics.Debug.WriteLine("[DEBUG] Zapisano config. Sprawdzam zawartość:");
+                AppDiagnostics.Write("[DEBUG] Zapisano config. Sprawdzam zawartość:");
                 var checkConfigs = _configService.LoadConfig();
                 var syzyf = checkConfigs.FirstOrDefault(c => c.Id == 14);
                 if (syzyf != null)
-                    System.Diagnostics.Debug.WriteLine($"[DEBUG] Po zapisie: Syzyfowa Beta PngFileName = '{syzyf.PngFileName}'");
+                    AppDiagnostics.Write($"[DEBUG] Po zapisie: Syzyfowa Beta PngFileName = '{syzyf.PngFileName}'");
             }
 
-            System.Diagnostics.Debug.WriteLine($"Found {availableUpdates.Count} updates for installed mods");
+            AppDiagnostics.Write($"Found {availableUpdates.Count} updates for installed mods");
             return availableUpdates;
         }
 
@@ -210,7 +211,7 @@ namespace SUSModder.Core.Services
         {
             try
             {
-                System.Diagnostics.Debug.WriteLine($"Updating config for {uninstalledConfigs.Count} uninstalled mods...");
+                AppDiagnostics.Write($"Updating config for {uninstalledConfigs.Count} uninstalled mods...");
 
                 // Użyj ConfigRepository zamiast ConfigService
                 var remoteConfigs = await _configRepository.LoadConfigFromApiAsync();
@@ -218,31 +219,31 @@ namespace SUSModder.Core.Services
                 // DODAJ WIĘCEJ DEBUGOWANIA
                 if (remoteConfigs == null)
                 {
-                    System.Diagnostics.Debug.WriteLine("❌ LoadConfigFromApiAsync returned NULL");
+                    AppDiagnostics.Write("❌ LoadConfigFromApiAsync returned NULL");
                     return false;
                 }
 
                 if (!remoteConfigs.Any())
                 {
-                    System.Diagnostics.Debug.WriteLine("❌ LoadConfigFromApiAsync returned empty list");
+                    AppDiagnostics.Write("❌ LoadConfigFromApiAsync returned empty list");
                     return false;
                 }
 
-                System.Diagnostics.Debug.WriteLine($"✅ Loaded {remoteConfigs.Count} remote configs from API");
+                AppDiagnostics.Write($"✅ Loaded {remoteConfigs.Count} remote configs from API");
 
                 // DEBUGUJ KONKRETNY MOD
                 foreach (var remoteMod in remoteConfigs.Take(3)) // Pokaż pierwsze 3
                 {
-                    System.Diagnostics.Debug.WriteLine($"  Remote mod: {remoteMod.ModName} v{remoteMod.ModVersion} (ID: {remoteMod.Id})");
+                    AppDiagnostics.Write($"  Remote mod: {remoteMod.ModName} v{remoteMod.ModVersion} (ID: {remoteMod.Id})");
                 }
 
                 var currentConfigs = _configService.LoadConfig();
 
                 // DEBUGUJ LOKALNE MODY
-                System.Diagnostics.Debug.WriteLine($"Local configs count: {currentConfigs.Count}");
+                AppDiagnostics.Write($"Local configs count: {currentConfigs.Count}");
                 foreach (var localMod in currentConfigs.Where(c => string.IsNullOrEmpty(c.InstallPath)).Take(3))
                 {
-                    System.Diagnostics.Debug.WriteLine($"  Local uninstalled mod: {localMod.ModName} v{localMod.ModVersion} (ID: {localMod.Id})");
+                    AppDiagnostics.Write($"  Local uninstalled mod: {localMod.ModName} v{localMod.ModVersion} (ID: {localMod.Id})");
                 }
 
                 bool configChanged = false;
@@ -262,23 +263,23 @@ namespace SUSModder.Core.Services
                 // 4. Zapisz zmiany jeśli były jakieś aktualizacje
                 if (configChanged)
                 {
-                    System.Diagnostics.Debug.WriteLine($"💾 Saving config changes...");
+                    AppDiagnostics.Write($"💾 Saving config changes...");
                     ConfigManager.SaveConfig(DeduplicateConfigsById(currentConfigs));
-                    System.Diagnostics.Debug.WriteLine($"✅ Config saved: {updatedCount} updated, {removedCount} removed, {addedCount} added");
+                    AppDiagnostics.Write($"✅ Config saved: {updatedCount} updated, {removedCount} removed, {addedCount} added");
 
-                    System.Diagnostics.Debug.WriteLine($"Config updated: {updatedCount} updated, {removedCount} removed, {addedCount} added");
+                    AppDiagnostics.Write($"Config updated: {updatedCount} updated, {removedCount} removed, {addedCount} added");
                 }
                 else
                 {
-                    System.Diagnostics.Debug.WriteLine("No changes needed for uninstalled mods config");
+                    AppDiagnostics.Write("No changes needed for uninstalled mods config");
                 }
 
                 return configChanged;
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"❌ Error updating uninstalled mods config: {ex.Message}");
-                System.Diagnostics.Debug.WriteLine($"❌ Stack trace: {ex.StackTrace}");
+                AppDiagnostics.Write($"❌ Error updating uninstalled mods config: {ex.Message}");
+                AppDiagnostics.Write($"❌ Stack trace: {ex.StackTrace}");
                 return false;
             }
         }
@@ -301,7 +302,7 @@ namespace SUSModder.Core.Services
                             UpdateModConfiguration(configToUpdate, remoteMod);
                             updatedCount++;
 
-                            System.Diagnostics.Debug.WriteLine($"Updated uninstalled mod: {configToUpdate.ModName} " +
+                            AppDiagnostics.Write($"Updated uninstalled mod: {configToUpdate.ModName} " +
                                 $"({localMod.ModVersion} → {remoteMod.ModVersion})");
                         }
                     }
@@ -334,14 +335,14 @@ namespace SUSModder.Core.Services
             // DEBUGUJ KONKRETNE ZMIANY
             if (hasChanged)
             {
-                System.Diagnostics.Debug.WriteLine($"🔄 Mod {local.ModName} (ID: {local.Id}) has changes:");
-                if (nameChanged) System.Diagnostics.Debug.WriteLine($"  Name: '{local.ModName}' → '{remote.ModName}'");
-                if (versionChanged) System.Diagnostics.Debug.WriteLine($"  Version: '{local.ModVersion}' → '{remote.ModVersion}'");
-                if (descChanged) System.Diagnostics.Debug.WriteLine($"  Description changed");
-                if (githubChanged) System.Diagnostics.Debug.WriteLine($"  GitHub link changed");
-                if (epicChanged) System.Diagnostics.Debug.WriteLine($"  Epic link changed");
-                if (pngChanged) System.Diagnostics.Debug.WriteLine($"  PngFileName uzupełnione z API");
-                if (dllPathChanged) System.Diagnostics.Debug.WriteLine($"  DllInstallPath uzupełnione z API");
+                AppDiagnostics.Write($"🔄 Mod {local.ModName} (ID: {local.Id}) has changes:");
+                if (nameChanged) AppDiagnostics.Write($"  Name: '{local.ModName}' → '{remote.ModName}'");
+                if (versionChanged) AppDiagnostics.Write($"  Version: '{local.ModVersion}' → '{remote.ModVersion}'");
+                if (descChanged) AppDiagnostics.Write($"  Description changed");
+                if (githubChanged) AppDiagnostics.Write($"  GitHub link changed");
+                if (epicChanged) AppDiagnostics.Write($"  Epic link changed");
+                if (pngChanged) AppDiagnostics.Write($"  PngFileName uzupełnione z API");
+                if (dllPathChanged) AppDiagnostics.Write($"  DllInstallPath uzupełnione z API");
             }
 
             return hasChanged;
@@ -351,9 +352,9 @@ namespace SUSModder.Core.Services
         {
             var originalInstallPath = target.InstallPath;
 
-            System.Diagnostics.Debug.WriteLine($"🔄 Updating mod config for {target.ModName}:");
-            System.Diagnostics.Debug.WriteLine($"  Name: '{target.ModName}' → '{source.ModName}'");
-            System.Diagnostics.Debug.WriteLine($"  Version: '{target.ModVersion}' → '{source.ModVersion}'");
+            AppDiagnostics.Write($"🔄 Updating mod config for {target.ModName}:");
+            AppDiagnostics.Write($"  Name: '{target.ModName}' → '{source.ModName}'");
+            AppDiagnostics.Write($"  Version: '{target.ModVersion}' → '{source.ModVersion}'");
 
             target.ModName = source.ModName;
             target.ModVersion = source.ModVersion;
@@ -383,7 +384,7 @@ namespace SUSModder.Core.Services
             var versionLabel = target.ModVersion?.StartsWith("v", StringComparison.OrdinalIgnoreCase) == true
                 ? target.ModVersion
                 : $"v{target.ModVersion}";
-            System.Diagnostics.Debug.WriteLine($"✅ Updated mod config: {target.ModName} {versionLabel}");
+            AppDiagnostics.Write($"✅ Updated mod config: {target.ModName} {versionLabel}");
         }
 
         private int RemoveObsoleteMods(List<ModConfiguration> uninstalledConfigs,
@@ -437,7 +438,7 @@ namespace SUSModder.Core.Services
                     currentConfigs.Add(newMod);
                     addedCount++;
 
-                    System.Diagnostics.Debug.WriteLine($"Added new mod: {newMod.ModName} (ID: {newMod.Id})");
+                    AppDiagnostics.Write($"Added new mod: {newMod.ModName} (ID: {newMod.Id})");
                 }
             }
 
