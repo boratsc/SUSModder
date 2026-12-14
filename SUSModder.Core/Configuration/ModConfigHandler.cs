@@ -482,34 +482,39 @@ namespace SUSModder.Core.Configuration
                 }
             }
 
-            foreach (var (entry, target) in files)
+            if (files.Count == 0)
+                return;
+
+            // Atomowość między plikami: najpierw całe archiwum do katalogu roboczego w tym samym katalogu (ta sama
+            // partycja), dopiero po pełnym sukcesie podmiana celów. Uszkodzony wpis przerywa przed pierwszą podmianą.
+            Directory.CreateDirectory(root);
+            string staging = Path.Combine(root, ".susmodder-extract-" + Path.GetRandomFileName());
+            Directory.CreateDirectory(staging);
+            try
             {
-                EnsureNoLinks(target, root);
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                EnsureNoLinks(target, root);
-                string temporary = Path.Combine(Path.GetDirectoryName(target)!, Path.GetRandomFileName());
-                bool created = false;
-                try
+                var staged = new List<(string Temporary, string Target)>();
+                for (int i = 0; i < files.Count; i++)
                 {
+                    string temporary = Path.Combine(staging, i.ToString());
                     using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                    {
-                        created = true;
-                        using var input = entry.Open();
+                    using (var input = files[i].Entry.Open())
                         input.CopyTo(output);
-                    }
+                    staged.Add((temporary, files[i].Path));
+                }
+
+                foreach (var (temporary, target) in staged)
+                {
+                    EnsureNoLinks(target, root);
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                     EnsureNoLinks(target, root);
                     File.Move(temporary, target, true);
-                    created = false;
                 }
-                finally
-                {
-                    // Sprzątanie best-effort: błąd usuwania nie może przesłonić błędu ekstrakcji.
-                    if (created)
-                    {
-                        try { File.Delete(temporary); }
-                        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[ModConfigHandler] Nie usunięto pliku roboczego {temporary}: {ex.Message}"); }
-                    }
-                }
+            }
+            finally
+            {
+                // Sprzątanie best-effort: błąd usuwania nie może przesłonić błędu ekstrakcji.
+                try { Directory.Delete(staging, recursive: true); }
+                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[ModConfigHandler] Nie usunięto katalogu roboczego {staging}: {ex.Message}"); }
             }
         }
 
