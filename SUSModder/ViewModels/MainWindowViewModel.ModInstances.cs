@@ -11,6 +11,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using ReactiveUI;
+using SUSModder.Core.Api;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Data;
 using SUSModder.Core.GameIntegration;
@@ -290,8 +291,8 @@ namespace SUSModder.ViewModels
             LaunchPackInstanceCommand = ReactiveCommand.CreateFromTask(LaunchSelectedPackInstanceAsync);
             UpdatePackInstanceCommand = ReactiveCommand.CreateFromTask(
                 UpdateSelectedPackInstanceAsync,
-                this.WhenAnyValue(x => x.SelectedPackInstance)
-                    .Select(p => p != null && p.HasUpdateAvailable));
+                Observable.Switch(this.WhenAnyValue(x => x.SelectedPackInstance)
+                    .Select(p => p == null ? Observable.Return(false) : p.WhenAnyValue(i => i.HasUpdateAvailable))));
             RepairPackInstanceCommand = ReactiveCommand.CreateFromTask(RepairSelectedPackInstanceAsync);
             RecheckPackInstanceCommand = ReactiveCommand.CreateFromTask(RecheckSelectedPackInstanceAsync);
             RenamePackInstanceCommand = ReactiveCommand.CreateFromTask(RenameSelectedPackInstanceAsync);
@@ -452,6 +453,44 @@ namespace SUSModder.ViewModels
             });
 
             _ = CheckPackRepairStatesAsync();
+            _ = ClearUpdatesBlockedByDllsAsync(items, repo, catalog, generation);
+        }
+
+        /// <summary>
+        /// Odznaka „Aktualizuj” tylko gdy wszystkie DLL zestawu mają wydanie dla nowej wersji gry
+        /// (np. Mira 1.6.2 + dodatek tylko do 1.6.x zostaje przy „Uruchom”).
+        /// </summary>
+        private async Task ClearUpdatesBlockedByDllsAsync(
+            List<ModInstanceItem> items, IModInstanceRepository repo, IReadOnlyList<ModConfiguration> catalog, int generation)
+        {
+            try
+            {
+                var resolver = new DllReleaseResolver(App.GetService<ISUSModderApiClient>());
+                var platform = DeterminePlatform(); // ta sama platforma co instalator przy aktualizacji
+                foreach (var item in items.Where(i => i.HasUpdateAvailable))
+                {
+                    var instance = repo.GetInstance(item.InstanceId);
+                    // Zestawy udostępnione aktualizują się z manifestu (np. sam config ToU) — nie z katalogu.
+                    if (instance == null || !string.IsNullOrEmpty(instance.SourcePackCode))
+                        continue;
+                    var catalogMod = catalog.FirstOrDefault(c => c.Id == instance.BaseModId);
+                    if (!await ModInstanceUpdateChecker.IsUpdateBlockedByDllsAsync(
+                            instance, catalogMod, repo.GetDlls(instance.InstanceId), catalog, resolver, platform))
+                        continue;
+                    await Dispatcher.UIThread.InvokeAsync(() =>
+                    {
+                        if (generation == _packRefreshGeneration && !item.HasManifestPackUpdate)
+                        {
+                            item.HasUpdateAvailable = false;
+                            RaiseBulkUiProperties();
+                        }
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[Packs] Sprawdzenie DLL przed aktualizacją: {ex.Message}");
+            }
         }
 
         /// <summary>
@@ -616,6 +655,14 @@ namespace SUSModder.ViewModels
                 }
 
                 var catalog = catalogConfigService.LoadConfig();
+                if (await ModInstanceUpdateChecker.IsUpdateBlockedByDllsAsync(instance, updatedMod,
+                        repo.GetDlls(instance.InstanceId), catalog,
+                        new DllReleaseResolver(App.GetService<ISUSModderApiClient>()), platform))
+                {
+                    pack.HasUpdateAvailable = false;
+                    ToastService.ShowWarning(_localizationService.Get("UI.Packs.UpdateBlockedByDll"));
+                    return;
+                }
 
                 await App.GetService<ModInstanceInstaller>().UpdateInstanceAsync(
                     pack.InstanceId,
@@ -641,6 +688,7 @@ namespace SUSModder.ViewModels
                 pack.IsBusy = false;
                 pack.Progress = 0;
                 pack.StatusMessage = string.Empty;
+                RaiseBulkUiProperties(); // po IsBusy=false, żeby licznik zbiorczy znów widział zestaw
             }
         }
 
