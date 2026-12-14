@@ -34,8 +34,12 @@ public sealed class InstallationConcurrencyWiringTests
         var references = sources.SelectMany(s => s.Split('\n'))
             .Where(line => line.Contains("_activeInstallationsCount", StringComparison.Ordinal))
             .ToArray();
-        Assert.Equal(3, references.Count(line => line.Contains("Interlocked.Increment(ref _activeInstallationsCount)", StringComparison.Ordinal)));
-        Assert.Equal(3, references.Count(line => line.Contains("Interlocked.Decrement(ref _activeInstallationsCount)", StringComparison.Ordinal)));
+        // Jedyne mutacje licznika są w EnterInstallation/ExitInstallation (razem z InstallActivity).
+        Assert.Equal(1, references.Count(line => line.Contains("Interlocked.Increment(ref _activeInstallationsCount)", StringComparison.Ordinal)));
+        Assert.Equal(1, references.Count(line => line.Contains("Interlocked.Decrement(ref _activeInstallationsCount)", StringComparison.Ordinal)));
+        var lines = sources.SelectMany(src => src.Split('\n')).ToArray();
+        Assert.Equal(1, lines.Count(line => line.Contains("InstallActivity.Enter()", StringComparison.Ordinal)));
+        Assert.Equal(1, lines.Count(line => line.Contains("InstallActivity.Exit()", StringComparison.Ordinal)));
         Assert.DoesNotContain(references, line => Regex.IsMatch(line, @"(?:\+\+|--)\s*_activeInstallationsCount|_activeInstallationsCount\s*(?:\+\+|--|[+*/%-]=|=(?!=))") && !line.Contains("private int _activeInstallationsCount = 0", StringComparison.Ordinal));
     }
 
@@ -54,16 +58,18 @@ public sealed class InstallationConcurrencyWiringTests
         var dispatched = method[dispatch..tryBlock];
         Assert.Contains("if (currentSelectedMod.IsInstalling)", dispatched);
         Assert.Contains("currentSelectedMod.IsInstalling = true;", dispatched);
+        // Licznik w tej samej operacji co rezerwacja karty (bez okna dla odświeżenia katalogu).
+        Assert.Contains("EnterInstallation();", dispatched);
 
-        // Reset w finally, dekrement licznika tylko gdy inkrementowano.
+        // Reset w finally i zwolnienie licznika.
         int finallyBlock = method.IndexOf("finally", StringComparison.Ordinal);
         int reset = method.IndexOf("currentSelectedMod.IsInstalling = false;", StringComparison.Ordinal);
         Assert.True(finallyBlock > tryBlock && reset > finallyBlock);
-        Assert.Contains("if (counted)", method[finallyBlock..]);
+        Assert.Contains("ExitInstallation();", method[finallyBlock..]);
     }
 
     [Fact]
-    public void InstallSpecificVersionGuardIsAtomicOnUiThreadAndCounterInsideTry()
+    public void InstallSpecificVersionGuardIsAtomicOnUiThreadAndCountedWithReservation()
     {
         var source = File.ReadAllText(Path.Combine(DirectoryPath(), "MainWindowViewModel.ModOperations.cs"));
         var method = Method(source, "private async Task InstallSpecificVersionAsync(", "private async Task<ModInstallResult> InstallEpicModAsync(");
@@ -75,13 +81,11 @@ public sealed class InstallationConcurrencyWiringTests
         var dispatched = method[dispatch..tryBlock];
         Assert.Contains("if (modItem.IsInstalling)", dispatched);
         Assert.Contains("modItem.IsInstalling = true;", dispatched);
+        Assert.Contains("EnterInstallation();", dispatched);
 
-        // Inkrement licznika wewnątrz try (za try), dekrement w finally tylko gdy counted.
-        int increment = method.IndexOf("Interlocked.Increment(ref _activeInstallationsCount)", StringComparison.Ordinal);
-        Assert.True(increment > tryBlock);
         int finallyBlock = method.IndexOf("finally", StringComparison.Ordinal);
-        Assert.True(finallyBlock > increment);
-        Assert.Contains("if (counted)", method[finallyBlock..]);
+        Assert.True(finallyBlock > tryBlock);
+        Assert.Contains("ExitInstallation();", method[finallyBlock..]);
         Assert.Contains("modItem.IsInstalling = false;", method[finallyBlock..]);
     }
 

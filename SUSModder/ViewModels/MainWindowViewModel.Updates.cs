@@ -663,10 +663,8 @@ namespace SUSModder.ViewModels
 
             try
             {
-                System.Threading.Interlocked.Increment(ref _activeInstallationsCount);
+                EnterInstallation();
                 counted = true;
-                InstallActivity.Enter();
-                SyncIsAnyModInstalling();
                 if (progressDialog == null)
                     await Dispatcher.UIThread.InvokeAsync(() =>
                     {
@@ -844,9 +842,7 @@ namespace SUSModder.ViewModels
             {
                 if (counted)
                 {
-                    InstallActivity.Exit();
-                    System.Threading.Interlocked.Decrement(ref _activeInstallationsCount);
-                    SyncIsAnyModInstalling();
+                    ExitInstallation();
                 }
                 if (progressDialog == null)
                 {

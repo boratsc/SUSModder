@@ -85,6 +85,9 @@ namespace SUSModder.ViewModels
                     if (currentSelectedMod.IsInstalling)
                         return false;
                     currentSelectedMod.IsInstalling = true;
+                    // Licznik w tej samej operacji co rezerwacja: odświeżenie katalogu nie może
+                    // wejść między nie i usunąć karty instalowanego moda.
+                    EnterInstallation();
                     return true;
                 }))
                 return false;
@@ -92,7 +95,6 @@ namespace SUSModder.ViewModels
             bool success = false;
             ModConfiguration? modConfig = null;
             ModInstallResult? installResult = null;
-            bool counted = false;
 
             try
             {
@@ -109,11 +111,6 @@ namespace SUSModder.ViewModels
                         IsLaunchDiagnosticsVisible = false;
                     });
                 }
-
-                var activeCount = Interlocked.Increment(ref _activeInstallationsCount);
-                counted = true;
-                System.Diagnostics.Debug.WriteLine($"[Install] Rozpoczęto instalację {currentSelectedMod.Name}. Aktywnych instalacji: {activeCount}");
-                SyncIsAnyModInstalling();
 
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
@@ -238,12 +235,7 @@ namespace SUSModder.ViewModels
                     currentSelectedMod.IsInstalling = false;
                 });
 
-                if (counted)
-                {
-                    var activeCount = Interlocked.Decrement(ref _activeInstallationsCount);
-                    System.Diagnostics.Debug.WriteLine($"[Install] Zakończono instalację {currentSelectedMod.Name}. Aktywnych instalacji: {activeCount}");
-                    SyncIsAnyModInstalling();
-                }
+                ExitInstallation();
 
                 await ShowPendingDllDialogsIfNeeded();
                 await RefreshStatusBarAsync();
@@ -328,22 +320,16 @@ namespace SUSModder.ViewModels
                     if (modItem.IsInstalling)
                         return false;
                     modItem.IsInstalling = true;
+                    EnterInstallation();
                     return true;
                 }))
                 return;
 
             bool success = false;
             ModInstallResult? installResult = null;
-            bool counted = false;
 
             try
             {
-                // Zwiększ licznik aktywnych instalacji
-                var activeCount = Interlocked.Increment(ref _activeInstallationsCount);
-                counted = true;
-                System.Diagnostics.Debug.WriteLine($"[InstallSpecificVersion] Rozpoczęto instalację {modItem.Name} v{selectedVersion.ModVersion}. Aktywnych instalacji: {activeCount}");
-                SyncIsAnyModInstalling();
-
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     modItem.ShowProgress = true;
@@ -471,13 +457,7 @@ namespace SUSModder.ViewModels
                     modItem.IsInstalling = false;
                 });
 
-                // Zmniejsz licznik aktywnych instalacji (tylko jeśli inkrementowano)
-                if (counted)
-                {
-                    var remainingCount = Interlocked.Decrement(ref _activeInstallationsCount);
-                    System.Diagnostics.Debug.WriteLine($"[InstallSpecificVersion] Zakończono instalację {modItem.Name}. Aktywnych instalacji: {remainingCount}");
-                    SyncIsAnyModInstalling();
-                }
+                ExitInstallation();
 
                 // Jeśli to była ostatnia instalacja, pokaż wszystkie oczekujące dialogi DLL
                 await ShowPendingDllDialogsIfNeeded();
