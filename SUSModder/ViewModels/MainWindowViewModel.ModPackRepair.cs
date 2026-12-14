@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -62,7 +63,7 @@ public partial class MainWindowViewModel
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[PackRepair] Błąd sprawdzania: {ex.Message}");
+            AppDiagnostics.Write($"[PackRepair] Błąd sprawdzania: {ex.Message}");
         }
         finally
         {
@@ -113,7 +114,7 @@ public partial class MainWindowViewModel
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[PackRepair] Błąd ponownego sprawdzenia: {ex.Message}");
+            AppDiagnostics.Write($"[PackRepair] Błąd ponownego sprawdzenia: {ex.Message}");
         }
         finally
         {
@@ -147,7 +148,7 @@ public partial class MainWindowViewModel
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[PackRepair] Błąd akcji: {ex.Message}");
+            AppDiagnostics.Write($"[PackRepair] Błąd akcji: {ex.Message}");
             await Dispatcher.UIThread.InvokeAsync(() => ShowErrorDialogAsync(
                 ModPackRepairMessages.Error(_localizationService, "mod_pack_repair_failed"),
                 _localizationService.Get("UI.Packs.Repair.FailedTitle")));

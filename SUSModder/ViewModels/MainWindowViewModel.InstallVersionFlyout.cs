@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -78,7 +79,7 @@ public partial class MainWindowViewModel
 
         try
         {
-            var diagnostics = new UIDiagnosticsOutput(msg => System.Diagnostics.Debug.WriteLine(msg));
+            var diagnostics = new UIDiagnosticsOutput(msg => AppDiagnostics.Write(msg));
             var versionService = new ModVersionService(diagnostics);
             var versions = await versionService.GetVersionHistoryAsync(mod.Id);
 
@@ -173,14 +174,14 @@ public partial class MainWindowViewModel
                 return;
             }
 
-            System.Diagnostics.Debug.WriteLine(
+            AppDiagnostics.Write(
                 $"[InstallVersionFlyout] Wybrano wersję: {selectedVersion.ModVersion}");
 
             await InstallSpecificVersionAsync(SelectedMod, modConfig, selectedVersion, allConfigs);
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[InstallVersionFlyout] Błąd: {ex.Message}");
+            AppDiagnostics.Write($"[InstallVersionFlyout] Błąd: {ex.Message}");
             await _userInteractionService.ShowErrorAsync(
                 _localizationService.GetFormatted("ModOperations.InstallError", ex.Message),
                 _localizationService.Get("MainWindow.ErrorTitle"));

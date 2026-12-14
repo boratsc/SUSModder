@@ -59,7 +59,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine(
+                AppDiagnostics.Write(
                     $"[UpdatePreview] Nie udało się przygotować podsumowań: {ex.Message}");
                 return Array.Empty<UpdatePreview>();
             }
@@ -226,7 +226,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine(
+                AppDiagnostics.Write(
                     $"[UpdatePreview] Nie udało się pobrać katalogu: {ex.Message}");
                 return null;
             }

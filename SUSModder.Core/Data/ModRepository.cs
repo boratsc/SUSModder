@@ -342,7 +342,7 @@ namespace SUSModder.Core.Data
                 }
 
                 transaction.Commit();
-                System.Diagnostics.Debug.WriteLine($"[ModRepository] Zaktualizowano {mods.Count} modów (upsert).");
+                AppDiagnostics.Write($"[ModRepository] Zaktualizowano {mods.Count} modów (upsert).");
             }
             catch
             {
@@ -372,7 +372,7 @@ namespace SUSModder.Core.Data
             try
             {
                 var mods = await _apiClient.GetCatalogAsModConfigurationsAsync();
-                System.Diagnostics.Debug.WriteLine($"[ModRepository] API returned {mods.Count} mods.");
+                AppDiagnostics.Write($"[ModRepository] API returned {mods.Count} mods.");
                 return mods;
             }
             catch (Exception ex)
@@ -465,7 +465,7 @@ namespace SUSModder.Core.Data
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[ModRepository] Nie udało się zapisać wydań: {ex.Message}");
+                AppDiagnostics.Write($"[ModRepository] Nie udało się zapisać wydań: {ex.Message}");
                 return "[]";
             }
         }
@@ -482,7 +482,7 @@ namespace SUSModder.Core.Data
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[ModRepository] Nieprawidłowy JSON wydań: {ex.Message}");
+                AppDiagnostics.Write($"[ModRepository] Nieprawidłowy JSON wydań: {ex.Message}");
                 return new List<ModRelease>();
             }
         }
@@ -576,7 +576,7 @@ namespace SUSModder.Core.Data
             {
                 if (!seen.Add(mod.Id))
                 {
-                    System.Diagnostics.Debug.WriteLine(
+                    AppDiagnostics.Write(
                         $"[ModRepository] Pomijam duplikat moda Id={mod.Id} ({mod.ModName}) podczas zapisu.");
                     continue;
                 }

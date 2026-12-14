@@ -1,8 +1,8 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reactive;
@@ -78,7 +78,7 @@ namespace SUSModder.ViewModels
                 Window? owner = Services.Desktop.GetMainWindow();
                 if (owner is null)
                 {
-                    Debug.WriteLine("[StorageOverview] Brak okna właściciela — pomijam otwarcie podsumowania.");
+                    AppDiagnostics.Write("[StorageOverview] Brak okna właściciela - pomijam otwarcie podsumowania.");
                     return;
                 }
 
@@ -100,7 +100,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[StorageOverview] Otwarcie podsumowania nie powiodło się: {ex.Message}");
+                AppDiagnostics.Write($"[StorageOverview] Otwarcie podsumowania nie powiodło się: {ex.Message}");
             }
         }
 
@@ -244,7 +244,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[StorageOverview] Pomiar '{path}' nieudany: {ex.Message}");
+                AppDiagnostics.Write($"[StorageOverview] Pomiar '{path}' nieudany: {ex.Message}");
                 return;
             }
 
@@ -478,7 +478,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[StorageOverview] Odświeżanie kafelków nieudane: {ex.Message}");
+                AppDiagnostics.Write($"[StorageOverview] Odświeżanie kafelków nieudane: {ex.Message}");
             }
         }
 
@@ -511,7 +511,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[StorageOverview] Render z cache: {ex.Message}");
+                AppDiagnostics.Write($"[StorageOverview] Render z cache: {ex.Message}");
             }
         }
     }

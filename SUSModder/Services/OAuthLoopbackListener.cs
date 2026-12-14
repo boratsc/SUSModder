@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Net;
 using System.Net.Sockets;
@@ -38,12 +39,12 @@ namespace SUSModder.Services
         {
             _listener = new TcpListener(IPAddress.Loopback, port);
             _listener.Start();
-            System.Diagnostics.Debug.WriteLine($"[OAuthLoopbackListener] TcpListener started on 127.0.0.1:{port}");
+            AppDiagnostics.Write($"[OAuthLoopbackListener] TcpListener started on 127.0.0.1:{port}");
         }
         catch (Exception ex)
         {
             _listener = null;
-            System.Diagnostics.Debug.WriteLine($"[OAuthLoopbackListener] Failed to start: {ex.Message}");
+            AppDiagnostics.Write($"[OAuthLoopbackListener] Failed to start: {ex.Message}");
             ErrorOccurred?.Invoke($"Nie można uruchomić nasłuchiwania na porcie {port}: {ex.Message}");
             return Task.CompletedTask;
         }
@@ -88,7 +89,7 @@ namespace SUSModder.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[OAuthLoopbackListener] Listen loop error: {ex.Message}");
+                AppDiagnostics.Write($"[OAuthLoopbackListener] Listen loop error: {ex.Message}");
             }
         }
 
@@ -154,12 +155,12 @@ namespace SUSModder.Services
                 // Fire eventy
                 if (!string.IsNullOrEmpty(error))
                 {
-                    System.Diagnostics.Debug.WriteLine($"[OAuthLoopbackListener] Error received: {error}");
+                    AppDiagnostics.Write($"[OAuthLoopbackListener] Error received: {error}");
                     ErrorOccurred?.Invoke(error);
                 }
                 else if (!string.IsNullOrEmpty(code))
                 {
-                    System.Diagnostics.Debug.WriteLine("[OAuthLoopbackListener] Authorization code received.");
+                    AppDiagnostics.Write("[OAuthLoopbackListener] Authorization code received.");
                     CodeReceived?.Invoke(code, state);
                 }
                 else
@@ -169,7 +170,7 @@ namespace SUSModder.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[OAuthLoopbackListener] HandleClient error: {ex.Message}");
+                AppDiagnostics.Write($"[OAuthLoopbackListener] HandleClient error: {ex.Message}");
             }
             finally
             {
@@ -180,7 +181,7 @@ namespace SUSModder.Services
         public void Dispose()
         {
             StopInternal();
-            System.Diagnostics.Debug.WriteLine("[OAuthLoopbackListener] Disposed.");
+            AppDiagnostics.Write("[OAuthLoopbackListener] Disposed.");
         }
     }
 }

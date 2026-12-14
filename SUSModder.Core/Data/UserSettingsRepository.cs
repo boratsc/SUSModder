@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using Microsoft.Data.Sqlite;
 using SUSModder.Core.Configuration;
@@ -196,7 +197,7 @@ namespace SUSModder.Core.Data
                 _cachedSettings = null;
             }
 
-            System.Diagnostics.Debug.WriteLine($"[UserSettingsRepository] Zaktualizowano {columnName} = {value}");
+            AppDiagnostics.Write($"[UserSettingsRepository] Zaktualizowano {columnName} = {value}");
         }
 
         /// <inheritdoc/>
@@ -213,7 +214,7 @@ namespace SUSModder.Core.Data
             {
                 _cachedSettings = null;
             }
-            System.Diagnostics.Debug.WriteLine("[UserSettingsRepository] Cache wyczyszczony.");
+            AppDiagnostics.Write("[UserSettingsRepository] Cache wyczyszczony.");
         }
 
         /// <summary>

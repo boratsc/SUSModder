@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 
 namespace SUSModder.Core.Services;
@@ -13,7 +14,7 @@ public static class AppVersionInfo
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Error loading app version: {ex.Message}");
+            AppDiagnostics.Write($"Error loading app version: {ex.Message}");
             return "Nieznana";
         }
     }

@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 
 using System.IO;
@@ -108,7 +109,7 @@ namespace SUSModder.Core.Utilities
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine(
+                AppDiagnostics.Write(
                     $"[ModDownloadUrlBuilder] catalog/{mod.Id} failed: {ex.Message}");
                 return CreateBackendResolution(Build(mod, platform, backendBaseUrl), backendBaseUrl, sendDownloadToken: true);
             }

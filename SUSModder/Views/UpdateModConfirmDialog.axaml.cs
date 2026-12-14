@@ -189,7 +189,7 @@ namespace SUSModder.Views
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[UpdatePreview] Nie udało się przygotować podsumowania: {ex.Message}");
+                AppDiagnostics.Write($"[UpdatePreview] Nie udało się przygotować podsumowania: {ex.Message}");
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     PreviewLoadingText.IsVisible = false;

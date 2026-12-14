@@ -1,7 +1,6 @@
 ﻿using ReactiveUI;
 using System.Collections.ObjectModel;
 using System.Reactive;
-using System.Diagnostics;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -97,7 +96,7 @@ namespace SUSModder.ViewModels
 
                 var diagnosticsOutput = new UIDiagnosticsOutput((message) =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"[Discord Service] {message}");
+                    AppDiagnostics.Write($"[Discord Service] {message}");
                 });
 
                 var discordService = new DiscordFavoritesService(configuration, diagnosticsOutput);
@@ -165,7 +164,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error loading Discord servers: {ex.Message}");
+                AppDiagnostics.Write($"Error loading Discord servers: {ex.Message}");
 
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
@@ -210,7 +209,7 @@ namespace SUSModder.ViewModels
             catch (Exception ex)
             {
                 // I4: neutralny komunikat zamiast cichego połknięcia (szczegóły techniczne w logu).
-                System.Diagnostics.Debug.WriteLine($"[DiscordPacks] Błąd akcji zestawu: {ex.Message}");
+                AppDiagnostics.Write($"[DiscordPacks] Błąd akcji zestawu: {ex.Message}");
                 host.ToastService.ShowInfo(Loc("RecommendedDiscords.PackActionFailed"));
             }
             finally
@@ -230,7 +229,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[DiscordPacks] Nie udało się odświeżyć instancji zestawów: {ex.Message}");
+                AppDiagnostics.Write($"[DiscordPacks] Nie udało się odświeżyć instancji zestawów: {ex.Message}");
             }
         }
 
@@ -248,7 +247,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[DiscordPacks] Cichy check aktualizacji paczek nieudany: {ex.Message}");
+                AppDiagnostics.Write($"[DiscordPacks] Cichy check aktualizacji paczek nieudany: {ex.Message}");
             }
             RefreshPackInstanceDetection();
         }
@@ -482,7 +481,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Discord Invite Validation] Error: {ex.Message}");
+                AppDiagnostics.Write($"[Discord Invite Validation] Error: {ex.Message}");
             }
 
             return true;

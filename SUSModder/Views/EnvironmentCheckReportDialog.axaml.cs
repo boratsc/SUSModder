@@ -1,5 +1,5 @@
+using SUSModder.Core.Diagnostics;
 using System;
-using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
@@ -108,7 +108,7 @@ public partial class EnvironmentCheckReportDialog : Window
         catch (Exception ex)
         {
             // Neutralny komunikat bez straszenia; techniczny wyjątek tylko do diagnostyki.
-            Debug.WriteLine($"[EnvironmentCheck] Nie udało się dokończyć sprawdzenia: {ex}");
+            AppDiagnostics.Write($"[EnvironmentCheck] Nie udało się dokończyć sprawdzenia: {ex}");
             ErrorText.Text = _loc.Get("UI.EnvironmentCheck.Error");
             ErrorText.IsVisible = true;
         }

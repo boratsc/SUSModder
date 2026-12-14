@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Windows.Input;
 using ReactiveUI;
@@ -54,7 +55,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Błąd przy zapisywaniu języka: {ex.Message}");
+                AppDiagnostics.Write($"Błąd przy zapisywaniu języka: {ex.Message}");
                 // W przypadku błędu, zamknij dialog z domyślnym językiem
                 _dialog.Close("pl");
             }

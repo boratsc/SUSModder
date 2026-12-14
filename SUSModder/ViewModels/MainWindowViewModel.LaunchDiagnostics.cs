@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -458,7 +457,7 @@ public partial class MainWindowViewModel
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[AiSupport] Error: {ex.Message}");
+            AppDiagnostics.Write($"[AiSupport] Error: {ex.Message}");
             AiSupportResultSummary = _localizationService.Get("AiSupport.Errors.ServiceUnavailable");
         }
         finally

@@ -1,5 +1,6 @@
-using System;
 using System.Diagnostics;
+using SUSModder.Core.Diagnostics;
+using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -28,7 +29,7 @@ public static class Desktop
         catch (Exception ex)
         {
             errorMessage = ex.Message;
-            Debug.WriteLine($"[Desktop] Nie udało się otworzyć URL: {ex.Message}");
+            AppDiagnostics.Write($"[Desktop] Nie udało się otworzyć URL: {ex.Message}");
             return false;
         }
     }
@@ -42,7 +43,7 @@ public static class Desktop
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Desktop] Nie udało się otworzyć folderu: {ex.Message}");
+            AppDiagnostics.Write($"[Desktop] Nie udało się otworzyć folderu: {ex.Message}");
             return false;
         }
     }
@@ -56,7 +57,7 @@ public static class Desktop
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Desktop] Nie udało się pokazać pliku w Eksploratorze: {ex.Message}");
+            AppDiagnostics.Write($"[Desktop] Nie udało się pokazać pliku w Eksploratorze: {ex.Message}");
             return false;
         }
     }

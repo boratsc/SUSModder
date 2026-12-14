@@ -1,4 +1,5 @@
-﻿using ReactiveUI;
+﻿using SUSModder.Core.Diagnostics;
+using ReactiveUI;
 using System.Reactive;
 using Avalonia.Controls;
 using System.Threading.Tasks;
@@ -49,16 +50,16 @@ namespace SUSModder.ViewModels
                 if (clipboard != null)
                 {
                     await clipboard.SetTextAsync(LogContent);
-                    System.Diagnostics.Debug.WriteLine("Log skopiowany do schowka");
+                    AppDiagnostics.Write("Log skopiowany do schowka");
                 }
                 else
                 {
-                    System.Diagnostics.Debug.WriteLine("Nie można uzyskać dostępu do schowka");
+                    AppDiagnostics.Write("Nie można uzyskać dostępu do schowka");
                 }
             }
             catch (System.Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Błąd kopiowania do schowka: {ex.Message}");
+                AppDiagnostics.Write($"Błąd kopiowania do schowka: {ex.Message}");
             }
         }
 

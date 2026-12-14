@@ -5,7 +5,6 @@ using System.Reactive;
 using System.Threading.Tasks;
 using System;
 using System.Linq;
-using System.Diagnostics;
 using System.Net;
 using SUSModder.Core.Models;
 using SUSModder.Core.Diagnostics;
@@ -42,7 +41,7 @@ namespace SUSModder.ViewModels
         public static void ClearGlobalSelection()
         {
             GlobalSelectedServer = null;
-            Debug.WriteLine("[SUStats] GlobalSelectedServer został wyczyszczony");
+            AppDiagnostics.Write("[SUStats] GlobalSelectedServer został wyczyszczony");
         }
 
         /// <summary>
@@ -52,7 +51,7 @@ namespace SUSModder.ViewModels
         {
             try
             {
-                Debug.WriteLine("[SUStats] TryAutoLoginOnStartupAsync: odtwarzanie z SQLite...");
+                AppDiagnostics.Write("[SUStats] TryAutoLoginOnStartupAsync: odtwarzanie z SQLite...");
                 var repo = App.GetService<ISustatsCredentialsRepository>();
                 var active = await repo.GetActiveAsync();
                 if (active != null)
@@ -65,12 +64,12 @@ namespace SUSModder.ViewModels
                         Secret = active.Secret,
                         Endpoint = active.Endpoint,
                     };
-                    Debug.WriteLine($"[SUStats] Przywrócono aktywną guildę: {active.ServerName}");
+                    AppDiagnostics.Write($"[SUStats] Przywrócono aktywną guildę: {active.ServerName}");
                 }
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[SUStats] Błąd auto-logowania: {ex.Message}");
+                AppDiagnostics.Write($"[SUStats] Błąd auto-logowania: {ex.Message}");
             }
         }
 
@@ -599,7 +598,7 @@ namespace SUSModder.ViewModels
         private void LogDiagnostics(string message)
         {
             _diagnosticsOutput?.Write(message);
-            Debug.WriteLine(message);
+            AppDiagnostics.Write(message);
         }
     }
 }

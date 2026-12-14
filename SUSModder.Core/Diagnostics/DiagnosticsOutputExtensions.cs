@@ -13,11 +13,11 @@ public static class DiagnosticsOutputExtensions
     {
         if (sink == null)
         {
-            Debug.WriteLine(line);
+            Debug.WriteLine(line); // diag-fallback
             return;
         }
 
         try { sink.Write(line); }
-        catch (Exception ex) { Debug.WriteLine($"[Diagnostics] Zapis do sinka nie powiódł się: {ex.Message}"); }
+        catch (Exception ex) { Debug.WriteLine($"[Diagnostics] Zapis do sinka nie powiódł się: {ex.Message}"); } // diag-fallback
     }
 }

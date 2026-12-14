@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using Microsoft.Win32;
 using System;
 using System.IO;
@@ -75,7 +76,7 @@ namespace SUSModder.Core.Utilities
                     uninstallCommand = $"\"{velopackUpdateExe}\" uninstall";
                     key.SetValue("UninstallString", uninstallCommand);
                     key.SetValue("QuietUninstallString", $"\"{velopackUpdateExe}\" uninstall -s");
-                    System.Diagnostics.Debug.WriteLine($"[Registry] Velopack detected, using: {uninstallCommand}");
+                    AppDiagnostics.Write($"[Registry] Velopack detected, using: {uninstallCommand}");
                 }
                 else
                 {
@@ -85,7 +86,7 @@ namespace SUSModder.Core.Utilities
                     {
                         uninstallCommand = $"powershell.exe -ExecutionPolicy Bypass -File \"{uninstallScriptPath}\"";
                         key.SetValue("UninstallString", uninstallCommand);
-                        System.Diagnostics.Debug.WriteLine($"[Registry] Using uninstall.ps1: {uninstallCommand}");
+                        AppDiagnostics.Write($"[Registry] Using uninstall.ps1: {uninstallCommand}");
                     }
                     else
                     {
@@ -93,7 +94,7 @@ namespace SUSModder.Core.Utilities
                         uninstallCommand = BuildManualUninstallCommand(installLocation);
                         key.SetValue("UninstallString", uninstallCommand);
                         key.SetValue("NoModify", 1, RegistryValueKind.DWord);
-                        System.Diagnostics.Debug.WriteLine($"[Registry] No uninstaller found, using manual message");
+                        AppDiagnostics.Write($"[Registry] No uninstaller found, using manual message");
                     }
                 }
 
@@ -110,7 +111,7 @@ namespace SUSModder.Core.Utilities
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Failed to register application: {ex.Message}");
+                AppDiagnostics.Write($"Failed to register application: {ex.Message}");
                 return false;
             }
         }

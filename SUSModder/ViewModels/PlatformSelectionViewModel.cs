@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Windows.Input;
 using ReactiveUI;
@@ -40,14 +41,14 @@ namespace SUSModder.ViewModels
                 // Zapisz wybraną platformę do user-settings.json
                 _userSettingsService.UpdateUserSetting(settings => settings.Mode = platform);
 
-                System.Diagnostics.Debug.WriteLine($"[PlatformSelection] Wybrano platformę: {platform}");
+                AppDiagnostics.Write($"[PlatformSelection] Wybrano platformę: {platform}");
 
                 // Zamknij dialog
                 _dialog.Close(platform);
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Błąd przy zapisywaniu platformy: {ex.Message}");
+                AppDiagnostics.Write($"Błąd przy zapisywaniu platformy: {ex.Message}");
                 // W przypadku błędu, zamknij dialog z domyślną platformą
                 _dialog.Close("steam");
             }

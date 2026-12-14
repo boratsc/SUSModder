@@ -153,7 +153,7 @@ namespace SUSModder.Core.GameIntegration
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine(
+                AppDiagnostics.Write(
                     $"[Legendary] Nie udało się utworzyć serwisa wersji: {ex.Message}");
                 return null;
             }

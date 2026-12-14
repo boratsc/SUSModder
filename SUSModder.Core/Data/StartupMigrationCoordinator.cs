@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using System.Threading.Tasks;
 using SUSModder.Core.Diagnostics;
@@ -112,7 +111,7 @@ namespace SUSModder.Core.Data
                 if (settingsRepository != null)
                 {
                     try { UserSettingsService.SetDefaultRepository(settingsRepository); }
-                    catch (Exception ex) { Debug.WriteLine($"[Startup] Could not pin settings repository: {ex.Message}"); }
+                    catch (Exception ex) { AppDiagnostics.Write($"[Startup] Could not pin settings repository: {ex.Message}"); }
                 }
 
                 // Wybór języka z repo, a awaria lokalizacji/statusu trafia tylko do logu – udany start
@@ -123,14 +122,14 @@ namespace SUSModder.Core.Data
                     try { language = settingsRepository != null ? getLanguage() : null; }
                     catch (Exception ex)
                     {
-                        Debug.WriteLine($"[Startup] Could not read saved language: {ex.Message}");
+                        AppDiagnostics.Write($"[Startup] Could not read saved language: {ex.Message}");
                         language = null;
                     }
                     FinishStart(gate, migrationStatus, prepareLocalization, language, onLocalizationReady);
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"[Startup] Could not prepare startup language: {ex}");
+                    AppDiagnostics.Write($"[Startup] Could not prepare startup language: {ex}");
                 }
                 return;
             }
@@ -139,11 +138,11 @@ namespace SUSModder.Core.Data
             // Statusy są już w buforze; bez języka z profilu zostaje polski domyślny (best-effort).
             ILocalizationService? fallbackLocalization = null;
             try { fallbackLocalization = prepareLocalization(languageForFallback); }
-            catch (Exception ex) { Debug.WriteLine($"[Startup] Could not prepare fallback language: {ex.Message}"); }
+            catch (Exception ex) { AppDiagnostics.Write($"[Startup] Could not prepare fallback language: {ex.Message}"); }
             if (fallbackLocalization != null)
             {
                 try { onLocalizationReady(fallbackLocalization); }
-                catch (Exception ex) { Debug.WriteLine($"[Startup] Could not share fallback language: {ex.Message}"); }
+                catch (Exception ex) { AppDiagnostics.Write($"[Startup] Could not share fallback language: {ex.Message}"); }
                 lock (gate)
                 {
                     try { migrationStatus.Flush(fallbackLocalization); }

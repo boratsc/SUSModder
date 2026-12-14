@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using ReactiveUI;
 using SUSModder.Core.Api;
 using SUSModder.Core.Utilities;
@@ -200,13 +201,13 @@ public int AvailableUpdatesCount
             get => _availableUpdatesCount;
             set
             {
-                System.Diagnostics.Debug.WriteLine($"[FAB-DEBUG] AvailableUpdatesCount SET: {_availableUpdatesCount} -> {value}");
+                AppDiagnostics.Write($"[FAB-DEBUG] AvailableUpdatesCount SET: {_availableUpdatesCount} -> {value}");
                 this.RaiseAndSetIfChanged(ref _availableUpdatesCount, value);
                 this.RaisePropertyChanged(nameof(FabHasBadge));
                 this.RaisePropertyChanged(nameof(FabBadgeCount));
                 this.RaisePropertyChanged(nameof(FabBadgeTooltip));
                 this.RaisePropertyChanged(nameof(FabIconSymbol));
-                System.Diagnostics.Debug.WriteLine($"[FAB-DEBUG] After RaisePropertyChanged: FabHasBadge={FabHasBadge}, FabBadgeCount={FabBadgeCount}");
+                AppDiagnostics.Write($"[FAB-DEBUG] After RaisePropertyChanged: FabHasBadge={FabHasBadge}, FabBadgeCount={FabBadgeCount}");
             }
         }
 
@@ -298,7 +299,7 @@ public int AvailableUpdatesCount
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error updating mods statistics: {ex.Message}");
+                AppDiagnostics.Write($"Error updating mods statistics: {ex.Message}");
             }
         }
 
@@ -458,7 +459,7 @@ public int AvailableUpdatesCount
                         }
                         catch (Exception ex)
                         {
-                            System.Diagnostics.Debug.WriteLine($"[Icons] Live refresh failed: {ex.Message}");
+                            AppDiagnostics.Write($"[Icons] Live refresh failed: {ex.Message}");
                         }
                     }
 
@@ -475,7 +476,7 @@ public int AvailableUpdatesCount
                             // Bez czekania, ale wyjątek musi być obserwowany (inak UnobservedTaskException).
                             _ = catalogSync.RefreshCompatibilityIfDueAsync(force: false)
                                 .ContinueWith(
-                                    t => System.Diagnostics.Debug.WriteLine(
+                                    t => AppDiagnostics.Write(
                                         $"[Compatibility] Live refresh failed: {t.Exception?.GetBaseException().Message}"),
                                     TaskContinuationOptions.OnlyOnFaulted);
                         }
@@ -505,7 +506,7 @@ public int AvailableUpdatesCount
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"API connection check failed: {ex.Message}");
+                AppDiagnostics.Write($"API connection check failed: {ex.Message}");
                 ApiStatus = ApiConnectionStatus.Offline;
                 LastApiCheck = DateTime.Now;
             }
@@ -523,7 +524,7 @@ public int AvailableUpdatesCount
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error fetching online users: {ex.Message}");
+                AppDiagnostics.Write($"Error fetching online users: {ex.Message}");
                 OnlineUsersCount = 0;
             }
         }
@@ -560,7 +561,7 @@ public int AvailableUpdatesCount
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"Auto-refresh API status error: {ex.Message}");
+                        AppDiagnostics.Write($"Auto-refresh API status error: {ex.Message}");
                     }
                 }
             }, token);
@@ -635,7 +636,7 @@ public int AvailableUpdatesCount
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error checking for mod updates in status bar: {ex.Message}");
+                AppDiagnostics.Write($"Error checking for mod updates in status bar: {ex.Message}");
                 AvailableUpdatesCount = 0;
                 AvailableUpdatesList.Clear();
                 AvailableUpdatesTooltip = string.Empty;
@@ -669,7 +670,7 @@ public int AvailableUpdatesCount
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"Auto-refresh mod updates error: {ex.Message}");
+                        AppDiagnostics.Write($"Auto-refresh mod updates error: {ex.Message}");
                     }
                 }
             });

@@ -38,7 +38,7 @@ internal class DebugDiagnosticsOutput : IDiagnosticsOutput
 
     public void Write(string message)
     {
-        System.Diagnostics.Debug.WriteLine($"[App/Diag] {message}");
+        System.Diagnostics.Debug.WriteLine($"[App/Diag] {message}"); // diag-fallback: sink nie może pisać do siebie
         _file.Write(message);
     }
 }
@@ -471,21 +471,21 @@ public partial class App : Application
                     languageForFallback: KnownLanguageHint(startupLocalization),
                     onLocalizationReady: _ => { });
 
-                System.Diagnostics.Debug.WriteLine("[App] Baza danych SQLite zainicjalizowana.");
+                AppDiagnostics.Write("[App] Baza danych SQLite zainicjalizowana.");
 
                 // Ustaw repozytoria w ConfigManager (migracja z JSON na SQLite)
                 var modRepo = _serviceProvider?.GetService<IModRepository>();
                 if (modRepo != null)
                 {
                     ConfigManager.SetRepository(modRepo);
-                    System.Diagnostics.Debug.WriteLine("[App] ConfigManager -> SQLite repository set.");
+                    AppDiagnostics.Write("[App] ConfigManager -> SQLite repository set.");
                 }
 
                 var touRepo = _serviceProvider?.GetService<TouConfigRepository>();
                 if (touRepo != null)
                 {
                     ConfigManager.SetTouConfigRepository(touRepo);
-                    System.Diagnostics.Debug.WriteLine("[App] ConfigManager -> TouConfig repository set.");
+                    AppDiagnostics.Write("[App] ConfigManager -> TouConfig repository set.");
                 }
             }
 
@@ -714,7 +714,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Błąd podczas inicjalizacji aplikacji: {ex.Message}");
+            AppDiagnostics.Write($"Błąd podczas inicjalizacji aplikacji: {ex.Message}");
 
             string? logPath = null;
             try
@@ -728,7 +728,7 @@ public partial class App : Application
             }
             catch (Exception logError)
             {
-                Debug.WriteLine($"[Startup] Could not write error log: {logError}");
+                AppDiagnostics.Write($"[Startup] Could not write error log: {logError}");
             }
 
             await Dispatcher.UIThread.InvokeAsync(() =>
@@ -746,7 +746,7 @@ public partial class App : Application
                         }
                         catch (Exception localizationError)
                         {
-                            Debug.WriteLine($"[Startup] Could not load saved language: {localizationError}");
+                            AppDiagnostics.Write($"[Startup] Could not load saved language: {localizationError}");
                         }
                     }
                     localization ??= new LocalizationService();
@@ -764,7 +764,7 @@ public partial class App : Application
                 }
                 catch (Exception displayError)
                 {
-                    Debug.WriteLine($"[Startup] Could not show error: {displayError}");
+                    AppDiagnostics.Write($"[Startup] Could not show error: {displayError}");
                 }
                 finally
                 {
@@ -802,7 +802,7 @@ public partial class App : Application
         }
         catch (Exception logError)
         {
-            Debug.WriteLine($"[Startup] Could not write error log: {logError}");
+            AppDiagnostics.Write($"[Startup] Could not write error log: {logError}");
             return false;
         }
     }
@@ -820,7 +820,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Failed to initialize telemetry: {ex.Message}");
+            AppDiagnostics.Write($"Failed to initialize telemetry: {ex.Message}");
         }
     }
 
@@ -844,7 +844,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[App] Błąd podczas monitu Among Us: {ex.Message}");
+            AppDiagnostics.Write($"[App] Błąd podczas monitu Among Us: {ex.Message}");
         }
 
         // Aktualizacje startują PRZED koordynatorem środowiska: modal propozycji (pokazywany
@@ -859,7 +859,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[App] Błąd podczas sprawdzania środowiska: {ex.Message}");
+            AppDiagnostics.Write($"[App] Błąd podczas sprawdzania środowiska: {ex.Message}");
         }
 
         // Główna pętla wystartowała — dopiero teraz bezpieczny headless-test logowania Steam
@@ -876,7 +876,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[App] Błąd planowania testu logowania Steam: {ex.Message}");
+            AppDiagnostics.Write($"[App] Błąd planowania testu logowania Steam: {ex.Message}");
         }
     }
 
@@ -962,7 +962,7 @@ public partial class App : Application
                 result.Signature,
                 StringComparison.OrdinalIgnoreCase))
         {
-            Debug.WriteLine("[App] Ostrzeżenie antywirusowe już potwierdzone dla bieżącego zestawu AV.");
+            AppDiagnostics.Write("[App] Ostrzeżenie antywirusowe już potwierdzone dla bieżącego zestawu AV.");
             return;
         }
 
@@ -1024,7 +1024,7 @@ public partial class App : Application
                     var repair = await legendaryProvider.EnsureInstalledAsync();
                     if (!repair.Success)
                     {
-                        Debug.WriteLine($"[App] Nie udało się przygotować Legendary: {repair.ErrorCode}");
+                        AppDiagnostics.Write($"[App] Nie udało się przygotować Legendary: {repair.ErrorCode}");
                         return;
                     }
                 }
@@ -1036,7 +1036,7 @@ public partial class App : Application
 
             if (isLoggedIn)
             {
-                Debug.WriteLine("[App] Epic Games: sesja aktywna, kontynuuję start aplikacji.");
+                AppDiagnostics.Write("[App] Epic Games: sesja aktywna, kontynuuję start aplikacji.");
                 return;
             }
 
@@ -1046,7 +1046,7 @@ public partial class App : Application
                 // też zostałoby zablokowane, więc dialog logowania wracałby w pętli. Start trwa dalej,
                 // a uruchomienie gry Epic pokaże komunikat o wymaganym restarcie. Użytkownik dostaje
                 // osobne okno z instrukcją, zamiast cichego pominięcia.
-                Debug.WriteLine("[App] Epic Games: legendary zablokowany po timeoutcie, pokazuję instrukcję restartu.");
+                AppDiagnostics.Write("[App] Epic Games: legendary zablokowany po timeoutcie, pokazuję instrukcję restartu.");
                 await Dispatcher.UIThread.InvokeAsync(async () =>
                 {
                     var localization = StartupLocalization ?? ResolveLocalizationFromServices();
@@ -1061,7 +1061,7 @@ public partial class App : Application
             }
 
             // Sesja nieaktywna – pokaż dialog w pętli
-            Debug.WriteLine("[App] Epic Games: brak aktywnej sesji, wyświetlam EpicLoginRequiredDialog.");
+            AppDiagnostics.Write("[App] Epic Games: brak aktywnej sesji, wyświetlam EpicLoginRequiredDialog.");
 
             while (true)
             {
@@ -1083,24 +1083,24 @@ public partial class App : Application
 
                     if (loginSuccess)
                     {
-                        Debug.WriteLine("[App] Epic Games: logowanie pomyślne.");
+                        AppDiagnostics.Write("[App] Epic Games: logowanie pomyślne.");
                         return;
                     }
 
                     // Logowanie nie powiodło się - pokaż dialog ponownie (pętla kontynuuje)
-                    Debug.WriteLine("[App] Epic Games: logowanie nieudane, wyświetlam dialog ponownie.");
+                    AppDiagnostics.Write("[App] Epic Games: logowanie nieudane, wyświetlam dialog ponownie.");
                 }
                 else if (dialogResult == "steam")
                 {
                     // Zmień tryb na Steam
                     userSettingsService.UpdateUserSetting(settings => settings.Mode = "steam");
-                    Debug.WriteLine("[App] Zmieniono tryb na Steam.");
+                    AppDiagnostics.Write("[App] Zmieniono tryb na Steam.");
                     return;
                 }
                 else
                 {
                     // "close" lub null (dialog zamknięty) – zamknij aplikację
-                    Debug.WriteLine("[App] Użytkownik wybrał zamknięcie aplikacji.");
+                    AppDiagnostics.Write("[App] Użytkownik wybrał zamknięcie aplikacji.");
                     await Dispatcher.UIThread.InvokeAsync(() =>
                     {
                         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
@@ -1114,7 +1114,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[App] Błąd podczas weryfikacji Epic auth: {ex.Message}");
+            AppDiagnostics.Write($"[App] Błąd podczas weryfikacji Epic auth: {ex.Message}");
             // Nie blokujemy startu aplikacji w przypadku błędu weryfikacji
         }
     }
@@ -1130,7 +1130,7 @@ public partial class App : Application
     {
         public void Write(string message)
         {
-            Debug.WriteLine($"[EpicStartup] {message}");
+            AppDiagnostics.Write($"[EpicStartup] {message}");
         }
     }
 
@@ -1151,7 +1151,7 @@ public partial class App : Application
 
         public void ShowError(string message)
         {
-            Debug.WriteLine($"[EpicStartup] Error: {message}");
+            AppDiagnostics.Write($"[EpicStartup] Error: {message}");
         }
 
         public string? Prompt(string message, string title = "") => null;

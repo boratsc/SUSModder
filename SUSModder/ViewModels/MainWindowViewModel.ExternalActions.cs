@@ -1,5 +1,6 @@
-using System;
 using System.Diagnostics;
+using SUSModder.Core.Diagnostics;
+using System;
 using System.IO;
 using System.Linq;
 using System.Reactive;
@@ -42,7 +43,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error opening SUStats config panel: {ex.Message}");
+                AppDiagnostics.Write($"Error opening SUStats config panel: {ex.Message}");
                 await ShowErrorDialogAsync(
                     _localizationService.GetFormatted("SUStatsConfig.OpenFailed", ex.Message),
                     _localizationService.Get("Dialogs.Error.Title"));
@@ -191,7 +192,7 @@ namespace SUSModder.ViewModels
                 // Utwórz instancję EpicVersionManager
                 var diagnosticsOutput = new UIDiagnosticsOutput((message) =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"[EpicAuth] {message}");
+                    AppDiagnostics.Write($"[EpicAuth] {message}");
                 });
                 
                 var epicManager = new SUSModder.Core.GameIntegration.EpicVersionManager(
@@ -229,7 +230,7 @@ namespace SUSModder.ViewModels
                 // Utwórz instancję EpicVersionManager
                 var diagnosticsOutput = new UIDiagnosticsOutput((message) =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"[EpicAuth] {message}");
+                    AppDiagnostics.Write($"[EpicAuth] {message}");
                 });
                 
                 var epicManager = new SUSModder.Core.GameIntegration.EpicVersionManager(
@@ -273,10 +274,10 @@ namespace SUSModder.ViewModels
                 if (!confirmResult)
                     return;
 
-                System.Diagnostics.Debug.WriteLine("[FixCertificates] Rozpoczynam naprawę certyfikatów...");
+                AppDiagnostics.Write("[FixCertificates] Rozpoczynam naprawę certyfikatów...");
 
                 // Krok 1: Generowanie pliku SST z certyfikatami Windows Update (certutil.exe)
-                System.Diagnostics.Debug.WriteLine("[FixCertificates] Krok 1: Generowanie pliku SST...");
+                AppDiagnostics.Write("[FixCertificates] Krok 1: Generowanie pliku SST...");
                 
                 var certutilProcess = new ProcessStartInfo
                 {
@@ -309,7 +310,7 @@ namespace SUSModder.ViewModels
                     throw new FileNotFoundException(_localizationService.Get("UI.Repair.Certificates.SstNotFound"));
                 }
 
-                System.Diagnostics.Debug.WriteLine("[FixCertificates] Krok 2: Importowanie certyfikatów do magazynu...");
+                AppDiagnostics.Write("[FixCertificates] Krok 2: Importowanie certyfikatów do magazynu...");
 
                 // Krok 2: Import certyfikatów do magazynu LocalMachine\Root (PowerShell)
                 // -LiteralPath + escapowany literał: '[' to wildcard dla -Path, apostrof zamknąłby literał.
@@ -345,7 +346,7 @@ namespace SUSModder.ViewModels
                     }
                 }
 
-                System.Diagnostics.Debug.WriteLine("[FixCertificates] Naprawa certyfikatów zakończona pomyślnie.");
+                AppDiagnostics.Write("[FixCertificates] Naprawa certyfikatów zakończona pomyślnie.");
 
                 // Dialog sukcesu
                 await ShowMessageAsync(
@@ -355,14 +356,14 @@ namespace SUSModder.ViewModels
             catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
             {
                 // Użytkownik anulował UAC prompt
-                System.Diagnostics.Debug.WriteLine("[FixCertificates] Użytkownik anulował prompt UAC.");
+                AppDiagnostics.Write("[FixCertificates] Użytkownik anulował prompt UAC.");
                 await ShowMessageAsync(
                     _localizationService.Get("Dialogs.Info.Title"),
                     _localizationService.Get("UI.Repair.Cancelled"));
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[FixCertificates] Błąd: {ex.Message}");
+                AppDiagnostics.Write($"[FixCertificates] Błąd: {ex.Message}");
                 await ShowErrorDialogAsync(
                     string.Format(_localizationService.Get("UI.Repair.Certificates.Error"), ex.Message),
                     _localizationService.Get("Dialogs.Error.Title"));
@@ -375,12 +376,12 @@ namespace SUSModder.ViewModels
                     if (File.Exists(tempSstFile))
                     {
                         File.Delete(tempSstFile);
-                        System.Diagnostics.Debug.WriteLine("[FixCertificates] Usunięto plik tymczasowy SST.");
+                        AppDiagnostics.Write("[FixCertificates] Usunięto plik tymczasowy SST.");
                     }
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[FixCertificates] Nie udało się usunąć pliku tymczasowego: {ex.Message}");
+                    AppDiagnostics.Write($"[FixCertificates] Nie udało się usunąć pliku tymczasowego: {ex.Message}");
                 }
             }
         }
@@ -416,12 +417,12 @@ namespace SUSModder.ViewModels
                 string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
                 string regionInfoPath = Path.Combine(userProfile, @"AppData\LocalLow\Innersloth\Among Us\regionInfo.json");
 
-                System.Diagnostics.Debug.WriteLine($"[FixRegions] Próba usunięcia pliku: {regionInfoPath}");
+                AppDiagnostics.Write($"[FixRegions] Próba usunięcia pliku: {regionInfoPath}");
 
                 if (File.Exists(regionInfoPath))
                 {
                     await Task.Run(() => File.Delete(regionInfoPath));
-                    System.Diagnostics.Debug.WriteLine("[FixRegions] Plik regionInfo.json został usunięty.");
+                    AppDiagnostics.Write("[FixRegions] Plik regionInfo.json został usunięty.");
 
                     await ShowMessageAsync(
                         _localizationService.Get("Dialogs.Success.Title"),
@@ -429,7 +430,7 @@ namespace SUSModder.ViewModels
                 }
                 else
                 {
-                    System.Diagnostics.Debug.WriteLine("[FixRegions] Plik regionInfo.json nie istnieje.");
+                    AppDiagnostics.Write("[FixRegions] Plik regionInfo.json nie istnieje.");
                     await ShowMessageAsync(
                         _localizationService.Get("Dialogs.Info.Title"),
                         _localizationService.Get("UI.Repair.Regions.NotFound"));
@@ -437,7 +438,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[FixRegions] Błąd: {ex.Message}");
+                AppDiagnostics.Write($"[FixRegions] Błąd: {ex.Message}");
                 await ShowErrorDialogAsync(
                     string.Format(_localizationService.Get("UI.Repair.Error"), ex.Message),
                     _localizationService.Get("Dialogs.Error.Title"));
@@ -513,7 +514,7 @@ namespace SUSModder.ViewModels
                 string targetExePath = selected.ExePath;
                 if (!FirewallRuleService.IsValidProgramPath(targetExePath))
                 {
-                    System.Diagnostics.Debug.WriteLine($"[FixFirewall] Nieprawidłowa ścieżka programu: {targetExePath}");
+                    AppDiagnostics.Write($"[FixFirewall] Nieprawidłowa ścieżka programu: {targetExePath}");
                     await ShowErrorDialogAsync(
                         _localizationService.Get("UI.Repair.Firewall.InvalidPath"),
                         _localizationService.Get("Dialogs.Error.Title"));
@@ -523,7 +524,7 @@ namespace SUSModder.ViewModels
                 // Steam: exe musi istnieć. Epic: predykcja dopuszczona (IsPredicted).
                 if (!selected.IsPredicted && !File.Exists(targetExePath))
                 {
-                    System.Diagnostics.Debug.WriteLine($"[FixFirewall] Nie znaleziono pliku gry: {targetExePath}");
+                    AppDiagnostics.Write($"[FixFirewall] Nie znaleziono pliku gry: {targetExePath}");
                     await ShowErrorDialogAsync(
                         _localizationService.Get("UI.Repair.Firewall.ExeNotFound"),
                         _localizationService.Get("Dialogs.Error.Title"));
@@ -547,7 +548,7 @@ namespace SUSModder.ViewModels
                 var decision = FirewallToolPlan.Decide(inboundOutput, outboundOutput, targetExePath);
                 if (decision == FirewallToolDecision.Conflict)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[FixFirewall] Konflikt nazwy reguły: {ruleBaseName}");
+                    AppDiagnostics.Write($"[FixFirewall] Konflikt nazwy reguły: {ruleBaseName}");
                     await ShowFirewallNameConflictAsync();
                     return;
                 }
@@ -566,7 +567,7 @@ namespace SUSModder.ViewModels
                 // (UTF-16 LE BOM = "command not found", OEM = zniekształcone polskie znaki).
                 File.WriteAllText(scriptPath, script, new UTF8Encoding(false));
 
-                System.Diagnostics.Debug.WriteLine($"[FixFirewall] Wykonanie skryptu dla: {targetExePath} (decision={decision})");
+                AppDiagnostics.Write($"[FixFirewall] Wykonanie skryptu dla: {targetExePath} (decision={decision})");
 
                 var processInfo = new ProcessStartInfo
                 {
@@ -611,14 +612,14 @@ namespace SUSModder.ViewModels
             catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
             {
                 // Użytkownik anulował UAC prompt
-                System.Diagnostics.Debug.WriteLine("[FixFirewall] Użytkownik anulował prompt UAC.");
+                AppDiagnostics.Write("[FixFirewall] Użytkownik anulował prompt UAC.");
                 await ShowMessageAsync(
                     _localizationService.Get("Dialogs.Info.Title"),
                     _localizationService.Get("UI.Repair.Cancelled"));
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[FixFirewall] Błąd: {ex}");
+                AppDiagnostics.Write($"[FixFirewall] Błąd: {ex}");
                 await ShowErrorDialogAsync(
                     _localizationService.Get("UI.Repair.Firewall.Error"),
                     _localizationService.Get("Dialogs.Error.Title"));
@@ -636,7 +637,7 @@ namespace SUSModder.ViewModels
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"[FixFirewall] Nie udało się usunąć pliku tymczasowego: {ex.Message}");
+                        AppDiagnostics.Write($"[FixFirewall] Nie udało się usunąć pliku tymczasowego: {ex.Message}");
                     }
                 }
             }
@@ -663,7 +664,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[FixFirewall] Nie udało się otworzyć Zapory Windows: {ex.Message}");
+                AppDiagnostics.Write($"[FixFirewall] Nie udało się otworzyć Zapory Windows: {ex.Message}");
                 await ShowMessageAsync(
                     _localizationService.Get("Dialogs.Info.Title"),
                     _localizationService.Get("UI.Repair.Firewall.NameConflictOpenError"));
@@ -756,7 +757,7 @@ namespace SUSModder.ViewModels
 
             if (!Services.Desktop.OpenUrl(permalink, out var openError))
             {
-                System.Diagnostics.Debug.WriteLine($"[VT] Nie udało się otworzyć raportu: {openError}");
+                AppDiagnostics.Write($"[VT] Nie udało się otworzyć raportu: {openError}");
                 Dispatcher.UIThread.InvokeAsync(async () =>
                 {
                     await ShowErrorDialogAsync(
@@ -789,7 +790,7 @@ namespace SUSModder.ViewModels
                         else
                         {
                             // Na innych platformach możesz pokazać komunikat lub zaimplementować inne rozwiązanie
-                            System.Diagnostics.Debug.WriteLine("Shortcut creation is only supported on Windows");
+                            AppDiagnostics.Write("Shortcut creation is only supported on Windows");
                             // Opcjonalnie: pokaż komunikat użytkownikowi
                             _ = ShowMessageAsync(_localizationService.Get("ModOperations.InfoTitle"), _localizationService.Get("MainWindow.Shortcuts.WindowsOnlyMessage"));
                         }
@@ -797,7 +798,7 @@ namespace SUSModder.ViewModels
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Nie udało się utworzyć skrótu: {ex.Message}");
+                    AppDiagnostics.Write($"Nie udało się utworzyć skrótu: {ex.Message}");
                 }
             }
         }
@@ -827,14 +828,14 @@ namespace SUSModder.ViewModels
                 shortcut.Description = _localizationService.GetFormatted("MainWindow.Shortcuts.Description", Path.GetFileNameWithoutExtension(targetPath));
                 shortcut.Save();
 
-                System.Diagnostics.Debug.WriteLine($"Shortcut created: {shortcutPath}");
+                AppDiagnostics.Write($"Shortcut created: {shortcutPath}");
 
                 // Dialog sukcesu
                 await ShowMessageAsync(_localizationService.Get("ModOperations.SuccessTitle"), _localizationService.GetFormatted("MainWindow.Shortcuts.CreatedMessage", Path.GetFileName(shortcutPath)));
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error creating Windows shortcut: {ex.Message}");
+                AppDiagnostics.Write($"Error creating Windows shortcut: {ex.Message}");
                 await ShowShortcutCreateFailedAsync();
             }
         }

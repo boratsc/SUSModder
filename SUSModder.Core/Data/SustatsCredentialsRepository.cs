@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -61,7 +62,7 @@ namespace SUSModder.Core.Data
                 _cache[creds.GuildId] = creds;
             }
 
-            System.Diagnostics.Debug.WriteLine($"[SustatsCredentialsRepository] Credentials zapisane dla guild {creds.GuildId}.");
+            AppDiagnostics.Write($"[SustatsCredentialsRepository] Credentials zapisane dla guild {creds.GuildId}.");
         }
 
         /// <inheritdoc/>
@@ -82,7 +83,7 @@ namespace SUSModder.Core.Data
                 _cache.Remove(guildId);
             }
 
-            System.Diagnostics.Debug.WriteLine($"[SustatsCredentialsRepository] Credentials usunięte dla guild {guildId}.");
+            AppDiagnostics.Write($"[SustatsCredentialsRepository] Credentials usunięte dla guild {guildId}.");
         }
 
         /// <inheritdoc/>
@@ -98,7 +99,7 @@ namespace SUSModder.Core.Data
                 _cache.Clear();
             }
 
-            System.Diagnostics.Debug.WriteLine("[SustatsCredentialsRepository] Wszystkie credentials usunięte.");
+            AppDiagnostics.Write("[SustatsCredentialsRepository] Wszystkie credentials usunięte.");
         }
 
         /// <inheritdoc/>

@@ -1,5 +1,5 @@
+using SUSModder.Core.Diagnostics;
 using System;
-using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
@@ -21,7 +21,7 @@ public partial class ModDetailDrawer : UserControl
     private void ModDeveloperMenuButton_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel vm && vm.SelectedMod != null)
-            Debug.WriteLine($"Developer menu opened for mod: {vm.SelectedMod.Name}");
+            AppDiagnostics.Write($"Developer menu opened for mod: {vm.SelectedMod.Name}");
     }
 
     private async void AutoUpdateToggle_Click(object? sender, RoutedEventArgs e)

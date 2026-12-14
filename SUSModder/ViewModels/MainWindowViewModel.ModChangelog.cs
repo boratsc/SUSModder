@@ -21,7 +21,7 @@ public partial class MainWindowViewModel
             var configuration = _configuration ?? App.GetService<IConfiguration>();
 
             var diagnosticsOutput = new UIDiagnosticsOutput(message =>
-                System.Diagnostics.Debug.WriteLine($"[ModChangelog] {message}"));
+                AppDiagnostics.Write($"[ModChangelog] {message}"));
 
             var apiClient = new SUSModderApiClient(configuration, diagnosticsOutput);
             var changelogService = new ModChangelogService(apiClient, diagnosticsOutput);
@@ -45,7 +45,7 @@ public partial class MainWindowViewModel
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[ModChangelog] Failed to open dialog: {ex.Message}");
+            AppDiagnostics.Write($"[ModChangelog] Failed to open dialog: {ex.Message}");
         }
     }
 

@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -260,7 +261,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Roles] Load error: {ex.Message}");
+                AppDiagnostics.Write($"[Roles] Load error: {ex.Message}");
                 if (generation == _rolesLoadGeneration)
                     IsRolesLoadError = true;
             }

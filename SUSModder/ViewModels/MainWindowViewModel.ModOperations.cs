@@ -142,7 +142,7 @@ namespace SUSModder.ViewModels
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[Install] Platform settings read failed: {ex}");
+                    AppDiagnostics.Write($"[Install] Platform settings read failed: {ex}");
                     installResult = ModInstallResult.Failed(
                         _localizationService.Get("Updates.PlatformUnknown"),
                         new[] { ex.ToString() });
@@ -187,7 +187,7 @@ namespace SUSModder.ViewModels
                         bool proceed = await ShowConfirmDialogAsync(warningMessage, warningTitle);
                         if (!proceed)
                         {
-                            System.Diagnostics.Debug.WriteLine(
+                            AppDiagnostics.Write(
                                 $"[Install] Użytkownik anulował instalację moda {currentSelectedMod.Name} z powodu ostrzeżenia VT.");
                             return false;
                         }
@@ -218,7 +218,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Install] Exception: {ex.Message}");
+                AppDiagnostics.Write($"[Install] Exception: {ex.Message}");
                 // E6: surowy wyjątek tylko do logu (Szczegóły); zdanie główne = bezpieczny komunikat.
                 installResult = ModInstallResult.Failed(
                     _localizationService.Get("Dialogs.Error.InstallFailed"),
@@ -294,18 +294,18 @@ namespace SUSModder.ViewModels
 
                 if (selectedVersion == null)
                 {
-                    System.Diagnostics.Debug.WriteLine("[InstallWithVersionSelection] Użytkownik anulował wybór wersji");
+                    AppDiagnostics.Write("[InstallWithVersionSelection] Użytkownik anulował wybór wersji");
                     return;
                 }
 
-                System.Diagnostics.Debug.WriteLine($"[InstallWithVersionSelection] Wybrano wersję: {selectedVersion.ModVersion}");
+                AppDiagnostics.Write($"[InstallWithVersionSelection] Wybrano wersję: {selectedVersion.ModVersion}");
 
                 // Zainstaluj wybraną wersję
                 await InstallSpecificVersionAsync(SelectedMod, modConfig, selectedVersion, allConfigs);
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[InstallWithVersionSelection] Błąd: {ex.Message}");
+                AppDiagnostics.Write($"[InstallWithVersionSelection] Błąd: {ex.Message}");
                 await _userInteractionService.ShowErrorAsync(
                     _localizationService.GetFormatted("ModOperations.InstallError", ex.Message),
                     _localizationService.Get("MainWindow.ErrorTitle"));
@@ -374,7 +374,7 @@ namespace SUSModder.ViewModels
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[InstallSpecificVersion] Platform settings read failed: {ex}");
+                    AppDiagnostics.Write($"[InstallSpecificVersion] Platform settings read failed: {ex}");
                     installResult = ModInstallResult.Failed(
                         _localizationService.Get("Updates.PlatformUnknown"),
                         new[] { ex.ToString() });
@@ -500,7 +500,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[InstallSpecificVersion] Exception: {ex.Message}");
+                AppDiagnostics.Write($"[InstallSpecificVersion] Exception: {ex.Message}");
                 // E6: surowy wyjątek tylko do logu (Szczegóły); zdanie główne = bezpieczny komunikat.
                 installResult = ModInstallResult.Failed(
                     _localizationService.Get("Dialogs.Error.InstallFailed"),
@@ -619,7 +619,7 @@ namespace SUSModder.ViewModels
         {
             var diagnosticsOutput = new BufferingDiagnosticsOutput(new UIDiagnosticsOutput((message) =>
             {
-                System.Diagnostics.Debug.WriteLine($"[Install Epic] {message}");
+                AppDiagnostics.Write($"[Install Epic] {message}");
             }));
 
             var epicUserInteraction = new EpicUserInteractionAdapter(_userInteractionService);
@@ -638,7 +638,7 @@ namespace SUSModder.ViewModels
                 {
                     currentSelectedMod.InstallProgress = percentage;
                     currentSelectedMod.InstallStatusMessage = message;
-                    System.Diagnostics.Debug.WriteLine($"[Epic Progress] {percentage}% - {message}");
+                    AppDiagnostics.Write($"[Epic Progress] {percentage}% - {message}");
                 });
             };
 
@@ -656,7 +656,7 @@ namespace SUSModder.ViewModels
             {
                 Dispatcher.UIThread.InvokeAsync(async () =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"🔍 DEBUG: InstallationCompleted callback for: {completedModConfig.ModName}");
+                    AppDiagnostics.Write($"🔍 DEBUG: InstallationCompleted callback for: {completedModConfig.ModName}");
                     await RefreshModsListAsync();
                     SelectedMod = Mods.FirstOrDefault(m => m.Name == completedModConfig.ModName);
                 });
@@ -664,9 +664,9 @@ namespace SUSModder.ViewModels
 
             try
             {
-                System.Diagnostics.Debug.WriteLine($"🔍 DEBUG: Calling ModifyEpicAsync for {modConfig.ModName}");
+                AppDiagnostics.Write($"🔍 DEBUG: Calling ModifyEpicAsync for {modConfig.ModName}");
                 var epicResult = await epicManager.ModifyEpicAsync(modConfig);
-                System.Diagnostics.Debug.WriteLine($"🔍 DEBUG: ModifyEpicAsync returned {epicResult}");
+                AppDiagnostics.Write($"🔍 DEBUG: ModifyEpicAsync returned {epicResult}");
 
                 return epicResult
                     ? ModInstallResult.Succeeded(diagnosticsOutput.Lines)
@@ -678,7 +678,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"🔍 DEBUG: ModifyEpicAsync threw exception: {ex.Message}");
+                AppDiagnostics.Write($"🔍 DEBUG: ModifyEpicAsync threw exception: {ex.Message}");
                 diagnosticsOutput.Write($"[Install Epic] Exception: {ex.Message}");
                 // E6: surowy wyjątek jest już w logu (Szczegóły); nie pokazuj go jako zdanie główne.
                 return ModInstallResult.Failed(
@@ -730,7 +730,7 @@ namespace SUSModder.ViewModels
 
             var logCollector = new BufferingDiagnosticsOutput(new UIDiagnosticsOutput(message =>
             {
-                System.Diagnostics.Debug.WriteLine($"[Install Steam] {message}");
+                AppDiagnostics.Write($"[Install Steam] {message}");
             }));
 
             var configuration = _configuration ?? App.GetService<IConfiguration>();
@@ -851,7 +851,7 @@ namespace SUSModder.ViewModels
                 {
                     // Jeśli są aktywne instalacje, dodaj dialog do kolejki
                     _pendingDllDialogs.Add((mod, platform));
-                    System.Diagnostics.Debug.WriteLine($"[DLL Dialog] Dodano do kolejki: {mod.Name} ({platform}). Oczekujących dialogów: {_pendingDllDialogs.Count}");
+                    AppDiagnostics.Write($"[DLL Dialog] Dodano do kolejki: {mod.Name} ({platform}). Oczekujących dialogów: {_pendingDllDialogs.Count}");
                     return;
                 }
             }
@@ -862,7 +862,7 @@ namespace SUSModder.ViewModels
 
         private void ShowDllSelectionWindowInternal(ModItem mod, string platform)
         {
-            System.Diagnostics.Debug.WriteLine($"[DLL Dialog] Pokazywanie okna dla: {mod.Name} ({platform})");
+            AppDiagnostics.Write($"[DLL Dialog] Pokazywanie okna dla: {mod.Name} ({platform})");
             
             // Załaduj świeżą konfigurację z pliku, aby mieć aktualne InstallPath
             var allConfigs = ConfigManager.LoadConfig();
@@ -870,11 +870,11 @@ namespace SUSModder.ViewModels
             
             if (targetModConfig == null)
             {
-                System.Diagnostics.Debug.WriteLine($"[DLL Dialog] ⚠️ Nie znaleziono konfiguracji dla moda {mod.Name} (ID: {mod.Id})");
+                AppDiagnostics.Write($"[DLL Dialog] ⚠️ Nie znaleziono konfiguracji dla moda {mod.Name} (ID: {mod.Id})");
                 return;
             }
             
-            System.Diagnostics.Debug.WriteLine($"[DLL Dialog] Załadowano konfigurację: InstallPath = {targetModConfig.InstallPath}");
+            AppDiagnostics.Write($"[DLL Dialog] Załadowano konfigurację: InstallPath = {targetModConfig.InstallPath}");
 
             // Uwaga: nie wołamy CloseDllSelectionModal() tutaj, ponieważ
             // modal nie jest widoczny w momencie wywołania — ShowDllSelectionWindowInternal
@@ -904,7 +904,7 @@ namespace SUSModder.ViewModels
             IsDllSelectionModalVisible = true;
 
             this.RaisePropertyChanged(nameof(IsModPanelVisible));
-            System.Diagnostics.Debug.WriteLine($"DEBUG {platform} Path: {targetModConfig.InstallPath}");
+            AppDiagnostics.Write($"DEBUG {platform} Path: {targetModConfig.InstallPath}");
         }
 
         /// <summary>
@@ -1115,7 +1115,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[PostInstall] Błąd podczas zapisywania flagi: {ex.Message}");
+                AppDiagnostics.Write($"[PostInstall] Błąd podczas zapisywania flagi: {ex.Message}");
             }
         }
 
@@ -1143,7 +1143,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Install] Nie udało się zapisać stanu wersji moda: {ex.Message}");
+                AppDiagnostics.Write($"[Install] Nie udało się zapisać stanu wersji moda: {ex.Message}");
             }
         }
 
@@ -1243,7 +1243,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Update] Exception: {ex.Message}");
+                AppDiagnostics.Write($"[Update] Exception: {ex.Message}");
                 await ShowErrorDialogAsync(
                     _localizationService.GetFormatted("ModOperations.UpdateError", ex.Message),
                     _localizationService.Get("ModOperations.UpdateConfigError"));
@@ -1289,7 +1289,7 @@ namespace SUSModder.ViewModels
             {
                 if (string.IsNullOrEmpty(currentSelectedMod.InstallPath))
                 {
-                    System.Diagnostics.Debug.WriteLine("Mod nie jest zainstalowany.");
+                    AppDiagnostics.Write("Mod nie jest zainstalowany.");
                     return;
                 }
 
@@ -1336,7 +1336,7 @@ namespace SUSModder.ViewModels
                 // Użyj nowego FileSystemUtilities z Core
                 var diagnosticsOutput = new UIDiagnosticsOutput((message) =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"[Uninstall] {message}");
+                    AppDiagnostics.Write($"[Uninstall] {message}");
                 });
 
                 bool deleteSuccess = await FileSystemUtilities.SafeDeleteDirectoryAsync(
@@ -1354,11 +1354,11 @@ namespace SUSModder.ViewModels
                     );
 
                     // InstallPath zostaje w konfiguracji: mod nadal ma pliki na dysku i da się ponowić odinstalowanie.
-                    System.Diagnostics.Debug.WriteLine($"OSTRZEŻENIE: Niepełne usunięcie katalogu: {currentSelectedMod.InstallPath}");
+                    AppDiagnostics.Write($"OSTRZEŻENIE: Niepełne usunięcie katalogu: {currentSelectedMod.InstallPath}");
                     return;
                 }
 
-                System.Diagnostics.Debug.WriteLine($"Pomyślnie usunięto katalog: {currentSelectedMod.InstallPath}");
+                AppDiagnostics.Write($"Pomyślnie usunięto katalog: {currentSelectedMod.InstallPath}");
 
                 currentSelectedMod.InstallProgress = 75;
                 currentSelectedMod.InstallStatusMessage = _localizationService.Get("ModOperations.UpdatingConfig");
@@ -1385,7 +1385,7 @@ namespace SUSModder.ViewModels
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"[Uninstall] Nie udało się odświeżyć meta moda z API: {ex.Message}");
+                        AppDiagnostics.Write($"[Uninstall] Nie udało się odświeżyć meta moda z API: {ex.Message}");
                     }
 
                     modConfig.InstallPath = string.Empty;
@@ -1400,7 +1400,7 @@ namespace SUSModder.ViewModels
                 // Odśwież sortowanie bez utraty zaznaczenia
                 RefreshModsSortingKeepSelection(currentSelectedMod);
 
-                System.Diagnostics.Debug.WriteLine($"[Uninstall] SUCCESS: Odinstalowanie moda '{currentSelectedMod.Name}' zakończone pomyślnie");
+                AppDiagnostics.Write($"[Uninstall] SUCCESS: Odinstalowanie moda '{currentSelectedMod.Name}' zakończone pomyślnie");
 
                 // Powiadomienie toast
                 ToastService.ShowInfo(
@@ -1408,7 +1408,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Uninstall] Exception: {ex.Message}");
+                AppDiagnostics.Write($"[Uninstall] Exception: {ex.Message}");
                 await ShowErrorDialogAsync(
                     _localizationService.GetFormatted("ModOperations.UninstallFailed", currentSelectedMod.Name),
                     _localizationService.Get("Dialogs.Error.Title"));
@@ -1450,7 +1450,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[AutoUpdate] Błąd podczas zapisywania ustawienia: {ex.Message}");
+                AppDiagnostics.Write($"[AutoUpdate] Błąd podczas zapisywania ustawienia: {ex.Message}");
             }
         }
 

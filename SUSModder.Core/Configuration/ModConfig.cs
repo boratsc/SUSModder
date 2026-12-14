@@ -1,7 +1,7 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -262,7 +262,7 @@ namespace SUSModder.Core.Configuration
         public static void SetRepository(Data.IModRepository repository)
         {
             _modRepository = repository ?? throw new ArgumentNullException(nameof(repository));
-            System.Diagnostics.Debug.WriteLine("[ConfigManager] SQLite repository set.");
+            AppDiagnostics.Write("[ConfigManager] SQLite repository set.");
         }
 
         /// <summary>

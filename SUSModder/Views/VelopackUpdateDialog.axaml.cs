@@ -1,5 +1,5 @@
+using SUSModder.Core.Diagnostics;
 using System;
-using System.Diagnostics;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -92,7 +92,7 @@ namespace SUSModder.Views
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[VelopackUpdateDialog] {ex}");
+                AppDiagnostics.Write($"[VelopackUpdateDialog] {ex}");
                 await ShowErrorAndCloseAsync(_localizationService.GetFormatted("Updates.UnexpectedUpdateError", ex.Message));
             }
         }
