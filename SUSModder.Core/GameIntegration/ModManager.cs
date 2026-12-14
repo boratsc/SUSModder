@@ -545,10 +545,7 @@ namespace SUSModder.Core.GameIntegration
 
                 if (!string.IsNullOrWhiteSpace(expectedHash))
                 {
-                    await using var verifyStream = File.OpenRead(filePath);
-                    using var sha = SHA256.Create();
-                    var hashBytes = await sha.ComputeHashAsync(verifyStream);
-                    var actualHash = Convert.ToHexString(hashBytes).ToLowerInvariant();
+                    var actualHash = await Sha256Verifier.ComputeFileHexAsync(filePath);
                     if (!string.Equals(actualHash, expectedHash, StringComparison.OrdinalIgnoreCase))
                     {
                         log?.Write($"Błąd weryfikacji SHA256 {fileDescription}: oczekiwano {expectedHash}, otrzymano {actualHash}");

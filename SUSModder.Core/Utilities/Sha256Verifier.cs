@@ -15,6 +15,12 @@ public static class Sha256Verifier
         return Convert.ToHexString(hash).ToLowerInvariant();
     }
 
+    public static string ComputeFileHex(string filePath)
+    {
+        using var stream = File.OpenRead(filePath);
+        return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
+    }
+
     public static async Task<string> ComputeFileHexAsync(string filePath, CancellationToken ct = default)
     {
         await using var stream = File.OpenRead(filePath);

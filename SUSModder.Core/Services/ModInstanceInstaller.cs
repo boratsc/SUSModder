@@ -723,27 +723,6 @@ namespace SUSModder.Core.Services
             });
         }
 
-        private static void CopyDirectoryRecursive(string sourceDir, string targetDir)
-        {
-            var sourceFull = Path.GetFullPath(sourceDir);
-            var targetFull = Path.GetFullPath(targetDir);
-            Directory.CreateDirectory(targetFull);
-
-            foreach (var dir in Directory.GetDirectories(sourceFull, "*", SearchOption.AllDirectories))
-            {
-                var relative = Path.GetRelativePath(sourceFull, dir);
-                Directory.CreateDirectory(Path.Combine(targetFull, relative));
-            }
-
-            foreach (var file in Directory.GetFiles(sourceFull, "*", SearchOption.AllDirectories))
-            {
-                var relative = Path.GetRelativePath(sourceFull, file);
-                var dest = Path.Combine(targetFull, relative);
-                Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-                File.Copy(file, dest, overwrite: true);
-            }
-        }
-
         private static void TryDeleteDllFile(string installPath, string? relativePath)
         {
             if (string.IsNullOrWhiteSpace(relativePath))
