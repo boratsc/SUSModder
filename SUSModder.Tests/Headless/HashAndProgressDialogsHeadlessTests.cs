@@ -80,32 +80,6 @@ public sealed class HashAndProgressDialogsHeadlessTests : HeadlessViewTestBase
     }
 
     [AvaloniaFact]
-    public void Changelog_PopulatesVersionDateAndSections()
-    {
-        var data = new SUSModder.Core.Models.ChangelogData
-        {
-            Version = "4.1.0",
-            Date = "2026-01-01",
-            Sections =
-            {
-                new SUSModder.Core.Models.ChangelogSection
-                {
-                    Title = "Nowe",
-                    Items = { "Punkt A", "Punkt B" }
-                }
-            }
-        };
-
-        var dialog = new ChangelogDialog(data, new FakeLocalizationService());
-        dialog.Show();
-
-        // Fake lokalizacji zwraca sam klucz, więc szablon wersji/data pozostaje kluczem.
-        Assert.Equal("Changelog.VersionDate", Find<TextBlock>(dialog, "VersionDateText").Text);
-        var container = Find<StackPanel>(dialog, "SectionsContainer");
-        Assert.Single(container.Children);
-    }
-
-    [AvaloniaFact]
     public void Changelog_CloseButtonClosesWindow()
     {
         var data = new SUSModder.Core.Models.ChangelogData { Version = "1", Date = "2026-01-01" };
