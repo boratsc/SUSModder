@@ -95,6 +95,43 @@ namespace SUSModder.Core.Utilities
             return defaultPath;
         }
 
+        /// <summary>
+        /// Straż przed rekursywnym usunięciem katalogu moda: odrzuca puste/nieprawidłowe ścieżki, korzeń dysku,
+        /// katalogi systemowe, instalację gry Steam oraz katalog modów (lub jego przodka) i profil użytkownika.
+        /// </summary>
+        public static bool IsSafeToDelete(string? path, string? modsRoot)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+                return false;
+
+            string full;
+            try
+            {
+                full = Path.GetFullPath(Environment.ExpandEnvironmentVariables(path.Trim()));
+            }
+            catch
+            {
+                return false;
+            }
+
+            var trimmed = full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var root = (Path.GetPathRoot(full) ?? string.Empty).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (trimmed.Length == 0 || string.Equals(root, trimmed, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            if (IsUnderProtectedSystemDirectory(full) || IsSteamGameInstallPath(full))
+                return false;
+
+            // Ścieżka równa lub nadrzędna wobec katalogu modów albo profilu użytkownika skasowałaby wszystkie mody / dane.
+            foreach (var guarded in new[] { modsRoot, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) })
+            {
+                if (!string.IsNullOrWhiteSpace(guarded) && IsSameOrSubPath(full, Environment.ExpandEnvironmentVariables(guarded)))
+                    return false;
+            }
+
+            return true;
+        }
+
         public static bool IsSteamGameInstallPath(string path)
         {
             var normalized = Normalize(path);

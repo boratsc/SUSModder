@@ -155,6 +155,7 @@ public sealed class SteamVanillaProvider
                     AmongVersion = amongVersion,
                     Progress = progress,
                     Log = log,
+                    CancellationToken = ct,
                     OnDepotProgress = p =>
                     {
                         if (p.Percent.HasValue)
@@ -367,9 +368,12 @@ public sealed class SteamVanillaProvider
                 var outcome = await DownloadArchiveAsync(downloadUrl, apiBaseUrl, tempPath, archivePath, progress, log, userCallbacks, ct);
                 if (outcome == DownloadOutcome.Failed)
                 {
-                    // Także niezgodny SHA-256: plik nigdy nie trafia do rozpakowania, nawet gdy nie dało się go usunąć.
                     return VanillaAcquireResult.Fail("Nie udało się pobrać paczki vanilla 7z.");
                 }
+
+                // Niezgodny SHA-256: plik nigdy nie trafia do rozpakowania, nawet gdy nie dało się go usunąć.
+                if (outcome == DownloadOutcome.HashMismatch)
+                    return VanillaAcquireResult.Fail("Niezgodny SHA-256 paczki vanilla 7z.", DownloadVerificationCodes.HashMismatch);
 
                 if (outcome == DownloadOutcome.LostPublication)
                 {
@@ -707,6 +711,8 @@ public sealed class SteamVanillaProvider
     {
         /// <summary>Błąd pobrania, niezgodny SHA-256 albo odmowa ponowienia — nic nie rozpakowujemy.</summary>
         Failed,
+        /// <summary>Niezgodny SHA-256: plik odrzucony, ponowienie nic nie da (osobny komunikat dla użytkownika).</summary>
+        HashMismatch,
         Published,
         LostPublication
     }
@@ -736,7 +742,7 @@ public sealed class SteamVanillaProvider
             {
                 log.Write("[Vanilla] Niezgodny SHA256 archiwum 7z — odrzucam plik.");
                 try { File.Delete(tempPath); } catch { }
-                return DownloadOutcome.Failed;
+                return DownloadOutcome.HashMismatch;
             }
 
             return PublishVerifiedDownload(tempPath, archivePath, log, ct);
@@ -791,7 +797,7 @@ public sealed class SteamVanillaProvider
                         // Niezgodny hash = uszkodzony/usunięty po stronie serwera plik; ponowne pobranie nic nie da.
                         log.Write($"[Vanilla] Niezgodny SHA256 archiwum 7z: oczekiwano {expectedHash}, otrzymano {actualHash} — usuwam plik.");
                         try { File.Delete(tempPath); } catch { }
-                        return DownloadOutcome.Failed;
+                        return DownloadOutcome.HashMismatch;
                     }
 
                     log.Write($"[Vanilla] SHA256 archiwum 7z OK: {actualHash}");

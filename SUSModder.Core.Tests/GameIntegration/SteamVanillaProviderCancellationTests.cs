@@ -158,6 +158,8 @@ public sealed class SteamVanillaProviderCancellationTests : IDisposable
             provider: RecordingProvider(ApiBaseUrlOf(server.Url), extracted));
 
         Assert.False(result.Success);
+        // UI mapuje kod na Security.DownloadHashMismatch zamiast ogólnego błędu pobierania.
+        Assert.Equal(DownloadVerificationCodes.HashMismatch, result.ErrorCode);
         Assert.False(File.Exists(ArchivePath("test")), "Plik z niezgodnym SHA musi być usunięty.");
         Assert.Empty(extracted);
         Assert.False(Directory.Exists(target), "Niezgodne archiwum nie może zostać rozpakowane.");

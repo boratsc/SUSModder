@@ -85,4 +85,27 @@ public class ModsInstallPathGuardTests
         Assert.Contains("cannot be empty", result.Message);
         Assert.DoesNotContain("nie może być pusta", result.Message);
     }
+
+    [Fact]
+    public void IsSafeToDelete_ModDirectoryUnderModsRoot_IsAllowed()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", "mods");
+
+        Assert.True(ModsInstallPathGuard.IsSafeToDelete(Path.Combine(root, "TOU"), root));
+    }
+
+    [Fact]
+    public void IsSafeToDelete_UnsafePaths_AreRejected()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", "mods");
+
+        Assert.False(ModsInstallPathGuard.IsSafeToDelete(null, root));
+        Assert.False(ModsInstallPathGuard.IsSafeToDelete("  ", root));
+        Assert.False(ModsInstallPathGuard.IsSafeToDelete(Path.GetPathRoot(root), root));
+        Assert.False(ModsInstallPathGuard.IsSafeToDelete(root, root));
+        Assert.False(ModsInstallPathGuard.IsSafeToDelete(Path.GetDirectoryName(root), root));
+        Assert.False(ModsInstallPathGuard.IsSafeToDelete(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), root));
+        Assert.False(ModsInstallPathGuard.IsSafeToDelete(@"C:\Program Files (x86)\Steam\steamapps\common\Among Us", root));
+    }
 }

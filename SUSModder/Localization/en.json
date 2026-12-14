@@ -1445,6 +1445,7 @@
     "DeletingFiles": "Deleting files...",
     "IncompleteUninstall": "Failed to completely remove mod directory '{0}'.\n\nDirectory: {1}\n\nSome files may still exist. Try removing them manually or restart your computer and try again.",
     "IncompleteUninstallTitle": "Warning - Incomplete removal",
+    "UnsafeUninstallPath": "Refusing to remove mod '{0}': directory '{1}' looks unsafe (drive root, system folder, game folder or the main mods folder). Nothing was deleted.",
     "UpdatingConfig": "Updating configuration...",
     "UninstallComplete": "Uninstall completed"
   },
