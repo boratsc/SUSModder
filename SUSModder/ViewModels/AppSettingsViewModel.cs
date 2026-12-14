@@ -101,21 +101,21 @@ namespace SUSModder.ViewModels
             {
                 var currentCulture = _localizationService?.CurrentCulture ?? "pl";
 
-                Console.WriteLine($"[AppSettingsViewModel] CurrentCulture z serwisu: {currentCulture}");
-                Console.WriteLine($"[AppSettingsViewModel] Dostępne języki: {string.Join(", ", AvailableLanguages.Select(l => $"{l.DisplayName}({l.Code})"))}");
+                AppDiagnostics.Write($"[AppSettingsViewModel] CurrentCulture z serwisu: {currentCulture}");
+                AppDiagnostics.Write($"[AppSettingsViewModel] Dostępne języki: {string.Join(", ", AvailableLanguages.Select(l => $"{l.DisplayName}({l.Code})"))}");
 
                 _selectedLanguage = AvailableLanguages.FirstOrDefault(l => l.Code == currentCulture);
 
                 if (_selectedLanguage == null)
                 {
-                    Console.WriteLine($"[AppSettingsViewModel] Nie znaleziono języka dla kodu: {currentCulture}, ustawiam domyślny");
+                    AppDiagnostics.Write($"[AppSettingsViewModel] Nie znaleziono języka dla kodu: {currentCulture}, ustawiam domyślny");
                     _selectedLanguage = AvailableLanguages[0];
                 }
 
                 _originalLanguage = currentCulture;
 
-                Console.WriteLine($"[AppSettingsViewModel] Ustawiono SelectedLanguage: {_selectedLanguage?.DisplayName} ({_selectedLanguage?.Code})");
-                Console.WriteLine($"[AppSettingsViewModel] SelectedLanguage == null? {_selectedLanguage == null}");
+                AppDiagnostics.Write($"[AppSettingsViewModel] Ustawiono SelectedLanguage: {_selectedLanguage?.DisplayName} ({_selectedLanguage?.Code})");
+                AppDiagnostics.Write($"[AppSettingsViewModel] SelectedLanguage == null? {_selectedLanguage == null}");
 
                 // Ważne: powiadom UI o ustawieniu początkowej wartości
                 this.RaisePropertyChanged(nameof(SelectedLanguage));
@@ -123,8 +123,8 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[AppSettingsViewModel] BŁĄD przy inicjalizacji języka: {ex.Message}");
-                Console.WriteLine($"[AppSettingsViewModel] Stack trace: {ex.StackTrace}");
+                AppDiagnostics.Write($"[AppSettingsViewModel] BŁĄD przy inicjalizacji języka: {ex.Message}");
+                AppDiagnostics.Write($"[AppSettingsViewModel] Stack trace: {ex.StackTrace}");
                 _selectedLanguage = AvailableLanguages[0];
                 this.RaisePropertyChanged(nameof(SelectedLanguage));
                 this.RaisePropertyChanged(nameof(AvailableLanguages));
@@ -677,17 +677,17 @@ namespace SUSModder.ViewModels
         {
             get
             {
-                Console.WriteLine($"[AppSettingsViewModel] SelectedLanguage GET: {_selectedLanguage?.DisplayName} ({_selectedLanguage?.Code})");
+                AppDiagnostics.Write($"[AppSettingsViewModel] SelectedLanguage GET: {_selectedLanguage?.DisplayName} ({_selectedLanguage?.Code})");
                 return _selectedLanguage;
             }
             set
             {
-                Console.WriteLine($"[AppSettingsViewModel] SelectedLanguage SET: {value?.DisplayName} ({value?.Code})");
+                AppDiagnostics.Write($"[AppSettingsViewModel] SelectedLanguage SET: {value?.DisplayName} ({value?.Code})");
                 var oldValue = _selectedLanguage;
                 this.RaiseAndSetIfChanged(ref _selectedLanguage, value);
                 if (oldValue != value && value != null)
                 {
-                    Console.WriteLine($"[AppSettingsViewModel] Język zmieniony z {oldValue?.Code} na {value.Code}");
+                    AppDiagnostics.Write($"[AppSettingsViewModel] Język zmieniony z {oldValue?.Code} na {value.Code}");
                     OnLanguageChanged();
                     CheckForChanges();
                 }

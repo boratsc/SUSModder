@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using ReactiveUI;
+using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Services.Localization;
 
 namespace SUSModder.Services.Localization;
@@ -48,7 +49,7 @@ public class LocalizationService : ReactiveObject, ILocalizationService
                 .Where(name => name.Contains("Localization") && name.EndsWith(".json"))
                 .ToList();
 
-            Console.WriteLine($"[LocalizationService] Znaleziono {resourceNames.Count} zasobów lokalizacji");
+            AppDiagnostics.Write($"[LocalizationService] Znaleziono {resourceNames.Count} zasobów lokalizacji");
 
             foreach (var resourceName in resourceNames)
             {
@@ -56,18 +57,18 @@ public class LocalizationService : ReactiveObject, ILocalizationService
                 var parts = resourceName.Split('.');
                 var culture = parts.Length >= 2 ? parts[^2] : "pl"; // Przedostatni element to kod języka
 
-                Console.WriteLine($"[LocalizationService] Ładowanie języka: {culture} z {resourceName}");
+                AppDiagnostics.Write($"[LocalizationService] Ładowanie języka: {culture} z {resourceName}");
                 LoadTranslationFromResource(culture, resourceName, assembly);
             }
 
             if (_translations.Count == 0)
             {
-                Console.WriteLine($"[LocalizationService] OSTRZEŻENIE: Nie załadowano żadnych tłumaczeń!");
+                AppDiagnostics.Write($"[LocalizationService] OSTRZEŻENIE: Nie załadowano żadnych tłumaczeń!");
             }
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[LocalizationService] Błąd ładowania tłumaczeń: {ex.Message}");
+            AppDiagnostics.Write($"[LocalizationService] Błąd ładowania tłumaczeń: {ex.Message}");
         }
     }
 
@@ -81,7 +82,7 @@ public class LocalizationService : ReactiveObject, ILocalizationService
             using var stream = assembly.GetManifestResourceStream(resourceName);
             if (stream == null)
             {
-                Console.WriteLine($"[LocalizationService] Nie znaleziono zasobu: {resourceName}");
+                AppDiagnostics.Write($"[LocalizationService] Nie znaleziono zasobu: {resourceName}");
                 return;
             }
 
@@ -96,12 +97,12 @@ public class LocalizationService : ReactiveObject, ILocalizationService
             if (translations != null)
             {
                 _translations[culture] = translations;
-                Console.WriteLine($"[LocalizationService] Załadowano {translations.Count} kluczy dla języka {culture}");
+                AppDiagnostics.Write($"[LocalizationService] Załadowano {translations.Count} kluczy dla języka {culture}");
             }
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[LocalizationService] Błąd ładowania {culture}.json: {ex.Message}");
+            AppDiagnostics.Write($"[LocalizationService] Błąd ładowania {culture}.json: {ex.Message}");
         }
     }
 
@@ -174,7 +175,7 @@ public class LocalizationService : ReactiveObject, ILocalizationService
 
         if (!IsCultureAvailable(culture))
         {
-            Console.WriteLine($"[LocalizationService] Język {culture} nie jest dostępny");
+            AppDiagnostics.Write($"[LocalizationService] Język {culture} nie jest dostępny");
             return;
         }
 

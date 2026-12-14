@@ -79,7 +79,7 @@ public partial class MainWindowViewModel
 
         try
         {
-            var diagnostics = new UIDiagnosticsOutput(msg => AppDiagnostics.Write(msg));
+            var diagnostics = new UIDiagnosticsOutput(msg => AppDiagnostics.Write(msg), marshalToUiThread: false);
             var versionService = new ModVersionService(diagnostics);
             var versions = await versionService.GetVersionHistoryAsync(mod.Id);
 

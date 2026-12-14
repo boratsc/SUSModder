@@ -81,7 +81,7 @@ namespace SUSModder.Core.GameIntegration
 
             if (existingConfig != null && !string.IsNullOrEmpty(existingConfig.InstallPath))
             {
-                Console.WriteLine("Among Us już zainstalowano z wersją Vanilla.");
+                AppDiagnostics.Write("Among Us już zainstalowano z wersją Vanilla.");
                 return null; // już istnieje
             }
 
@@ -91,7 +91,7 @@ namespace SUSModder.Core.GameIntegration
 
             if (string.IsNullOrEmpty(userMode))
             {
-                Console.WriteLine("Platforma nie została wybrana przez użytkownika.");
+                AppDiagnostics.Write("Platforma nie została wybrana przez użytkownika.");
                 return null;
             }
 
@@ -117,11 +117,11 @@ namespace SUSModder.Core.GameIntegration
 
             if (foundPath == null)
             {
-                Console.WriteLine("[Steam Vanilla] Nie wykryto Among Us automatycznie — monit po wystartowaniu aplikacji.");
+                AppDiagnostics.Write("[Steam Vanilla] Nie wykryto Among Us automatycznie — monit po wystartowaniu aplikacji.");
                 return null;
             }
 
-            Console.WriteLine($"[Steam Vanilla] Wykryto Among Us: {foundPath}");
+            AppDiagnostics.Write($"[Steam Vanilla] Wykryto Among Us: {foundPath}");
             return SaveVanillaMod(modConfigs, userSettingsService, userMode, foundPath);
         }
 
@@ -136,7 +136,7 @@ namespace SUSModder.Core.GameIntegration
             UserSettingsService userSettingsService,
             string userMode)
         {
-            Console.WriteLine("[Epic Vanilla] Sprawdzanie posiadania Among Us na koncie Epic Games...");
+            AppDiagnostics.Write("[Epic Vanilla] Sprawdzanie posiadania Among Us na koncie Epic Games...");
 
             // Sprawdź czy legendary.exe jest dostępny
             string legendaryPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "legendary.exe");
@@ -144,7 +144,7 @@ namespace SUSModder.Core.GameIntegration
             {
                 // legendary nie jest jeszcze pobrany - setup vanilla zostanie wykonany po pobraniu legendary
                 // (auth flow w App.axaml.cs pobierze legendary przed tym krokiem, ale bądźmy defensywni)
-                Console.WriteLine("[Epic Vanilla] legendary.exe nie istnieje - odkładam setup vanilla na później.");
+                AppDiagnostics.Write("[Epic Vanilla] legendary.exe nie istnieje - odkładam setup vanilla na później.");
                 return null;
             }
 
@@ -161,14 +161,14 @@ namespace SUSModder.Core.GameIntegration
             {
                 // Użytkownik nie jest zalogowany lub nie posiada gry.
                 // Auth nastąpi przy pierwszym "Uruchom" - nie blokuj setup.
-                Console.WriteLine("[Epic Vanilla] Among Us nie znaleziony na koncie Epic lub użytkownik niezalogowany. Vanilla mod zostanie skonfigurowany po zalogowaniu.");
+                AppDiagnostics.Write("[Epic Vanilla] Among Us nie znaleziony na koncie Epic lub użytkownik niezalogowany. Vanilla mod zostanie skonfigurowany po zalogowaniu.");
                 return null;
             }
 
             // Zbuduj ścieżkę InstallPath analogicznie do innych modów Epic:
             // {ModsInstallPath}\Among Us - Vanilla\AmongUs
             string installPath = Path.GetDirectoryName(EpicInstallPathResolver.GetVanillaExpectedExePath(PathSettings.ModsInstallPath))!;
-            Console.WriteLine($"[Epic Vanilla] Among Us znaleziony na koncie Epic. InstallPath: {installPath}");
+            AppDiagnostics.Write($"[Epic Vanilla] Among Us znaleziony na koncie Epic. InstallPath: {installPath}");
 
             return SaveVanillaMod(modConfigs, userSettingsService, userMode, installPath);
         }
@@ -208,7 +208,7 @@ namespace SUSModder.Core.GameIntegration
             // Mode jest zapisywany w user-settings (wywoływane przez caller)
             // appsettings.json pozostaje read-only – zapis został usunięty (SQLite migration)
 
-            Console.WriteLine($"Among Us Vanilla ({userMode}) został dodany do listy modów. InstallPath: {installPath}");
+            AppDiagnostics.Write($"Among Us Vanilla ({userMode}) został dodany do listy modów. InstallPath: {installPath}");
 
             return vanillaMod;
         }
@@ -243,7 +243,7 @@ namespace SUSModder.Core.GameIntegration
             }
             catch
             {
-                Console.WriteLine($"Nie udało się odczytać wersji gry.");
+                AppDiagnostics.Write($"Nie udało się odczytać wersji gry.");
                 return "Nieznana";
             }
         }
@@ -307,12 +307,12 @@ namespace SUSModder.Core.GameIntegration
         }
 
         /// <summary>
-        /// Minimalny adapter IDiagnosticsOutput przekazujący logi do Console.
+        /// Minimalny adapter IDiagnosticsOutput przekazujący logi do AppDiagnostics.
         /// Używany wewnętrznie przez GameLocator przy wywołaniu EpicVersionManager.
         /// </summary>
         private class ConsoleDiagnosticsOutput : IDiagnosticsOutput
         {
-            public void Write(string message) => Console.WriteLine(message);
+            public void Write(string message) => AppDiagnostics.Write(message);
         }
 
         /// <summary>
@@ -322,7 +322,7 @@ namespace SUSModder.Core.GameIntegration
         private class NullEpicUserInteraction : IEpicUserInteraction
         {
             public bool Confirm(string message) => false;
-            public void ShowError(string message) => Console.WriteLine($"[EpicError] {message}");
+            public void ShowError(string message) => AppDiagnostics.Write($"[EpicError] {message}");
             public string? Prompt(string message, string title = "") => null;
             public Task<string?> ShowEpicAuthDialogAsync(string browserUrl) => Task.FromResult<string?>(null);
         }

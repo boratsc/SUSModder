@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
@@ -39,6 +39,11 @@ internal class DebugDiagnosticsOutput : IDiagnosticsOutput
     public void Write(string message)
     {
         System.Diagnostics.Debug.WriteLine($"[App/Diag] {message}"); // diag-fallback: sink nie może pisać do siebie
+#if !DEBUG
+        // W DEBUG wpis do okna konsoli trafia już przez DebugTraceListener (Debug.WriteLine), więc bez duplikatu.
+        // W Release Debug.WriteLine jest usuwane, więc okno konsoli dostaje wpis tą ścieżką.
+        SUSModder.Services.ConsoleLogger.WriteDiagnostic(message);
+#endif
         _file.Write(message);
     }
 }
@@ -760,7 +765,7 @@ public partial class App : Application
                     if (OperatingSystem.IsWindows())
                         MessageBoxW(IntPtr.Zero, message, "SUSModder", mainWindowShown ? 0x00002030u : 0x00002010u);
                     else
-                        Console.Error.WriteLine(message);
+                        Console.Error.WriteLine(message); // diag-fallback: komunikat dla użytkownika na stderr, nie log
                 }
                 catch (Exception displayError)
                 {

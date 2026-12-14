@@ -79,7 +79,7 @@ namespace SUSModder.ViewModels
         {
             _modConfig = modConfig;
             _localizationService = localizationService;
-            var diagnostics = new UIDiagnosticsOutput(msg => AppDiagnostics.Write(msg));
+            var diagnostics = new UIDiagnosticsOutput(msg => AppDiagnostics.Write(msg), marshalToUiThread: false);
             _versionService = new ModVersionService(diagnostics);
 
             ConfirmCommand = ReactiveCommand.Create(
