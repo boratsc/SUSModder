@@ -86,7 +86,10 @@ public sealed class BepInExLogAnalyzer
         // Dla małych plików czytaj całość
         if (fileInfo.Length <= MaxTailBytes)
         {
-            var allLines = File.ReadAllLines(filePath);
+            // FileShare.ReadWrite: BepInEx trzyma log otwarty do zapisu, ReadAllLines rzucałby IOException (log "Missing").
+            using var smallFs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var smallReader = new StreamReader(smallFs);
+            var allLines = smallReader.ReadToEnd().Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
             return FilterByTimestamp(allLines, startedAtUtc);
         }
 
@@ -124,9 +127,18 @@ public sealed class BepInExLogAnalyzer
     {
         var criticalCount = 0;
 
+        // HarmonyX skanuje assembly interop i loguje ReflectionTypeLoadException (wiele linii bez prefiksu "[").
+        // To szum przy starcie każdego moda IL2CPP, nie awaria pluginu.
+        var inHarmonyScanNoise = false;
+
         foreach (var line in lines)
         {
             if (string.IsNullOrWhiteSpace(line))
+                continue;
+
+            if (line.StartsWith('['))
+                inHarmonyScanNoise = line.Contains("HarmonyX] AccessTools.GetTypesFromAssembly");
+            if (inHarmonyScanNoise)
                 continue;
 
             // Sprawdź czy linia pasuje do benign markers

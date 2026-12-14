@@ -152,7 +152,7 @@ public sealed class ModLaunchTests : IDisposable
                 result.IsSuccessful = launchResult.IsSuccessful;
                 result.Severity = launchResult.Severity.ToString();
                 result.DiagnosisCodes = launchResult.DiagnosisCodes;
-                result.TechnicalSummary = launchResult.TechnicalSummary;
+                result.TechnicalSummary = $"{launchResult.TechnicalSummary} exit={launchResult.Attempt.ExitCode?.ToString() ?? "-"}";
                 result.BepInExCriticalLines = launchResult.BepInExCriticalLines;
                 result.BepInExLogStatus = launchResult.Attempt.BepInExLogStatus.ToString();
 
@@ -200,6 +200,12 @@ public sealed class ModLaunchTests : IDisposable
 
     private void CopyBepInExLogs(string installPath, string modName, string platform)
     {
+        // Unity Player.log: powód crasha, gdy BepInEx nic nie zapisał (prefs są odtwarzane po przebiegu).
+        var playerLog = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            "AppData", "LocalLow", "Innersloth", "Among Us", "Player.log");
+        if (File.Exists(playerLog))
+            File.Copy(playerLog, _ctx.GetLogPath($"{platform}_{modName}_Player.log"), true);
+
         var bepInExDirs = Directory.GetDirectories(installPath, "BepInEx", SearchOption.AllDirectories);
         foreach (var dir in bepInExDirs)
         {
