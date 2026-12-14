@@ -159,7 +159,7 @@ namespace SUSModder.Core.Services
                         {
                             var json = File.ReadAllText(mapPath);
                             var map = System.Text.Json.JsonSerializer.Deserialize<Models.InstallationMap>(json, 
-                                new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                                JsonPresets.CaseInsensitive);
                             
                             if (map?.FullMod != null)
                             {
@@ -187,7 +187,7 @@ namespace SUSModder.Core.Services
                                     {
                                         var json = File.ReadAllText(subMapPath);
                                         var map = System.Text.Json.JsonSerializer.Deserialize<Models.InstallationMap>(json,
-                                            new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                                            JsonPresets.CaseInsensitive);
                                         
                                         if (map?.FullMod != null)
                                         {
