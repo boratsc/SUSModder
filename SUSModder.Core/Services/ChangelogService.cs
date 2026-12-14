@@ -64,13 +64,11 @@ namespace SUSModder.Core.Services
             try
             {
                 var url = $"https://api.github.com/repos/{owner}/{repo}/releases/latest";
-                System.Diagnostics.Debug.WriteLine($"[ChangelogService] Pobieranie release z GitHub: {url}");
 
                 var response = await _httpClient.GetAsync(url);
 
                 if (!response.IsSuccessStatusCode)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[ChangelogService] GitHub API returned {(int)response.StatusCode} {response.ReasonPhrase}");
                     // Bezpieczne identyfikatory: bez URL i reason phrase.
                     TryWriteDiagnostics($"[ChangelogService] GitHub API niepowodzenie, HTTP {(int)response.StatusCode}");
                     return null;
@@ -81,7 +79,6 @@ namespace SUSModder.Core.Services
 
                 if (release == null || string.IsNullOrWhiteSpace(release.Body))
                 {
-                    System.Diagnostics.Debug.WriteLine("[ChangelogService] GitHub release body is empty");
                     TryWriteDiagnostics("[ChangelogService] GitHub release body pusty lub nieczytelny");
                     return null;
                 }
@@ -104,21 +101,18 @@ namespace SUSModder.Core.Services
                     GithubUrl = githubUrl
                 };
             }
-            catch (HttpRequestException ex)
+            catch (HttpRequestException)
             {
-                System.Diagnostics.Debug.WriteLine($"[ChangelogService] GitHub API błąd sieciowy: {ex.Message}");
                 TryWriteDiagnostics("[ChangelogService] GitHub API błąd sieciowy (HttpRequestException)");
                 return null;
             }
-            catch (TaskCanceledException ex)
+            catch (TaskCanceledException)
             {
-                System.Diagnostics.Debug.WriteLine($"[ChangelogService] GitHub API timeout: {ex.Message}");
                 TryWriteDiagnostics("[ChangelogService] GitHub API anulowane lub timeout (TaskCanceledException)");
                 return null;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                System.Diagnostics.Debug.WriteLine($"[ChangelogService] GitHub API nieoczekiwany błąd: {ex.Message}");
                 TryWriteDiagnostics("[ChangelogService] GitHub API nieoczekiwany błąd (Exception)");
                 return null;
             }
