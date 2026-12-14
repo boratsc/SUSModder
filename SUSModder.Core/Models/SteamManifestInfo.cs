@@ -28,11 +28,14 @@ public sealed class VanillaAcquireResult
     public VanillaAcquireSource? Source { get; init; }
     public string? ErrorMessage { get; init; }
 
+    /// <summary>Maszynowy kod (<see cref="SUSModder.Core.Utilities.DownloadVerificationCodes"/>), który UI mapuje na zlokalizowany komunikat.</summary>
+    public string? ErrorCode { get; init; }
+
     public static VanillaAcquireResult Ok(VanillaAcquireSource source) =>
         new() { Success = true, Source = source };
 
-    public static VanillaAcquireResult Fail(string message) =>
-        new() { Success = false, ErrorMessage = message };
+    public static VanillaAcquireResult Fail(string message, string? errorCode = null) =>
+        new() { Success = false, ErrorMessage = message, ErrorCode = errorCode };
 }
 
 public sealed class SteamQrDownloadContext
@@ -43,6 +46,9 @@ public sealed class SteamQrDownloadContext
     public required IProgressReporter Progress { get; init; }
     public required IDiagnosticsOutput Log { get; init; }
     public Action<DepotDownloadProgress>? OnDepotProgress { get; init; }
+
+    /// <summary>Anulowanie całej operacji instalacji; okno logowania QR ma je połączyć z własnym anulowaniem.</summary>
+    public CancellationToken CancellationToken { get; init; }
 }
 
 public sealed record DepotDownloadProgress(

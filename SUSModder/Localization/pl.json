@@ -1445,6 +1445,7 @@
     "DeletingFiles": "Usuwanie plików...",
     "IncompleteUninstall": "Nie udało się całkowicie usunąć katalogu moda '{0}'.\n\nKatalog: {1}\n\nNiektóre pliki mogą nadal istnieć. Spróbuj usunąć je ręcznie lub zrestartować komputer i spróbować ponownie.",
     "IncompleteUninstallTitle": "Ostrzeżenie - Niepełne usunięcie",
+    "UnsafeUninstallPath": "Odmowa usunięcia moda '{0}': katalog '{1}' wygląda na niebezpieczny (korzeń dysku, katalog systemowy, folder gry lub główny folder modów). Nic nie zostało usunięte.",
     "UpdatingConfig": "Aktualizowanie konfiguracji...",
     "UninstallComplete": "Odinstalowanie zakończone"
   },

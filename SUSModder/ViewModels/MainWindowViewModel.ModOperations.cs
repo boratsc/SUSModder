@@ -1293,6 +1293,14 @@ namespace SUSModder.ViewModels
                     return;
                 }
 
+                if (!ModsInstallPathGuard.IsSafeToDelete(currentSelectedMod.InstallPath, PathSettings.ModsInstallPath))
+                {
+                    await ShowErrorDialogAsync(
+                        _localizationService.GetFormatted("ModOperations.UnsafeUninstallPath", currentSelectedMod.Name, currentSelectedMod.InstallPath),
+                        _localizationService.Get("Dialogs.Error.Title"));
+                    return;
+                }
+
                 // Pokaż progress bar
                 currentSelectedMod.ShowProgress = true;
                 currentSelectedMod.IsInstalling = true;
@@ -1345,13 +1353,12 @@ namespace SUSModder.ViewModels
                         _localizationService.Get("ModOperations.IncompleteUninstallTitle")
                     );
 
-                    // Mimo niepełnego usunięcia, kontynuuj proces odinstalowania
+                    // InstallPath zostaje w konfiguracji: mod nadal ma pliki na dysku i da się ponowić odinstalowanie.
                     System.Diagnostics.Debug.WriteLine($"OSTRZEŻENIE: Niepełne usunięcie katalogu: {currentSelectedMod.InstallPath}");
+                    return;
                 }
-                else
-                {
-                    System.Diagnostics.Debug.WriteLine($"Pomyślnie usunięto katalog: {currentSelectedMod.InstallPath}");
-                }
+
+                System.Diagnostics.Debug.WriteLine($"Pomyślnie usunięto katalog: {currentSelectedMod.InstallPath}");
 
                 currentSelectedMod.InstallProgress = 75;
                 currentSelectedMod.InstallStatusMessage = _localizationService.Get("ModOperations.UpdatingConfig");

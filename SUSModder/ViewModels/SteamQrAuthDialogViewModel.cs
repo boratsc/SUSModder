@@ -78,7 +78,7 @@ public class SteamQrAuthDialogViewModel : ViewModelBase
 
     private async Task StartDownloadAsync()
     {
-        _cts = new CancellationTokenSource();
+        _cts = CancellationTokenSource.CreateLinkedTokenSource(_context.CancellationToken);
         var recentLines = new List<string>();
 
         try

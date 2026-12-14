@@ -301,7 +301,7 @@ namespace SUSModder.Core.GameIntegration
             {
                 var vanillaError = vanillaResult.ErrorMessage ?? "Nie udało się pobrać gry vanilla.";
                 log.Write($"[Vanilla] Nie udało się przygotować vanilli: {vanillaError}");
-                return ModInstallResult.Failed(vanillaError);
+                return ModInstallResult.Failed(vanillaError, errorCode: vanillaResult.ErrorCode);
             }
 
             log.Write($"[Vanilla] Źródło: {vanillaResult.Source}");
