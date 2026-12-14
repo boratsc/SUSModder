@@ -42,6 +42,7 @@ namespace SUSModder.Core.Data
 
                 var settings = MapFromReader(reader);
                 settings.SqliteBaseline = Capture(settings);
+                settings.SqliteRawBaseline = Fields.ToDictionary(field => field.Column, field => ReadRaw(reader, field.Column));
                 _cachedSettings = settings;
                 return settings.Copy();
             }
@@ -90,6 +91,19 @@ namespace SUSModder.Core.Data
         private static Dictionary<string, object?> Capture(UserSettings settings) =>
             Fields.ToDictionary(field => field.Column, field => field.Value(settings));
 
+        private static object? ReadRaw(SqliteDataReader reader, string column)
+        {
+            try
+            {
+                var value = reader[column];
+                return value is DBNull ? null : value;
+            }
+            catch (IndexOutOfRangeException)
+            {
+                return null;
+            }
+        }
+
         /// <summary>
         /// Zestawy kolumn zapisywane jako jedna całość. Wybór wersji Legendary jest zapisywany razem
         /// (pięć pól), więc zmiana któregokolwiek z nich musi wymagać niezmienionego stanu pozostałych —
@@ -129,6 +143,7 @@ namespace SUSModder.Core.Data
             ArgumentNullException.ThrowIfNull(settings);
             var baseline = settings.SqliteBaseline
                 ?? throw new InvalidOperationException("Cannot save settings without a SQLite baseline.");
+            var raw = settings.SqliteRawBaseline ?? baseline;
             var current = Capture(settings);
             var changed = Fields.Where(field => !Equals(current[field.Column], baseline[field.Column])).ToArray();
             var affected = ExpandAtomicGroups(changed);
@@ -148,13 +163,16 @@ namespace SUSModder.Core.Data
             {
                 var column = affected[i].Column;
                 cmd.Parameters.AddWithValue($"@value{i}", current[column] ?? DBNull.Value);
-                cmd.Parameters.AddWithValue($"@baseline{i}", baseline[column] ?? DBNull.Value);
+                cmd.Parameters.AddWithValue($"@baseline{i}", raw[column] ?? DBNull.Value);
             }
             if (cmd.ExecuteNonQuery() != 1)
                 throw new UserSettingsConflictException();
 
             foreach (var field in affected)
+            {
                 baseline[field.Column] = current[field.Column];
+                raw[field.Column] = current[field.Column];
+            }
             lock (_cacheLock)
                 _cachedSettings = null;
         }

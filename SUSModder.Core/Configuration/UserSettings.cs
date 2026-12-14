@@ -14,10 +14,17 @@ namespace SUSModder.Core.Configuration
         /// </summary>
         internal Dictionary<string, object?>? SqliteBaseline { get; set; }
 
+        /// <summary>
+        /// Surowe wartości kolumn z SQLite (przed normalizacją w <see cref="SqliteBaseline"/>) - warunek
+        /// compare-and-set musi porównywać to, co faktycznie leży w bazie.
+        /// </summary>
+        internal Dictionary<string, object?>? SqliteRawBaseline { get; set; }
+
         internal UserSettings Copy()
         {
             var copy = (UserSettings)MemberwiseClone();
             copy.SqliteBaseline = SqliteBaseline == null ? null : new(SqliteBaseline);
+            copy.SqliteRawBaseline = SqliteRawBaseline == null ? null : new(SqliteRawBaseline);
             return copy;
         }
 
