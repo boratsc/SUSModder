@@ -146,7 +146,6 @@ namespace SUSModder.ViewModels
             currentSelectedMod.IsInstalling = true; // Używamy tej flagi do wyłączenia przycisków
 
             var statsChoice = await HandleSUStatsChoice(modConfig);
-            await RemoveApiSetFileIfExists(modConfig);
 
             if (statsChoice == null)
             {
@@ -157,6 +156,9 @@ namespace SUSModder.ViewModels
                 currentSelectedMod.IsInstalling = false;
                 return;
             }
+
+            // Dopiero po decyzji: anulowanie nie może kasować istniejącego ApiSet.ini.
+            await RemoveApiSetFileIfExists(modConfig);
 
             if (statsChoice.Value)
             {

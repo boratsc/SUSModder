@@ -125,7 +125,7 @@ namespace SUSModder.Services
                         _badgeIcons[key] = icon = NotificationBadgeRenderer.RenderOverlayIcon(label);
                     overlay = icon.Handle;
                 }
-                Marshal.GetDelegateForFunctionPointer<SetOverlayIconDelegate>(Marshal.ReadIntPtr(Marshal.ReadIntPtr(_taskbarList, 0), 18 * IntPtr.Size))(_taskbarList, hwnd, overlay, label == null ? null : $"{count} new messages");
+                Marshal.GetDelegateForFunctionPointer<SetOverlayIconDelegate>(Marshal.ReadIntPtr(Marshal.ReadIntPtr(_taskbarList, 0), 18 * IntPtr.Size))(_taskbarList, hwnd, overlay, label == null ? null : _localizationService?.GetFormatted("SystemTray.UnreadOverlay", count) ?? $"{count} new messages");
             }
             catch (Exception ex) { Debug.WriteLine($"[SystemTrayService] Taskbar badge: {ex.Message}"); }
         }

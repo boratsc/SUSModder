@@ -32,6 +32,18 @@ public sealed class WindowsSecurityDiagnostics
         5007   // Settings changed (e.g., exclusion added/removed)
     ];
 
+    /// <summary>Query XPath Windows Event Log: znaczniki &gt;= i &lt;= muszą być zwykłymi znakami, nie encjami HTML.</summary>
+    internal static string BuildDefenderQuery(DateTimeOffset fromTime, DateTimeOffset toTime)
+    {
+        var eventIdsFilter = string.Join(" or ", RelevantEventIds.Select(id =>
+            $"Event/System/EventID={id}"));
+
+        var timeFilter = $"@SystemTime>='{fromTime.ToUniversalTime():yyyy-MM-ddTHH:mm:ss.000Z}' " +
+                         $"and @SystemTime<='{toTime.ToUniversalTime():yyyy-MM-ddTHH:mm:ss.000Z}'";
+
+        return $"*[System[({eventIdsFilter}) and {timeFilter}]]";
+    }
+
     /// <summary>
     /// Wyszukuje zdarzenia Defender w oknie czasowym wokół launchu.
     /// Zwraca kody diagnozy i znalezione Event ID.
@@ -54,14 +66,7 @@ public sealed class WindowsSecurityDiagnostics
             var fromTime = startedAtUtc.AddMinutes(-2);
             var toTime = startedAtUtc.AddMinutes(1);
 
-            // Budowa query XPath dla Windows Event Log
-            var eventIdsFilter = string.Join(" or ", RelevantEventIds.Select(id =>
-                $"Event/System/EventID={id}"));
-
-            var timeFilter = $"@SystemTime&gt;='{fromTime.ToUniversalTime():yyyy-MM-ddTHH:mm:ss.000Z}' " +
-                             $"and @SystemTime&lt;='{toTime.ToUniversalTime():yyyy-MM-ddTHH:mm:ss.000Z}'";
-
-            var query = $"*[System[({eventIdsFilter}) and {timeFilter}]]";
+            var query = BuildDefenderQuery(fromTime, toTime);
 
             using var reader = new EventLogReader(
                 new EventLogQuery(DefenderOperationalLog, PathType.LogName, query)

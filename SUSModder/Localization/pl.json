@@ -1523,6 +1523,7 @@
     "SectionFeatures": "Nowe funkcje"
   },
   "SystemTray": {
+    "UnreadOverlay": "{0} nowych wiadomości",
     "ContextMenu": {
       "Restore": "Przywróć SUSModder",
       "Exit": "Zamknij"
