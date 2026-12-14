@@ -29,6 +29,25 @@ namespace SUSModder.Core.Utilities
         }
 
         /// <summary>
+        /// Rekurencyjnie kopiuje zawartość katalogu, nadpisując istniejące pliki.
+        /// Tworzy katalog docelowy nawet wtedy, gdy źródło jest puste.
+        /// </summary>
+        public static void CopyDirectoryContents(string sourceDir, string destDir)
+        {
+            Directory.CreateDirectory(destDir);
+            foreach (var file in Directory.GetFiles(sourceDir))
+            {
+                string destinationFile = Path.Combine(destDir, Path.GetFileName(file));
+                File.Copy(file, destinationFile, true);
+            }
+            foreach (var dir in Directory.GetDirectories(sourceDir))
+            {
+                string destinationDir = Path.Combine(destDir, Path.GetFileName(dir));
+                CopyDirectoryContents(dir, destinationDir);
+            }
+        }
+
+        /// <summary>
         /// Bezpiecznie usuwa katalog z wielopoziomową strategią:
         /// 1. Standardowe usunięcie
         /// 2. Force delete z usunięciem atrybutów ReadOnly i zamknięciem procesów
