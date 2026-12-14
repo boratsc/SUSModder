@@ -74,6 +74,8 @@ public class FileSystemUtilitiesTests : IDisposable
     [InlineData("Bob's Mod", "Bob''s Mod")]
     [InlineData("Mod", "Mod")]
     [InlineData("Bob's friend's Mod", "Bob''s friend''s Mod")]
+    [InlineData("Bob\u2019s Mod", "Bob\u2019\u2019s Mod")]
+    [InlineData("\u2018x\u201A\u201B", "\u2018\u2018x\u201A\u201A\u201B\u201B")]
     public void EscapePowerShellSingleQuoted_DoublesApostrophes(string path, string expected)
     {
         Assert.Equal(expected, FileSystemUtilities.EscapePowerShellSingleQuoted(path));
@@ -92,4 +94,39 @@ public class FileSystemUtilitiesTests : IDisposable
         // apostrof podwojony; wildcard zachowany literalnie
         Assert.Contains("Bob''s Mod[X]", script);
     }
+
+    [Fact]
+    public void BuildPowerShellEncodedArguments_CommandLineHasOnlyBase64OfUtf16Script()
+    {
+        const string script = "Write-Output \"a & b | %PATH% 'c'\"";
+        var args = FileSystemUtilities.BuildPowerShellEncodedArguments(script);
+
+        const string prefix = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ";
+        Assert.StartsWith(prefix, args);
+        var payload = args[prefix.Length..];
+        Assert.DoesNotContain(' ', payload);
+        Assert.DoesNotContain('"', payload);
+        Assert.Equal(script, System.Text.Encoding.Unicode.GetString(Convert.FromBase64String(payload)));
+    }
+
+    [Theory]
+    [InlineData(@"C:\Users\Jan\AppData\Local\Temp\x", true)]
+    [InlineData(@"C:\Users\A & B\Temp\x", true)]
+    [InlineData(@"C:\Users\%USERNAME%\Temp\x", false)]
+    [InlineData("C:\\a\"b", false)]
+    public void IsSafeForCmdQuotedArgument_RejectsPercentAndQuote(string path, bool expected)
+    {
+        Assert.Equal(expected, FileSystemUtilities.IsSafeForCmdQuotedArgument(path));
+    }
+
+#pragma warning disable CA1416 // czysta funkcja budująca tekst, bez dostępu do rejestru
+    [Fact]
+    public void BuildManualUninstallCommand_QuotesPathAndNeutralizesPercent()
+    {
+        var cmd = RegistryInstaller.BuildManualUninstallCommand(@"C:\A & B\%APPDATA%\SUSModder");
+        Assert.Equal(
+            "cmd.exe /c echo Aby usunąć aplikację, usuń katalog: \"C:\\A & B\\_APPDATA_\\SUSModder\" && pause",
+            cmd);
+    }
+#pragma warning restore CA1416
 }

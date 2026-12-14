@@ -268,7 +268,38 @@ namespace SUSModder.Core.Utilities
             return candidatePath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
         }
 
-        internal static string EscapePowerShellSingleQuoted(string path) => path.Replace("'", "''");
+        /// <summary>
+        /// Escapuje tekst do literału PowerShell w apostrofach. PowerShell traktuje jako apostrof także
+        /// typograficzne U+2018..U+201B (dozwolone w nazwach plików), więc każdy z nich jest podwajany.
+        /// </summary>
+        public static string EscapePowerShellSingleQuoted(string path)
+        {
+            var sb = new System.Text.StringBuilder(path.Length + 8);
+            foreach (var c in path)
+            {
+                sb.Append(c);
+                if (c is '\'' or '‘' or '’' or '‚' or '‛')
+                    sb.Append(c);
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// Argumenty powershell.exe uruchamiające skrypt przez -EncodedCommand (Base64 UTF-16LE).
+        /// Linia poleceń zawiera wtedy tylko znaki Base64, więc cudzysłowy, '%', '&amp;' itp. w skrypcie
+        /// nie przechodzą przez parsowanie linii poleceń ani przez cmd. Dane w skrypcie nadal trzeba
+        /// escapować dla samego PowerShell (EscapePowerShellSingleQuoted + -LiteralPath).
+        /// </summary>
+        public static string BuildPowerShellEncodedArguments(string script) =>
+            "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " +
+            Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script));
+
+        /// <summary>
+        /// Czy ścieżkę można bezpiecznie wstawić w cudzysłowie do linii "cmd.exe /c". '%' rozwija się
+        /// w cmd nawet w cudzysłowie (i nie da się go tam escapować), a '"' zamknąłby argument.
+        /// </summary>
+        public static bool IsSafeForCmdQuotedArgument(string path) =>
+            path.IndexOfAny(new[] { '%', '"' }) < 0;
 
         /// <summary>
         /// Buduje skrypt PowerShell usuwający katalog z podwyższonymi uprawnieniami. Ścieżka jest
@@ -334,7 +365,7 @@ namespace SUSModder.Core.Utilities
         }
 
         /// <summary>
-        /// Usuwa katalog z podwyższonymi uprawnieniami na Windows poprzez PowerShell lub CMD
+        /// Usuwa katalog z podwyższonymi uprawnieniami na Windows poprzez PowerShell
         /// </summary>
         [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         private static async Task<bool> DeleteWithElevatedPermissionsWindows(
@@ -349,7 +380,7 @@ namespace SUSModder.Core.Utilities
                 var processInfo = new ProcessStartInfo
                 {
                     FileName = "powershell.exe",
-                    Arguments = $"-Command \"{script}\"",
+                    Arguments = BuildPowerShellEncodedArguments(script),
                     UseShellExecute = true,
                     Verb = "runas", // Wymusza uruchomienie jako administrator
                     CreateNoWindow = false,
@@ -378,43 +409,9 @@ namespace SUSModder.Core.Utilities
             }
             catch (Exception ex)
             {
+                // Bez fallbacku "cmd /c rmdir": '%ZMIENNA%' w ścieżce rozwija się w cmd nawet w cudzysłowie
+                // i rmdir /s /q trafiłby w inny katalog z prawami administratora (SUS-57).
                 diagnostics?.Write($"Błąd podczas usuwania z PowerShell: {ex.Message}");
-
-                // Jeśli PowerShell zawiódł, spróbuj cmd
-                return await DeleteWithCmdElevated(directoryPath, diagnostics);
-            }
-        }
-
-        /// <summary>
-        /// Fallback: usuwa katalog przez CMD z podwyższonymi uprawnieniami
-        /// </summary>
-        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-        private static async Task<bool> DeleteWithCmdElevated(string directoryPath, IDiagnosticsOutput? diagnostics)
-        {
-            try
-            {
-                var processInfo = new ProcessStartInfo
-                {
-                    FileName = "cmd.exe",
-                    Arguments = $"/c rmdir /s /q \"{directoryPath}\"",
-                    UseShellExecute = true,
-                    Verb = "runas",
-                    CreateNoWindow = true
-                };
-
-                using (var process = Process.Start(processInfo))
-                {
-                    if (process == null) return false;
-
-                    await Task.Run(() => process.WaitForExit());
-                    await Task.Delay(1000);
-
-                    return !Directory.Exists(directoryPath);
-                }
-            }
-            catch (Exception ex)
-            {
-                diagnostics?.Write($"Błąd podczas usuwania z CMD: {ex.Message}");
                 return false;
             }
         }
