@@ -1,5 +1,8 @@
 using System.Reflection;
+using System.Reactive.Concurrency;
 using Microsoft.Extensions.DependencyInjection;
+using ReactiveUI;
+using ReactiveUI.Reactive;
 using SUSModder.Core.Services.Localization;
 using SUSModder.Tests.Support;
 
@@ -23,16 +26,27 @@ public abstract class HeadlessViewTestBase : IDisposable
     private readonly object? _previous = ServiceProviderField.GetValue(null);
     private readonly ServiceProvider _provider;
 
-    protected HeadlessViewTestBase()
+    private readonly IScheduler _previousScheduler = RxSchedulers.MainThreadScheduler;
+
+    /// <summary>Kontener podmieniony w App._serviceProvider na czas testu.</summary>
+    protected IServiceProvider Services => _provider;
+
+    /// <param name="configure">Dodatkowe usługi (np. ToastService) obok fake lokalizacji.</param>
+    protected HeadlessViewTestBase(Action<IServiceCollection>? configure = null)
     {
-        _provider = new ServiceCollection()
-            .AddSingleton<ILocalizationService>(new FakeLocalizationService())
-            .BuildServiceProvider();
+        var services = new ServiceCollection()
+            .AddSingleton<ILocalizationService>(new FakeLocalizationService());
+        configure?.Invoke(services);
+        _provider = services.BuildServiceProvider();
         ServiceProviderField.SetValue(null, _provider);
+        // ReactiveCommand wykonuje się na MainThreadScheduler; w headless bez platformy ReactiveUI
+        // synchronizujemy go, żeby komendy z widoków kończyły się w obrębie testu.
+        RxSchedulers.MainThreadScheduler = ImmediateScheduler.Instance;
     }
 
     public void Dispose()
     {
+        RxSchedulers.MainThreadScheduler = _previousScheduler;
         ServiceProviderField.SetValue(null, _previous);
         _provider.Dispose();
     }

@@ -3,7 +3,8 @@
 Testy zachowania widoków (SUS-70) leżą w `SUSModder.Tests/Headless/` i używają `[AvaloniaFact]`
 z pakietu `Avalonia.Headless.XUnit` (wersja zgodna z Avalonią projektu, obecnie 12.1.4).
 Uruchamiają się tylko na Windows (TFM `net10.0-windows`), czyli na vm201; na Linuksie da się je co najwyżej zbudować:
-`dotnet build SUSModder.Tests -p:EnableWindowsTargeting=true`.
+`dotnet build SUSModder.Tests -m:1 -p:EnableWindowsTargeting=true -p:RuntimeIdentifier=win-x64 -p:SelfContained=false`
+(bez RuntimeIdentifier/SelfContained=false build pada z NETSDK1082).
 
 ## Uruchomienie (vm201, worktree `C:\Development\SUSModder-SUS-n`)
 
