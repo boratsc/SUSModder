@@ -1321,6 +1321,10 @@
     "DpapiUnprotectFailed": "Could not read stored login data (DPAPI). Log out and sign in again via Discord."
   },
   "RecommendedDiscords": {
+    "SampleDescPolska": "The largest Polish Among Us community. Find players, tournaments and the latest news about the game.",
+    "SampleDescTownOfUs": "The official Town of Us mod server. Technical support, updates and community.",
+    "SampleDescOtherRoles": "The Other Roles mod community. Discussions about new roles and game strategies.",
+    "SampleDescSupport": "The official SUSModder support server. Technical help and bug reports.",
     "Header": "Recommended Discords",
     "Subtitle": "Join the Among Us and mods community",
     "JoinButton": "Join",

@@ -36,7 +36,7 @@
 
 	<!-- Group tint w menu „Więcej": neutralny grafit (border z alfą) -->
 	<Style Selector="Window.dark-theme Border.fab-menu-group">
-		<Setter Property="Background" Value="#3335373C"/>
+		<Setter Property="Background" Value="{DynamicResource FabMenuGroupBrush}"/>
 	</Style>
 
 	<!-- === Przyciski panelu szczegółów: r6 === -->

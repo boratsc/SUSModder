@@ -164,9 +164,9 @@
 							</Border.RenderTransform>
 							<Border.Background>
 								<LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
-									<GradientStop Offset="0" Color="#00FFFFFF"/>
-									<GradientStop Offset="0.5" Color="#66FFFFFF"/>
-									<GradientStop Offset="1" Color="#00FFFFFF"/>
+									<GradientStop Offset="0" Color="{DynamicResource ShineTransparentColor}"/>
+									<GradientStop Offset="0.5" Color="{DynamicResource ShineHighlightColor}"/>
+									<GradientStop Offset="1" Color="{DynamicResource ShineTransparentColor}"/>
 								</LinearGradientBrush>
 							</Border.Background>
 						</Border>

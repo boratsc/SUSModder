@@ -14,7 +14,7 @@
 
     <!-- Hover effect dla przycisku zamknij -->
     <Style Selector="Button.close-button:pointerover">
-        <Setter Property="Background" Value="#40FFFFFF"/>
+        <Setter Property="Background" Value="{DynamicResource CloseButtonHoverBrush}"/>
     </Style>
 
     <!-- Bulk action bar (bazowy styl; glass nadpisuje w GlassSurfaceStyles) -->

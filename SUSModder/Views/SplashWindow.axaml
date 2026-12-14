@@ -23,7 +23,7 @@
             <Border Height="6"
                     VerticalAlignment="Bottom"
                     HorizontalAlignment="Stretch"
-                    Background="#30FFFFFF"
+                    Background="{DynamicResource SplashTrackBrush}"
                     CornerRadius="0,0,12,12">
                 <Border x:Name="ProgressBar"
                         HorizontalAlignment="Left"
