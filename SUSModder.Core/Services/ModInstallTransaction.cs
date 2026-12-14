@@ -148,12 +148,11 @@ public sealed class ModInstallTransaction
     /// Takie katalogi zawierają pełną mapę instalacji, więc bez tego rozróżnienia wyglądałyby
     /// na zwykłą instalację moda.
     /// </summary>
-    public static bool IsTransactionLeftover(string path)
-    {
-        var name = Path.GetFileName(path);
-        return name.Contains(".backup-", StringComparison.OrdinalIgnoreCase)
-            || name.Contains(".recovery-", StringComparison.OrdinalIgnoreCase);
-    }
+    public static bool IsTransactionLeftover(string path) =>
+        // Pełny sufiks (guid / znacznik czasu), żeby mod z „.backup-" w nazwie nie wypadł z wykrywania.
+        System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(path),
+            @"\.(backup-[0-9a-f]{32}|recovery-[0-9]{14})$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     /// <summary>
     /// Katalogi do skanu pozostałości: bieżący katalog modów oraz katalogi nadrzędne zapisanych

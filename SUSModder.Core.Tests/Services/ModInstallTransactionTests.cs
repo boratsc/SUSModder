@@ -193,6 +193,17 @@ public class ModInstallTransactionTests : IDisposable
         Assert.Equal(new[] { backup }, result);
     }
 
+    [Theory]
+    [InlineData("ToU.backup-0123456789abcdef0123456789ABCDEF", true)]
+    [InlineData("AmongUs.recovery-20260101010101", true)]
+    [InlineData("My.backup-mod", false)]
+    [InlineData("Mod.recovery-old", false)]
+    [InlineData("Mod.backup-0123456789abcdef0123456789abcdef-copy", false)]
+    public void TransactionLeftover_RequiresFullSuffix(string name, bool expected)
+    {
+        Assert.Equal(expected, ModInstallTransaction.IsTransactionLeftover(Path.Combine(_root, name)));
+    }
+
     private async Task WriteMapAsync(int modId, string modName)
     {
         Directory.CreateDirectory(Target);
