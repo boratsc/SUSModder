@@ -9,6 +9,8 @@ namespace SUSModder.Core.GameIntegration
 {
     public partial class EpicVersionManager
     {
+        internal const string BlockedCommandMessage = "Poprzedni proces legendary nadal działa - operacja wstrzymana.";
+
         public async Task LaunchGameAsync()
         {
             GameLaunchStarting?.Invoke();
@@ -35,7 +37,7 @@ namespace SUSModder.Core.GameIntegration
                     Write("Poprzedni proces legendary nadal działa - kolejne polecenia legendary są wstrzymane.");
                     return new LegendaryRunResult(
                         -1,
-                        new[] { "Poprzedni proces legendary nadal działa - operacja wstrzymana." },
+                        new[] { BlockedCommandMessage },
                         timedOut: true);
                 }
 
@@ -153,7 +155,17 @@ namespace SUSModder.Core.GameIntegration
 
             try
             {
-                process.Start();
+                // Kontrola blokady we wspólnej ścieżce, atomowo ze startem: wywołanie mogło przejść
+                // wcześniejsze sprawdzenie (albo je pominąć, jak izolowany runner) i czekać na bramkę,
+                // gdy inny proces przekroczył limit czasu.
+                if (!LegendaryProcessGuard.TryStart(process.Start))
+                {
+                    Write("Poprzedni proces legendary mógł nie zakończyć się - polecenie nie zostało uruchomione.");
+                    return new LegendaryRunResult(
+                        -1,
+                        new[] { BlockedCommandMessage },
+                        timedOut: true);
+                }
             }
             catch (Exception ex)
             {

@@ -867,7 +867,9 @@
       "Message": "Could not verify Epic Games login. Without an active session the app will not work correctly in Epic mode.",
       "LoginButton": "Log in",
       "SwitchToSteamButton": "Switch to Steam",
-      "CloseButton": "Close"
+      "CloseButton": "Close",
+      "RestartTitle": "App restart required",
+      "RestartMessage": "Checking the Epic Games session did not finish in time, so Epic commands are blocked until restart.\n\n1. Close SUSModder.\n2. Make sure legendary.exe is not running (Task Manager).\n3. Start SUSModder again."
     },
     "PlatformSelection": {
       "Title": "Choose platform",
@@ -1398,6 +1400,7 @@
     "NoUpdatesAvailable": "No updates available",
     "UpdateConfigError": "Update error",
     "UpdateComplete": "Update completed",
+    "VersionChangeAddonsKept": "Version changed, but not all DLL add-ons could be restored. The previous set folder was kept: {0}",
     "ModUpdatedSuccess": "Mod '{0}' has been successfully updated to version {1}.",
     "UpdateError": "Update error: {0}",
     "InfoTitle": "Information",

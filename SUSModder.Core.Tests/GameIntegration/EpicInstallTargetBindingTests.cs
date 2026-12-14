@@ -159,7 +159,7 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
     }
 
     [Fact]
-    public async Task ModifyEpicAsync_WithoutPreparedTarget_MissingTargetIsCreated()
+    public async Task ModifyEpicAsync_WithoutPreparedTarget_MissingTargetAllowedAndFailedAttemptLeavesNothing()
     {
         // Nieistniejący cel = pierwsza instalacja; fail closed nie może jej zablokować.
         var computed = Path.Combine(_root, "fresh", "AmongUs");
@@ -169,7 +169,45 @@ public sealed class EpicInstallTargetBindingTests : IDisposable
         Assert.False(await manager.ModifyEpicAsync(CreateEpicMod(computed))); // błędne archiwum
 
         Assert.NotEqual(DownloadVerificationCodes.TargetUndeclared, manager.LastFailureCode);
-        Assert.True(Directory.Exists(computed));
+        // Instalacja przeszła próg i doszła do rozpakowania...
+        Assert.Contains(log.Messages, line => line.Contains("Rozpakowuję archiwum moda", StringComparison.Ordinal));
+        // ...a nieudana próba nie zostawia w celu niczego, co blokowałoby ponowienie (SUS-67).
+        Assert.False(Directory.Exists(computed) && Directory.EnumerateFileSystemEntries(computed).Any());
+        var parent = Path.GetDirectoryName(computed)!;
+        Assert.False(Directory.Exists(parent) && Directory.GetDirectories(parent, "*.staging-*").Length > 0);
+    }
+
+    [Fact]
+    public async Task ModifyEpicAsync_WithoutPreparedTarget_CopiesThroughStagingAndPublishesComplete()
+    {
+        // SUS-67: pierwsza instalacja kopiuje do katalogu roboczego i publikuje go dopiero po pełnym kopiowaniu.
+        var computed = Path.Combine(_root, "staged", "AmongUs");
+        var repository = new Moq.Mock<SUSModder.Core.Data.IModRepository>();
+        repository.Setup(r => r.GetAllMods()).Returns(new List<ModConfiguration>());
+        ConfigManager.SetRepository(repository.Object);
+
+        var manager = CreateEpicManager(new RecordingDiagnosticsOutput());
+        manager.ContentFetcher = _ => Task.FromResult<Stream>(new MemoryStream(ZipWith(
+            ("winhttp.dll", "loader"), ("BepInEx/plugins/Mod.dll", "plugin"))));
+
+        Assert.True(await manager.ModifyEpicAsync(CreateEpicMod(computed)));
+
+        Assert.Equal("plugin", File.ReadAllText(Path.Combine(computed, "BepInEx", "plugins", "Mod.dll")));
+        Assert.Empty(Directory.GetDirectories(Path.GetDirectoryName(computed)!, "*.staging-*"));
+    }
+
+    private static byte[] ZipWith(params (string Name, string Content)[] entries)
+    {
+        using var buffer = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(buffer, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var (name, content) in entries)
+            {
+                using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+                writer.Write(content);
+            }
+        }
+        return buffer.ToArray();
     }
 
     [Fact]

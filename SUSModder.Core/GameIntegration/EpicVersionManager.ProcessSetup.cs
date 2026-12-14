@@ -20,12 +20,13 @@ namespace SUSModder.Core.GameIntegration
             if (IsLegendaryBlocked() || !await EnsureToolIsRunnableAsync())
                 return null;
 
-            var process = Process.Start(startInfo);
-            if (process == null)
+            // Blokada mogła zostać ustawiona po sprawdzeniu powyżej (inny proces przekroczył limit) - decyduje start pod zamkiem.
+            Process? process = null;
+            if (!LegendaryProcessGuard.TryStart(() => (process = Process.Start(startInfo)) != null))
                 return null;
 
             LegendaryOperationGate.RegisterOperationStart();
-            return new TrackedLegendaryProcess(process);
+            return new TrackedLegendaryProcess(process!);
         }
 
         internal static async Task<(int ExitCode, string Stdout, string Stderr, bool TimedOut)> ReadLegendaryProcessAsync(

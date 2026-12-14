@@ -1032,8 +1032,19 @@ public partial class App : Application
             {
                 // Sprawdzenie sesji przekroczyło limit i legendary jest zablokowany do restartu: logowanie
                 // też zostałoby zablokowane, więc dialog logowania wracałby w pętli. Start trwa dalej,
-                // a uruchomienie gry Epic pokaże komunikat o wymaganym restarcie.
-                Debug.WriteLine("[App] Epic Games: legendary zablokowany po timeoutcie, pomijam dialog logowania.");
+                // a uruchomienie gry Epic pokaże komunikat o wymaganym restarcie. Użytkownik dostaje
+                // osobne okno z instrukcją, zamiast cichego pominięcia.
+                Debug.WriteLine("[App] Epic Games: legendary zablokowany po timeoutcie, pokazuję instrukcję restartu.");
+                await Dispatcher.UIThread.InvokeAsync(async () =>
+                {
+                    var localization = StartupLocalization ?? ResolveLocalizationFromServices();
+                    var dialog = new MessageDialog(
+                        localization?.Get("Dialogs.EpicLoginRequired.RestartTitle") ?? "SUSModder",
+                        localization?.Get("Dialogs.EpicLoginRequired.RestartMessage")
+                            ?? "Epic Games: restart SUSModder after making sure legendary.exe is not running.");
+                    if (_splashWindow != null)
+                        await dialog.ShowDialog(_splashWindow);
+                });
                 return;
             }
 
