@@ -1,3 +1,4 @@
+using SUSModder.Core.Utilities;
 using System.IO.Compression;
 using ProtoBuf;
 
@@ -5,9 +6,7 @@ namespace SUSModder.Core.GameIntegration.Steam;
 
 internal sealed class DdAccountConfigWriter
 {
-    private static readonly string ToolsBaseDir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "SUSModder", "tools");
+    private static readonly string ToolsBaseDir = AppPaths.Local("tools");
 
     private static readonly string DepotDownloaderDir =
         Path.Combine(ToolsBaseDir, $"depotdownloader-{DepotDownloaderRunner.Version}");
@@ -146,9 +145,7 @@ internal sealed class DdAccountConfigWriter
     }
 
     private static string GetSteamSessionDir() =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "SUSModder", "steam-session");
+        AppPaths.Roaming("steam-session");
 
     private static string GetCachePath() =>
         Path.Combine(GetSteamSessionDir(), "account.config");

@@ -531,9 +531,7 @@ public partial class MainWindowViewModel
     {
         if (_lastLaunchResult == null) return;
 
-        var outputDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "SUSModder", "support");
+        var outputDir = SUSModder.Core.Utilities.AppPaths.Roaming("support");
 
         var bundleService = new SupportBundleService();
         var bundlePath = await bundleService.GenerateBundleAsync(_lastLaunchResult, outputDir, anonymize: true);

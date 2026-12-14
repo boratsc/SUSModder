@@ -1,3 +1,4 @@
+using SUSModder.Core.Utilities;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Compression;
@@ -26,9 +27,7 @@ public sealed partial class DepotDownloaderRunner
 
     private static readonly DdAccountConfigWriter ConfigWriter = new();
 
-    private static readonly string ToolsBaseDir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "SUSModder", "tools");
+    private static readonly string ToolsBaseDir = AppPaths.Local("tools");
 
     private static readonly string DepotDownloaderDir =
         Path.Combine(ToolsBaseDir, $"depotdownloader-{Version}");
