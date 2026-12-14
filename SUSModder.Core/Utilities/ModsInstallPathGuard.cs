@@ -32,6 +32,15 @@ namespace SUSModder.Core.Utilities
                     "Mods install path cannot be empty.");
             }
 
+            // NUL: GetFullPath na Windows obcina ścieżkę w tym znaku zamiast rzucić wyjątek.
+            if (path.Contains('\0'))
+            {
+                return new ValidationResult(
+                    false,
+                    ErrorInvalidPath,
+                    "Invalid mods install path: contains a NUL character.");
+            }
+
             string fullPath;
             try
             {
@@ -102,6 +111,10 @@ namespace SUSModder.Core.Utilities
         public static bool IsSafeToDelete(string? path, string? modsRoot)
         {
             if (string.IsNullOrWhiteSpace(path))
+                return false;
+
+            // NUL: GetFullPath na Windows obcina ścieżkę w tym znaku zamiast rzucić wyjątek.
+            if (path.Contains('\0'))
                 return false;
 
             string full;

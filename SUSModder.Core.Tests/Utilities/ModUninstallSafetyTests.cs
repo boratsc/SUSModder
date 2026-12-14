@@ -103,6 +103,10 @@ public sealed class ModUninstallSafetyTests : IDisposable
     public void IsSafeToDelete_InvalidPath_IsRejectedWithoutThrowing()
     {
         Assert.False(ModsInstallPathGuard.IsSafeToDelete("bad\0path", _modsRoot));
+        Assert.False(ModsInstallPathGuard.IsSafeToDelete(Path.Combine(_modsRoot, "TOU\0evil"), _modsRoot));
+        var validation = ModsInstallPathGuard.Validate("bad\0path", probeWriteAccess: false);
+        Assert.False(validation.IsValid);
+        Assert.Equal(ModsInstallPathGuard.ErrorInvalidPath, validation.ErrorCode);
     }
 
     [Fact]
