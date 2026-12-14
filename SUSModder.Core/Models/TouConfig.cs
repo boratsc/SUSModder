@@ -2,7 +2,7 @@ namespace SUSModder.Core.Models
 {
     /// <summary>
     /// Pojedynczy wpis w historii zapisanych konfiguracji ToU (Town of Us).
-    /// Zastępuje dynamic z Newtonsoft.Json w touConfigsBase.json.
+    /// Typowany model zamiast dynamic (dawny touConfigsBase.json).
     /// </summary>
     public class TouConfig
     {

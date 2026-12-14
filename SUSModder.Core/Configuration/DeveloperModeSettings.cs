@@ -3,6 +3,7 @@ using System;
 using System.IO;
 using System.Text.Json;
 using SUSModder.Core.Services;
+using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.Configuration
 {
@@ -69,8 +70,7 @@ namespace SUSModder.Core.Configuration
             enabled = false;
             try
             {
-                var exeDir = Path.GetDirectoryName(Environment.ProcessPath) ?? Environment.CurrentDirectory;
-                var configPath = Path.Combine(exeDir, "appsettings.json");
+                var configPath = ApplicationPaths.AppSettingsPath;
                 if (!File.Exists(configPath))
                     return false;
 

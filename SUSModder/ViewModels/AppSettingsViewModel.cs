@@ -264,7 +264,6 @@ namespace SUSModder.ViewModels
             set
             {
                 this.RaiseAndSetIfChanged(ref _telemetryEnabled, value);
-                OnTelemetryEnabledChanged(value);
                 CheckForChanges();
             }
         }
@@ -829,60 +828,6 @@ namespace SUSModder.ViewModels
             }
         }
 
-        private void OnTelemetryEnabledChanged(bool enabled)
-        {
-            try
-            {
-                var exeDir = Path.GetDirectoryName(Environment.ProcessPath) ?? Environment.CurrentDirectory;
-                var appSettingsPath = Path.Combine(exeDir, "appsettings.json");
-
-                if (File.Exists(appSettingsPath))
-                {
-                    var jsonContent = File.ReadAllText(appSettingsPath);
-                    var jsonDocument = JsonDocument.Parse(jsonContent);
-                    var root = jsonDocument.RootElement;
-
-                    var updatedSettings = new Dictionary<string, object>();
-
-                    foreach (var property in root.EnumerateObject())
-                    {
-                        if (property.Name == "Configuration")
-                        {
-                            var configuration = new Dictionary<string, object>();
-
-                            foreach (var configProperty in property.Value.EnumerateObject())
-                            {
-                                if (configProperty.Name == "TelemetryEnabled")
-                                {
-                                    configuration[configProperty.Name] = enabled;
-                                }
-                                else
-                                {
-                                    configuration[configProperty.Name] = GetJsonValue(configProperty.Value);
-                                }
-                            }
-
-                            updatedSettings[property.Name] = configuration;
-                        }
-                        else
-                        {
-                            updatedSettings[property.Name] = GetJsonValue(property.Value);
-                        }
-                    }
-
-                    var options = new JsonSerializerOptions { WriteIndented = true };
-                    var updatedJson = JsonSerializer.Serialize(updatedSettings, options);
-                    File.WriteAllText(appSettingsPath, updatedJson);
-
-                    AppDiagnostics.Write($"Telemetry {(enabled ? "enabled" : "disabled")}");
-                }
-            }
-            catch (Exception ex)
-            {
-                AppDiagnostics.Write($"Failed to save telemetry setting: {ex.Message}");
-            }
-        }
-
         private async Task BrowseFolder()
         {
             try
@@ -1090,20 +1035,6 @@ namespace SUSModder.ViewModels
                 ? "Nie udało się sprawdzić folderu."
                 : localized;
 
-        private object GetJsonValue(JsonElement element)
-        {
-            return element.ValueKind switch
-            {
-                JsonValueKind.String => element.GetString() ?? string.Empty,
-                JsonValueKind.Number => element.TryGetInt32(out int intValue) ? intValue : element.GetDouble(),
-                JsonValueKind.True => true,
-                JsonValueKind.False => false,
-                JsonValueKind.Object => element.EnumerateObject().ToDictionary(p => p.Name, p => GetJsonValue(p.Value)),
-                JsonValueKind.Array => element.EnumerateArray().Select(GetJsonValue).ToArray(),
-                _ => element.ToString()
-            };
-        }
-
         private void ResetToDefault()
         {
             ModsInstallPath = PathSettings.GetDefaultModsPath();
@@ -1147,7 +1078,6 @@ namespace SUSModder.ViewModels
         {
             try
             {
-                string appSettingsPath = ApplicationPaths.AppSettingsPath;
                 var factoryResetService = new ApplicationFactoryResetService();
                 var directoriesToDelete = factoryResetService.CollectDataPathsToDelete();
 
@@ -1170,53 +1100,6 @@ namespace SUSModder.ViewModels
                 await factoryResetService.DeleteModsDirectoriesAsync(directoriesToDelete);
                 factoryResetService.DeleteRuntimeConfigFile();
                 factoryResetService.ScheduleApplicationDataResetOnNextStartup();
-
-                // Wyczyść Configuration:Mode z appsettings.json - dzięki temu migracja
-                // przy starcie nie odczyta starego trybu i wymusi dialog wyboru platformy
-                if (File.Exists(appSettingsPath))
-                {
-                    try
-                    {
-                        var json = await File.ReadAllTextAsync(appSettingsPath);
-                        using var doc = JsonDocument.Parse(json);
-                        using var stream = new System.IO.MemoryStream();
-                        using var writer = new System.Text.Json.Utf8JsonWriter(stream, new System.Text.Json.JsonWriterOptions { Indented = true });
-
-                        writer.WriteStartObject();
-                        foreach (var section in doc.RootElement.EnumerateObject())
-                        {
-                            if (section.Name == "Configuration")
-                            {
-                                writer.WritePropertyName("Configuration");
-                                writer.WriteStartObject();
-                                foreach (var prop in section.Value.EnumerateObject())
-                                {
-                                    if (prop.Name == "Mode")
-                                    {
-                                        writer.WriteString("Mode", string.Empty);
-                                    }
-                                    else
-                                    {
-                                        prop.WriteTo(writer);
-                                    }
-                                }
-                                writer.WriteEndObject();
-                            }
-                            else
-                            {
-                                section.WriteTo(writer);
-                            }
-                        }
-                        writer.WriteEndObject();
-                        writer.Flush();
-
-                        await File.WriteAllBytesAsync(appSettingsPath, stream.ToArray());
-                    }
-                    catch
-                    {
-                        // Nie blokuj resetu jeśli nie udało się wyczyścić Mode z appsettings.json
-                    }
-                }
 
                 // Restart aplikacji
                 Services.Desktop.RestartApp();
