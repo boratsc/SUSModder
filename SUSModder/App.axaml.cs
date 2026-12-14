@@ -229,7 +229,7 @@ public partial class App : Application
         {
             var db = sp.GetRequiredService<DatabaseService>();
             var api = sp.GetRequiredService<ISUSModderApiClient>();
-            return new ModRepository(db, api);
+            return new ModRepository(db, api, sp.GetRequiredService<IDiagnosticsOutput>());
         });
         services.AddSingleton<CatalogSyncStateRepository>(sp =>
         {
@@ -242,9 +242,9 @@ public partial class App : Application
             return new CompatibilityCacheRepository(db);
         });
         services.AddSingleton<FavoriteModsRepository>(sp =>
-            new FavoriteModsRepository(sp.GetRequiredService<DatabaseService>()));
+            new FavoriteModsRepository(sp.GetRequiredService<DatabaseService>(), sp.GetRequiredService<IDiagnosticsOutput>()));
         services.AddSingleton<IconAssignmentRepository>(sp =>
-            new IconAssignmentRepository(sp.GetRequiredService<DatabaseService>()));
+            new IconAssignmentRepository(sp.GetRequiredService<DatabaseService>(), sp.GetRequiredService<IDiagnosticsOutput>()));
         services.AddSingleton<SUSModder.Core.Storage.StorageSizeMeasurementService>(_ =>
             new SUSModder.Core.Storage.StorageSizeMeasurementService());
         services.AddSingleton<CatalogSyncService>(sp => new CatalogSyncService(
@@ -808,7 +808,7 @@ public partial class App : Application
         try
         {
             var configuration = GetService<IConfiguration>();
-            _telemetryService = new TelemetryService(configuration);
+            _telemetryService = new TelemetryService(configuration, diagnostics: GetService<IDiagnosticsOutput>());
         }
         catch (Exception ex)
         {

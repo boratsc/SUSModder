@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using SUSModder.Core.Api;
 using SUSModder.Core.Configuration;
+using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
 using SUSModder.Core.Utilities;
@@ -26,9 +27,11 @@ namespace SUSModder.Core.Data
         private readonly object _cacheLock = new();
         private readonly object _catalogLock = new();
         private readonly SemaphoreSlim _refreshLock = new(1, 1);
+        private readonly IDiagnosticsOutput? _diagnostics;
 
-        public ModRepository(DatabaseService db, ISUSModderApiClient apiClient)
+        public ModRepository(DatabaseService db, ISUSModderApiClient apiClient, IDiagnosticsOutput? diagnostics = null)
         {
+            _diagnostics = diagnostics;
             _db = db ?? throw new ArgumentNullException(nameof(db));
             _apiClient = apiClient ?? throw new ArgumentNullException(nameof(apiClient));
         }
@@ -197,7 +200,7 @@ namespace SUSModder.Core.Data
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[ModRepository] RefreshFromApiAsync failed: {ex.Message}");
+                _diagnostics.TryWrite($"[ModRepository] RefreshFromApiAsync failed: {ex.Message}");
                 return false;
             }
             finally
@@ -374,7 +377,7 @@ namespace SUSModder.Core.Data
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[ModRepository] API fetch failed: {ex.Message}");
+                _diagnostics.TryWrite($"[ModRepository] API fetch failed: {ex.Message}");
                 return new List<ModConfiguration>();
             }
         }

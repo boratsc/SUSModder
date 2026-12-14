@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using Microsoft.Data.Sqlite;
+using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 
 namespace SUSModder.Core.Data;
@@ -17,13 +18,15 @@ public sealed class IconAssignmentRepository
 {
     private readonly DatabaseService _db;
     private readonly object _lock = new();
+    private readonly IDiagnosticsOutput? _diagnostics;
 
     /// <summary>Cache w pamięci; null oznacza „nie wczytano jeszcze z bazy”.</summary>
     private Dictionary<string, IconAssignment>? _cache;
 
-    public IconAssignmentRepository(DatabaseService db)
+    public IconAssignmentRepository(DatabaseService db, IDiagnosticsOutput? diagnostics = null)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
+        _diagnostics = diagnostics;
     }
 
     /// <inheritdoc/>
@@ -175,7 +178,7 @@ public sealed class IconAssignmentRepository
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[IconAssignmentRepository] Błąd odczytu przypisań ikon: {ex.Message}");
+            _diagnostics.TryWrite($"[IconAssignmentRepository] Błąd odczytu przypisań ikon: {ex.Message}");
             throw;
         }
     }

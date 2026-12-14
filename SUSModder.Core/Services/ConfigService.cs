@@ -13,6 +13,17 @@ namespace SUSModder.Core.Services
 {
     public class ConfigService
     {
+        private readonly IDiagnosticsOutput? _diagnostics;
+
+        public ConfigService()
+        {
+        }
+
+        public ConfigService(IDiagnosticsOutput? diagnostics)
+        {
+            _diagnostics = diagnostics;
+        }
+
         /// <summary>
         /// Ładuje konfigurację modów z pliku config.json lub z API.
         /// </summary>
@@ -129,7 +140,7 @@ namespace SUSModder.Core.Services
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"[ConfigService] Nie udało się odczytać InstallationMap dla {modName}: {ex.Message}");
+                        _diagnostics.TryWrite($"[ConfigService] Nie udało się odczytać InstallationMap dla {modName}: {ex.Message}");
                         // Fallback do config.json
                     }
                 }
@@ -150,7 +161,7 @@ namespace SUSModder.Core.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error checking update for {modName}: {ex.Message}");
+                _diagnostics.TryWrite($"Error checking update for {modName}: {ex.Message}");
                 return null;
             }
         }
@@ -171,7 +182,7 @@ namespace SUSModder.Core.Services
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Error updating config for {updatedMod.ModName}: {ex.Message}");
+                    _diagnostics.TryWrite($"Error updating config for {updatedMod.ModName}: {ex.Message}");
                     return false;
                 }
             });
