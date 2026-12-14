@@ -584,6 +584,22 @@ namespace SUSModder.ViewModels
             }
         }
 
+        /// <summary>
+        /// Zapisuje wynik migracji tylko w polach stanu instalacji, na aktualnych wierszach (SUS-66).
+        /// Odkrywanie map trwa, a w tym czasie synchronizacja może zapisać nowszy katalog, instalacja
+        /// zaś nową ścieżkę - zapis całej listy odczytanej na starcie cofnąłby obie zmiany.
+        /// </summary>
+        private static void SaveMigratedInstallState(
+            IReadOnlyList<ModConfiguration> changed,
+            IReadOnlyDictionary<int, string?> installPathsBefore,
+            bool clearInstall)
+        {
+            if (changed.Count == 0)
+                return;
+            ConfigManager.UpdateMods(rows =>
+                InstallationMapManager.MigratedInstallStateRows(rows, changed, installPathsBefore, clearInstall));
+        }
+
         private async Task MigrateExistingInstallationsAsync()
         {
             try
@@ -598,7 +614,12 @@ namespace SUSModder.ViewModels
                 });
 
                 var configService = new ConfigService();
-                var modConfigs = configService.LoadConfig();
+                // Kopie: import i walidacja zmieniają wpisy, a lista z LoadConfig to cache repozytorium.
+                var modConfigs = configService.LoadConfig().ConvertAll(c => c.Copy());
+                // Ścieżki sprzed migracji: zapis zmienia wiersz tylko, jeśli nikt go w tym czasie nie ruszył.
+                var installPathsBefore = modConfigs
+                    .GroupBy(c => c.Id)
+                    .ToDictionary(g => g.Key, g => g.First().InstallPath);
                 string platform = DeterminePlatform().ToLower();
 
                 Console.WriteLine($"[InstallationMap] Załadowano {modConfigs.Count} konfiguracji, platforma: {platform}");
@@ -616,9 +637,8 @@ namespace SUSModder.ViewModels
                     foreach (var backup in backups)
                         diagnosticsOutput.Write($"[ModInstallTransaction] {backup}");
 
-                    // Bez await: migracja trzyma odczytaną konfigurację i zapisuje ją w całości,
-                    // więc nie może czekać na odpowiedź użytkownika (synchronizacja katalogu
-                    // zapisana w tym czasie zostałaby cofnięta).
+                    // Bez await: import nie czeka na odpowiedź użytkownika. Zapis migracji i tak
+                    // dotyczy tylko stanu instalacji na aktualnych wierszach (SaveMigratedInstallState).
                     if (backups.Count > 0)
                         _ = ReportOrphanedBackupsAsync(backups, diagnosticsOutput);
                 }
@@ -645,7 +665,7 @@ namespace SUSModder.ViewModels
 
                     if (imported.Count > 0)
                     {
-                        ConfigManager.SaveConfig(modConfigs);
+                        SaveMigratedInstallState(imported, installPathsBefore, clearInstall: false);
                         Console.WriteLine($"[InstallationMap] ✅ Zaimportowano {imported.Count} modów do config.json");
 
                         // Odśwież UI po imporcie (pomiń jeśli trwa instalacja)
@@ -665,6 +685,7 @@ namespace SUSModder.ViewModels
 
                 // KROK 1: Walidacja - wyczyść mody które nie istnieją
                 Console.WriteLine("[InstallationMap] KROK 1: Walidacja...");
+                var installedBeforeValidation = modConfigs.Where(c => !string.IsNullOrEmpty(c.InstallPath)).ToList();
                 int cleaned = InstallationMapManager.ValidateAndCleanInstalledMods(
                     modConfigs,
                     diagnosticsOutput
@@ -673,7 +694,9 @@ namespace SUSModder.ViewModels
                 // Jeśli coś zostało wyczyszczone, zapisz config
                 if (cleaned > 0)
                 {
-                    ConfigManager.SaveConfig(modConfigs);
+                    SaveMigratedInstallState(
+                        installedBeforeValidation.Where(c => string.IsNullOrEmpty(c.InstallPath)).ToList(),
+                        installPathsBefore, clearInstall: true);
                     Console.WriteLine($"[InstallationMap] ✅ Wyczyszczono {cleaned} modów z config.json");
                     System.Diagnostics.Debug.WriteLine($"[InstallationMap] Wyczyszczono {cleaned} modów z config.json");
 

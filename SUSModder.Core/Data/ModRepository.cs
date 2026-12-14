@@ -86,6 +86,26 @@ namespace SUSModder.Core.Data
         }
 
         /// <inheritdoc/>
+        public int UpdateMods(Func<List<ModConfiguration>, IEnumerable<ModConfiguration>> mutate)
+        {
+            ArgumentNullException.ThrowIfNull(mutate);
+            // Ta sama blokada co zapis synchronizacji katalogu: odczyt i zapis nie przeplatają się z nim.
+            lock (_catalogLock)
+            {
+                var changed = mutate(ReadAllModsFromDb()).ToList();
+                if (changed.Count == 0)
+                    return 0;
+                SaveAllModsInternal(changed);
+                lock (_cacheLock)
+                {
+                    _cachedMods = ReadAllModsFromDb();
+                    NormalizeIconReferences(_cachedMods);
+                }
+                return changed.Count;
+            }
+        }
+
+        /// <inheritdoc/>
         public void UpdateMod(ModConfiguration mod)
         {
             var conn = _db.GetConnection();
@@ -207,7 +227,16 @@ namespace SUSModder.Core.Data
 
         private async Task<bool> ApplyRemoteCatalogUnderRefreshLockAsync(List<ModConfiguration> apiMods)
         {
-            var localMods = GetAllMods();
+            // Ewentualny bootstrap z API poza blokadą (nie może blokować zapisów na czas sieci).
+            GetAllMods();
+            // Scalanie z lokalnymi polami (InstallPath) i zapis pod jedną blokadą z UpdateMods: inaczej
+            // synchronizacja zapisałaby InstallPath odczytany przed zmianą wykonaną w międzyczasie.
+            lock (_catalogLock)
+                return ApplyRemoteCatalogLocked(apiMods, _cachedMods ?? ReadAllModsFromDb());
+        }
+
+        private bool ApplyRemoteCatalogLocked(List<ModConfiguration> apiMods, List<ModConfiguration> localMods)
+        {
 
             if (localMods.Count > 0)
             {
@@ -224,13 +253,10 @@ namespace SUSModder.Core.Data
             if (AreConfigsEquivalent(localMods, apiMods))
                 return false;
 
-            lock (_catalogLock)
+            SaveAllModsInternal(apiMods);
+            lock (_cacheLock)
             {
-                SaveAllModsInternal(apiMods);
-                lock (_cacheLock)
-                {
-                    _cachedMods = ReadAllModsFromDb();
-                }
+                _cachedMods = ReadAllModsFromDb();
             }
 
             return true;

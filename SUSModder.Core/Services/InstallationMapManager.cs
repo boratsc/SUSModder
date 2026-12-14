@@ -355,6 +355,44 @@ namespace SUSModder.Core.Services
             return imported;
         }
 
+        /// <summary>
+        /// Wiersze do zapisu po imporcie map / walidacji: na aktualnych wierszach zmienia tylko stan
+        /// instalacji i tylko tam, gdzie InstallPath nie zmienił się od odczytu na starcie migracji.
+        /// </summary>
+        public static List<ModConfiguration> MigratedInstallStateRows(
+            List<ModConfiguration> rows,
+            IReadOnlyList<ModConfiguration> changed,
+            IReadOnlyDictionary<int, string?> installPathsBefore,
+            bool clearInstall)
+        {
+            var result = new List<ModConfiguration>();
+            foreach (var change in changed)
+            {
+                var row = rows.FirstOrDefault(r => r.Id == change.Id);
+                if (row == null)
+                {
+                    // Nowy wpis z mapy (mod spoza katalogu); walidacja nie tworzy wierszy.
+                    if (!clearInstall && change.Id > 0)
+                        result.Add(change);
+                    continue;
+                }
+
+                installPathsBefore.TryGetValue(change.Id, out var pathBefore);
+                if (!string.Equals(row.InstallPath ?? "", pathBefore ?? "", StringComparison.Ordinal))
+                    continue; // ktoś zmienił instalację w trakcie migracji - jego zapis wygrywa
+
+                row.InstallPath = change.InstallPath;
+                row.LastUpdated = change.LastUpdated;
+                if (!clearInstall)
+                {
+                    row.ModVersion = change.ModVersion;
+                    row.AmongVersion = change.AmongVersion;
+                }
+                result.Add(row);
+            }
+            return result;
+        }
+
         private static bool IsImportableFullModMap(InstallationMap map)
         {
             return map.FullMod != null &&

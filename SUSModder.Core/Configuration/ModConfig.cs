@@ -289,6 +289,10 @@ namespace SUSModder.Core.Configuration
         public static void SaveConfig(List<ModConfiguration> configs) =>
             RequireRepository(_modRepository).SaveAllMods(configs);
 
+        /// <inheritdoc cref="Data.IModRepository.UpdateMods"/>
+        public static int UpdateMods(Func<List<ModConfiguration>, IEnumerable<ModConfiguration>> mutate) =>
+            RequireRepository(_modRepository).UpdateMods(mutate);
+
         /// <summary>
         /// Ręcznie unieważnia cache konfiguracji (cache żyje w repozytorium).
         /// </summary>

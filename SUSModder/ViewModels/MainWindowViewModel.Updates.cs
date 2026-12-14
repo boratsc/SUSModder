@@ -596,40 +596,19 @@ namespace SUSModder.ViewModels
                 modItem.GitHubRepoOrLink, modItem.EpicGitHubRepoOrLink, modItem.InstallPath);
             bool configTouched = false;
 
+            // dataAtRisk = częściowe wycofanie (RollbackPartial): poprzednia instalacja nie wróciła na miejsce.
             async Task FailAsync(string message, bool dataAtRisk = false)
             {
                 bool restoreFailed = false;
-                if (configTouched)
+                if (configTouched && updatedModConfig != null)
                 {
                     try
                     {
-                        ModConfiguration? entry = previousEntry;
-                        if (entry == null && updatedModConfig != null)
-                        {
-                            // Mod nie miał wpisu przed aktualizacją: wiersza katalogu NIE usuwamy
-                            // (tabela mods to katalog), tylko zdejmujemy InstallPath. Id musi pochodzić
-                            // z ISTNIEJĄCEGO wiersza, bo upsert ON CONFLICT(Id) z Id <= 0 nadpisałby
-                            // obcy wpis katalogu danymi innego moda.
-                            var current = configService.LoadConfig().FirstOrDefault(c => c.ModName == updatedModConfig.ModName);
-                            if (current != null && current.Id > 0)
-                            {
-                                current.InstallPath = "";
-                                entry = current;
-                            }
-                        }
-                        if (entry != null)
-                        {
-                            var repo = App.GetService<IModRepository>();
-                            if (repo != null)
-                                repo.SaveAllMods(new List<ModConfiguration> { entry });
-                            else
-                            {
-                                var list = ConfigManager.LoadConfig();
-                                var i = list.FindIndex(c => c.ModName == entry.ModName || (entry.Id > 0 && c.Id == entry.Id));
-                                if (i >= 0) list[i] = entry; else list.Add(entry);
-                                ConfigManager.SaveConfig(list);
-                            }
-                        }
+                        // Cofa tylko to, co zapisała ta próba, na aktualnym wierszu: pełny wiersz sprzed
+                        // próby cofnąłby dane katalogu zapisane w tym czasie przez synchronizację (SUS-66).
+                        var written = updatedModConfig;
+                        ConfigManager.UpdateMods(rows => FailedUpdateConfigRollback.Revert(
+                            rows, previousEntry, written, previousInstallRestored: !dataAtRisk));
                     }
                     catch (Exception ex)
                     {
@@ -645,7 +624,9 @@ namespace SUSModder.ViewModels
                             modItem.Description = previousCard.Description;
                             modItem.GitHubRepoOrLink = previousCard.GitHubRepoOrLink;
                             modItem.EpicGitHubRepoOrLink = previousCard.EpicGitHubRepoOrLink;
-                            modItem.InstallPath = previousCard.InstallPath;
+                            // Karta nie może pokazywać częściowo zapisanego katalogu jako gotowego do
+                            // uruchomienia; dane są w folderze z komunikatu (recovery/backup).
+                            modItem.InstallPath = dataAtRisk ? string.Empty : previousCard.InstallPath;
                         });
                     }
                     catch (Exception ex)
@@ -660,6 +641,14 @@ namespace SUSModder.ViewModels
                 if (dataAtRisk)
                     Dispatcher.UIThread.Post(() => ToastService.ShowWarning(message));
                 onFailure?.Invoke(message);
+            }
+
+            // Rezerwacja przed jakąkolwiek zmianą karty: przy odmowie finally nie może zgasić
+            // postępu operacji, która trzyma ten mod.
+            if (!TryReserveModOperation(modItem.Name))
+            {
+                await FailAsync(_localizationService.Get("Updates.ModBusy"));
+                return false;
             }
 
             try
@@ -843,6 +832,7 @@ namespace SUSModder.ViewModels
             }
             finally
             {
+                ReleaseModOperation(modItem.Name);
                 if (counted)
                 {
                     ExitInstallation();

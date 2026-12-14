@@ -565,23 +565,10 @@ namespace SUSModder.Core.GameIntegration
 
             ProgressChanged?.Invoke(90, "Aktualizowanie konfiguracji...");
 
-            var existingConfigs = ConfigManager.LoadConfig();
-            var existingConfig = existingConfigs.FirstOrDefault(c => c.Id == modConfig.Id);
-
-            if (existingConfig != null)
-            {
-                existingConfig.InstallPath = gameBasePath;
-                existingConfig.LastUpdated = DateTime.Now;
-                Write($"Zaktualizowano konfigurację dla istniejącego moda: {modConfig.ModName}");
-            }
-            else
-            {
-                modConfig.InstallPath = gameBasePath;
-                existingConfigs.Add(modConfig);
-                Write($"Dodano nową konfigurację dla moda: {modConfig.ModName}");
-            }
-
-            ConfigManager.SaveConfig(existingConfigs);
+            // Tylko stan instalacji tego moda na aktualnym wierszu (zapis całej listy cofałby dane
+            // zapisane w międzyczasie przez synchronizację katalogu).
+            ConfigManager.UpdateMods(rows => ModManager.InstallStateRow(rows, modConfig, gameBasePath, DateTime.Now));
+            Write($"Zaktualizowano konfigurację moda: {modConfig.ModName}");
 
             // === NOWY KOD: Stwórz Installation Map ===
             try

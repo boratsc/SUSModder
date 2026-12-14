@@ -8,7 +8,6 @@ public sealed class InstallationMapUpdateWiringTests
 {
     [Theory]
     [InlineData("private async Task SaveDontShowPostInstallDialogAsync", "installPath", "installMap.FullMod.DontShowPostInstallDialog = true;")]
-    [InlineData("private async Task PersistInstalledVersionStateAsync", "targetConfig.InstallPath", "installMap.FullMod.ModVersion = installedVersion;")]
     [InlineData("public async Task ToggleAutoUpdateAsync", "modItem.InstallPath", "installMap.FullMod.AutoUpdateEnabled = enabled;")]
     public void MapChangesUseLockedMutation(string signature, string path, string assignment)
     {
@@ -26,6 +25,25 @@ public sealed class InstallationMapUpdateWiringTests
         Assert.Contains("return false;", method[guard..change]);
         Assert.DoesNotContain("LoadInstallationMapAsync", method);
         Assert.DoesNotContain("SaveInstallationMapAsync", method);
+    }
+
+    [Fact]
+    public void InstalledVersionStateIsPersistedInsideTransactionThroughCoreHelper()
+    {
+        // Mutacja mapy (z blokadą) żyje w Core: InstalledVersionState.PersistAndVerifyAsync.
+        var source = File.ReadAllText(Path.Combine(RepoRoot(), "SUSModder", "ViewModels", "MainWindowViewModel.ModOperations.cs"));
+        var persist = source[source.IndexOf("private async Task PersistInstalledVersionStateAsync", StringComparison.Ordinal)..];
+        Assert.Contains("InstalledVersionState.PersistAndVerifyAsync(", persist[..persist.IndexOf("\n        }", StringComparison.Ordinal)]);
+
+        // SUS-66: przypięcie wybranej wersji zapisane i sprawdzone w callbacku transakcji, przed
+        // skasowaniem kopii; po zatwierdzeniu nie ma już osobnego zapisu.
+        var start = source.IndexOf("private async Task InstallSpecificVersionAsync(", StringComparison.Ordinal);
+        var method = source[start..source.IndexOf("private string InstallTransactionFailureMessage(", start, StringComparison.Ordinal)];
+        var run = method.IndexOf(".RunAsync(target, async () =>", StringComparison.Ordinal);
+        var owner = method.IndexOf("new ModInstallTransaction.ExpectedOwner(", StringComparison.Ordinal);
+        var pin = method.IndexOf("return await InstalledVersionState.PersistAndVerifyAsync(", StringComparison.Ordinal);
+        Assert.True(run >= 0 && run < pin && pin < owner);
+        Assert.DoesNotContain("PersistInstalledVersionStateAsync(", method);
     }
 
     private static string RepoRoot()

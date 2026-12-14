@@ -82,7 +82,8 @@ namespace SUSModder.ViewModels
             // rzuciłby InvalidOperationException poza blokiem zabezpieczonym, bez sprzątania flagi.
             if (!await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    if (currentSelectedMod.IsInstalling)
+                    // Ta sama rezerwacja moda co aktualizacja automatyczna (SUS-66).
+                    if (currentSelectedMod.IsInstalling || !TryReserveModOperation(currentSelectedMod.Name))
                         return false;
                     currentSelectedMod.IsInstalling = true;
                     // Licznik w tej samej operacji co rezerwacja: odświeżenie katalogu nie może
@@ -240,6 +241,7 @@ namespace SUSModder.ViewModels
                 finally
                 {
                     // Licznik zwalniany nawet gdy dispatcher nie przyjmie resetu (zamknięcie w trakcie instalacji).
+                    ReleaseModOperation(currentSelectedMod.Name);
                     ExitInstallation();
                 }
 
@@ -323,7 +325,7 @@ namespace SUSModder.ViewModels
             // równoległą instalacją tego samego moda i przed zapisem bindowanej flagi z wątku puli.
             if (!await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    if (modItem.IsInstalling)
+                    if (modItem.IsInstalling || !TryReserveModOperation(modItem.Name))
                         return false;
                     modItem.IsInstalling = true;
                     EnterInstallation();
@@ -401,7 +403,27 @@ namespace SUSModder.ViewModels
 
                         installResult = installed;
                         installFailureCode = installed.ErrorCode;
-                        return installed.Success;
+                        if (!installed.Success)
+                            return false;
+
+                        // Przypięcie wybranej wersji przed zatwierdzeniem transakcji: po skasowaniu kopii
+                        // nieudany zapis zostawiłby betę bez przypięcia, a użytkownik widziałby sukces (SUS-66).
+                        bool installedOlderThanLatest = !string.Equals(
+                            selectedVersion.ModVersion,
+                            modConfig.ModVersion,
+                            StringComparison.OrdinalIgnoreCase);
+
+                        // 3.1-11: świadoma instalacja bety jest jednorazowa, więc nie pozwalamy
+                        // auto-aktualizacji cicho podmienić jej na stabilną ani na kolejną betę.
+                        bool pinInstalledVersion = selectedVersion.IsBeta || installedOlderThanLatest;
+
+                        return await InstalledVersionState.PersistAndVerifyAsync(
+                            target,
+                            selectedVersion.ModVersion,
+                            disableAutoUpdatePrompt: pinInstalledVersion,
+                            pinnedInstallVersion: pinInstalledVersion ? selectedVersion.ModVersion : null,
+                            installedIsBeta: selectedVersion.IsBeta,
+                            transactionLog);
                     }, new ModInstallTransaction.ExpectedOwner(modItem.Id, modItem.Name));
 
                     success = transaction.Outcome == ModInstallTransaction.Outcome.Success;
@@ -422,22 +444,6 @@ namespace SUSModder.ViewModels
 
                     if (success)
                     {
-                        bool installedOlderThanLatest = !string.Equals(
-                            selectedVersion.ModVersion,
-                            modConfig.ModVersion,
-                            StringComparison.OrdinalIgnoreCase);
-
-                        // 3.1-11: świadoma instalacja bety jest jednorazowa — nie pozwalamy
-                        // auto-aktualizacji cicho podmienić jej na stabilną ani na kolejną betę.
-                        bool pinInstalledVersion = selectedVersion.IsBeta || installedOlderThanLatest;
-
-                        await PersistInstalledVersionStateAsync(
-                            modItem.Id,
-                            selectedVersion.ModVersion,
-                            disableAutoUpdatePrompt: pinInstalledVersion,
-                            pinnedInstallVersion: pinInstalledVersion ? selectedVersion.ModVersion : null,
-                            installedIsBeta: selectedVersion.IsBeta);
-
                         await RefreshModsListAsync(checkUpdates: false);
                         SelectedMod = Mods.FirstOrDefault(m => m.Id == modItem.Id);
                     }
@@ -468,6 +474,7 @@ namespace SUSModder.ViewModels
                 finally
                 {
                     // Licznik zwalniany nawet gdy dispatcher nie przyjmie resetu (zamknięcie w trakcie instalacji).
+                    ReleaseModOperation(modItem.Name);
                     ExitInstallation();
                 }
 
@@ -1081,23 +1088,9 @@ namespace SUSModder.ViewModels
                     return;
                 }
 
-                await InstallationMapManager.UpdateInstallationMapAsync(targetConfig.InstallPath, installMap =>
-                {
-                    if (installMap.FullMod == null)
-                        return false;
-
-                    if (!string.IsNullOrWhiteSpace(installedVersion))
-                    {
-                        installMap.FullMod.ModVersion = installedVersion;
-                    }
-
-                    installMap.FullMod.DisableAutoUpdatePrompt = disableAutoUpdatePrompt;
-                    installMap.FullMod.PinnedInstallVersion = disableAutoUpdatePrompt ? pinnedInstallVersion : null;
-                    installMap.FullMod.AutoUpdateEnabled = !disableAutoUpdatePrompt;
-                    installMap.FullMod.IsBeta = installedIsBeta;
-                    installMap.FullMod.LastUpdated = DateTime.Now;
-                    return true;
-                });
+                await InstalledVersionState.PersistAndVerifyAsync(
+                    targetConfig.InstallPath, installedVersion, disableAutoUpdatePrompt,
+                    pinnedInstallVersion, installedIsBeta, new DebugDiagnosticsOutput());
             }
             catch (Exception ex)
             {

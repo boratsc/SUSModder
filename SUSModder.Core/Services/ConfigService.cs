@@ -161,21 +161,12 @@ namespace SUSModder.Core.Services
             {
                 try
                 {
-                    var configs = LoadConfig();
-                    var existingMod = configs.FirstOrDefault(c => c.ModName == updatedMod.ModName);
-
+                    var existingMod = LoadConfig().FirstOrDefault(c => c.ModName == updatedMod.ModName);
                     if (existingMod != null)
-                    {
-                        var index = configs.IndexOf(existingMod);
                         updatedMod.Popularity30d = existingMod.Popularity30d;
-                        configs[index] = updatedMod;
-                    }
-                    else
-                    {
-                        configs.Add(updatedMod);
-                    }
 
-                    SaveConfig(configs);
+                    // Tylko ten wiersz (upsert): zapis całej listy z pamięci mógłby cofnąć inne mody.
+                    SaveConfig(new List<ModConfiguration> { updatedMod });
                     return true;
                 }
                 catch (Exception ex)

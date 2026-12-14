@@ -149,7 +149,17 @@ namespace SUSModder.Core.Data
         {
             if (instance == null) throw new ArgumentNullException(nameof(instance));
             instance.UpdatedAt = DateTime.UtcNow.ToString("O");
+            WriteInstance(instance);
+        }
 
+        public void RestoreInstance(ModInstance instance)
+        {
+            if (instance == null) throw new ArgumentNullException(nameof(instance));
+            WriteInstance(instance);
+        }
+
+        private void WriteInstance(ModInstance instance)
+        {
             var conn = _db.GetConnection();
             using var cmd = conn.CreateCommand();
             cmd.CommandText = @"

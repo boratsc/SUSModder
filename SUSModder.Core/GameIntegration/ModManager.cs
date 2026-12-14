@@ -50,6 +50,24 @@ namespace SUSModder.Core.GameIntegration
             return Path.Combine(validation.Message, modName);
         }
 
+        /// <summary>
+        /// Wiersz do zapisu po instalacji: na aktualnym wierszu zmienia tylko InstallPath i LastUpdated;
+        /// mod bez wpisu dostaje nowy wiersz z konfiguracji instalacji.
+        /// </summary>
+        internal static IEnumerable<ModConfiguration> InstallStateRow(
+            List<ModConfiguration> rows, ModConfiguration modConfig, string installPath, DateTime installedAt)
+        {
+            var row = rows.FirstOrDefault(c => c.Id == modConfig.Id);
+            if (row == null)
+            {
+                modConfig.InstallPath = installPath;
+                return new[] { modConfig };
+            }
+            row.InstallPath = installPath;
+            row.LastUpdated = installedAt;
+            return new[] { row };
+        }
+
         public async Task<ModInstallResult> ModifyAsync(
             ModConfiguration modConfig,
             List<ModConfiguration> modConfigs,
@@ -364,10 +382,11 @@ namespace SUSModder.Core.GameIntegration
             if (updateCatalogInstallPath)
             {
                 var existingConfig = modConfigs.FirstOrDefault(c => c.Id == modConfig.Id);
+                var installedAt = DateTime.Now;
                 if (existingConfig != null)
                 {
                     existingConfig.InstallPath = modFolderPath;
-                    existingConfig.LastUpdated = DateTime.Now;
+                    existingConfig.LastUpdated = installedAt;
                     log.Write($"Zaktualizowano konfigurację dla istniejącego moda: {modConfig.ModName}");
                 }
                 else
@@ -377,7 +396,9 @@ namespace SUSModder.Core.GameIntegration
                     log.Write($"Dodano nową konfigurację dla moda: {modConfig.ModName}");
                 }
 
-                ConfigManager.SaveConfig(modConfigs);
+                // Tylko stan instalacji tego moda na aktualnym wierszu: lista modConfigs pochodzi sprzed
+                // pobierania i jej zapis w całości cofnąłby dane zapisane w tym czasie przez synchronizację.
+                ConfigManager.UpdateMods(rows => InstallStateRow(rows, modConfig, modFolderPath, installedAt));
             }
 
             // === NOWY KOD: Stwórz Installation Map ===
