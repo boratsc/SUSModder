@@ -358,7 +358,7 @@ namespace SUSModder.Core.GameIntegration
             }
 
             log.Write($"Kopiuję pliki z {sourcePath} do {modFolderPath}");
-            CopyContent(sourcePath, modFolderPath);
+            FileSystemUtilities.CopyDirectoryContents(sourcePath, modFolderPath);
 
             // Zapisz konfigurację i posprzątaj temp
             if (updateCatalogInstallPath)
@@ -432,36 +432,6 @@ namespace SUSModder.Core.GameIntegration
             if (bytes < 1024 * 1024) return $"{bytes / 1024.0:F1} KB";
             if (bytes < 1024 * 1024 * 1024) return $"{bytes / (1024.0 * 1024.0):F1} MB";
             return $"{bytes / (1024.0 * 1024.0 * 1024.0):F2} GB";
-        }
-
-        private void CopyContent(string sourceDir, string destDir)
-        {
-            Directory.CreateDirectory(destDir);
-            foreach (var file in Directory.GetFiles(sourceDir))
-            {
-                string destinationFile = Path.Combine(destDir, Path.GetFileName(file));
-                File.Copy(file, destinationFile, true);
-            }
-            foreach (var dir in Directory.GetDirectories(sourceDir))
-            {
-                string destinationDir = Path.Combine(destDir, Path.GetFileName(dir));
-                DirectoryCopy(dir, destinationDir);
-            }
-        }
-
-        private void DirectoryCopy(string sourceDir, string destDir)
-        {
-            Directory.CreateDirectory(destDir);
-            foreach (var file in Directory.GetFiles(sourceDir))
-            {
-                string destinationFile = Path.Combine(destDir, Path.GetFileName(file));
-                File.Copy(file, destinationFile, true);
-            }
-            foreach (var dir in Directory.GetDirectories(sourceDir))
-            {
-                string destinationDir = Path.Combine(destDir, Path.GetFileName(dir));
-                DirectoryCopy(dir, destinationDir);
-            }
         }
 
         private async Task<bool> DownloadFileWithMemoryManagementAsync(
@@ -605,7 +575,6 @@ namespace SUSModder.Core.GameIntegration
                 GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true);
             }
         }
-
 
         /// <summary>
         /// Oblicza prędkość pobierania na podstawie pobranych bajtów i czasu.

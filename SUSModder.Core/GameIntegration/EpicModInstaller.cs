@@ -121,7 +121,7 @@ namespace SUSModder.Core.GameIntegration
                 progress.Report(80, "Kopiowanie plików...");
                 var targetGamePath = ResolveTargetGamePath(targetInstallPath);
                 Directory.CreateDirectory(targetGamePath);
-                CopyContent(sourcePath, targetGamePath);
+                FileSystemUtilities.CopyDirectoryContents(sourcePath, targetGamePath);
 
                 progress.Report(95, "Finalizowanie instalacji...");
 
@@ -225,34 +225,5 @@ namespace SUSModder.Core.GameIntegration
             return Path.Combine(targetInstallPath, "AmongUs");
         }
 
-        private static void CopyContent(string sourceDir, string destDir)
-        {
-            Directory.CreateDirectory(destDir);
-            foreach (var file in Directory.GetFiles(sourceDir))
-            {
-                var destFile = Path.Combine(destDir, Path.GetFileName(file));
-                File.Copy(file, destFile, true);
-            }
-            foreach (var dir in Directory.GetDirectories(sourceDir))
-            {
-                var destSubDir = Path.Combine(destDir, Path.GetFileName(dir));
-                DirectoryCopy(dir, destSubDir);
-            }
-        }
-
-        private static void DirectoryCopy(string sourceDir, string destDir)
-        {
-            Directory.CreateDirectory(destDir);
-            foreach (var file in Directory.GetFiles(sourceDir))
-            {
-                var destFile = Path.Combine(destDir, Path.GetFileName(file));
-                File.Copy(file, destFile, true);
-            }
-            foreach (var dir in Directory.GetDirectories(sourceDir))
-            {
-                var destSubDir = Path.Combine(destDir, Path.GetFileName(dir));
-                DirectoryCopy(dir, destSubDir);
-            }
-        }
     }
 }

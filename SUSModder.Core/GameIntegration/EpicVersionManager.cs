@@ -238,7 +238,6 @@ namespace SUSModder.Core.GameIntegration
 
         private void ShowError(string msg) => _userInteraction?.ShowError(msg);
 
-
         /// <summary>
         /// Legendary jest zablokowany do restartu aplikacji (proces przekroczył limit czasu).
         /// Wtedy <see cref="CheckAuthStatusAsync"/> zwraca false, choć brak sesji nie jest potwierdzony.
@@ -257,7 +256,6 @@ namespace SUSModder.Core.GameIntegration
                   "są zablokowane do restartu aplikacji (upewnij się, że legendary nie działa).");
             return true;
         }
-
 
         private async Task<string?> ShowEpicAuthDialogAsync(string browserUrl)
         {
@@ -563,7 +561,7 @@ namespace SUSModder.Core.GameIntegration
             }
 
             Write($"Kopiuję pliki z {sourcePath} do {gameBasePath}");
-            CopyContent(sourcePath, gameBasePath);
+            FileSystemUtilities.CopyDirectoryContents(sourcePath, gameBasePath);
 
             ProgressChanged?.Invoke(90, "Aktualizowanie konfiguracji...");
 
@@ -631,7 +629,6 @@ namespace SUSModder.Core.GameIntegration
                 ModsStorageCleanupService.TryDeleteInstallTempDirectory(tempDirectory, Write);
             }
         }
-
 
         /// <summary>
         /// Upewnia się, że legendary.exe istnieje – pobiera go jeśli nie ma.
@@ -2187,36 +2184,6 @@ namespace SUSModder.Core.GameIntegration
                 // Plik tymczasowy nigdy nie zostaje - w przypadku błędu na ścieżce docelowej
                 // nie ma ani pliku częściowego, ani starej zawartości.
                 TryDeleteFile(tempPath);
-            }
-        }
-
-        private void CopyContent(string sourceDir, string destDir)
-        {
-            Directory.CreateDirectory(destDir);
-            foreach (var file in Directory.GetFiles(sourceDir))
-            {
-                string destinationFile = Path.Combine(destDir, Path.GetFileName(file));
-                File.Copy(file, destinationFile, true);
-            }
-            foreach (var dir in Directory.GetDirectories(sourceDir))
-            {
-                string destinationDir = Path.Combine(destDir, Path.GetFileName(dir));
-                DirectoryCopy(dir, destinationDir);
-            }
-        }
-
-        private void DirectoryCopy(string sourceDir, string destDir)
-        {
-            Directory.CreateDirectory(destDir);
-            foreach (var file in Directory.GetFiles(sourceDir))
-            {
-                string destinationFile = Path.Combine(destDir, Path.GetFileName(file));
-                File.Copy(file, destinationFile, true);
-            }
-            foreach (var dir in Directory.GetDirectories(sourceDir))
-            {
-                string destinationDir = Path.Combine(destDir, Path.GetFileName(dir));
-                DirectoryCopy(dir, destinationDir);
             }
         }
 
