@@ -240,6 +240,12 @@ namespace SUSModder.Core.GameIntegration
 
 
         /// <summary>
+        /// Legendary jest zablokowany do restartu aplikacji (proces przekroczył limit czasu).
+        /// Wtedy <see cref="CheckAuthStatusAsync"/> zwraca false, choć brak sesji nie jest potwierdzony.
+        /// </summary>
+        public bool RequiresAppRestart => LegendaryProcessGuard.IsBlocked();
+
+        /// <summary>
         /// Czy dalsze polecenia legendary są zablokowane po niepewnym zakończeniu procesu (timeout).
         /// </summary>
         private bool IsLegendaryBlocked()

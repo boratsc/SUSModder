@@ -1028,6 +1028,15 @@ public partial class App : Application
                 return;
             }
 
+            if (epicManager.RequiresAppRestart)
+            {
+                // Sprawdzenie sesji przekroczyło limit i legendary jest zablokowany do restartu: logowanie
+                // też zostałoby zablokowane, więc dialog logowania wracałby w pętli. Start trwa dalej,
+                // a uruchomienie gry Epic pokaże komunikat o wymaganym restarcie.
+                Debug.WriteLine("[App] Epic Games: legendary zablokowany po timeoutcie, pomijam dialog logowania.");
+                return;
+            }
+
             // Sesja nieaktywna – pokaż dialog w pętli
             Debug.WriteLine("[App] Epic Games: brak aktywnej sesji, wyświetlam EpicLoginRequiredDialog.");
 
