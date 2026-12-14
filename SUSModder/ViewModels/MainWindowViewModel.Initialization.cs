@@ -568,6 +568,22 @@ namespace SUSModder.ViewModels
         /// <summary>
         /// Migruje istniejące instalacje do Installation Map System
         /// </summary>
+        private async Task ReportOrphanedBackupsAsync(IReadOnlyList<string> backups, IDiagnosticsOutput diagnosticsOutput)
+        {
+            try
+            {
+                if (await _userInteractionService.ShowConfirmAsync(
+                        _localizationService.GetFormatted("Updates.OrphanedBackups", backups.Count)))
+                    // Domyślny katalog modów ma spacje w nazwie (%APPDATA%\Among Us - Mody), a
+                    // explorer.exe z niecudzysłowionym argumentem potrafi otworzyć zły folder.
+                    Services.Desktop.OpenFolder(backups[0]);
+            }
+            catch (Exception ex)
+            {
+                diagnosticsOutput.Write($"[ModInstallTransaction] Backup report failed: {ex}");
+            }
+        }
+
         private async Task MigrateExistingInstallationsAsync()
         {
             try
@@ -600,11 +616,11 @@ namespace SUSModder.ViewModels
                     foreach (var backup in backups)
                         diagnosticsOutput.Write($"[ModInstallTransaction] {backup}");
 
-                    if (backups.Count > 0 && await _userInteractionService.ShowConfirmAsync(
-                        _localizationService.GetFormatted("Updates.OrphanedBackups", backups.Count)))
-                        // Domyślny katalog modów ma spacje w nazwie (%APPDATA%\Among Us - Mody), a
-                        // explorer.exe z niecudzysłowionym argumentem potrafi otworzyć zły folder.
-                        Services.Desktop.OpenFolder(backups[0]);
+                    // Bez await: migracja trzyma odczytaną konfigurację i zapisuje ją w całości,
+                    // więc nie może czekać na odpowiedź użytkownika (synchronizacja katalogu
+                    // zapisana w tym czasie zostałaby cofnięta).
+                    if (backups.Count > 0)
+                        _ = ReportOrphanedBackupsAsync(backups, diagnosticsOutput);
                 }
                 catch (Exception ex)
                 {
