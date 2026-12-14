@@ -375,7 +375,7 @@ public sealed class VanillaCacheStagingTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Depot_CancelAfterProducerReturn_PublishesNoCache_AndKeepsStaging(bool hasSavedCredentials)
+    public async Task Depot_CancelAfterProducerReturn_PublishesNoCache_StagingKeptOnlyForQr(bool hasSavedCredentials)
     {
         // Gałąź (zapisana sesja vs QR) wybiera test, nie stan konfiguracji Steam na maszynie.
         var provider = new SteamVanillaProvider(new ConfigurationBuilder().Build())
@@ -409,8 +409,35 @@ public sealed class VanillaCacheStagingTests : IDisposable
 
         Assert.False(Directory.Exists(Extracted("v1")), "Anulowane pobieranie nie może opublikować cache.");
         Assert.NotNull(producerPath);
-        Assert.True(Directory.Exists(Path.Combine(producerPath, "payload")),
-            $"Staging/payload nie może zniknąć po anulowaniu: {producerPath}");
+        // DD z zapisaną sesją: zwrot RunDownloadAsync potwierdza wyjście procesu, więc własny staging jest sprzątany.
+        // QR: zwrot dialogu po anulowaniu nie jest takim potwierdzeniem — staging zostaje.
+        Assert.Equal(!hasSavedCredentials, Directory.Exists(producerPath));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Depot_ProducerError_RemovesStagingOnlyAfterConfirmedExit(bool confirmedExit)
+    {
+        var provider = new SteamVanillaProvider(new ConfigurationBuilder().Build())
+        {
+            HasSavedCredentialsForTests = () => true,
+            RunDownloadForTests = (payload, _, _, _, _) =>
+            {
+                FillGame(payload);
+                // Niezerowy kod po czekaniu na wyjście procesu vs limit czasu/Kill bez potwierdzenia.
+                throw confirmedExit
+                    ? new SUSModder.Core.GameIntegration.Steam.DepotDownloaderExitedException("kod 1")
+                    : new InvalidOperationException("limit czasu");
+            }
+        };
+
+        var result = await InvokeDepotAsync(provider, new ModManagerUserCallbacks(), CancellationToken.None);
+
+        Assert.False(result.Success);
+        Assert.False(Directory.Exists(Extracted("v1")));
+        var stagings = Directory.GetDirectories(Path.GetDirectoryName(Extracted("v1"))!, ".staging-*");
+        Assert.Equal(confirmedExit ? 0 : 1, stagings.Length);
     }
 
     [Fact(Timeout = 60000)]

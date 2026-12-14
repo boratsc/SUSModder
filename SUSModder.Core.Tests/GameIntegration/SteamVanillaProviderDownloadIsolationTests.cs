@@ -346,6 +346,123 @@ public sealed class SteamVanillaProviderDownloadIsolationTests : IDisposable
         Assert.Equal(shared, File.ReadAllBytes(Archive));
     }
 
+    [Theory(Timeout = 60000)]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Fallback_ArchiveWithoutGameFiles_UsesRetryHandling(bool userRetries)
+    {
+        Directory.CreateDirectory(_root);
+        var broken = RandomBytes(1200);
+        File.WriteAllBytes(Archive, broken);
+        var fresh = RandomBytes(1500);
+        var downloads = 0;
+        var provider = new SteamVanillaProvider(ConfigurationFor(null));
+        provider.DownloadArchiveForTests = (tempPath, _) =>
+        {
+            downloads++;
+            File.WriteAllBytes(tempPath, fresh);
+            return Task.FromResult<string?>(Sha256Verifier.ComputeHex(fresh));
+        };
+        var extractions = 0;
+        provider.ExtractForTests = (_, payload, _, _, _) =>
+        {
+            // Pierwsze archiwum rozpakowuje się bez wyjątku, ale bez plików gry.
+            Directory.CreateDirectory(payload);
+            if (++extractions > 1)
+                FillGame(payload);
+            return Task.CompletedTask;
+        };
+        var prompts = 0;
+        var callbacks = new ModManagerUserCallbacks
+        {
+            ConfirmAsync = (_, _) => { prompts++; return Task.FromResult(userRetries); }
+        };
+
+        var (result, log) = await InvokeAsync(callbacks, CancellationToken.None, null, provider);
+
+        Assert.Equal(1, prompts);
+        Assert.Equal(broken, File.ReadAllBytes(Archive));
+        var record = VanillaCacheService.GetFailedArchiveRecordPath(_root, "test");
+        if (userRetries)
+        {
+            Assert.True(result.Success, Failure(result, log));
+            Assert.Equal(1, downloads);
+        }
+        else
+        {
+            Assert.False(result.Success);
+            Assert.Equal(0, downloads);
+            Assert.Equal(Sha256Verifier.ComputeHex(broken), File.ReadAllText(record), ignoreCase: true);
+        }
+    }
+
+    [Fact]
+    public async Task Fallback_UnreadableFailedRecord_ForcesFreshDownload()
+    {
+        Directory.CreateDirectory(_root);
+        var shared = RandomBytes(1200);
+        File.WriteAllBytes(Archive, shared);
+        var record = VanillaCacheService.GetFailedArchiveRecordPath(_root, "test");
+        File.WriteAllText(record, Sha256Verifier.ComputeHex(RandomBytes(10)));
+        FileStream? lockHandle = null;
+        if (OperatingSystem.IsWindows())
+            lockHandle = new FileStream(record, FileMode.Open, FileAccess.Read, FileShare.None);
+        else
+            File.SetUnixFileMode(record, UnixFileMode.None);
+        try
+        {
+            if (!OperatingSystem.IsWindows() && CanRead(record))
+            {
+                Assert.Skip("Środowisko (np. root) pozwala czytać plik bez praw, nieczytelnego rekordu nie da się wymusić.");
+                return;
+            }
+
+            var fresh = RandomBytes(1500);
+            var downloads = 0;
+            var provider = new SteamVanillaProvider(ConfigurationFor(null));
+            provider.DownloadArchiveForTests = (tempPath, _) =>
+            {
+                downloads++;
+                File.WriteAllBytes(tempPath, fresh);
+                return Task.FromResult<string?>(Sha256Verifier.ComputeHex(fresh));
+            };
+            var extractedHashes = new List<string>();
+            provider.ExtractForTests = (source, payload, _, _, _) =>
+            {
+                extractedHashes.Add(Sha256Verifier.ComputeHex(File.ReadAllBytes(source)));
+                FillGame(payload);
+                return Task.CompletedTask;
+            };
+
+            var (result, log) = await InvokeAsync(new ModManagerUserCallbacks(), CancellationToken.None, null, provider);
+
+            // Rekord istnieje, ale nie da się go odczytać: nie traktujemy tego jak braku rekordu.
+            Assert.True(result.Success, Failure(result, log));
+            Assert.Equal(1, downloads);
+            Assert.Equal(Sha256Verifier.ComputeHex(fresh), Assert.Single(extractedHashes));
+            Assert.Equal(shared, File.ReadAllBytes(Archive));
+        }
+        finally
+        {
+            lockHandle?.Dispose();
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(record, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+    }
+
+    private static bool CanRead(string path)
+    {
+        try
+        {
+            File.ReadAllText(path);
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     [Fact]
     public async Task Fallback_NewInstallAfterDeclinedRetry_ReusesSharedArchive_WhenItChanged()
     {

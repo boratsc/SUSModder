@@ -228,20 +228,30 @@ public sealed class SteamVanillaProvider
                     }
                 };
 
-                if (RunDownloadForTests is { } downloadForTests)
-                    await downloadForTests(Path.Combine(stagingPath, "payload"), manifest.ManifestId, false, log, ct);
-                else
-                    await _depotDownloader.RunDownloadAsync(
-                        Path.Combine(stagingPath, "payload"),
-                        manifest.ManifestId,
-                        useQrAuth: false,
-                        log,
-                        ct);
+                try
+                {
+                    if (RunDownloadForTests is { } downloadForTests)
+                        await downloadForTests(Path.Combine(stagingPath, "payload"), manifest.ManifestId, false, log, ct);
+                    else
+                        await _depotDownloader.RunDownloadAsync(
+                            Path.Combine(stagingPath, "payload"),
+                            manifest.ManifestId,
+                            useQrAuth: false,
+                            log,
+                            ct);
+                }
+                catch (DepotDownloaderExitedException)
+                {
+                    // Niezerowy kod: runner zaczekał na wyjście procesu, więc nikt już nie pisze do stagingu.
+                    producerFinished = true;
+                    throw;
+                }
 
+                // Normalny zwrot RunDownloadAsync oznacza zakończony proces DD (czeka na exit), więc staging jest nasz,
+                // także gdy użytkownik anulował już po zakończeniu pobierania.
+                producerFinished = true;
                 // Proces DD może zwrócić powodzenie już po anulowaniu użytkownika — nie publikujmy wtedy cache.
                 ct.ThrowIfCancellationRequested();
-                // Normalny zwrot RunDownloadAsync oznacza zakończony proces DD (czeka na exit), więc staging jest nasz.
-                producerFinished = true;
 
                 // Błąd publikacji (także nieudane odłożenie niepoprawnego celu) loguje serwis; o współbieżności
                 // mówimy tylko, gdy cel faktycznie zawiera poprawny cache.
@@ -255,7 +265,7 @@ public sealed class SteamVanillaProvider
             }
             finally
             {
-                // Przy anulowaniu/błędzie DD może być zabity bez czekania na wyjście — wtedy staging zostaje.
+                // Anulowanie w trakcie albo limit czasu: DD dostaje Kill bez potwierdzenia wyjścia — staging zostaje.
                 if (producerFinished)
                     _cacheService.DeleteOwnStaging(stagingPath, log.Write);
                 else
@@ -470,6 +480,12 @@ public sealed class SteamVanillaProvider
 
                 ct.ThrowIfCancellationRequested();
 
+                // Archiwum rozpakowane bez struktury gry to błąd źródła, nie publikacji: ta sama obsługa co
+                // wyjątek ekstraktora (hash, pytanie o ponowienie, rekord .failed), bez usuwania wspólnego archiwum.
+                if (!File.Exists(Path.Combine(payloadPath, "Among Us.exe"))
+                    || !Directory.Exists(Path.Combine(payloadPath, "Among Us_Data")))
+                    throw new InvalidDataException("Rozpakowana paczka vanilla nie zawiera plików gry.");
+
                 // Błąd publikacji (także nieudane odłożenie niepoprawnego celu) loguje serwis; o współbieżności
                 // mówimy tylko, gdy cel faktycznie zawiera poprawny cache.
                 if (_cacheService.TryPublishStaging(
@@ -573,14 +589,18 @@ public sealed class SteamVanillaProvider
     private static string? ReadFailedArchiveRecord(string vanillaRoot, string storageVersion, IDiagnosticsOutput log)
     {
         var path = VanillaCacheService.GetFailedArchiveRecordPath(vanillaRoot, storageVersion);
+        if (!File.Exists(path))
+            return null;
+
         try
         {
-            return File.Exists(path) ? File.ReadAllText(path).Trim() : null;
+            return File.ReadAllText(path).Trim();
         }
         catch (Exception ex)
         {
+            // Rekord istnieje, ale jest nieczytelny: stan archiwum nieustalony, jak przy pustym rekordzie.
             log.Write($"[Vanilla] Nie udało się odczytać informacji o uszkodzonym archiwum: {ex.Message}");
-            return null;
+            return string.Empty;
         }
     }
 
