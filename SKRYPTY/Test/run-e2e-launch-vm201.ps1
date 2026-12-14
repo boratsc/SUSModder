@@ -12,7 +12,7 @@ $name = "SUSModderE2ELaunch"
 Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction SilentlyContinue
 $arg = "-NoProfile -ExecutionPolicy Bypass -Command `"& '$script' -Root '$Root' -Launch *>&1 | Out-File -Encoding utf8 '$log'; exit `$LASTEXITCODE`""
 $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $arg
-$principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive
+$principal = New-ScheduledTaskPrincipal -UserId (whoami) -LogonType Interactive
 Register-ScheduledTask -TaskName $name -Action $action -Principal $principal | Out-Null
 Start-ScheduledTask -TaskName $name
 $deadline = (Get-Date).AddMinutes($TimeoutMin)
