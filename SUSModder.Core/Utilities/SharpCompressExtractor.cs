@@ -56,7 +56,7 @@ public class SharpCompressExtractor
         var readerOptions = new ReaderOptions
         {
             Password = password,
-            LeaveStreamOpen = false,
+            LeaveStreamOpen = true, // strumienie otwieramy i zamykamy sami: wyjątek przy nierozpoznanym formacie nie może zostawić uchwytu (Windows: nie da się skasować katalogu temp)
             LookForHeader = true
         };
 
@@ -66,13 +66,17 @@ public class SharpCompressExtractor
             ct.ThrowIfCancellationRequested();
             // SharpCompress 0.50 no longer exposes compressed TARs through IArchive.
             // Keep content-based detection (downloads need not retain their extension).
-            if (ArchiveFactory.GetArchiveInformation(archivePath, readerOptions) is null)
+            bool isTarLike;
+            using (var probe = File.OpenRead(archivePath))
+                isTarLike = ArchiveFactory.GetArchiveInformation(probe, readerOptions) is null;
+            if (isTarLike)
             {
                 ExtractStreamingTar(archivePath, extractPath, readerOptions, options, progress, ct);
                 return;
             }
 
-            using var archive = ArchiveFactory.OpenArchive(archivePath, readerOptions);
+            using var archiveStream = File.OpenRead(archivePath);
+            using var archive = ArchiveFactory.OpenArchive(archiveStream, readerOptions);
 
             // Pre-compute całkowity rozmiar i liczbę plików
             long totalBytes = archive.TotalUncompressedSize;
@@ -135,7 +139,8 @@ public class SharpCompressExtractor
         long totalBytes = 0;
         long totalFiles = 0;
         // As with archive.Entries, enumerate once for accurate progress totals.
-        using (var counter = ReaderFactory.OpenReader(archivePath, readerOptions))
+        using (var counterStream = File.OpenRead(archivePath))
+        using (var counter = ReaderFactory.OpenReader(counterStream, readerOptions))
         {
             if (counter.Type != ArchiveType.Tar)
                 throw new InvalidFormatException("Unsupported archive format.");
@@ -153,7 +158,8 @@ public class SharpCompressExtractor
 
         ct.ThrowIfCancellationRequested();
         progress?.Report(new ExtractionProgress(0, totalBytes, "Rozpakowywanie..."));
-        using var reader = ReaderFactory.OpenReader(archivePath, readerOptions);
+        using var readerStream = File.OpenRead(archivePath);
+        using var reader = ReaderFactory.OpenReader(readerStream, readerOptions);
         ExtractReader(reader, extractPath, options, totalBytes, totalFiles, progress, ct);
         progress?.Report(new ExtractionProgress(
             totalBytes, totalBytes, $"Rozpakowano {totalFiles} plików"));
