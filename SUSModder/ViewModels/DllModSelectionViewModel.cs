@@ -270,12 +270,12 @@ namespace SUSModder.ViewModels
                 
                 if (!string.IsNullOrEmpty(installedPath) && File.Exists(installedPath))
                 {
-                    summaryLines.Add($"✅ Zainstalowano: {dllMod.ModName}");
+                    summaryLines.Add(_localizationService.GetFormatted("DllManager.Summary.Installed", dllMod.ModName ?? ""));
                     dllMod.IsInstalled = true;
                 }
                 else
                 {
-                    summaryLines.Add($"❌ Błąd instalacji: {dllMod.ModName}");
+                    summaryLines.Add(_localizationService.GetFormatted("DllManager.Summary.InstallFailed", dllMod.ModName ?? ""));
                     allSuccessful = false;
                 }
             }
@@ -288,19 +288,19 @@ namespace SUSModder.ViewModels
                 
                 if (success)
                 {
-                    summaryLines.Add($"✅ Usunięto: {dllMod.ModName}");
+                    summaryLines.Add(_localizationService.GetFormatted("DllManager.Summary.Removed", dllMod.ModName ?? ""));
                     dllMod.IsInstalled = false;
                 }
                 else
                 {
-                    summaryLines.Add($"❌ Błąd usuwania: {dllMod.ModName}");
+                    summaryLines.Add(_localizationService.GetFormatted("DllManager.Summary.RemoveFailed", dllMod.ModName ?? ""));
                     allSuccessful = false;
                 }
             }
 
             // Podsumowanie
             string statusEmoji = allSuccessful ? "✅" : "⚠️";
-            InstallationSummary = $"{statusEmoji} Operacje zakończone\n\n" + string.Join("\n", summaryLines);
+            InstallationSummary = _localizationService.GetFormatted("DllManager.Summary.Header", statusEmoji) + "\n\n" + string.Join("\n", summaryLines);
             IsInstallationComplete = true;
 
             System.Diagnostics.Debug.WriteLine($"🏁 Zakończono operacje. Sukces: {allSuccessful}");

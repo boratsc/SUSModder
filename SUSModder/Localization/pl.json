@@ -5,6 +5,13 @@
     "ServerUnavailable": "Nie można wybrać wersji DLL {0}: serwer jest niedostępny."
   },
   "App": {
+    "InitErrorTitle": "Błąd podczas inicjalizacji aplikacji",
+    "ErrorDetails": {
+      "Message": "Komunikat: {0}",
+      "Type": "Typ błędu: {0}",
+      "Inner": "Błąd wewnętrzny: {0}",
+      "StackTrace": "Ślad stosu:\n{0}"
+    },
     "WindowTitle": {
       "BetaVersion": "wersja testowa {0}"
     }
@@ -466,6 +473,7 @@
       "InstalledMods": "Zainstalowanych modów: ",
       "InstalledModsCount": "Zainstalowanych modów: {0}",
       "AvailableUpdatesCount": "Dostępne aktualizacje: {0}",
+      "AvailableUpdatesTooltipHeader": "Dostępne aktualizacje modów:",
       "InstalledModsList": "📦 Zainstalowane mody:",
       "UpdatesRequiredList": "⚠️ Wymagają aktualizacji:",
       "API": "API",
@@ -711,6 +719,13 @@
     "NoAvailableMods": "Brak dostępnych modyfikacji DLL",
     "CheckConnection": "Sprawdź połączenie internetowe lub konfigurację repozytoriów",
     "OperationsComplete": "Operacje zakończone",
+    "Summary": {
+      "Installed": "✅ Zainstalowano: {0}",
+      "InstallFailed": "❌ Błąd instalacji: {0}",
+      "Removed": "✅ Usunięto: {0}",
+      "RemoveFailed": "❌ Błąd usuwania: {0}",
+      "Header": "{0} Operacje zakończone"
+    },
     "BackButton": "Wróć",
     "CloseButton": "Zamknij",
     "ConfirmChanges": "Zatwierdź zmiany",
@@ -883,6 +898,10 @@
       "Header": "Pobieranie Among Us ze Steam",
       "Description": "SUSModder nie prosi o hasło Steam. Zeskanuj kod w aplikacji Steam na telefonie.",
       "StatusPreparing": "Przygotowywanie logowania Steam...",
+      "StatusDownloading": "Pobieranie: {0}% {1}",
+      "StatusScanCode": "Zeskanuj kod w aplikacji Steam na telefonie.",
+      "StatusWaitingForQr": "Oczekiwanie na kod QR ze Steam...",
+      "StatusFailed": "Logowanie nie powiodło się.",
       "FallbackButton": "Użyj kopii zapasowej (7z)",
       "CancelButton": "Anuluj"
     },
@@ -1252,7 +1271,23 @@
     "CancelButton": "❌ Anuluj"
   },
   "Splash": {
-    "Loading": "Ładowanie..."
+    "Loading": "Ładowanie...",
+    "Progress": {
+      "Logging": "Uruchamianie logowania...",
+      "Interface": "Ładowanie interfejsu...",
+      "Config": "Ładowanie konfiguracji...",
+      "Finalizing": "Finalizacja...",
+      "EpicCheck": "Sprawdzanie logowania Epic Games...",
+      "EpicPrepare": "Przygotowywanie Epic Games...",
+      "EpicVerify": "Weryfikacja sesji Epic Games...",
+      "EpicLogin": "Logowanie do Epic Games...",
+      "ModConfig": "Ładowanie konfiguracji modów...",
+      "DetectGame": "Wykrywanie Among Us...",
+      "RefreshMods": "Odświeżanie listy modów...",
+      "Resources": "Ładowanie zasobów...",
+      "Services": "Uruchamianie usług...",
+      "Ready": "Gotowe!"
+    }
   },
   "LanguageSelection": {
     "WindowTitle": "Wybór języka"

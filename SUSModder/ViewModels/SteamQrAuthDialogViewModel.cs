@@ -90,7 +90,7 @@ public class SteamQrAuthDialogViewModel : ViewModelBase
                 {
                     Dispatcher.UIThread.Post(() =>
                     {
-                        StatusText = $"Pobieranie: {p.Percent.Value:0.#}% {p.LastFileName}";
+                        StatusText = _localizationService.GetFormatted("Dialogs.SteamQr.StatusDownloading", p.Percent.Value.ToString("0.#"), p.LastFileName ?? string.Empty);
                     });
                 }
             };
@@ -106,12 +106,12 @@ public class SteamQrAuthDialogViewModel : ViewModelBase
                     Dispatcher.UIThread.Post(() =>
                     {
                         QrDisplay = qrBlock;
-                        StatusText = "Zeskanuj kod w aplikacji Steam na telefonie.";
+                        StatusText = _localizationService.Get("Dialogs.SteamQr.StatusScanCode");
                     });
                 }
             };
 
-            StatusText = "Oczekiwanie na kod QR ze Steam...";
+            StatusText = _localizationService.Get("Dialogs.SteamQr.StatusWaitingForQr");
             _context.Log.Write("[Steam QR] Uruchamiam DepotDownloader z logowaniem QR.");
 
             await _runner.RunDownloadAsync(
@@ -134,7 +134,7 @@ public class SteamQrAuthDialogViewModel : ViewModelBase
             _context.Log.Write($"[Steam QR] Błąd: {ex.Message}");
             HasError = true;
             ErrorText = ex.Message;
-            StatusText = "Logowanie nie powiodło się.";
+            StatusText = _localizationService.Get("Dialogs.SteamQr.StatusFailed");
             IsBusy = false;
         }
     }

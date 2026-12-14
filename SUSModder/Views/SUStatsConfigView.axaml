@@ -241,8 +241,8 @@
 					<!-- Komunikat błędu                                               -->
 					<!-- ============================================================ -->
 					<Border IsVisible="{Binding HasError}"
-							Background="#40E04040"
-							BorderBrush="#E04040"
+							Background="{DynamicResource ErrorBannerFillBrush}"
+							BorderBrush="{DynamicResource DangerBrush}"
 							BorderThickness="1"
 							CornerRadius="6"
 							Padding="12">
@@ -250,9 +250,9 @@
 							<TextBlock Text="&#x26A0;"
 									   FontSize="14"
 									   VerticalAlignment="Center"
-									   Foreground="#E04040"/>
+									   Foreground="{DynamicResource DangerBrush}"/>
 							<TextBlock Text="{Binding ErrorMessage}"
-									   Foreground="#E04040"
+									   Foreground="{DynamicResource DangerBrush}"
 									   FontSize="12"
 									   VerticalAlignment="Center"
 									   TextWrapping="Wrap"/>

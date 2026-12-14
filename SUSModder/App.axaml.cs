@@ -183,6 +183,10 @@ public partial class App : Application
     /// </summary>
     public static ILocalizationService? StartupLocalization { get; private set; }
 
+    /// <summary>Tekst postępu splasha w języku startu; fallback (polski) gdy serwisu jeszcze nie ma.</summary>
+    private static string SplashText(string key, string fallback) =>
+        (StartupLocalization ?? ResolveLocalizationFromServices())?.Get(key) ?? fallback;
+
     /// <summary>Domyślny odczyt języka z DI (null przed zbudowaniem kontenera).</summary>
     internal static Func<ILocalizationService?> ResolveLocalizationFromServices { get; set; } =
         () => _serviceProvider?.GetService<ILocalizationService>();
@@ -608,7 +612,7 @@ public partial class App : Application
             }
 
             // KROK 2: Inicjalizacja ConsoleLogger (20%)
-            _splashWindow?.UpdateProgress(0.1, "Uruchamianie logowania...");
+            _splashWindow?.UpdateProgress(0.1, SplashText("Splash.Progress.Logging", "Uruchamianie logowania..."));
             await Dispatcher.UIThread.InvokeAsync(() => ConsoleLogger.Initialize());
 
             // Telemetria jest teraz inicjalizowana po pokazaniu MainWindow (Point 1 optymalizacji)
@@ -616,7 +620,7 @@ public partial class App : Application
             await _splashWindow?.AnimateProgressAsync(0.2)!;
 
             // KROK 3: Tworzenie MainWindow i ViewModel (40%)
-            _splashWindow?.UpdateProgress(0.2, "Ładowanie interfejsu...");
+            _splashWindow?.UpdateProgress(0.2, SplashText("Splash.Progress.Interface", "Ładowanie interfejsu..."));
             MainWindow? mainWindow = null;
             MainWindowViewModel? viewModel = null;
 
@@ -640,7 +644,7 @@ public partial class App : Application
             }
 
             // KROK 4: Asynchroniczna inicjalizacja danych w ViewModel (90%)
-            _splashWindow?.UpdateProgress(0.4, "Ładowanie konfiguracji...");
+            _splashWindow?.UpdateProgress(0.4, SplashText("Splash.Progress.Config", "Ładowanie konfiguracji..."));
             await viewModel.InitializeApplicationAsync((progress, status) =>
             {
                 // Callback do aktualizacji progressu (0.0 - 1.0 mapowane na 40% - 90%)
@@ -650,7 +654,7 @@ public partial class App : Application
             await _splashWindow?.AnimateProgressAsync(0.9)!;
 
             // KROK 5: Zamiana okien (100%)
-            _splashWindow?.UpdateProgress(0.9, "Finalizacja...");
+            _splashWindow?.UpdateProgress(0.9, SplashText("Splash.Progress.Finalizing", "Finalizacja..."));
             await _splashWindow?.AnimateProgressAsync(1.0)!;
 
             await Dispatcher.UIThread.InvokeAsync(async () =>
@@ -991,14 +995,14 @@ public partial class App : Application
     {
         try
         {
-            _splashWindow?.UpdateProgress(0.1, "Sprawdzanie logowania Epic Games...");
+            _splashWindow?.UpdateProgress(0.1, SplashText("Splash.Progress.EpicCheck", "Sprawdzanie logowania Epic Games..."));
 
             var diagnostics = new StartupDiagnosticsOutput();
             var userInteraction = new StartupEpicUserInteraction(_splashWindow);
             var epicManager = new EpicVersionManager(diagnostics, userInteraction);
 
             // Pobierz legendary.exe jeśli nie istnieje
-            _splashWindow?.UpdateProgress(0.1, "Przygotowywanie Epic Games...");
+            _splashWindow?.UpdateProgress(0.1, SplashText("Splash.Progress.EpicPrepare", "Przygotowywanie Epic Games..."));
             await epicManager.EnsureLegendaryExistsAsync();
 
             // Uszkodzony lub nieznany plik naprawiamy przed logowaniem, nigdy go nie uruchamiając.
@@ -1019,7 +1023,7 @@ public partial class App : Application
             }
 
             // Sprawdź status logowania
-            _splashWindow?.UpdateProgress(0.12, "Weryfikacja sesji Epic Games...");
+            _splashWindow?.UpdateProgress(0.12, SplashText("Splash.Progress.EpicVerify", "Weryfikacja sesji Epic Games..."));
             bool isLoggedIn = await epicManager.CheckAuthStatusAsync();
 
             if (isLoggedIn)
@@ -1066,7 +1070,7 @@ public partial class App : Application
                 if (dialogResult == "login")
                 {
                     // Próba logowania przez EpicAuthDialog
-                    _splashWindow?.UpdateProgress(0.12, "Logowanie do Epic Games...");
+                    _splashWindow?.UpdateProgress(0.12, SplashText("Splash.Progress.EpicLogin", "Logowanie do Epic Games..."));
                     bool loginSuccess = await epicManager.LoginAsync();
 
                     if (loginSuccess)
