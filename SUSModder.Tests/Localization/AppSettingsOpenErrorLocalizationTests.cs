@@ -11,7 +11,7 @@ public class AppSettingsOpenErrorLocalizationTests
 {
     private static readonly (string Key, string Polish)[] Messages =
     [
-        ("Settings.Main.OpenFailed", "Nie udało się otworzyć ustawień: {0}"),
+        ("Settings.Main.OpenFailed", "Nie udało się otworzyć ustawień. Szczegóły zapisano w logu."),
         ("Dialogs.Error.Title", "Błąd")
     ];
 
@@ -37,7 +37,7 @@ public class AppSettingsOpenErrorLocalizationTests
         var source = File.ReadAllText(Path.Combine(RepoRoot(), "SUSModder", "ViewModels", "MainWindowViewModel.AppSettings.cs"));
 
         Assert.Matches(
-            @"ShowErrorDialogAsync\(\s*_localizationService\.GetFormatted\(""Settings\.Main\.OpenFailed"", ex\.Message\),\s*_localizationService\.Get\(""Dialogs\.Error\.Title""\)\)",
+            @"ShowErrorDialogAsync\(\s*_localizationService\.Get\(""Settings\.Main\.OpenFailed""\),\s*_localizationService\.Get\(""Dialogs\.Error\.Title""\)\)",
             source);
         Assert.DoesNotContain("Nie udało się otworzyć ustawień:", source, StringComparison.Ordinal);
     }

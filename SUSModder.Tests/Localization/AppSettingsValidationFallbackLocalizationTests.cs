@@ -19,7 +19,7 @@ public class AppSettingsValidationFallbackLocalizationTests
     {
         ("AppSettings.ValidationError", "Błąd walidacji"),
         ("AppSettings.AccessError", "Błąd dostępu"),
-        ("AppSettings.CannotAccessDirectory", "Nie można utworzyć lub uzyskać dostępu do katalogu:\n{0}\n\nBłąd: {1}"),
+        ("AppSettings.CannotAccessDirectory", "Nie można utworzyć lub uzyskać dostępu do katalogu:\n{0}\n\nSzczegóły zapisano w logu."),
         ("Settings.Paths.ModsInstallPath.Empty", "Ścieżka instalacji modów nie może być pusta"),
         ("Settings.Paths.ModsInstallPath.Invalid", "Nieprawidłowa ścieżka"),
         ("Settings.Paths.ModsInstallPath.ProtectedLocation", "Katalog instalacji modów nie może znajdować się w Program Files, folderze gry Steam ani w instalacji Among Us."),
@@ -72,7 +72,7 @@ public class AppSettingsValidationFallbackLocalizationTests
         // Fallbacki tytułów i dostępu (po ?? w SaveSettings) też muszą być polskie.
         Assert.Contains("Błąd walidacji", fullText);
         Assert.Contains("Błąd dostępu", fullText);
-        Assert.Contains("Nie można utworzyć lub uzyskać dostępu do katalogu:\\n{0}\\n\\nBłąd: {1}", fullText);
+        Assert.Contains("Nie można utworzyć lub uzyskać dostępu do katalogu:\\n{0}\\n\\nSzczegóły zapisano w logu.", fullText);
         Assert.DoesNotContain("?? \"Validation error\"", fullText);
         Assert.DoesNotContain("?? \"Access error\"", fullText);
     }

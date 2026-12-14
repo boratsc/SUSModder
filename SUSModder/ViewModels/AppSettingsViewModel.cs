@@ -918,7 +918,7 @@ namespace SUSModder.ViewModels
                 {
                     var title = _localizationService?.Get("AppSettings.AccessError") ?? "Błąd dostępu";
                     AppDiagnostics.Write($"Cannot access mods directory: {ex}");
-                    var messageTemplate = _localizationService?.Get("AppSettings.CannotAccessDirectory") ?? "Nie można utworzyć lub uzyskać dostępu do katalogu:\n{0}";
+                    var messageTemplate = _localizationService?.Get("AppSettings.CannotAccessDirectory") ?? "Nie można utworzyć lub uzyskać dostępu do katalogu:\n{0}\n\nSzczegóły zapisano w logu.";
                     var message = string.Format(messageTemplate, ModsInstallPath);
                     await ShowErrorAsync(title, message);
                     return;

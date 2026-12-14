@@ -74,7 +74,7 @@ namespace SUSModder.ViewModels
             {
                 AppDiagnostics.Write($"Error during update check: {ex.Message}");
                 await ShowErrorDialogAsync(
-                    _localizationService.Get("Updates.CheckFailed"),
+                    _localizationService.Get("Updates.CheckFailedWithoutDetails"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
         }

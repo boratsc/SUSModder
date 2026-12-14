@@ -11,8 +11,8 @@ public class GameLaunchErrorMessageLocalizationTests
 {
     private static readonly (string Key, string Polish)[] Messages =
     [
-        ("GameLaunch.LaunchError", "Błąd podczas uruchamiania gry: {0}"),
-        ("GameLaunch.EpicLaunchError", "Błąd uruchamiania gry Epic: {0}\n\nLog:\n{1}"),
+        ("GameLaunch.LaunchError", "Błąd podczas uruchamiania gry. Szczegóły zapisano w logu."),
+        ("GameLaunch.EpicLaunchError", "Błąd uruchamiania gry Epic. Szczegóły zapisano w logu.\n\nLog:\n{0}"),
         ("GameLaunch.EpicErrorTitle", "Błąd Epic Games"),
         ("Dialogs.Error.Title", "Błąd")
     ];
@@ -39,7 +39,7 @@ public class GameLaunchErrorMessageLocalizationTests
         // W catch ContinueLaunchAsync (błąd startu gry Steam/Epic).
         var call = FindErrorCall(ExtractMethod("private async Task ContinueLaunchAsync", "private Task<bool> ConfirmLaunchWithOldModLayoutAsync"), 0);
 
-        Assert.Contains("string.Format(_localizationService.Get(\"GameLaunch.LaunchError\"), ex.Message)", call, StringComparison.Ordinal);
+        Assert.Contains("_localizationService.Get(\"GameLaunch.LaunchError\")", call, StringComparison.Ordinal);
         Assert.Contains("_localizationService.Get(\"Dialogs.Error.Title\")", call, StringComparison.Ordinal);
     }
 
@@ -50,7 +50,7 @@ public class GameLaunchErrorMessageLocalizationTests
         var body = ExtractMethod("private async Task ShowEpicErrorDialogAsync", "private async Task CreateApiSetFileIfNeeded");
         var call = FindErrorCall(body, 0);
 
-        Assert.Contains("string.Format(_localizationService.Get(\"GameLaunch.EpicLaunchError\"), ex.Message, logContent)", call, StringComparison.Ordinal);
+        Assert.Contains("string.Format(_localizationService.Get(\"GameLaunch.EpicLaunchError\"), logContent)", call, StringComparison.Ordinal);
         Assert.Contains("_localizationService.Get(\"GameLaunch.EpicErrorTitle\")", call, StringComparison.Ordinal);
     }
 

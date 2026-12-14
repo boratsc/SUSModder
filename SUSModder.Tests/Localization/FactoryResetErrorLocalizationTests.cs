@@ -4,8 +4,8 @@ using Xunit;
 namespace SUSModder.Tests.Localization;
 
 /// <summary>
-/// Komunikat błędu resetu aplikacji: PL i EN istnieją, mają identyczny placeholder {0}
-/// (szczegóły błędu) i nie obiecują, że nic nie zostało usunięte.
+/// Komunikat błędu resetu aplikacji: PL i EN istnieją, mają brak placeholderów
+/// (szczegóły błędu trafiają do logu, nie do okna) i nie obiecują, że nic nie zostało usunięte.
 /// </summary>
 public class FactoryResetErrorLocalizationTests
 {
@@ -25,7 +25,7 @@ public class FactoryResetErrorLocalizationTests
 
         Assert.Empty(Placeholders(pl["Tools.FactoryReset.ErrorTitle"]));
         Assert.Empty(Placeholders(en["Tools.FactoryReset.ErrorTitle"]));
-        Assert.Equal(new[] { "0" }, Placeholders(pl["Tools.FactoryReset.ErrorMessage"]));
+        Assert.Empty(Placeholders(pl["Tools.FactoryReset.ErrorMessage"]));
         Assert.Equal(Placeholders(pl["Tools.FactoryReset.ErrorMessage"]), Placeholders(en["Tools.FactoryReset.ErrorMessage"]));
     }
 
