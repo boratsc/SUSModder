@@ -229,8 +229,11 @@ public sealed class SteamVanillaProviderDownloadIsolationTests : IDisposable
         var foreign = RandomBytes(1200);
         var downloads = new[] { RandomBytes(1500), RandomBytes(1600) };
         var downloadCount = 0;
+        var leftoversAtSecondDownload = -1;
         provider.DownloadArchiveForTests = (tempPath, _) =>
         {
+            if (downloadCount == 1)
+                leftoversAtSecondDownload = Directory.GetFiles(_root, "*.download", SearchOption.TopDirectoryOnly).Length;
             var bytes = downloads[downloadCount++];
             File.WriteAllBytes(tempPath, bytes);
             return Task.FromResult<string?>(Sha256Verifier.ComputeHex(bytes));
@@ -259,16 +262,23 @@ public sealed class SteamVanillaProviderDownloadIsolationTests : IDisposable
         Assert.NotEqual(Archive, extracted[0].Source);
         // Błąd prywatnej kopii nie przenosi decyzji na obcy wspólny plik: ponowienie pobiera świeże bajty.
         Assert.Equal(Sha256Verifier.ComputeHex(downloads[1]), extracted[1].Hash);
+        // Zakończona, nieudana prywatna kopia jest usunięta przed kolejnym pobraniem.
+        Assert.Equal(0, leftoversAtSecondDownload);
         Assert.Equal(foreign, File.ReadAllBytes(Archive));
     }
 
-    [Fact(Timeout = 60000)]
-    public async Task Fallback_NewInstallAfterDeclinedRetry_DownloadsFresh_WhenSharedArchiveStillFailed()
+    [Theory(Timeout = 60000)]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Fallback_NewInstallAfterDeclinedRetry_DownloadsFresh_WhenSharedArchiveStillFailed(bool canAskUser)
     {
         Directory.CreateDirectory(_root);
         var broken = RandomBytes(1200);
         File.WriteAllBytes(Archive, broken);
-        var declining = new ModManagerUserCallbacks { ConfirmAsync = (_, _) => Task.FromResult(false) };
+        // Odmowa ponowienia albo brak możliwości zapytania użytkownika: oba zapisują rekord błędu.
+        var declining = canAskUser
+            ? new ModManagerUserCallbacks { ConfirmAsync = (_, _) => Task.FromResult(false) }
+            : new ModManagerUserCallbacks();
         var first = new SteamVanillaProvider(ConfigurationFor(null));
         first.ExtractForTests = (_, _, _, _, _) => throw new InvalidOperationException("symulowany błąd rozpakowywania");
 
@@ -301,6 +311,39 @@ public sealed class SteamVanillaProviderDownloadIsolationTests : IDisposable
         Assert.Equal(Sha256Verifier.ComputeHex(fresh), Assert.Single(extractedHashes));
         // Wspólne archiwum nie jest usuwane bezwarunkowo.
         Assert.Equal(broken, File.ReadAllBytes(Archive));
+    }
+
+    [Fact]
+    public async Task Fallback_EmptyFailedRecord_ForcesFreshDownload_EvenWhenArchiveIsReadable()
+    {
+        Directory.CreateDirectory(_root);
+        var shared = RandomBytes(1200);
+        File.WriteAllBytes(Archive, shared);
+        // Pusty rekord: przy poprzednim błędzie hasha nie dało się policzyć.
+        File.WriteAllText(VanillaCacheService.GetFailedArchiveRecordPath(_root, "test"), string.Empty);
+        var fresh = RandomBytes(1500);
+        var downloads = 0;
+        var provider = new SteamVanillaProvider(ConfigurationFor(null));
+        provider.DownloadArchiveForTests = (tempPath, _) =>
+        {
+            downloads++;
+            File.WriteAllBytes(tempPath, fresh);
+            return Task.FromResult<string?>(Sha256Verifier.ComputeHex(fresh));
+        };
+        var extractedHashes = new List<string>();
+        provider.ExtractForTests = (source, payload, _, _, _) =>
+        {
+            extractedHashes.Add(Sha256Verifier.ComputeHex(File.ReadAllBytes(source)));
+            FillGame(payload);
+            return Task.CompletedTask;
+        };
+
+        var (result, log) = await InvokeAsync(new ModManagerUserCallbacks(), CancellationToken.None, null, provider);
+
+        Assert.True(result.Success, Failure(result, log));
+        Assert.Equal(1, downloads);
+        Assert.Equal(Sha256Verifier.ComputeHex(fresh), Assert.Single(extractedHashes));
+        Assert.Equal(shared, File.ReadAllBytes(Archive));
     }
 
     [Fact]

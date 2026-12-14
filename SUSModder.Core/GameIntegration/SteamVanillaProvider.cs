@@ -310,7 +310,15 @@ public sealed class SteamVanillaProvider
         // po kolizji albo hasha nie dało się policzyć, więc wspólny plik nie jest dowodem świeżej treści.
         var archivePath = VanillaCacheService.GetArchivePath(vanillaRoot, storageVersion);
         // Nowa instalacja po odmowie ponowienia: hash archiwum, które wtedy zawiodło, jest zapisany na dysku.
-        failedArchiveHash ??= ReadFailedArchiveRecord(vanillaRoot, storageVersion, log);
+        if (failedArchiveHash is null && !forceFreshDownload)
+        {
+            var record = ReadFailedArchiveRecord(vanillaRoot, storageVersion, log);
+            // Pusty rekord = hasha nie dało się wtedy policzyć: stan archiwum nieustalony, więc pobieramy świeżą kopię.
+            if (record is { Length: 0 })
+                forceFreshDownload = true;
+            else
+                failedArchiveHash = record;
+        }
         var apiBaseUrl = (_configuration.GetSection("Configuration")["ApiV2BaseUrl"] ?? ApiV2Defaults.BaseUrl).TrimEnd('/');
         var downloadUrl = $"{apiBaseUrl}/downloads/vanilla/{storageVersion}";
 
@@ -496,6 +504,10 @@ public sealed class SteamVanillaProvider
             failedHash = await TryGetFileHashAsync(archivePath, ct);
             var failedPrivateCopy = !string.Equals(
                 archivePath, VanillaCacheService.GetArchivePath(vanillaRoot, storageVersion), StringComparison.Ordinal);
+            // Prywatna kopia to zawsze własny plik .download tej operacji; ekstraktor skończył, hash odczytany,
+            // więc usuwamy ją przed ponowieniem, żeby kolejne próby nie trzymały pełnych archiwów. Wspólnego nie ruszamy.
+            if (failedPrivateCopy)
+                DeleteOwnDownloadTemp(archivePath, log);
 
             if (userCallbacks.ConfirmAsync is null)
             {
