@@ -234,19 +234,9 @@ namespace SUSModder.Core.Services
                 }
             }
 
-            var pending = new Stack<string>();
-            pending.Push(path);
-            while (pending.Count > 0)
-            {
-                foreach (var entry in Directory.EnumerateFileSystemEntries(pending.Pop()))
-                {
-                    if (FileSystemUtilities.IsReparsePoint(entry))
-                        throw new InvalidOperationException("mod_pack_repair_path_is_link");
-                    var attributes = File.GetAttributes(entry);
-                    if (attributes.HasFlag(FileAttributes.Directory))
-                        pending.Push(entry);
-                }
-            }
+            // Wspólny skan o semantyce kanonu (błąd IO = "jest link", fail-closed).
+            if (RepairSessionCopyGuard.HasAnyReparsePoint(path))
+                throw new InvalidOperationException("mod_pack_repair_path_is_link");
         }
 
         public async Task<ModInstanceDll> InstallDllToInstanceAsync(
