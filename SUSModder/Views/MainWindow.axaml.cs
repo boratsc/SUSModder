@@ -474,13 +474,11 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
-        if (Design.IsDesignMode)
+        if (Design.IsDesignMode || _chatAnchorStartupApplied)
             return;
-        TrapFocusInModalOverlays();
-        if (_chatAnchorStartupApplied)
-            return;
-        FitToWorkArea();
         _chatAnchorStartupApplied = true;
+        TrapFocusInModalOverlays();
+        FitToWorkArea();
 
         // Po restarcie preferencja jest już w VM, ale okno startuje wąskie — przywróć dokowanie.
         if (DataContext is MainWindowViewModel vm && vm.ChatAnchored)
