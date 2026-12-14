@@ -57,7 +57,18 @@ public abstract class LaunchSupervisor
         try
         {
             // 2. Pre-launch hook (steam_appid.txt, SUStats, etc.)
-            await OnBeforeLaunchAsync(context, cancellationToken);
+            try
+            {
+                await OnBeforeLaunchAsync(context, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                result.DiagnosisCodes.Add(DiagnosisCode.ProcessStartFailed);
+                result.Severity = DiagnosisSeverity.Critical;
+                result.TechnicalSummary = $"Pre-launch hook failed: {ex.Message}";
+                result.IsSuccessful = false;
+                return result;
+            }
 
             // 3. Start procesu
             Process? process;

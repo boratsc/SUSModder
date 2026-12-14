@@ -176,6 +176,8 @@ namespace SUSModder.Core.Services
 
                     Directory.CreateDirectory(appData);
                     File.WriteAllText(ForceOnboardingFlagPath, "factory-reset");
+                    // Flaga znika dopiero po pełnym sukcesie: przy porażce reset zostanie ponowiony.
+                    File.Delete(PendingResetFlagPath);
                     return true;
                 }
                 catch (Exception ex) when (attempt < 8)
@@ -208,6 +210,9 @@ namespace SUSModder.Core.Services
             {
                 // Tokeny właściciela paczek przetrwają reset (credentials, nie ustawienia) — decyzja użytkownika.
                 if (string.Equals(Path.GetFileName(file), PackOwnerTokenStore.FileName, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (string.Equals(Path.GetFileName(file), PendingResetFlagFileName, StringComparison.OrdinalIgnoreCase))
                     continue;
 
                 TryDeleteFile(file);

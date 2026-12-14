@@ -154,16 +154,14 @@ public class CompatibilityServiceEdgeTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Check_OnlyEntriesForOtherPair_CharacterizesFallbackToAllEntries()
+    public async Task Check_OnlyEntriesForOtherPair_ReturnsNullLikeNoEntry()
     {
-        // BUG?: gdy API zwróci wyłącznie wpisy innej pary, serwis wybiera najlepszy z nich (relevant.Count == 0 -> wszystkie)
-        // i raportuje status cudzej pary jako status zapytanej. Charakteryzujemy obecne zachowanie.
         int dll = Ids(), full = Ids();
         ApiReturns(() => Ok(Entry(1, "F", dll + 1, full + 1)));
 
         var result = await Service(false).CheckCompatibilityAsync(dll, full, TestContext.Current.CancellationToken);
 
-        Assert.Equal(CompatibilityStatus.Favorite, result!.Status);
+        Assert.Null(result);
     }
 
     [Fact]
@@ -204,16 +202,15 @@ public class CompatibilityServiceEdgeTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Check_CallerCancellation_CharacterizesSwallowedAsNull()
+    public async Task Check_CallerCancellation_IsPropagated()
     {
-        // BUG?: anulowanie przez wywołującego jest połykane i zwraca null (UI nie odróżnia "brak danych" od "anulowano").
         int dll = Ids(), full = Ids();
         using var cts = new CancellationTokenSource();
         cts.Cancel();
         _api.Setup(a => a.GetCompatibilityAsync(It.IsAny<CompatibilityQueryParams>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .Returns((CompatibilityQueryParams _, string? _, CancellationToken ct) => Task.FromCanceled<SusModderApiResult<CompatibilityDataDto>>(ct));
 
-        Assert.Null(await Service().CheckCompatibilityAsync(dll, full, cts.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Service().CheckCompatibilityAsync(dll, full, cts.Token));
     }
 
     [Fact]

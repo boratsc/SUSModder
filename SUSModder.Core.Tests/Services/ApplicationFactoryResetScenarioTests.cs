@@ -383,11 +383,8 @@ public sealed class ApplicationFactoryResetScenarioTests : IDisposable
         // 8 prób = 7 pauz po 400 ms (dolna granica, niezależna od obciążenia maszyny).
         Assert.True(watch.ElapsedMilliseconds >= 2700, $"zbyt szybko: {watch.ElapsedMilliseconds} ms");
         Assert.False(File.Exists(ApplicationFactoryResetService.ForceOnboardingFlagPath));
-        // BUG?: na Windows ClearDirectoryContents kasuje pliki alfabetycznie, więc flaga "pending-..." znika
-        // zanim zawiedzie zablokowany "susmodder.db": reset zgłasza porażkę, a flagi do ponowienia przy
-        // następnym starcie już nie ma. Na Unixie blokada dotyczy całego katalogu i flaga zostaje.
-        if (!OperatingSystem.IsWindows())
-            Assert.True(File.Exists(ApplicationFactoryResetService.PendingResetFlagPath));
+        // Flaga zostaje przy porażce, więc reset zostanie ponowiony przy następnym starcie.
+        Assert.True(File.Exists(ApplicationFactoryResetService.PendingResetFlagPath));
     }
 
     private void SeedAppData()

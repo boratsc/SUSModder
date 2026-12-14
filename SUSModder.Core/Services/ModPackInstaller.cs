@@ -777,7 +777,7 @@ namespace SUSModder.Core.Services
                 _log.Write($"[ModPackInstaller] External DLL saved: {safeDest}");
                 return true;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
                 _log.Write($"[ModPackInstaller] External DLL error: {ex.Message}");
                 return false;

@@ -62,12 +62,11 @@ public class CredentialProtectorTests
     }
 
     [Fact]
-    public void Windows_NonBase64Input_ThrowsFormatException()
+    public void Windows_NonBase64Input_ThrowsCredentialProtectionException()
     {
-        // BUG?: Unprotect łapie tylko CryptographicException; niepoprawny Base64 (np. uszkodzony plik poświadczeń)
-        // wycieka jako FormatException zamiast CredentialProtectionException. Charakteryzujemy obecne zachowanie.
         if (!OperatingSystem.IsWindows()) return;
 
-        Assert.Throws<FormatException>(() => CredentialProtector.Unprotect("to nie jest base64!!"));
+        var ex = Assert.Throws<CredentialProtectionException>(() => CredentialProtector.Unprotect("to nie jest base64!!"));
+        Assert.IsType<FormatException>(ex.InnerException);
     }
 }
