@@ -822,7 +822,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         catch (Exception ex)
         {
             AppDiagnostics.Write($"Error removing SingleInstance: {ex.Message}");
-            await ShowErrorDialogAsync(L("MainWindow.ErrorTitle"), LF("MainWindow.SingleInstance.RemoveFailed", ex.Message));
+            await ShowErrorDialogAsync(L("MainWindow.ErrorTitle"), L("MainWindow.SingleInstance.RemoveFailed"));
         }
     }
 
@@ -931,7 +931,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         catch (Exception ex)
         {
             AppDiagnostics.Write($"Error launching multiple instances: {ex.Message}");
-            await ShowErrorDialogAsync(L("MainWindow.ErrorTitle"), LF("MainWindow.MultipleInstances.Failed", ex.Message));
+            await ShowErrorDialogAsync(L("MainWindow.ErrorTitle"), L("MainWindow.MultipleInstances.Failed"));
         }
     }
 

@@ -24,7 +24,7 @@ public sealed class RenameInstanceWiringTests
         Assert.True(rename >= 0 && rename < refresh && refresh < finallyBlock && finallyBlock < warning);
         Assert.Contains("result.MapStatus is ModInstanceInstaller.RenameMapStatus.Missing or ModInstanceInstaller.RenameMapStatus.Failed", method);
         Assert.Contains("catch (Exception ex)", method);
-        Assert.Contains("ShowErrorDialogAsync(ex.Message", method);
+        Assert.Contains("ShowErrorDialogAsync(_localizationService.Get(\"Errors.OperationFailed\")", method);
     }
 
     [Fact]

@@ -255,7 +255,8 @@ private async Task ShowModPackCreatorDialogAsync(ModPackCreatorMode mode)
 
         {
 
-            await ShowMessageAsync(ex.Message, _localizationService.Get("ModPacks.PreviewTitle"));
+            AppDiagnostics.Write($"[OpenModPackFlowAsync] {ex}");
+            await ShowMessageAsync(_localizationService.Get("Errors.OperationFailed"), _localizationService.Get("ModPacks.PreviewTitle"));
 
             return;
 

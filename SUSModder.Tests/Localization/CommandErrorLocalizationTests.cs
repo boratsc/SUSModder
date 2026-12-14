@@ -11,7 +11,7 @@ public class CommandErrorLocalizationTests
 {
     private static readonly (string Key, string Polish)[] Messages =
     [
-        ("Dialogs.Error.CommandMessage", "Wystąpił błąd: {0}"),
+        ("Dialogs.Error.CommandMessage", "Wystąpił błąd. Szczegóły zapisano w logu."),
         ("Dialogs.Error.Title", "Błąd")
     ];
 
@@ -30,7 +30,7 @@ public class CommandErrorLocalizationTests
             Assert.Equal(Placeholders(polishText), Placeholders(englishText));
         }
 
-        Assert.Equal(new[] { "0" }, Placeholders(pl["Dialogs.Error.CommandMessage"]));
+        Assert.Empty(Placeholders(pl["Dialogs.Error.CommandMessage"]));
     }
 
     [Fact]
@@ -43,11 +43,11 @@ public class CommandErrorLocalizationTests
         method = method[..method.IndexOf("\n        #endregion", StringComparison.Ordinal)];
 
         Assert.Matches(
-            @"ShowErrorDialogAsync\(\s*_localizationService\.GetFormatted\(""Dialogs\.Error\.CommandMessage"", ex\.Message\),\s*_localizationService\.Get\(""Dialogs\.Error\.Title""\)\)",
+            @"ShowErrorDialogAsync\(\s*_localizationService\.Get\(""Dialogs\.Error\.CommandMessage""\),\s*_localizationService\.Get\(""Dialogs\.Error\.Title""\)\)",
             method);
         Assert.Contains("Dispatcher.UIThread.InvokeAsync", method, StringComparison.Ordinal);
         Assert.Contains("catch (Exception innerEx)", method, StringComparison.Ordinal);
-        Assert.DoesNotContain("Wystąpił błąd:", method, StringComparison.Ordinal);
+        Assert.DoesNotContain("Wystąpił błąd.", method, StringComparison.Ordinal);
         Assert.DoesNotContain("\"Błąd\"", method, StringComparison.Ordinal);
     }
 

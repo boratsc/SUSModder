@@ -133,7 +133,7 @@ namespace SUSModder.Views
             catch (Exception ex)
             {
                 AppDiagnostics.Write($"[ChangePresetNames] Błąd podczas zapisywania: {ex.Message}");
-                await ShowErrorDialog(_loc.GetFormatted("ChangePresetNames.SaveFailed", ex.Message));
+                await ShowErrorDialog(_loc.Get("ChangePresetNames.SaveFailed"));
             }
         }
 

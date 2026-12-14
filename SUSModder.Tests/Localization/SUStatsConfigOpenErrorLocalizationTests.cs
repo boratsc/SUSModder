@@ -11,7 +11,7 @@ public class SUStatsConfigOpenErrorLocalizationTests
 {
     private static readonly (string Key, string Polish)[] Messages =
     [
-        ("SUStatsConfig.OpenFailed", "Nie udało się otworzyć ustawień SUStats: {0}"),
+        ("SUStatsConfig.OpenFailed", "Nie udało się otworzyć ustawień SUStats. Szczegóły zapisano w logu."),
         ("Dialogs.Error.Title", "Błąd")
     ];
 
@@ -37,7 +37,7 @@ public class SUStatsConfigOpenErrorLocalizationTests
         var source = File.ReadAllText(Path.Combine(RepoRoot(), "SUSModder", "ViewModels", "MainWindowViewModel.ExternalActions.cs"));
 
         Assert.Matches(
-            @"ShowErrorDialogAsync\(\s*_localizationService\.GetFormatted\(""SUStatsConfig\.OpenFailed"", ex\.Message\),\s*_localizationService\.Get\(""Dialogs\.Error\.Title""\)\)",
+            @"ShowErrorDialogAsync\(\s*_localizationService\.Get\(""SUStatsConfig\.OpenFailed""\),\s*_localizationService\.Get\(""Dialogs\.Error\.Title""\)\)",
             source);
         Assert.DoesNotContain("Nie udało się otworzyć okna konfiguracji SUStats:", source, StringComparison.Ordinal);
     }

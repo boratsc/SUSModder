@@ -187,7 +187,7 @@ namespace SUSModder.ViewModels
             {
                 AppDiagnostics.Write($"[Launch] Exception: {ex.Message}");
                 await ShowErrorDialogAsync(
-                    string.Format(_localizationService.Get("GameLaunch.LaunchError"), ex.Message),
+                    _localizationService.Get("GameLaunch.LaunchError"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
             finally
@@ -504,7 +504,7 @@ namespace SUSModder.ViewModels
                 AppDiagnostics.Write($"Error showing Epic error dialog: {ex.Message}");
                 // Fallback - pokaż standardowy dialog błędu
                 await ShowErrorDialogAsync(
-                    string.Format(_localizationService.Get("GameLaunch.EpicLaunchError"), ex.Message, logContent),
+                    string.Format(_localizationService.Get("GameLaunch.EpicLaunchError"), logContent),
                     _localizationService.Get("GameLaunch.EpicErrorTitle"));
             }
         }

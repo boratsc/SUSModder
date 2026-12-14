@@ -38,9 +38,9 @@ public class ModUpdateCheckErrorMessageLocalizationTests
         var source = File.ReadAllText(Path.Combine(RepoRoot(), "SUSModder", "ViewModels", "MainWindowViewModel.Updates.cs"));
         var calls = Regex.Matches(source, @"ShowErrorDialogAsync\(\s*_localizationService\.GetFormatted\(\s*""Updates\.CheckFailed""");
 
-        Assert.Equal(2, calls.Count);
+        Assert.Single(calls);
         Assert.Contains("GetFormatted(\"Updates.CheckFailed\", result.ErrorMessage ?? string.Empty)", source, StringComparison.Ordinal);
-        Assert.Contains("GetFormatted(\"Updates.CheckFailed\", ex.Message)", source, StringComparison.Ordinal);
+        Assert.Contains("Get(\"Updates.CheckFailedWithoutDetails\")", source, StringComparison.Ordinal);
         Assert.Equal(2, Regex.Matches(source, @"_localizationService\.Get\(""Dialogs\.Error\.Title""\)").Count);
     }
 
