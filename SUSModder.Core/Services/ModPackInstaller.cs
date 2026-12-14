@@ -177,6 +177,9 @@ namespace SUSModder.Core.Services
             }
         }
 
+        /// <summary>Kod wyniku: użytkownik anulował instalację/aktualizację zestawu (nie błąd).</summary>
+        public const string CancelledErrorCode = "mod_pack_install_cancelled";
+
         public async Task<ModPackInstallResult> InstallPackAsync(
             ModPack pack,
             string platform,
@@ -385,6 +388,13 @@ namespace SUSModder.Core.Services
                 progress?.Report((100, "done"));
                 return result;
             }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                _log.Write("[ModPackInstaller] UpdateExistingInstanceAsync: cancelled");
+                result.Success = false;
+                result.ErrorMessage = CancelledErrorCode;
+                return result;
+            }
             catch (Exception ex)
             {
                 _log.Write($"[ModPackInstaller] UpdateExistingInstanceAsync: {ex.Message}");
@@ -587,6 +597,13 @@ namespace SUSModder.Core.Services
 
                 result.Success = result.FailedMods.Count == 0 || result.InstalledMods.Count > 0;
                 progress?.Report((100, "Gotowe"));
+                return result;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                _log.Write("[ModPackInstaller] InstallPackAsNewInstanceAsync: cancelled");
+                result.Success = false;
+                result.ErrorMessage = CancelledErrorCode;
                 return result;
             }
             catch (Exception ex)

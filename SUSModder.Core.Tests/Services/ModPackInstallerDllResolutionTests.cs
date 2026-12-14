@@ -170,6 +170,7 @@ public class ModPackInstallerDllResolutionTests
             var cancelled = await installer.UpdateExistingInstanceAsync("test", pack, "steam",
                 new CancelOnFullDone(cts), ct: cts.Token);
             Assert.False(cancelled.Success);
+            Assert.Equal(ModPackInstaller.CancelledErrorCode, cancelled.ErrorMessage);
             Assert.Empty(repo.GetDlls("test"));
             Assert.False(File.Exists(Path.Combine(path, "old.dll")));
             var retry = await installer.UpdateExistingInstanceAsync("test", pack, "steam", ct: TestContext.Current.CancellationToken);

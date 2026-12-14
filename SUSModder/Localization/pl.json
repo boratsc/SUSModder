@@ -1635,6 +1635,7 @@
     "InstallSuccess": "Zestaw zainstalowany pomyślnie!",
     "InstallPartial": "Zestaw zainstalowany częściowo (niektóre elementy pominięte)",
     "InstallFailed": "Nie udało się zainstalować zestawu",
+    "InstallCancelled": "Instalacja zestawu została anulowana.",
     "PreviewEmptyFallback": "Brak szczegółowych metadanych — zestaw zawiera tylko kod paczki.",
     "TtlDaysSuffix": "dni",
     "TtlLabel": "Czas trwania",
