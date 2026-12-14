@@ -28,14 +28,14 @@ namespace SUSModder.Core.GameIntegration
             {
                 Write($"Launching legendary.exe {commandArguments}");
 
-                // Poprzedni proces legendary m├│g┼é prze┼╝y─ç timeout - kolejnych polece┼ä nie uruchamiamy,
-                // dop├│ki nie potwierdzimy jego zako┼äczenia.
+                // Poprzedni proces legendary mógł przeżyć timeout - kolejnych poleceń nie uruchamiamy,
+                // dopóki nie potwierdzimy jego zakończenia.
                 if (LegendaryProcessGuard.IsBlocked())
                 {
-                    Write("Poprzedni proces legendary nadal dzia┼éa - kolejne polecenia legendary s─ů wstrzymane.");
+                    Write("Poprzedni proces legendary nadal działa - kolejne polecenia legendary są wstrzymane.");
                     return new LegendaryRunResult(
                         -1,
-                        new[] { "Poprzedni proces legendary nadal dzia┼éa - operacja wstrzymana." },
+                        new[] { "Poprzedni proces legendary nadal działa - operacja wstrzymana." },
                         timedOut: true);
                 }
 
@@ -43,7 +43,7 @@ namespace SUSModder.Core.GameIntegration
 
                 if (result.TimedOut)
                 {
-                    Write($"legendary.exe przekroczy┼é limit czasu - operacja przerwana.");
+                    Write($"legendary.exe przekroczył limit czasu - operacja przerwana.");
                     return result;
                 }
 
@@ -56,14 +56,14 @@ namespace SUSModder.Core.GameIntegration
             catch (Exception ex)
             {
                 Write($"ERROR running legendary.exe {commandArguments}: {ex}");
-                Write($"Wyst─ůpi┼é b┼é─ůd podczas uruchamiania legendary.exe: {ex.Message}");
+                Write($"Wystąpił błąd podczas uruchamiania legendary.exe: {ex.Message}");
                 throw;
             }
         }
 
         /// <summary>
-        /// Uruchamia legendary.exe jako proces. Limit czasu dotyczy wy┼é─ůcznie operacji od┼Ťwie┼╝ania
-        /// metadanych - pe┼énej instalacji (pobieranie gry) nie ograniczamy arbitralnym timeoutem.
+        /// Uruchamia legendary.exe jako proces. Limit czasu dotyczy wyłącznie operacji odświeżania
+        /// metadanych - pełnej instalacji (pobieranie gry) nie ograniczamy arbitralnym timeoutem.
         /// </summary>
         private Task<LegendaryRunResult> RunLegendaryProcessAsync(
             string commandArguments,
@@ -72,12 +72,12 @@ namespace SUSModder.Core.GameIntegration
             => ExecuteLegendaryProcessAsync(legendaryPath, commandArguments, timeout, onOutput);
 
         /// <summary>
-        /// Wykonuje komend─Ö legendary w procesie potomnym.
+        /// Wykonuje komendę legendary w procesie potomnym.
         /// </summary>
         /// <remarks>
-        /// Ka┼╝de niepotwierdzone zako┼äczenie procesu, kt├│ry wystartowa┼é, oznacza stan niepewny
-        /// (drzewo proces├│w mog┼éo dzia┼éa─ç dalej) - wtedy blokujemy kolejne komendy legendary.
-        /// Proces, kt├│ry nie wystartowa┼é, niczego nie blokuje.
+        /// Każde niepotwierdzone zakończenie procesu, który wystartował, oznacza stan niepewny
+        /// (drzewo procesów mogło działać dalej) - wtedy blokujemy kolejne komendy legendary.
+        /// Proces, który nie wystartował, niczego nie blokuje.
         /// </remarks>
         internal async Task<LegendaryRunResult> ExecuteLegendaryProcessAsync(
             string executablePath,
@@ -87,12 +87,12 @@ namespace SUSModder.Core.GameIntegration
             string? legendaryConfigPath = null)
         {
             // Synchroniczna kontrola zaufania do pliku ÔÇö obcego EXE nie uruchamiamy.
-            // Kontrola dotyczy wy┼é─ůcznie w┼éa┼Ťciwego narz─Ödzia; inne ┼Ťcie┼╝ki (np. testy) s─ů nietkni─Öte.
+            // Kontrola dotyczy wyłącznie właściwego narzędzia; inne ścieżki (np. testy) są nietknięte.
             bool isTool = IsLegendaryToolPath(executablePath);
 
-            // Bramka chroni moment startu procesu przed r├│wnoleg┼é─ů podmian─ů pliku.
-            // Trzymamy j─ů tylko do chwili rejestracji operacji ÔÇö d┼éugi proces nie blokuje podmiany
-            // (podmiana rozpoznaje trwaj─ůc─ů operacj─Ö i odracza si─Ö, nie ubijaj─ůc procesu).
+            // Bramka chroni moment startu procesu przed równoległą podmianą pliku.
+            // Trzymamy ją tylko do chwili rejestracji operacji — długi proces nie blokuje podmiany
+            // (podmiana rozpoznaje trwającą operację i odracza się, nie ubijając procesu).
             using var gate = isTool
                 ? await LegendaryOperationGate.AcquireAsync(CancellationToken.None)
                 : null;
@@ -101,7 +101,7 @@ namespace SUSModder.Core.GameIntegration
             {
                 return new LegendaryRunResult(
                     -1,
-                    new[] { "legendary.exe nie jest zaufany ÔÇö proces nie zosta┼é uruchomiony." });
+                    new[] { "legendary.exe nie jest zaufany — proces nie został uruchomiony." });
             }
 
             var psi = new ProcessStartInfo
@@ -115,11 +115,11 @@ namespace SUSModder.Core.GameIntegration
             };
 
             // Legendary honoruje LEGENDARY_CONFIG_PATH z otoczenia procesu; ustawiamy je tylko procesowi
-            // potomnemu. Warto┼Ť─ç z otoczenia aplikacji ma pierwsze┼ästwo (ustawiana ┼Ťwiadomie przez u┼╝ytkownika).
+            // potomnemu. Wartość z otoczenia aplikacji ma pierwszeństwo (ustawiana świadomie przez użytkownika).
             if (!string.IsNullOrWhiteSpace(legendaryConfigPath))
                 psi.Environment["LEGENDARY_CONFIG_PATH"] = legendaryConfigPath;
 
-            // Ten sam wariant, co proces produkcyjny: runner aplikacji dostaje konfiguracj─Ö, na kt├│rej legendary operuje.
+            // Ten sam wariant, co proces produkcyjny: runner aplikacji dostaje konfigurację, na której legendary operuje.
             if (!isTool && _configCommandRunner != null)
             {
                 return await _configCommandRunner!(executablePath, commandArguments, timeout, onOutput, legendaryConfigPath);
@@ -131,7 +131,7 @@ namespace SUSModder.Core.GameIntegration
                 EnableRaisingEvents = true
             };
 
-            // Zbieraj stderr do analizy b┼é─Öd├│w
+            // Zbieraj stderr do analizy błędów
             var stderrLines = new List<string>();
 
             process.OutputDataReceived += (s, e) =>
@@ -157,16 +157,16 @@ namespace SUSModder.Core.GameIntegration
             }
             catch (Exception ex)
             {
-                // Proces nie wystartowa┼é - nic nie dzia┼éa w tle, wi─Öc blokada nie jest potrzebna.
-                Write($"Nie uda┼éo si─Ö uruchomi─ç legendary.exe: {ex.Message}");
+                // Proces nie wystartował - nic nie działa w tle, więc blokada nie jest potrzebna.
+                Write($"Nie udało się uruchomić legendary.exe: {ex.Message}");
                 return new LegendaryRunResult(-1, stderrLines);
             }
 
-            // Rejestrujemy operacj─Ö ÔÇö podmiana pliku w trakcie pracy procesu jest odraczana
-            // (ToolBusy), a nie realizowana si┼é─ů. Procesu nie ubijamy.
+            // Rejestrujemy operację — podmiana pliku w trakcie pracy procesu jest odraczana
+            // (ToolBusy), a nie realizowana siłą. Procesu nie ubijamy.
             LegendaryOperationGate.RegisterOperationStart();
 
-            // Proces wystartowa┼é i jest zarejestrowany ÔÇö bramka podmiany mo┼╝e si─Ö ju┼╝ zwolni─ç.
+            // Proces wystartował i jest zarejestrowany — bramka podmiany może się już zwolnić.
             gate?.Dispose();
 
             try
@@ -183,7 +183,7 @@ namespace SUSModder.Core.GameIntegration
                     }
                     catch (OperationCanceledException)
                     {
-                        Write($"legendary.exe przekroczy┼é limit {timeout.Value.TotalSeconds:0} s - ko┼äcz─Ö proces");
+                        Write($"legendary.exe przekroczył limit {timeout.Value.TotalSeconds:0} s - kończę proces");
                         LegendaryProcessGuard.MarkUnfinished();
                         try
                         {
@@ -191,10 +191,10 @@ namespace SUSModder.Core.GameIntegration
                         }
                         catch (Exception ex)
                         {
-                            Write($"Nie uda┼éo si─Ö zako┼äczy─ç procesu legendary: {ex.Message}");
+                            Write($"Nie udało się zakończyć procesu legendary: {ex.Message}");
                         }
 
-                        // Kill nie potwierdza zako┼äczenia potomk├│w - ca┼é─ů operacj─Ö traktujemy jako niepewn─ů.
+                        // Kill nie potwierdza zakończenia potomków - całą operację traktujemy jako niepewną.
                         return new LegendaryRunResult(-1, stderrLines, timedOut: true);
                     }
                 }
@@ -205,13 +205,13 @@ namespace SUSModder.Core.GameIntegration
             }
             catch (Exception)
             {
-                // Proces wystartowa┼é, a jego zako┼äczenie jest niepotwierdzone - blokujemy kolejne komendy.
+                // Proces wystartował, a jego zakończenie jest niepotwierdzone - blokujemy kolejne komendy.
                 LegendaryProcessGuard.MarkUnfinished();
                 throw;
             }
             finally
             {
-                // Operacja zako┼äczona (lub przerwana) ÔÇö podmiana pliku zn├│w jest mo┼╝liwa.
+                // Operacja zakończona (lub przerwana) — podmiana pliku znów jest możliwa.
                 LegendaryOperationGate.RegisterOperationEnd();
             }
 
@@ -219,8 +219,8 @@ namespace SUSModder.Core.GameIntegration
         }
 
         /// <summary>
-        /// Ko┼äczy proces legendary po przekroczeniu limitu czasu. Nie czeka bezterminowo -
-        /// po nieudanym kill wraca, bo drzewo proces├│w mog┼éo dalej dzia┼éa─ç.
+        /// Kończy proces legendary po przekroczeniu limitu czasu. Nie czeka bezterminowo -
+        /// po nieudanym kill wraca, bo drzewo procesów mogło dalej działać.
         /// </summary>
         internal static async Task TerminateLegendaryProcessAsync(
             Func<bool> hasExited,
@@ -235,7 +235,7 @@ namespace SUSModder.Core.GameIntegration
             }
             catch
             {
-                // proces m├│g┼é zako┼äczy─ç si─Ö sam albo nie da si─Ö go ubi─ç
+                // proces mógł zakończyć się sam albo nie da się go ubić
             }
 
             using var graceTimeout = new CancellationTokenSource(grace);
@@ -249,8 +249,8 @@ namespace SUSModder.Core.GameIntegration
             }
             catch (Exception)
             {
-                // Wyj─ůtek z oczekiwania na koniec procesu nie mo┼╝e przerwa─ç obs┼éugi timeoutu -
-                // i tak nie potwierdza, ┼╝e drzewo proces├│w zako┼äczy┼éo prac─Ö.
+                // Wyjątek z oczekiwania na koniec procesu nie może przerwać obsługi timeoutu -
+                // i tak nie potwierdza, że drzewo procesów zakończyło pracę.
             }
         }
 
