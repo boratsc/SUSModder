@@ -7,6 +7,26 @@ namespace SUSModder.Core.Tests.Services;
 public class CompatibilityMergerTests
 {
     [Fact]
+    public void PickForDllVersion_UsesRequestedVersion_NotCurrentCatalogVersion()
+    {
+        // Mira 1.6.2: AUnlocker 1.3.0 = F (wersja z resolve), bieżąca 1.3.2 = NW.
+        var entries = new[]
+        {
+            new CompatibilityEntry { Id = 1539, Status = "F", IsCurrentVersion = false,
+                DllMod = new CompatibilityModInfo { Id = 8, Version = "1.3.0", CurrentVersion = "1.3.2" } },
+            new CompatibilityEntry { Id = 1600, Status = "NW", IsCurrentVersion = true,
+                DllMod = new CompatibilityModInfo { Id = 8, Version = "1.3.2", CurrentVersion = "1.3.2" } }
+        };
+
+        var exact = CompatibilityMerger.PickForDllVersion(entries, "1.3.0");
+        Assert.Equal(CompatibilityStatus.Favorite, exact!.Status);
+        Assert.True(exact.IsCurrentVersion);
+
+        Assert.Equal(CompatibilityStatus.NotWork, CompatibilityMerger.PickForDllVersion(entries, null)!.Status);
+        Assert.Equal(CompatibilityStatus.NotWork, CompatibilityMerger.PickForDllVersion(entries, "9.9.9")!.Status);
+    }
+
+    [Fact]
     public void PickBestFromEntries_PrefersCurrentVersion_W_Over_Stale_F()
     {
         var entries = new[]

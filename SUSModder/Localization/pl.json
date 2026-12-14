@@ -258,6 +258,7 @@
       "TouConfigGlobalMissing": "Nie znaleziono pliku settings.amogus_TOU — uruchom grę z modem ToU lub zapisz config lokalnie.",
       "Update": "Aktualizuj zestaw",
       "UpdateProgress": "Aktualizuję zestaw…",
+      "UpdateBlockedByDll": "Nie można zaktualizować: dodatek DLL z tego zestawu nie ma wersji dla nowszej wersji moda.",
       "UpdateSuccess": "Zestaw „{0}” zaktualizowany do wersji {1}.",
       "Repair": {
         "Action": "Napraw zestaw",

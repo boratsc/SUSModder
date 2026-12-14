@@ -25,6 +25,36 @@ namespace SUSModder.Core.Services
             return HasNewerCatalogVersion(instance.FullModVersion, catalogMod.ModVersion);
         }
 
+        /// <summary>
+        /// Czy aktualizacja zestawu jest zablokowana przez DLL bez wydania dla wersji gry nowego moda
+        /// (np. dodatek działa tylko ze starszą wersją). Brak odpowiedzi serwera nie blokuje.
+        /// </summary>
+        public static async Task<bool> IsUpdateBlockedByDllsAsync(
+            ModInstance instance,
+            ModConfiguration? catalogMod,
+            IEnumerable<ModInstanceDll> dlls,
+            IReadOnlyList<ModConfiguration> catalog,
+            DllReleaseResolver resolver,
+            string? platform = null,
+            CancellationToken ct = default)
+        {
+            var target = StableUpdateTarget.Resolve(catalogMod);
+            if (target == null || string.IsNullOrWhiteSpace(target.AmongVersion))
+                return false;
+
+            foreach (var dll in dlls)
+            {
+                var dllMod = catalog.FirstOrDefault(c => c.Id == dll.DllModId);
+                if (dllMod == null)
+                    continue;
+                var resolution = await resolver.ResolveAsync(dllMod, target.AmongVersion, platform ?? instance.Platform, dll.DllVersion, ct);
+                if (resolution.Kind == DllResolutionKind.NoCompatibleRelease)
+                    return true;
+            }
+
+            return false;
+        }
+
         internal static bool HasNewerCatalogVersion(string? installedVersion, string? catalogVersion)
         {
             if (string.IsNullOrWhiteSpace(catalogVersion))

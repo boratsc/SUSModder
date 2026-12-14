@@ -22,6 +22,7 @@ namespace SUSModder.Core.GameIntegration
         private readonly string manifestDirectory;
         private readonly string installDirectory;
         private const string EpicAppId = "963137e4c29d4c79a81323b8fab03a40";
+        private bool _requireFreeRegistrationBeforeInstall;
         private const string NoBaseUrlsErrorMarker = "No base URLs found";
         private readonly string logFilePath;
         private readonly string legendaryLogFilePath;
@@ -1197,10 +1198,14 @@ namespace SUSModder.Core.GameIntegration
 
                 if (registrationStatus == RegisteredInstallPathStatus.Mismatch)
                 {
-                    Write("[Preflight] Zarejestrowana ścieżka instalacji wskazuje na inny katalog - reinstalacja przerwana.");
-                    ReportEpicFailure(modConfig,
-                        "BŁĄD: ścieżka instalacji w legendary nie zgadza się z katalogiem gry - reinstalacja przerwana.");
-                    return false;
+                    // Legendary trzyma jedną instalację gry - zarejestrowany jest inny zestaw.
+                    // Zwalniamy wpis bez kasowania jego plików (jak przy zwykłym uruchomieniu),
+                    // destrukcyjny uninstall nigdy nie dotyka obcego katalogu.
+                    if (!await ReleaseForeignRegistrationAsync(modConfig))
+                        return false;
+                    registrationStatus = RegisteredInstallPathStatus.Missing;
+                    // Każde polecenie install tej reinstalacji sprawdzi, że wpis nadal jest wolny.
+                    _requireFreeRegistrationBeforeInstall = true;
                 }
 
                 // Destrukcyjny uninstall kasuje pliki gry i wpis z installed.json wraz z adresami CDN.
@@ -1225,6 +1230,18 @@ namespace SUSModder.Core.GameIntegration
 
                 Write("Instalowanie gry...");
                 bool gameInstalled = await InstallGameAsync(modConfig, amongVersionFormatted);
+
+                // Po zwolnieniu wpisu innego zestawu start jest dozwolony tylko dla naszej rejestracji:
+                // launch idzie po identyfikatorze gry, więc inaczej uruchomiłby cudzy katalog
+                // (dotyczy też vanilla, która toleruje nieudaną instalację).
+                if (_requireFreeRegistrationBeforeInstall
+                    && CheckRegisteredInstallPath(ResolveEpicBaseInstallDirectory(modConfig)) != RegisteredInstallPathStatus.Matches)
+                {
+                    Write("[Preflight] Po reinstalacji legendary nie wskazuje katalogu tego zestawu - uruchomienie przerwane.");
+                    ReportEpicFailure(modConfig,
+                        "BŁĄD: legendary nie zarejestrował katalogu tego zestawu - uruchomienie przerwane.");
+                    return false;
+                }
                 if (!gameInstalled && modConfig.Id != 0)
                 {
                     Write("BŁĄD: instalacja nie powiodła się - reinstalacja przerwana.");
@@ -1302,6 +1319,10 @@ namespace SUSModder.Core.GameIntegration
                 
                 throw; // Przekaż wyjątek wyżej
             }
+            finally
+            {
+                _requireFreeRegistrationBeforeInstall = false;
+            }
         }
 
         /// <summary>
@@ -1376,6 +1397,38 @@ namespace SUSModder.Core.GameIntegration
         /// <summary>
         /// Czy wpis instalacji zniknął z <c>installed.json</c> (po uninstall --keep-files).
         /// </summary>
+        /// <summary>
+        /// Zwalnia wpis legendary wskazujący na katalog innego zestawu: <c>uninstall --keep-files</c>
+        /// (pliki tamtego zestawu zostają), po wcześniejszym zabezpieczeniu adresów CDN, które
+        /// istnieją tylko w installed.json. False = stan niepewny, operację trzeba przerwać.
+        /// </summary>
+        private async Task<bool> ReleaseForeignRegistrationAsync(ModConfiguration modConfig)
+        {
+            Write("[Preflight] Legendary ma zarejestrowany inny zestaw - zwalniam wpis bez usuwania jego plików.");
+
+            // Adresy zwalnianego wpisu chronimy zawsze: potrzebuje ich zestaw, który go zajmował,
+            // niezależnie od tego, czy przejmuje go mod czy vanilla.
+            if (LegendaryBaseUrlState.HasBaseUrlsOnlyInInstalledJson(legendaryConfigDirectory, EpicAppId)
+                && !LegendaryBaseUrlState.PreserveInstalledBaseUrls(legendaryConfigDirectory, EpicAppId))
+            {
+                Write("[BaseUrls] Adresy CDN istnieją tylko w installed.json, który uninstall usunie - reinstalacja przerwana.");
+                ReportEpicFailure(modConfig,
+                    "BŁĄD: adresy CDN istnieją tylko w installed.json - reinstalacja przerwana przed zwolnieniem wpisu.");
+                return false;
+            }
+
+            await RunLegendaryCommandAsync($"uninstall {EpicAppId} --keep-files -y");
+
+            if (!IsRegistrationRemoved())
+            {
+                ReportEpicFailure(modConfig,
+                    "BŁĄD: wpis instalacji w legendary nie zniknął po uninstall --keep-files - reinstalacja przerwana.");
+                return false;
+            }
+
+            return true;
+        }
+
         private bool IsRegistrationRemoved()
         {
             var state = LegendaryBaseUrlState.GetRegisteredInstallPath(legendaryConfigDirectory, EpicAppId, out _);
@@ -1602,6 +1655,9 @@ namespace SUSModder.Core.GameIntegration
             {
                 // Vanilla: zachowujemy dotychczasowe zachowanie (start gry następuje także po nieudanej
                 // instalacji, bo mechanizm automatycznej reinstalacji opiera się na nieudanym starcie).
+                if (!IsInstallTargetStillFree())
+                    return false;
+
                 var result = await RunLegendaryCommandCoreAsync(commandArguments);
                 HandleFailedLaunch(commandArguments, result);
                 installed = result.ExitCode == 0;
@@ -1816,9 +1872,28 @@ namespace SUSModder.Core.GameIntegration
         /// Bez tego zabezpieczenia instalacja kończy się błędem "No base URLs found, please try again.".
         /// </summary>
         /// <returns>true gdy instalacja zakończyła się powodzeniem.</returns>
+        /// <summary>
+        /// Po zwolnieniu wpisu innego zestawu install nie może ruszyć, gdy legendary w międzyczasie
+        /// zarejestrował grę (install użyłby wtedy jej katalogu zamiast --base-path).
+        /// </summary>
+        private bool IsInstallTargetStillFree()
+        {
+            if (!_requireFreeRegistrationBeforeInstall)
+                return true;
+
+            if (LegendaryBaseUrlState.GetRegisteredInstallPath(legendaryConfigDirectory, EpicAppId, out _) == LegendaryInstallPathState.Missing)
+                return true;
+
+            Write("[Preflight] Po zwolnieniu wpisu legendary pojawiła się inna rejestracja - instalacja przerwana.");
+            return false;
+        }
+
         internal async Task<bool> RunPinnedManifestInstallAsync(string commandArguments)
         {
             if (await EnsureLegendaryBaseUrlsAsync() == BaseUrlState.Uncertain)
+                return false;
+
+            if (!IsInstallTargetStillFree())
                 return false;
 
             var result = await RunLegendaryCommandCoreAsync(commandArguments);
@@ -1841,6 +1916,9 @@ namespace SUSModder.Core.GameIntegration
                 Write("BŁĄD: brak base_urls - nie można pobrać plików gry z przypiętego manifestu.");
                 return false;
             }
+
+            if (!IsInstallTargetStillFree())
+                return false;
 
             var retryResult = await RunLegendaryCommandCoreAsync(commandArguments);
             HandleFailedLaunch(commandArguments, retryResult);
