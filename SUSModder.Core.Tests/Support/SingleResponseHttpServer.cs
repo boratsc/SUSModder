@@ -28,6 +28,9 @@ internal sealed class SingleResponseHttpServer : IDisposable
 
     public string Url { get; }
 
+    /// <summary>Surowy początek żądania HTTP (do asercji nagłówków); pusty, dopóki nie przyszło żądanie.</summary>
+    public string RequestText { get; private set; } = string.Empty;
+
     private async Task ServeOnceAsync()
     {
         try
@@ -35,7 +38,8 @@ internal sealed class SingleResponseHttpServer : IDisposable
             using var client = await _listener.AcceptTcpClientAsync(_cts.Token);
             await using var stream = client.GetStream();
             var buffer = new byte[1024];
-            _ = await stream.ReadAsync(buffer, _cts.Token);
+            var read = await stream.ReadAsync(buffer, _cts.Token);
+            RequestText = Encoding.ASCII.GetString(buffer, 0, read);
             var builder = new StringBuilder(
                 "HTTP/1.1 200 OK\r\n" +
                 "Content-Type: application/octet-stream\r\n" +

@@ -364,7 +364,7 @@ public sealed class SteamVanillaProvider
 
                 Directory.CreateDirectory(Path.GetDirectoryName(archivePath)!);
                 tempPath = CreateDownloadTempPath(archivePath);
-                var outcome = await DownloadArchiveAsync(downloadUrl, tempPath, archivePath, progress, log, userCallbacks, ct);
+                var outcome = await DownloadArchiveAsync(downloadUrl, apiBaseUrl, tempPath, archivePath, progress, log, userCallbacks, ct);
                 if (outcome == DownloadOutcome.Failed)
                 {
                     // Także niezgodny SHA-256: plik nigdy nie trafia do rozpakowania, nawet gdy nie dało się go usunąć.
@@ -718,6 +718,7 @@ public sealed class SteamVanillaProvider
     /// </summary>
     private async Task<DownloadOutcome> DownloadArchiveAsync(
         string url,
+        string apiBaseUrl,
         string tempPath,
         string archivePath,
         IProgressReporter progress,
@@ -748,7 +749,9 @@ public sealed class SteamVanillaProvider
             try
             {
                 using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
-                client.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", SecretProvider.GetDownloadToken());
+                // Token tylko do originu backendu przez HTTPS (ta sama bramka co w ModManager).
+                if (ModDownloadOriginPolicy.AllowsDownloadToken(url, apiBaseUrl))
+                    client.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", SecretProvider.GetDownloadToken());
 
                 using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
                 response.EnsureSuccessStatusCode();
