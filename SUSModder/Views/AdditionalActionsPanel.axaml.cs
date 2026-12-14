@@ -344,72 +344,16 @@ namespace SUSModder.Views
         }
 
         // Pomocnicze metody dla UserInteractionService
-        private async Task<bool> ShowConfirmDialogAsync(string message, string title)
-        {
-            if (DataContext is MainWindowViewModel vm)
-            {
-                return await vm.ShowInlineConfirmAsync(title, message);
-            }
+        private Task<bool> ShowConfirmDialogAsync(string message, string title) =>
+            DialogHost.ShowConfirmAsync(DataContext as MainWindowViewModel, GetMainWindow(), title, message);
 
-            var dialog = new ConfirmDialog(title, message);
-            var mainWindow = GetMainWindow();
-            if (mainWindow != null)
-            {
-                await dialog.ShowDialog(mainWindow);
-                return dialog.Result;
-            }
-            return false;
-        }
+        private Task ShowMessageAsync(string title, string message) =>
+            DialogHost.ShowMessageAsync(DataContext as MainWindowViewModel, GetMainWindow(), title, message);
 
-        private async Task ShowMessageAsync(string title, string message)
-        {
-            if (DataContext is MainWindowViewModel vm)
-            {
-                await vm.ShowInlineMessageAsync(title, message);
-                return;
-            }
+        private Task ShowErrorDialogAsync(string message, string title) => ShowMessageAsync(title, message);
 
-            await ShowFallbackMessageAsync(title, message);
-        }
-
-        private async Task ShowErrorDialogAsync(string message, string title)
-        {
-            if (DataContext is MainWindowViewModel vm)
-            {
-                await vm.ShowInlineErrorAsync(title, message);
-                return;
-            }
-
-            await ShowFallbackMessageAsync(title, message);
-        }
-
-        private async Task ShowFallbackMessageAsync(string title, string message)
-        {
-            var dialog = new MessageDialog(title, message);
-            var mainWindow = GetMainWindow();
-            if (mainWindow != null)
-                await dialog.ShowDialog(mainWindow);
-        }
-
-        private async Task<string?> ShowPromptDialogAsync(string message, string title)
-        {
-            if (DataContext is MainWindowViewModel vm)
-            {
-                return await vm.ShowInlinePromptAsync(title, message);
-            }
-
-            var dialog = new PromptDialog(title, message);
-            var mainWindow = GetMainWindow();
-            if (mainWindow != null)
-            {
-                await dialog.ShowDialog(mainWindow);
-                if (dialog.DialogResult)
-                {
-                    return dialog.InputText;
-                }
-            }
-            return null;
-        }
+        private Task<string?> ShowPromptDialogAsync(string message, string title) =>
+            DialogHost.ShowPromptAsync(DataContext as MainWindowViewModel, GetMainWindow(), title, message);
 
         private async Task<string?> ShowSelectFileDialogAsync(string filter, string initialDirectory)
         {

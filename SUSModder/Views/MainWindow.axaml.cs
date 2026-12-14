@@ -829,31 +829,13 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
     // Pomocnicze metody lokalizacji dla dialogów
     private static string L(string key) => App.GetService<ILocalizationService>().Get(key);
     private static string LF(string key, params object[] args) => App.GetService<ILocalizationService>().GetFormatted(key, args);
-    private async Task<bool> ShowConfirmDialogAsync(string message, string title)
-    {
-        if (DataContext is MainWindowViewModel vm)
-        {
-            return await vm.ShowInlineConfirmAsync(title, message);
-        }
+    private Task<bool> ShowConfirmDialogAsync(string message, string title) =>
+        DialogHost.ShowConfirmAsync(DataContext as MainWindowViewModel, null, title, message);
 
-        return false;
-    }
+    private Task ShowInfoDialogAsync(string title, string message) =>
+        DialogHost.ShowMessageAsync(DataContext as MainWindowViewModel, null, title, message);
 
-    private async Task ShowInfoDialogAsync(string title, string message)
-    {
-        if (DataContext is MainWindowViewModel vm)
-        {
-            await vm.ShowInlineMessageAsync(title, message);
-        }
-    }
-
-    private async Task ShowErrorDialogAsync(string title, string message)
-    {
-        if (DataContext is MainWindowViewModel vm)
-        {
-            await vm.ShowInlineErrorAsync(title, message);
-        }
-    }
+    private Task ShowErrorDialogAsync(string title, string message) => ShowInfoDialogAsync(title, message);
 
 
     private async Task LaunchMultipleInstancesAsync()

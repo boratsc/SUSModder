@@ -1119,42 +1119,16 @@ namespace SUSModder.ViewModels
             }
         }
 
-        private async Task ShowErrorAsync(string title, string message)
-        {
-            if (TryGetMainWindowViewModel(out var mainWindowViewModel))
-            {
-                await mainWindowViewModel.ShowInlineErrorAsync(title, message);
-                return;
-            }
+        private Task ShowErrorAsync(string title, string message) => ShowInfoAsync(title, message);
 
-            await ShowFallbackMessageAsync(title, message);
-        }
-
-        private async Task ShowInfoAsync(string title, string message)
-        {
-            if (TryGetMainWindowViewModel(out var mainWindowViewModel))
-            {
-                await mainWindowViewModel.ShowInlineMessageAsync(title, message);
-                return;
-            }
-
-            await ShowFallbackMessageAsync(title, message);
-        }
-
-        private async Task ShowFallbackMessageAsync(string title, string message)
-        {
-            var parentWindow = GetParentWindow();
-            if (parentWindow != null)
-            {
-                var dialog = new MessageDialog(title, message);
-                await dialog.ShowDialog(parentWindow);
-            }
-        }
+        private Task ShowInfoAsync(string title, string message) =>
+            DialogHost.ShowMessageAsync(DialogHost.GetMainWindowViewModel(), GetParentWindow(), title, message);
 
         /// <summary>Potwierdzenie operacji na legendary. Brak hosta dialogów = brak zgody (operacja wstrzymana).</summary>
         private async Task<bool> ShowConfirmAsync(string title, string message)
         {
-            if (TryGetMainWindowViewModel(out var mainWindowViewModel))
+            var mainWindowViewModel = DialogHost.GetMainWindowViewModel();
+            if (mainWindowViewModel != null)
                 return await mainWindowViewModel.ShowInlineConfirmAsync(title, message);
 
             Debug.WriteLine($"[AppSettingsViewModel] Brak MainWindow do pokazania potwierdzenia: {message}");
@@ -1167,20 +1141,6 @@ namespace SUSModder.ViewModels
                 return window;
             
             return Services.Desktop.GetMainWindow();
-        }
-
-        private bool TryGetMainWindowViewModel(out MainWindowViewModel mainWindowViewModel)
-        {
-            mainWindowViewModel = null!;
-
-            if (Services.Desktop.GetMainWindow() is MainWindow mainWindow &&
-                mainWindow.DataContext is MainWindowViewModel vm)
-            {
-                mainWindowViewModel = vm;
-                return true;
-            }
-
-            return false;
         }
 
         private async Task FactoryResetAsync()
