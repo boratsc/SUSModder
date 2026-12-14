@@ -49,7 +49,7 @@ namespace SUSModder.Core.Services
 
             log.Write($"[ModInstanceInstaller] Klonuję '{source.DisplayName}' → '{newDisplayName}' ({targetPath})");
             progress.Report(10, "copy");
-            CopyDirectoryRecursive(source.InstallPath, targetPath);
+            FileSystemUtilities.CopyDirectoryContents(source.InstallPath, targetPath);
 
             var sourceDllRows = _instances.GetDlls(sourceInstanceId);
             if (!options.CopyDlls)

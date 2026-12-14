@@ -209,8 +209,6 @@ public sealed class SupportBundleService
     /// </summary>
     public static string ComputeSha256(string filePath)
     {
-        using var stream = File.OpenRead(filePath);
-        var hash = SHA256.HashData(stream);
-        return Convert.ToHexStringLower(hash);
+        return Sha256Verifier.ComputeFileHex(filePath);
     }
 }
