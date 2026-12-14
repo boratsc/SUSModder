@@ -26,3 +26,10 @@ Cały projekt (sprawdza, że headless nie psuje reszty): `dotnet test SUSModder.
 
 Dziedzicz po `HeadlessViewTestBase`, oznacz `[AvaloniaFact]`/`[AvaloniaTheory]`, otwórz widok przez `Show()`,
 klikaj `button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent))`, po akcjach asynchronicznych `Dispatcher.UIThread.RunJobs()`.
+
+## Wersja xunit.v3
+
+`Avalonia.Headless.XUnit` 12.1.4 do 12.2.1 jest zbudowany przeciw `xunit.v3.extensibility.core` 3.2.2 i używa jego
+wewnętrznego API (`TestIntrospectionHelper.GetTestCaseDetails`). Z xunit.v3 4.0.x discovery kończy się
+`MissingMethodException`, dlatego `SUSModder.Tests` ma `xunit.v3.mtp-off` 3.2.2 (reszta repo zostaje na 4.0.2).
+Przy podbijaniu xunit.v3 sprawdź nuspec nowej wersji Avalonia.Headless.XUnit.
