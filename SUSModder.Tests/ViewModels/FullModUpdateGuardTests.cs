@@ -61,7 +61,11 @@ public sealed class FullModUpdateGuardTests
         var between = shared[configWrite..transaction];
         Assert.DoesNotContain("InstallPath = string.Empty", between);
         Assert.DoesNotContain("InstallPath = \"\"", between);
-        Assert.Contains("repo.SaveAllMods(new List<ModConfiguration> { entry })", shared);
+        // SUS-66: cofnięcie konfiguracji tylko na aktualnym wierszu i tylko pól tej próby; zapis całego
+        // wiersza sprzed próby nadpisałby dane katalogu zapisane w tym czasie przez synchronizację.
+        Assert.Contains("ConfigManager.UpdateMods(rows => FailedUpdateConfigRollback.Revert(", shared);
+        Assert.Contains("previousInstallRestored: !dataAtRisk", shared);
+        Assert.DoesNotContain("SaveAllMods", shared[..shared.IndexOf("private void UpdateModProgress(", StringComparison.Ordinal)]);
 
     }
 

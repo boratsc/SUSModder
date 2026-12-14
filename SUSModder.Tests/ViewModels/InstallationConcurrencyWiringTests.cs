@@ -58,7 +58,8 @@ public sealed class InstallationConcurrencyWiringTests
         var dispatched = method[dispatch..tryBlock];
         // Jedno wywołanie: rozbicie check i set na dwa InvokeAsync traci atomowość.
         Assert.Equal(1, Regex.Matches(dispatched, "Dispatcher.UIThread.InvokeAsync").Count);
-        Assert.Contains("if (currentSelectedMod.IsInstalling)", dispatched);
+        // Rezerwacja moda w tej samej operacji: aktualizacja automatyczna nie patrzy na IsInstalling (SUS-66).
+        Assert.Contains("if (currentSelectedMod.IsInstalling || !TryReserveModOperation(currentSelectedMod.Name))", dispatched);
         Assert.Contains("currentSelectedMod.IsInstalling = true;", dispatched);
         // Licznik w tej samej operacji co rezerwacja karty (bez okna dla odświeżenia katalogu).
         Assert.Contains("EnterInstallation();", dispatched);
@@ -68,6 +69,7 @@ public sealed class InstallationConcurrencyWiringTests
         int reset = method.IndexOf("currentSelectedMod.IsInstalling = false;", StringComparison.Ordinal);
         Assert.True(finallyBlock > tryBlock && reset > finallyBlock);
         Assert.Contains("ExitInstallation();", method[finallyBlock..]);
+        Assert.Contains("ReleaseModOperation(currentSelectedMod.Name);", method[finallyBlock..]);
     }
 
     [Fact]
@@ -82,7 +84,7 @@ public sealed class InstallationConcurrencyWiringTests
         Assert.True(dispatch >= 0 && dispatch < tryBlock);
         var dispatched = method[dispatch..tryBlock];
         Assert.Equal(1, Regex.Matches(dispatched, "Dispatcher.UIThread.InvokeAsync").Count);
-        Assert.Contains("if (modItem.IsInstalling)", dispatched);
+        Assert.Contains("if (modItem.IsInstalling || !TryReserveModOperation(modItem.Name))", dispatched);
         Assert.Contains("modItem.IsInstalling = true;", dispatched);
         Assert.Contains("EnterInstallation();", dispatched);
 
@@ -90,6 +92,23 @@ public sealed class InstallationConcurrencyWiringTests
         Assert.True(finallyBlock > tryBlock);
         Assert.Contains("ExitInstallation();", method[finallyBlock..]);
         Assert.Contains("modItem.IsInstalling = false;", method[finallyBlock..]);
+        Assert.Contains("ReleaseModOperation(modItem.Name);", method[finallyBlock..]);
+    }
+
+    [Fact]
+    public void SharedUpdateReservesModBeforeTouchingCardAndReleasesAfterRollback()
+    {
+        // SUS-66: ręczna, automatyczna i zbiorcza aktualizacja wchodzą tą samą metodą; rezerwacja
+        // przed try (odmowa nie gasi postępu cudzej operacji), zwolnienie w finally, czyli po FailAsync.
+        var source = File.ReadAllText(Path.Combine(DirectoryPath(), "MainWindowViewModel.Updates.cs"));
+        var method = Method(source, "private async Task<bool> UpdateSingleModWithDialogAsync(", "private void UpdateModProgress(");
+        int reserve = method.IndexOf("if (!TryReserveModOperation(modItem.Name))", StringComparison.Ordinal);
+        int enter = method.IndexOf("EnterInstallation();", StringComparison.Ordinal);
+        int catchBlock = method.LastIndexOf("await FailAsync(_localizationService.Get(\"Updates.TransactionNotStarted\"));", StringComparison.Ordinal);
+        int release = method.IndexOf("ReleaseModOperation(modItem.Name);", StringComparison.Ordinal);
+        Assert.True(reserve >= 0 && reserve < enter);
+        Assert.True(catchBlock > 0 && release > catchBlock);
+        Assert.Contains("Updates.ModBusy", method[reserve..enter]);
     }
 
     [Fact]

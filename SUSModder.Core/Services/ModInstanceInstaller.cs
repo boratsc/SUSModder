@@ -460,12 +460,43 @@ namespace SUSModder.Core.Services
             log ??= NoOpDiagnosticsOutput.Instance;
             userCallbacks ??= new ModManagerUserCallbacks();
 
+            // Dwie aktualizacje tej samej instancji naraz przenosiłyby ten sam katalog do kopii,
+            // instalowały i cofały na sobie nawzajem (SUS-4). Druga dostaje odmowę zamiast czekać,
+            // bo jej plan (wiersze DLL, wersja) pochodzi sprzed pierwszej.
+            if (!TryEnterInstanceUpdate(instanceId))
+                throw new InvalidOperationException("mod_instance_update_in_progress");
+            try
+            {
+                await UpdateInstanceCoreAsync(instanceId, updatedFullMod, catalogMods, platform, progress, log,
+                    userCallbacks, onSpeedUpdate, dllIdsHandledByCaller);
+            }
+            finally
+            {
+                ExitInstanceUpdate(instanceId);
+            }
+        }
+
+        private async Task UpdateInstanceCoreAsync(
+            string instanceId,
+            ModConfiguration updatedFullMod,
+            IReadOnlyList<ModConfiguration> catalogMods,
+            string platform,
+            IProgressReporter progress,
+            IDiagnosticsOutput log,
+            ModManagerUserCallbacks userCallbacks,
+            Action<string>? onSpeedUpdate,
+            IReadOnlySet<int>? dllIdsHandledByCaller)
+        {
             var instance = _instances.GetInstance(instanceId)
                 ?? throw new InvalidOperationException("mod_instance_not_found");
 
             var installPath = instance.InstallPath;
             if (string.IsNullOrWhiteSpace(installPath))
                 throw new InvalidOperationException("mod_instance_missing_install_path");
+
+            // Przerwana wcześniej aktualizacja (crash/kill) musi zostać domknięta, zanim ta sama
+            // instancja zostanie znowu przeniesiona do kopii - inaczej stan z dysku i z bazy się rozjedzie.
+            instance = RecoverInterruptedUpdate(instance, log);
 
             var dllRows = _instances.GetDlls(instanceId).ToList();
             var dllAutoUpdateFlags = await CaptureDllAutoUpdateFlagsAsync(instance);
@@ -479,9 +510,30 @@ namespace SUSModder.Core.Services
             var oldAmongVersion = instance.AmongVersion;
             var oldUpdatedAt = instance.UpdatedAt;
             var databaseUpdateAttempted = false;
+            var journalPath = UpdateJournalPath(installPath);
             if (Directory.Exists(installPath))
             {
-                Directory.Move(installPath, backupPath);
+                // Dziennik przed przeniesieniem: po crashu wiadomo, czyja jest kopia i czy baza
+                // zdążyła przyjąć nową wersję.
+                WriteUpdateJournal(journalPath, new InstanceUpdateJournal
+                {
+                    InstanceId = instance.InstanceId,
+                    BackupPath = backupPath,
+                    OldVersion = oldVersion,
+                    OldAmongVersion = oldAmongVersion,
+                    NewVersion = updatedFullMod.ModVersion ?? oldVersion,
+                    NewAmongVersion = updatedFullMod.AmongVersion ?? oldAmongVersion,
+                    Phase = InstanceUpdateJournal.PhaseInstalling
+                });
+                try
+                {
+                    Directory.Move(installPath, backupPath);
+                }
+                catch
+                {
+                    TryDeleteFile(journalPath, log);
+                    throw;
+                }
                 hasBackup = true;
             }
             else if (File.Exists(installPath))
@@ -510,6 +562,8 @@ namespace SUSModder.Core.Services
                 await SaveInstallationMapV2Async(instance, updatedFullMod, log);
                 databaseUpdateAttempted = true;
                 _instances.UpdateInstance(instance);
+                if (hasBackup)
+                    MarkUpdateJournalCommitted(journalPath, log);
             }
             catch (Exception updateException)
             {
@@ -519,8 +573,9 @@ namespace SUSModder.Core.Services
                 var rollbackErrors = new List<Exception>();
                 try
                 {
+                    // Zapis kompensujący przywraca też UpdatedAt (UpdateInstance stemplowałby bieżący czas).
                     if (databaseUpdateAttempted)
-                        _instances.UpdateInstance(instance);
+                        _instances.RestoreInstance(instance);
                 }
                 catch (Exception ex)
                 {
@@ -537,6 +592,9 @@ namespace SUSModder.Core.Services
                 {
                     rollbackErrors.Add(ex);
                 }
+                // Dziennik zostaje, gdy pliki nie wróciły: następna aktualizacja domknie stan.
+                if (rollbackErrors.Count == 0 && hasBackup)
+                    TryDeleteFile(journalPath, log);
                 if (rollbackErrors.Count > 0)
                     throw new IOException($"mod_instance_restore_failed: backup={backupPath}; cause={updateException.Message}; rollback={string.Join("; ", rollbackErrors.Select(e => e.Message))}",
                         new AggregateException(new[] { updateException }.Concat(rollbackErrors)));
@@ -549,6 +607,8 @@ namespace SUSModder.Core.Services
             foreach (var row in dllRows.Where(row => row.DllModId is int id && dllIdsHandledByCaller?.Contains(id) == true))
                 _instances.RemoveDll(row.Id);
 
+            // Kopia starej wersji jest jedynym źródłem dodatków, których nie udało się przywrócić.
+            var dllRestoreIncomplete = false;
             if (_dllInstaller != null && dllRows.Count > 0)
             {
                 var dllIndex = 0;
@@ -561,6 +621,7 @@ namespace SUSModder.Core.Services
                     if (dllMod == null)
                     {
                         _instances.RemoveDll(row.Id);
+                        dllRestoreIncomplete = true;
                         log.Write($"[ModInstanceInstaller] Ostrzeżenie: nie przywrócono DLL#{row.DllModId}, brak w katalogu.");
                         continue;
                     }
@@ -573,6 +634,7 @@ namespace SUSModder.Core.Services
                         if (resolution?.Kind != DllResolutionKind.Matched || resolution.PinnedConfig == null)
                         {
                             _instances.RemoveDll(row.Id);
+                            dllRestoreIncomplete = true;
                             log.Write($"[ModInstanceInstaller] Ostrzeżenie: nie przywrócono DLL {row.DllName}: {resolution?.Kind.ToString() ?? "ServerUnavailable"}.");
                             continue;
                         }
@@ -583,6 +645,7 @@ namespace SUSModder.Core.Services
                     catch (Exception ex)
                     {
                         _instances.RemoveDll(row.Id);
+                        dllRestoreIncomplete = true;
                         log.Write($"[ModInstanceInstaller] Ostrzeżenie: nie udało się przywrócić DLL {row.DllName}: {ex.Message}");
                     }
                 }
@@ -592,14 +655,23 @@ namespace SUSModder.Core.Services
             log.Write($"[ModInstanceInstaller] Zaktualizowano instancję {instance.InstanceId} do {instance.FullModVersion}.");
             if (hasBackup)
             {
-                try
+                if (dllRestoreIncomplete)
                 {
-                    Directory.Delete(backupPath, recursive: true);
+                    // Kopia zostaje; skan pozostałości przy starcie pokaże ją użytkownikowi.
+                    log.Write($"[ModInstanceInstaller] Nie wszystkie DLL wróciły - zachowuję kopię poprzedniej wersji: {backupPath}");
                 }
-                catch (Exception ex)
+                else
                 {
-                    log.Write($"[ModInstanceInstaller] Nie udało się usunąć kopii {backupPath}: {ex.Message}");
+                    try
+                    {
+                        Directory.Delete(backupPath, recursive: true);
+                    }
+                    catch (Exception ex)
+                    {
+                        log.Write($"[ModInstanceInstaller] Nie udało się usunąć kopii {backupPath}: {ex.Message}");
+                    }
                 }
+                TryDeleteFile(journalPath, log);
             }
         }
 

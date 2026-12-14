@@ -27,6 +27,20 @@ namespace SUSModder.Core.Data
         void UpdateMod(ModConfiguration mod);
 
         /// <summary>
+        /// Odczyt-zmiana-zapis na aktualnych wierszach: <paramref name="mutate"/> dostaje świeże kopie
+        /// wszystkich wierszy i zwraca te, które zmienił; zapisywane są tylko one. Chroni przed cofnięciem
+        /// danych zapisanych w międzyczasie przez synchronizację katalogu (zapis migawki sprzed operacji).
+        /// </summary>
+        int UpdateMods(System.Func<List<ModConfiguration>, IEnumerable<ModConfiguration>> mutate)
+        {
+            var rows = GetAllMods().ConvertAll(m => m.Copy());
+            var changed = new List<ModConfiguration>(mutate(rows));
+            if (changed.Count > 0)
+                SaveAllMods(changed);
+            return changed.Count;
+        }
+
+        /// <summary>
         /// Usuwa mod z bazy po Id.
         /// </summary>
         void DeleteMod(int id);

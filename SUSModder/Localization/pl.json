@@ -1441,6 +1441,7 @@
     "TransactionNotStarted": "Nie udało się zaktualizować moda. Spróbuj ponownie.",
     "PlatformUnknown": "Nie wiem, na jakiej platformie masz Among Us (Steam czy Epic). Sprawdź to w Ustawieniach, zapisz i spróbuj ponownie. Nic nie zostało zmienione.",
     "TransactionStateUncertain": "Nie udało się przywrócić wszystkich informacji o modzie; poproś o pomoc.",
+    "ModBusy": "Ten mod jest właśnie instalowany lub aktualizowany. Poczekaj na zakończenie i spróbuj ponownie.",
     "OrphanedBackups": "Znaleźliśmy kopie poprzednich wersji modów: {0}. Zostały po przerwanej aktualizacji; Twoje pliki są bezpieczne.\n\nOtworzyć folder z pierwszą kopią?",
     "DllDowngradeTitle": "Potwierdź obniżenie wersji DLL",
     "DllDowngradeMessage": "Serwer wskazał starszą wersję dla poniższych lokalizacji. Może to zastąpić nowszą wersję beta. Czy chcesz kontynuować?\n\n{0}",

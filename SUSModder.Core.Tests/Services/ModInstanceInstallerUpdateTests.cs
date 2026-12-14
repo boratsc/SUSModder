@@ -288,6 +288,7 @@ public class ModInstanceInstallerUpdateTests : IDisposable
         repo.Setup(r => r.GetInstance(instance.InstanceId)).Returns(instance);
         repo.Setup(r => r.GetDlls(instance.InstanceId)).Returns(new List<ModInstanceDll>());
         repo.Setup(r => r.UpdateInstance(It.IsAny<ModInstance>())).Throws(new IOException("database failure"));
+        repo.Setup(r => r.RestoreInstance(It.IsAny<ModInstance>())).Throws(new IOException("database failure"));
         var service = new ModInstanceInstaller(repo.Object, new FakeFullModInstaller());
 
         var ex = await Assert.ThrowsAsync<IOException>(() => service.UpdateInstanceAsync(
@@ -295,7 +296,8 @@ public class ModInstanceInstallerUpdateTests : IDisposable
 
         Assert.Contains("database failure", ex.Message);
         Assert.IsType<AggregateException>(ex.InnerException);
-        repo.Verify(r => r.UpdateInstance(It.IsAny<ModInstance>()), Times.Exactly(2));
+        repo.Verify(r => r.UpdateInstance(It.IsAny<ModInstance>()), Times.Once);
+        repo.Verify(r => r.RestoreInstance(It.IsAny<ModInstance>()), Times.Once);
         Assert.Equal("keep", File.ReadAllText(Path.Combine(installPath, "user.txt")));
         Assert.False(File.Exists(Path.Combine(installPath, "Among Us.exe")));
         Assert.Empty(Directory.GetDirectories(_tempDir, "database-failure.backup-*"));
