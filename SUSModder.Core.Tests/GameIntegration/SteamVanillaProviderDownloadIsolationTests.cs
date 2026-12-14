@@ -49,6 +49,21 @@ public sealed class SteamVanillaProviderDownloadIsolationTests : IDisposable
     }
 
     [Fact(Timeout = 30000)]
+    public async Task Fallback_LoopbackHttpBackend_DoesNotSendAuthorizationHeader()
+    {
+        Directory.CreateDirectory(_root);
+        using var server = new SingleResponseHttpServer(new byte[] { 1, 2, 3 }, DownloadPath);
+        var apiBaseUrl = new Uri(server.Url).GetLeftPart(UriPartial.Authority);
+        var callbacks = new ModManagerUserCallbacks { ConfirmAsync = (_, _) => Task.FromResult(false) };
+
+        await InvokeAsync(callbacks, apiBaseUrl: apiBaseUrl);
+
+        // Loopback przez HTTP nie jest originem backendu (wymagany HTTPS): token nie może wyjść na żądaniu.
+        Assert.Contains($"GET {DownloadPath} ", server.RequestText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Authorization:", server.RequestText, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact(Timeout = 30000)]
     public async Task Fallback_CancelDuringDownload_LeavesNoPartialTempOrSharedArchive()
     {
         Directory.CreateDirectory(_root);
