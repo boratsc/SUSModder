@@ -887,7 +887,14 @@ namespace SUSModder.Core.GameIntegration
             }
 
             string installDirectory;
-            int lastLaunchId = GetLastLaunchId();
+            int? lastLaunchId = GetLastLaunchId();
+            if (lastLaunchId == null)
+            {
+                // Błąd odczytu to nie zmiana moda: ścieżka instalacji zwalnia rejestrację legendary
+                // i może odinstalować pliki działającej gry. Przerywamy, użytkownik ponowi start.
+                ShowError("Nie udało się odczytać ustawień aplikacji. Spróbuj uruchomić grę ponownie.");
+                return;
+            }
             Write($"Epic launch: modId={modConfig.Id}, lastLaunchId={lastLaunchId}, installPath={modConfig.InstallPath}");
 
             if (modConfig.Id == lastLaunchId)
@@ -2207,7 +2214,7 @@ namespace SUSModder.Core.GameIntegration
             }
         }
 
-        private int GetLastLaunchId()
+        private int? GetLastLaunchId()
         {
             try
             {
@@ -2219,7 +2226,7 @@ namespace SUSModder.Core.GameIntegration
                 Write($"Nie udało się odczytać LastLaunchId z user settings: {ex.Message}");
             }
 
-            return -1;
+            return null;
         }
 
         private void SaveLastLaunchId(int id)
