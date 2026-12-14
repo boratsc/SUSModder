@@ -535,6 +535,8 @@ public class ModPackOwnerTokenGateTests
             return Task.FromResult(DeleteResult);
         }
 
+        // WFO2000 z ref packu WinForms 11.0.1: akcesor celowo zwraca nowy hash (fake, nie property WinForms).
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("WinForms", "WFO2000", Justification = "Fake API zwraca stały hash do testów bramki właściciela.")]
         public string CreatorHash => new('a', 64);
         public Task<ModPackCreateResult> CreatePackAsync(ModPackCreateRequest request, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<ModPack?> GetPackAsync(string packCode, CancellationToken ct = default) => throw new NotSupportedException();

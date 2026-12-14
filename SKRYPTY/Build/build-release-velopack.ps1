@@ -17,7 +17,7 @@ Write-Host "══════════════════════�
 
 # --- Step 1: Validate environment -------------------------------------------------
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
-    throw "dotnet CLI not found in PATH. Install .NET 10 SDK."
+    throw "dotnet CLI not found in PATH. Install .NET 11 SDK."
 }
 
 & (Join-Path $PSScriptRoot 'Invoke-Velopack.ps1') -RestoreOnly

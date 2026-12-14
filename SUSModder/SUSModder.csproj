@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net11.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
@@ -44,8 +44,8 @@
     <PackageReference Include="EmojiToolkit" Version="17.0.0" />
     <PackageReference Include="ReactiveUI.Avalonia.Reactive" Version="12.1.9" />
     <PackageReference Include="FluentIcons.Avalonia" Version="2.1.345" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.13" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.13" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
     <PackageReference Include="Xaml.Behaviors.Avalonia" Version="12.2.0" />
     <PackageReference Include="Velopack" Version="1.2.161" />
     <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />

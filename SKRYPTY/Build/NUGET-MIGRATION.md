@@ -110,3 +110,37 @@ MCP RAG/documentation resources were unavailable; used local source and official
 - Velopack 1.2.161 source, revision 92d6a1c91716729d449034df5c50307dcce39493
 - https://xunit.net/docs/getting-started/v3/migration
 - https://github.com/coverlet-coverage/coverlet/blob/master/Documentation/VSTestIntegration.md
+
+## .NET 11 / stable package bump (SUS-74 partia 2, 2026-12-14)
+
+All projects target `net11.0` / `net11.0-windows` (SDK 11.0.101); CI and release
+workflows use `dotnet-version: "11.0.x"`. Direct Microsoft/System packages moved
+from 10.0.13 to 11.0.1 (Microsoft.Extensions.Caching.Memory,
+Microsoft.Extensions.Configuration, Microsoft.Extensions.Configuration.Json,
+Microsoft.Extensions.DependencyInjection, Microsoft.Data.Sqlite, System.Management,
+System.Diagnostics.EventLog, System.Security.Cryptography.ProtectedData).
+
+- `Microsoft.Extensions.Configuration.Abstractions` reference removed: the API is
+  part of the .NET 11 shared framework and the explicit reference raised NU1510.
+  `using Microsoft.Extensions.Configuration;` still resolves.
+- Microsoft.Data.Sqlite 11.0.1 restores SQLitePCLRaw 3.0.5 (major bump from 2.x).
+  The native version/WAL/reopen regression test still passes; no API changes were
+  needed in our code (raw `Microsoft.Data.Sqlite` usage only).
+- Avalonia.Headless.XUnit 12.2.1 (latest) still requires
+  `xunit.v3.extensibility.core` 3.2.2 and calls `IXunitTestAssembly::get_Assembly`
+  and `IXunitTestClass::get_Class`, both removed in 4.0.4. SUSModder.Tests therefore
+  stays on `xunit.v3.mtp-off` 3.2.2; Core/E2E tests stay on 4.0.4.
+- WinForms ref pack 11.0.1 ships the analyzer `PropertyAllocatesNewInstanceAnalyzer`
+  (WFO2000, enabled by default). It reports on any getter that directly returns a
+  new reference instance, unrelated to WinForms types. A suppressed test fake in
+  `ModPackOwnerTokenGateTests` needed `[SuppressMessage("WinForms", "WFO2000")]`.
+  The diagnostic language resources (satellite `.resources.dll`) are not shipped in
+  the 11.0.1 pack, so the message prints in English.
+- Reviewed breaking changes that do not affect us: no `AddConfiguration` chaining,
+  no `UriBuilder.Host` composite values, no `DateOnly/TimeOnly.TryParse`, no
+  `Math.Round` reliance, no strongly typed WMI wrappers, no SYSLIB0063/0064/0065/0066
+  APIs. ZipArchive CRC32 validation and the empty-payload Deflate/GZip header change
+  only affect corrupted or empty archives; existing extract and account-config paths
+  are unchanged.
+- Runtime: x86-64 baseline is now `x86-64-v2` (Windows 11 minimum). Self-contained
+  Release publish is ReadyToRun, so R2R images target `x86-64-v3`.

@@ -2,7 +2,7 @@
 
 Testy zachowania widoków (SUS-70) leżą w `SUSModder.Tests/Headless/` i używają `[AvaloniaFact]`
 z pakietu `Avalonia.Headless.XUnit` (wersja zgodna z Avalonią projektu, obecnie 12.1.4).
-Uruchamiają się tylko na Windows (TFM `net10.0-windows`), czyli na vm201; na Linuksie da się je co najwyżej zbudować:
+Uruchamiają się tylko na Windows (TFM `net11.0-windows`), czyli na vm201; na Linuksie da się je co najwyżej zbudować:
 `dotnet build SUSModder.Tests -p:EnableWindowsTargeting=true`.
 
 ## Uruchomienie (vm201, worktree `C:\Development\SUSModder-SUS-n`)
@@ -31,5 +31,10 @@ klikaj `button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent))`, po akcjach a
 
 `Avalonia.Headless.XUnit` 12.1.4 do 12.2.1 jest zbudowany przeciw `xunit.v3.extensibility.core` 3.2.2 i używa jego
 wewnętrznego API (`TestIntrospectionHelper.GetTestCaseDetails`). Z xunit.v3 4.0.x discovery kończy się
-`MissingMethodException`, dlatego `SUSModder.Tests` ma `xunit.v3.mtp-off` 3.2.2 (reszta repo zostaje na 4.0.2).
+`MissingMethodException`, dlatego `SUSModder.Tests` ma `xunit.v3.mtp-off` 3.2.2 (reszta repo zostaje na 4.0.4).
 Przy podbijaniu xunit.v3 sprawdź nuspec nowej wersji Avalonia.Headless.XUnit.
+
+Stan na 2026-12-14 (.NET 11): nuspec `Avalonia.Headless.XUnit` 12.2.1 (najnowszy stabilny) nadal wymaga
+`xunit.v3.extensibility.core` 3.2.2; analiza referencji assembly pokazuje dwa wywołania składowych usuniętych
+w `xunit.v3.extensibility.core` 4.0.4 (`IXunitTestAssembly::get_Assembly`, `IXunitTestClass::get_Class`),
+więc podbicie xunit.v3 w SUSModder.Tests do 4.0.x nadal kończyłoby się `MissingMethodException`.
