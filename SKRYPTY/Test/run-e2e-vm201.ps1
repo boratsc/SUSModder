@@ -10,7 +10,8 @@
 
 param(
     [string]$Root = "C:\E2E-work",
-    [string]$Filter = ""
+    [string]$Filter = "",
+    [switch]$Launch   # only Launch tests: starts the game from the isolated install in -Root (needs an interactive session)
 )
 
 $ErrorActionPreference = "Stop"
@@ -43,8 +44,18 @@ $env:SUSMODDER_E2E_ROOT = $testsRoot
 $env:SUSMODDER_E2E_NO_CLEANUP = "1"   # keep per-suite reports; testsRoot is wiped at the next run
 Remove-Item Env:SUSMODDER_E2E_LAUNCH -ErrorAction SilentlyContinue
 
-# Never run launch tests on this VM, whatever filter the caller passes.
+# Launch tests only with -Launch (run-e2e-launch-vm201.ps1 adds the guards below), never by filter.
 $testFilter = "FullyQualifiedName!~SUSModder.E2E.Tests.Launch"
+$prefsDir = Join-Path $env:USERPROFILE "AppData\LocalLow\Innersloth"
+$prefsBackup = Join-Path $fullRoot "prefs-backup"
+if ($Launch) {
+    # The game keeps player prefs in LocalLow\Innersloth shared with the real install: back it up, restore after.
+    if (Get-Process "Among Us" -ErrorAction SilentlyContinue) { Write-Error "Among Us is already running (real game?), aborting"; exit 2 }
+    if (Test-Path $prefsBackup) { Remove-Item -Recurse -Force $prefsBackup }
+    if (Test-Path $prefsDir) { Copy-Item -Recurse $prefsDir $prefsBackup }
+    $env:SUSMODDER_E2E_LAUNCH = "1"
+    $testFilter = "FullyQualifiedName~SUSModder.E2E.Tests.Launch"
+}
 if ($Filter) { $testFilter = "$testFilter&$Filter" }
 
 Write-Host "[e2e] repo=$repoRoot commit=$(git -C $repoRoot rev-parse --short HEAD)"
@@ -59,6 +70,16 @@ $ErrorActionPreference = "Continue"
     --results-directory $resultsDir 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath (Join-Path $resultsDir "dotnet-test.log")
 $code = $LASTEXITCODE
 $ErrorActionPreference = "Stop"
+
+if ($Launch) {
+    # Only processes started from the isolated root; the real game was not running when we began.
+    Get-Process "Among Us" -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$testsRoot\*" } | Stop-Process -Force
+    if (Test-Path $prefsBackup) {
+        Remove-Item -Recurse -Force $prefsDir -ErrorAction SilentlyContinue
+        Copy-Item -Recurse $prefsBackup $prefsDir
+        Write-Host "[e2e] LocalLow\Innersloth restored from backup"
+    }
+}
 
 # Collect per-suite reports (markdown/json/txt) next to the trx.
 Get-ChildItem $testsRoot -Recurse -File -Include *.md, *.txt, *.json |
