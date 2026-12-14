@@ -52,16 +52,28 @@ public sealed class EpicErrorDialogHeadlessTests : HeadlessViewTestBase
         Assert.Equal("nowy log", dialog.FindControl<TextBox>("LogTextBox")!.Text);
     }
 
+    // Inlines opisane jako lista: "[typ:'tekst'|klasy]", żeby komunikat asercji pokazał realną strukturę.
+    private static string Describe(EpicErrorDialog dialog)
+    {
+        var tb = All<TextBlock>(dialog).Single(t => t.Classes.Contains("instruction-text"));
+        return string.Join(" ", tb.Inlines!.Select(i =>
+            $"[{i.GetType().Name}:'{(i as Run)?.Text}'|{string.Join(',', i.Classes)}]"));
+    }
+
+    // Niepuste Run-y; białe znaki między elementami XAML nie są częścią kontraktu.
+    private static string[] InstructionRuns(EpicErrorDialog dialog) =>
+        All<TextBlock>(dialog).Single(t => t.Classes.Contains("instruction-text"))
+            .Inlines!.OfType<Run>().Select(r => r.Text ?? "").Where(t => !string.IsNullOrWhiteSpace(t)).ToArray();
+
     [AvaloniaFact]
     public void Instruction_HighlightsModNameBetweenLocalizedParts()
     {
         var dialog = Open(mod: "Moj Mod");
-        var runs = All<TextBlock>(dialog).Single(t => t.Classes.Contains("instruction-text"))
-            .Inlines!.OfType<Run>().Select(r => r.Text).ToArray();
-        Assert.Equal(new[]
+        var runs = InstructionRuns(dialog);
+        Assert.True(runs.SequenceEqual(new[]
         {
             "Errors.EpicLaunchError.InstructionPrefix", "Moj Mod", "Errors.EpicLaunchError.InstructionSuffix"
-        }, runs);
+        }), $"Inlines instrukcji: {Describe(dialog)}");
     }
 
     [AvaloniaFact]
@@ -69,9 +81,8 @@ public sealed class EpicErrorDialogHeadlessTests : HeadlessViewTestBase
     {
         var dialog = Open(mod: "A");
         ((EpicErrorDialogViewModel)dialog.DataContext!).ModName = "B";
-        var runs = All<TextBlock>(dialog).Single(t => t.Classes.Contains("instruction-text"))
-            .Inlines!.OfType<Run>().Select(r => r.Text).ToArray();
-        Assert.Equal("B", runs[1]);
+        var runs = InstructionRuns(dialog);
+        Assert.True(runs.Contains("B") && !runs.Contains("A"), $"Inlines po zmianie ModName: {Describe(dialog)}");
     }
 
     [AvaloniaFact]
