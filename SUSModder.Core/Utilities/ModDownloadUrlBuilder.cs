@@ -37,7 +37,7 @@ namespace SUSModder.Core.Utilities
 
         private static readonly string _configFilePath = Path.Combine(
 
-            Path.GetDirectoryName(Environment.ProcessPath)!,
+            ApplicationPaths.GetApplicationDirectory(),
 
             "appsettings.json");
 

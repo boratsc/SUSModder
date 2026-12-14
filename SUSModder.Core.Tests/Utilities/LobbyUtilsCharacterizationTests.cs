@@ -7,7 +7,7 @@ namespace SUSModder.Core.Tests.Utilities;
 
 /// <summary>
 /// Testy charakterystyki LobbyUtils na atrapach (SUS-47): blokują zachowanie
-/// po wymianie Newtonsoft na System.Text.Json — w tym zachowanie
+/// na System.Text.Json: zachowanie
 /// nieznanych pól, formaty błędne i komunikaty. Zero dotykania profilu.
 /// </summary>
 public sealed class LobbyUtilsCharacterizationTests
