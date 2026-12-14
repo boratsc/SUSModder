@@ -392,285 +392,133 @@ namespace SUSModder.Core.Data
                 throw;
             }
 
-            // dodanie kolumny active_sustats_guild_id + tabele Discord OAuth2
-            RunMigration(conn, 2, currentVersion,
-                (conn, tx, cmd) =>
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v2 – Discord OAuth2...");
-                    // Dodaj kolumnę active_sustats_guild_id do user_settings (jeśli nie istnieje)
-                    // SQLite nie ma ALTER TABLE ADD COLUMN IF NOT EXISTS – sprawdzamy przez pragma_table_info
-                    cmd.CommandText = @"
-                        SELECT COUNT(*) FROM pragma_table_info('user_settings')
-                        WHERE name = 'active_sustats_guild_id';";
-                    var colExists = (long)(cmd.ExecuteScalar() ?? 0) > 0;
-
-                    if (!colExists)
+            foreach (var migration in Migrations)
+            {
+                var description = migration.Description;
+                RunMigration(conn, migration.Version, currentVersion, logFailure: description != null,
+                    body: (conn, tx, cmd) =>
                     {
-                        cmd.CommandText = @"
-                            ALTER TABLE user_settings ADD COLUMN active_sustats_guild_id TEXT DEFAULT NULL;";
-                        cmd.ExecuteNonQuery();
-                        System.Diagnostics.Debug.WriteLine("[DatabaseService] Dodano kolumnę active_sustats_guild_id.");
-                    }
-                    else
-                    {
-                        System.Diagnostics.Debug.WriteLine("[DatabaseService] Kolumna active_sustats_guild_id już istnieje – pomijam.");
-                    }
-
-                    // Utwórz tabelę discord_auth (jeśli nie istnieje)
-                    cmd.CommandText = @"
-                        CREATE TABLE IF NOT EXISTS discord_auth (
-                            id                  INTEGER PRIMARY KEY CHECK (id = 1),
-                            access_token_enc    TEXT NOT NULL,
-                            refresh_token_enc   TEXT NOT NULL,
-                            token_type          TEXT NOT NULL DEFAULT 'Bearer',
-                            expires_at          TEXT NOT NULL,
-                            discord_user_id     TEXT,
-                            discord_username    TEXT,
-                            created_at          TEXT NOT NULL DEFAULT (datetime('now')),
-                            updated_at          TEXT NOT NULL DEFAULT (datetime('now'))
-                        );";
-                    cmd.ExecuteNonQuery();
-
-                    // Utwórz tabelę sustats_credentials (jeśli nie istnieje)
-                    cmd.CommandText = @"
-                        CREATE TABLE IF NOT EXISTS sustats_credentials (
-                            guild_id            TEXT PRIMARY KEY,
-                            server_name         TEXT NOT NULL,
-                            token_enc           TEXT NOT NULL,
-                            secret_enc          TEXT NOT NULL,
-                            endpoint            TEXT NOT NULL,
-                            created_at          TEXT NOT NULL DEFAULT (datetime('now')),
-                            updated_at          TEXT NOT NULL DEFAULT (datetime('now'))
-                        );";
-                    cmd.ExecuteNonQuery();
-                });
-
-            // dodanie kolumn LobbyRegionBaseUrl i SupportsLobbySharing do tabeli mods.
-            RunMigration(conn, 3, currentVersion,
-                (conn, tx, cmd) =>
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v3 – lobby board columns...");
-                    // Dodaj LobbyRegionBaseUrl (jeśli nie istnieje)
-                    cmd.CommandText = @"
-                        SELECT COUNT(*) FROM pragma_table_info('mods')
-                        WHERE name = 'LobbyRegionBaseUrl';";
-                    var lobbyUrlExists = (long)(cmd.ExecuteScalar() ?? 0) > 0;
-                    if (!lobbyUrlExists)
-                    {
-                        cmd.CommandText = "ALTER TABLE mods ADD COLUMN LobbyRegionBaseUrl TEXT;";
-                        cmd.ExecuteNonQuery();
-                        System.Diagnostics.Debug.WriteLine("[DatabaseService] Dodano kolumnę LobbyRegionBaseUrl.");
-                    }
-
-                    // Dodaj SupportsLobbySharing (jeśli nie istnieje)
-                    cmd.CommandText = @"
-                        SELECT COUNT(*) FROM pragma_table_info('mods')
-                        WHERE name = 'SupportsLobbySharing';";
-                    var supportsLobbyExists = (long)(cmd.ExecuteScalar() ?? 0) > 0;
-                    if (!supportsLobbyExists)
-                    {
-                        cmd.CommandText = "ALTER TABLE mods ADD COLUMN SupportsLobbySharing INTEGER NOT NULL DEFAULT 0;";
-                        cmd.ExecuteNonQuery();
-                        System.Diagnostics.Debug.WriteLine("[DatabaseService] Dodano kolumnę SupportsLobbySharing.");
-                    }
-                });
-
-            RunMigration(conn, 4, currentVersion,
-                (conn, tx, cmd) =>
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v4 – mod pack sharing...");
-                    EnsureColumn(cmd, "user_settings", "mod_packs_enabled",
-                        "ALTER TABLE user_settings ADD COLUMN mod_packs_enabled INTEGER NOT NULL DEFAULT 1;");
-                    EnsureColumn(cmd, "user_settings", "mod_packs_auto_install",
-                        "ALTER TABLE user_settings ADD COLUMN mod_packs_auto_install INTEGER NOT NULL DEFAULT 0;");
-                });
-
-            RunMigration(conn, 5, currentVersion,
-                (conn, tx, cmd) =>
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v5 – local modpack instances...");
-                    CreateModInstanceTables(conn, tx);
-                });
-
-            RunMigration(conn, 6, currentVersion,
-                (conn, tx, cmd) =>
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v6 – usuwanie legacy mod_instances (katalog ≠ zestawy)...");
-                    RemoveLegacyCatalogInstances(conn, tx);
-                });
-
-            RunMigration(conn, 7, currentVersion,
-                (conn, tx, cmd) =>
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v7 – glass_reduce_transparency...");
-                    EnsureColumn(cmd, "user_settings", "glass_reduce_transparency",
-                        "ALTER TABLE user_settings ADD COLUMN glass_reduce_transparency INTEGER NOT NULL DEFAULT 0;");
-                });
-
-            RunMigration(conn, 8, currentVersion,
-                (conn, tx, cmd) =>
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v8 – sync_state + compatibility_cache...");
-                    CreateSyncTables(conn, tx);
-                });
-
-            RunMigration(conn, 9, currentVersion,
-                (conn, tx, cmd) =>
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v9 – prefer_depot_downloader...");
-                    EnsureColumn(cmd, "user_settings", "prefer_depot_downloader",
-                        "ALTER TABLE user_settings ADD COLUMN prefer_depot_downloader INTEGER NOT NULL DEFAULT 0;");
-                });
-
-            RunMigration(conn, 10, currentVersion,
-                (conn, tx, cmd) =>
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v10 – VirusTotal columns...");
-                    EnsureColumn(cmd, "mods", "VtScanStatus",
-                        "ALTER TABLE mods ADD COLUMN VtScanStatus TEXT;");
-                    EnsureColumn(cmd, "mods", "VtPermalink",
-                        "ALTER TABLE mods ADD COLUMN VtPermalink TEXT;");
-                    EnsureColumn(cmd, "mods", "VtLastCheckedAt",
-                        "ALTER TABLE mods ADD COLUMN VtLastCheckedAt TEXT;");
-                    EnsureColumn(cmd, "mods", "VtStats",
-                        "ALTER TABLE mods ADD COLUMN VtStats TEXT;");
-                    EnsureColumn(cmd, "mods", "VtAiReviewStatus",
-                        "ALTER TABLE mods ADD COLUMN VtAiReviewStatus TEXT;");
-                    EnsureColumn(cmd, "mods", "VtAiReviewSummary",
-                        "ALTER TABLE mods ADD COLUMN VtAiReviewSummary TEXT;");
-                });
-
-            RunMigration(conn, 11, currentVersion,
-                (conn, tx, cmd) =>
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v11 – modpack share profile...");
-                    EnsureColumn(cmd, "user_settings", "mod_pack_share_creator_name",
-                        "ALTER TABLE user_settings ADD COLUMN mod_pack_share_creator_name TEXT NOT NULL DEFAULT '';");
-                    EnsureColumn(cmd, "user_settings", "mod_pack_share_discord_invite",
-                        "ALTER TABLE user_settings ADD COLUMN mod_pack_share_discord_invite TEXT NOT NULL DEFAULT '';");
-                });
-
-            RunMigration(conn, 12, currentVersion,
-                (conn, tx, cmd) =>
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v12 – developer_mode w user_settings...");
-                    EnsureColumn(cmd, "user_settings", "developer_mode",
-                        "ALTER TABLE user_settings ADD COLUMN developer_mode INTEGER NOT NULL DEFAULT 0;");
-                });
-
-            RunMigration(conn, 13, currentVersion,
-                (conn, tx, cmd) =>
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v13 – support_banner_dismissed_at...");
-                    EnsureColumn(cmd, "user_settings", "support_banner_dismissed_at",
-                        "ALTER TABLE user_settings ADD COLUMN support_banner_dismissed_at TEXT NOT NULL DEFAULT '';");
-                });
-
-            RunMigration(conn, 14, currentVersion,
-                (conn, tx, cmd) =>
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v14 – favorite_mods (ulubione mody)...");
-                    // Osobna tabela ulubionych: preferencja użytkownika powinna przetrwać
-                    // odświeżenie katalogu, instalację, aktualizację i usunięcie moda.
-                    // Brak klucza obcego do `mods` – zapisane Id nieznanego katalogu
-                    // ma zostać zachowane, a nie skasowane.
-                    CreateFavoriteModsTable(conn, tx);
-                });
-
-            RunMigration(conn, 15, currentVersion,
-                (conn, tx, cmd) =>
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v15 – icon_assignments + sync_state.schema_version...");
-                    // Potwierdzona wersja schematu kontraktu ikon — potrzebna do interpretacji
-                    // odpowiedzi 304 metadanych po restarcie (tryb legacy vs. wersjonowany).
-                    EnsureColumn(cmd, "sync_state", "schema_version",
-                        "ALTER TABLE sync_state ADD COLUMN schema_version INTEGER NOT NULL DEFAULT 0;");
-
-                    CreateIconAssignmentsTable(conn, tx);
-                });
-
-            RunMigration(conn, 16, currentVersion,
-                (conn, tx, cmd) =>
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v16 – wersje beta w katalogu (3.1-11)...");
-                    EnsureColumn(cmd, "mods", "IsBeta",
-                        "ALTER TABLE mods ADD COLUMN IsBeta INTEGER NOT NULL DEFAULT 0;");
-                    EnsureColumn(cmd, "mods", "LatestStableVersion",
-                        "ALTER TABLE mods ADD COLUMN LatestStableVersion TEXT;");
-                    EnsureColumn(cmd, "mods", "LatestBetaVersion",
-                        "ALTER TABLE mods ADD COLUMN LatestBetaVersion TEXT;");
-                    EnsureColumn(cmd, "mods", "AvailableReleases",
-                        "ALTER TABLE mods ADD COLUMN AvailableReleases TEXT NOT NULL DEFAULT '[]';");
-                });
-
-            RunMigration(conn, 17, currentVersion,
-                (conn, tx, cmd) =>
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v17 – chat_rules_acknowledged_version...");
-                    EnsureColumn(cmd, "user_settings", "chat_rules_acknowledged_version",
-                        "ALTER TABLE user_settings ADD COLUMN chat_rules_acknowledged_version INTEGER NOT NULL DEFAULT 0;");
-                });
-
-            RunMigration(conn, 18, currentVersion,
-                (conn, tx, cmd) =>
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v18 – wybór wersji legendary...");
-                    EnsureColumn(cmd, "user_settings", "legendary_use_pinned",
-                        "ALTER TABLE user_settings ADD COLUMN legendary_use_pinned INTEGER NOT NULL DEFAULT 1;");
-                    EnsureColumn(cmd, "user_settings", "legendary_release_source",
-                        "ALTER TABLE user_settings ADD COLUMN legendary_release_source TEXT NOT NULL DEFAULT '';");
-                    EnsureColumn(cmd, "user_settings", "legendary_release_tag",
-                        "ALTER TABLE user_settings ADD COLUMN legendary_release_tag TEXT NOT NULL DEFAULT '';");
-                    EnsureColumn(cmd, "user_settings", "legendary_release_asset",
-                        "ALTER TABLE user_settings ADD COLUMN legendary_release_asset TEXT NOT NULL DEFAULT '';");
-                    EnsureColumn(cmd, "user_settings", "legendary_release_sha256",
-                        "ALTER TABLE user_settings ADD COLUMN legendary_release_sha256 TEXT NOT NULL DEFAULT '';");
-                });
-
-            RunMigration(conn, 19, currentVersion,
-                (conn, tx, cmd) =>
-                {
-                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Migracja do v19 – chat_read_watermark_unix_ms...");
-                    EnsureColumn(cmd, "user_settings", "chat_read_watermark_unix_ms",
-                        "ALTER TABLE user_settings ADD COLUMN chat_read_watermark_unix_ms INTEGER NOT NULL DEFAULT 0;");
-                });
-
-            RunMigration(conn, 20, currentVersion, logFailure: false,
-                body: (conn, tx, cmd) =>
-                {
-                    EnsureColumn(cmd, "user_settings", "environment_check_prompt_version",
-                        "ALTER TABLE user_settings ADD COLUMN environment_check_prompt_version INTEGER NOT NULL DEFAULT 0;");
-                });
-
-            RunMigration(conn, 21, currentVersion, logFailure: false,
-                body: (conn, tx, cmd) =>
-                {
-                    EnsureColumn(cmd, "mods", "popularity_30d",
-                        "ALTER TABLE mods ADD COLUMN popularity_30d INTEGER NOT NULL DEFAULT 0;");
-                });
-
-            RunMigration(conn, 22, currentVersion, logFailure: false,
-                body: (conn, tx, cmd) =>
-                {
-                    EnsureColumn(cmd, "user_settings", "mod_list_sort",
-                        "ALTER TABLE user_settings ADD COLUMN mod_list_sort TEXT NOT NULL DEFAULT 'PopularityDesc';");
-                });
-
-            RunMigration(conn, 23, currentVersion, logFailure: false,
-                body: (conn, tx, cmd) =>
-                {
-                    EnsureColumn(cmd, "user_settings", "chat_anchored",
-                        "ALTER TABLE user_settings ADD COLUMN chat_anchored INTEGER NOT NULL DEFAULT 0;");
-                });
-
-            RunMigration(conn, 24, currentVersion, logFailure: false,
-                body: (conn, tx, cmd) =>
-                {
-                    // Oryginalne źródło zestawu zachowane podczas wstrzymanej naprawy (origin trzyma wtedy stan naprawy).
-                    EnsureColumn(cmd, "mod_instances", "repair_paused_origin",
-                        "ALTER TABLE mod_instances ADD COLUMN repair_paused_origin TEXT;");
-                });
+                        if (description != null)
+                            System.Diagnostics.Debug.WriteLine($"[DatabaseService] Migracja do v{migration.Version} - {description}...");
+                        migration.Body(conn, tx, cmd);
+                    });
+            }
         }
+
+        /// <summary>
+        /// Migracja schematu o numerze <paramref name="Version"/>. <paramref name="Description"/> = null
+        /// oznacza migrację bez logu (v20+): bez opisu, bez logu sukcesu i błędu (zachowanie sprzed SUS-40).
+        /// </summary>
+        private sealed record Migration(
+            int Version,
+            string? Description,
+            Action<SqliteConnection, SqliteTransaction, SqliteCommand> Body);
+
+        /// <summary>Migracja dodająca wyłącznie brakujące kolumny (<see cref="EnsureColumn(SqliteCommand, string)"/>).</summary>
+        private static Migration AddColumns(int version, string? description, params string[] alterSql)
+            => new(version, description, (_, _, cmd) =>
+            {
+                foreach (var sql in alterSql)
+                    EnsureColumn(cmd, sql);
+            });
+
+        // Kolejność wykonania = kolejność w tablicy (rosnące numery 2..LatestSchemaVersion, bez luk).
+        private static readonly Migration[] Migrations =
+        [
+            new(2, "Discord OAuth2", (conn, tx, cmd) =>
+            {
+                EnsureColumn(cmd, "ALTER TABLE user_settings ADD COLUMN active_sustats_guild_id TEXT DEFAULT NULL;");
+
+                cmd.CommandText = @"
+                    CREATE TABLE IF NOT EXISTS discord_auth (
+                        id                  INTEGER PRIMARY KEY CHECK (id = 1),
+                        access_token_enc    TEXT NOT NULL,
+                        refresh_token_enc   TEXT NOT NULL,
+                        token_type          TEXT NOT NULL DEFAULT 'Bearer',
+                        expires_at          TEXT NOT NULL,
+                        discord_user_id     TEXT,
+                        discord_username    TEXT,
+                        created_at          TEXT NOT NULL DEFAULT (datetime('now')),
+                        updated_at          TEXT NOT NULL DEFAULT (datetime('now'))
+                    );";
+                cmd.ExecuteNonQuery();
+
+                cmd.CommandText = @"
+                    CREATE TABLE IF NOT EXISTS sustats_credentials (
+                        guild_id            TEXT PRIMARY KEY,
+                        server_name         TEXT NOT NULL,
+                        token_enc           TEXT NOT NULL,
+                        secret_enc          TEXT NOT NULL,
+                        endpoint            TEXT NOT NULL,
+                        created_at          TEXT NOT NULL DEFAULT (datetime('now')),
+                        updated_at          TEXT NOT NULL DEFAULT (datetime('now'))
+                    );";
+                cmd.ExecuteNonQuery();
+            }),
+            AddColumns(3, "lobby board columns",
+                "ALTER TABLE mods ADD COLUMN LobbyRegionBaseUrl TEXT;",
+                "ALTER TABLE mods ADD COLUMN SupportsLobbySharing INTEGER NOT NULL DEFAULT 0;"),
+            AddColumns(4, "mod pack sharing",
+                "ALTER TABLE user_settings ADD COLUMN mod_packs_enabled INTEGER NOT NULL DEFAULT 1;",
+                "ALTER TABLE user_settings ADD COLUMN mod_packs_auto_install INTEGER NOT NULL DEFAULT 0;"),
+            new(5, "local modpack instances", (conn, tx, _) => CreateModInstanceTables(conn, tx)),
+            new(6, "usuwanie legacy mod_instances (katalog ≠ zestawy)", (conn, tx, _) => RemoveLegacyCatalogInstances(conn, tx)),
+            AddColumns(7, "glass_reduce_transparency",
+                "ALTER TABLE user_settings ADD COLUMN glass_reduce_transparency INTEGER NOT NULL DEFAULT 0;"),
+            new(8, "sync_state + compatibility_cache", (conn, tx, _) => CreateSyncTables(conn, tx)),
+            AddColumns(9, "prefer_depot_downloader",
+                "ALTER TABLE user_settings ADD COLUMN prefer_depot_downloader INTEGER NOT NULL DEFAULT 0;"),
+            AddColumns(10, "VirusTotal columns",
+                "ALTER TABLE mods ADD COLUMN VtScanStatus TEXT;",
+                "ALTER TABLE mods ADD COLUMN VtPermalink TEXT;",
+                "ALTER TABLE mods ADD COLUMN VtLastCheckedAt TEXT;",
+                "ALTER TABLE mods ADD COLUMN VtStats TEXT;",
+                "ALTER TABLE mods ADD COLUMN VtAiReviewStatus TEXT;",
+                "ALTER TABLE mods ADD COLUMN VtAiReviewSummary TEXT;"),
+            AddColumns(11, "modpack share profile",
+                "ALTER TABLE user_settings ADD COLUMN mod_pack_share_creator_name TEXT NOT NULL DEFAULT '';",
+                "ALTER TABLE user_settings ADD COLUMN mod_pack_share_discord_invite TEXT NOT NULL DEFAULT '';"),
+            AddColumns(12, "developer_mode w user_settings",
+                "ALTER TABLE user_settings ADD COLUMN developer_mode INTEGER NOT NULL DEFAULT 0;"),
+            AddColumns(13, "support_banner_dismissed_at",
+                "ALTER TABLE user_settings ADD COLUMN support_banner_dismissed_at TEXT NOT NULL DEFAULT '';"),
+            // Osobna tabela ulubionych bez klucza obcego do `mods`: preferencja przetrwa odświeżenie
+            // katalogu, instalację, aktualizację i usunięcie moda (Id nieznanego katalogu zostaje).
+            new(14, "favorite_mods (ulubione mody)", (conn, tx, _) => CreateFavoriteModsTable(conn, tx)),
+            // sync_state.schema_version: potwierdzona wersja kontraktu ikon, potrzebna do interpretacji
+            // odpowiedzi 304 metadanych po restarcie (tryb legacy vs. wersjonowany).
+            new(15, "icon_assignments + sync_state.schema_version", (conn, tx, cmd) =>
+            {
+                EnsureColumn(cmd, "ALTER TABLE sync_state ADD COLUMN schema_version INTEGER NOT NULL DEFAULT 0;");
+                CreateIconAssignmentsTable(conn, tx);
+            }),
+            AddColumns(16, "wersje beta w katalogu (3.1-11)",
+                "ALTER TABLE mods ADD COLUMN IsBeta INTEGER NOT NULL DEFAULT 0;",
+                "ALTER TABLE mods ADD COLUMN LatestStableVersion TEXT;",
+                "ALTER TABLE mods ADD COLUMN LatestBetaVersion TEXT;",
+                "ALTER TABLE mods ADD COLUMN AvailableReleases TEXT NOT NULL DEFAULT '[]';"),
+            AddColumns(17, "chat_rules_acknowledged_version",
+                "ALTER TABLE user_settings ADD COLUMN chat_rules_acknowledged_version INTEGER NOT NULL DEFAULT 0;"),
+            AddColumns(18, "wybór wersji legendary",
+                "ALTER TABLE user_settings ADD COLUMN legendary_use_pinned INTEGER NOT NULL DEFAULT 1;",
+                "ALTER TABLE user_settings ADD COLUMN legendary_release_source TEXT NOT NULL DEFAULT '';",
+                "ALTER TABLE user_settings ADD COLUMN legendary_release_tag TEXT NOT NULL DEFAULT '';",
+                "ALTER TABLE user_settings ADD COLUMN legendary_release_asset TEXT NOT NULL DEFAULT '';",
+                "ALTER TABLE user_settings ADD COLUMN legendary_release_sha256 TEXT NOT NULL DEFAULT '';"),
+            AddColumns(19, "chat_read_watermark_unix_ms",
+                "ALTER TABLE user_settings ADD COLUMN chat_read_watermark_unix_ms INTEGER NOT NULL DEFAULT 0;"),
+            AddColumns(20, null,
+                "ALTER TABLE user_settings ADD COLUMN environment_check_prompt_version INTEGER NOT NULL DEFAULT 0;"),
+            AddColumns(21, null,
+                "ALTER TABLE mods ADD COLUMN popularity_30d INTEGER NOT NULL DEFAULT 0;"),
+            AddColumns(22, null,
+                "ALTER TABLE user_settings ADD COLUMN mod_list_sort TEXT NOT NULL DEFAULT 'PopularityDesc';"),
+            AddColumns(23, null,
+                "ALTER TABLE user_settings ADD COLUMN chat_anchored INTEGER NOT NULL DEFAULT 0;"),
+            // Oryginalne źródło zestawu zachowane podczas wstrzymanej naprawy (origin trzyma wtedy stan naprawy).
+            AddColumns(24, null,
+                "ALTER TABLE mod_instances ADD COLUMN repair_paused_origin TEXT;"),
+        ];
 
         /// <summary>
         /// Aplikuje pojedynczą migrację w jawnej transakcji: backup przed, rollback przy błędzie,
@@ -951,6 +799,18 @@ namespace SUSModder.Core.Data
             cmd.ExecuteNonQuery();
             cmd.CommandText = "CREATE INDEX IF NOT EXISTS idx_mod_instance_configs_instance ON mod_instance_configs(instance_id);";
             cmd.ExecuteNonQuery();
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex AddColumnSql =
+            new(@"^ALTER TABLE (\w+) ADD COLUMN (\w+) ");
+
+        /// <summary>Wykonuje <paramref name="alterSql"/> (ALTER TABLE t ADD COLUMN c ...), jeśli kolumny jeszcze nie ma.</summary>
+        private static void EnsureColumn(SqliteCommand cmd, string alterSql)
+        {
+            var match = AddColumnSql.Match(alterSql);
+            if (!match.Success)
+                throw new ArgumentException("Oczekiwano ALTER TABLE <tabela> ADD COLUMN <kolumna> ...", nameof(alterSql));
+            EnsureColumn(cmd, match.Groups[1].Value, match.Groups[2].Value, alterSql);
         }
 
         private static void EnsureColumn(SqliteCommand cmd, string table, string column, string alterSql)
