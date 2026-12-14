@@ -583,7 +583,8 @@ namespace SUSModder.ViewModels
             UpdateProgressDialog? progressDialog,
             ApprovedUpdateTarget? approvedTarget = null,
             Action? onTargetDrift = null,
-            Action<string>? onFailure = null)
+            Action<string>? onFailure = null,
+            ModConfiguration? checkedUpdate = null)
         {
             bool counted = false;
             var configService = new ConfigService();
@@ -676,7 +677,9 @@ namespace SUSModder.ViewModels
 
                 previousEntry = configService.LoadConfig().FirstOrDefault(c => c.ModName == modItem.Name)?.Copy();
                 UpdateModProgress(modItem, progressDialog, 10, _localizationService.Get("Updates.CheckingUpdate"));
-                updatedModConfig = await configService.CheckSingleModUpdateAsync(modItem.Name);
+                // Ścieżka ręczna przekazuje wynik swojego sprawdzenia: drugie pobranie katalogu mogłoby
+                // chwilowo zawieść i zamienić znalezioną aktualizację w „transakcja nie rozpoczęta".
+                updatedModConfig = checkedUpdate ?? await configService.CheckSingleModUpdateAsync(modItem.Name);
                 if (updatedModConfig == null)
                 {
                     if (approvedTarget != null)

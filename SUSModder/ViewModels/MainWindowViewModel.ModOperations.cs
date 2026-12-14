@@ -1171,7 +1171,7 @@ namespace SUSModder.ViewModels
                 else
                 {
                     string? failureMessage = null;
-                    bool success = await UpdateSingleModWithDialogAsync(currentSelectedMod, null, onFailure: message => failureMessage = message);
+                    bool success = await UpdateSingleModWithDialogAsync(currentSelectedMod, null, onFailure: message => failureMessage = message, checkedUpdate: updatedModConfig);
                     if (success)
                     {
                         currentSelectedMod.InstallProgress = 100;
