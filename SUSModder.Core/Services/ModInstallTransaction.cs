@@ -79,7 +79,20 @@ public sealed class ModInstallTransaction
             Directory.CreateDirectory(target);
             if (await install())
             {
-                if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any())
+                if (!(Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any()))
+                {
+                    // Instalator zgłosił sukces, ale katalog docelowy jest pusty, czyli nic nie zostało
+                    // zainstalowane (np. katalog modów zmieniono w trakcie pobierania i instalator pisał
+                    // gdzie indziej). Backup jest wtedy jedyną kopią danych i nie wolno go skasować.
+                    cause = "install reported success but the target directory is empty";
+                }
+                else if (expectedOwner != null && !await IsOwnedByAsync(target, expectedOwner))
+                {
+                    // Instalatory tolerują błąd zapisu mapy, ale bez niej następna transakcja odmówi
+                    // zastąpienia tego katalogu - kopia nie może zniknąć na podstawie samych plików.
+                    cause = "install reported success but the installation map is missing or does not match the mod";
+                }
+                else
                 {
                     if (backup != null)
                     {
@@ -88,11 +101,6 @@ public sealed class ModInstallTransaction
                     }
                     return new(Outcome.Success, null, backup, null, null);
                 }
-
-                // Instalator zgłosił sukces, ale katalog docelowy jest pusty, czyli nic nie zostało
-                // zainstalowane (np. katalog modów zmieniono w trakcie pobierania i instalator pisał
-                // gdzie indziej). Backup jest wtedy jedyną kopią danych i nie wolno go skasować.
-                cause = "install reported success but the target directory is empty";
                 Log(cause);
             }
             else

@@ -227,7 +227,7 @@ public class ModInstallTransactionTests : IDisposable
 
         var result = await new ModInstallTransaction().RunAsync(
             Target,
-            () => { File.WriteAllText(Path.Combine(Target, "new.txt"), "new"); return Task.FromResult(true); },
+            async () => { File.WriteAllText(Path.Combine(Target, "new.txt"), "new"); await WriteMapAsync(7, "ToU"); return true; },
             new ModInstallTransaction.ExpectedOwner(7, "ToU"));
 
         Assert.Equal(ModInstallTransaction.Outcome.Success, result.Outcome);
@@ -243,14 +243,35 @@ public class ModInstallTransactionTests : IDisposable
 
         var result = await new ModInstallTransaction().RunAsync(
             Target,
-            () =>
+            async () =>
             {
                 File.WriteAllText(Path.Combine(Target, "new.txt"), "new");
-                return Task.FromResult(true);
+                await WriteMapAsync(7, "ToU");
+                return true;
             },
             new ModInstallTransaction.ExpectedOwner(7, "ToU"));
 
         Assert.Equal(ModInstallTransaction.Outcome.Success, result.Outcome);
+    }
+
+    [Fact]
+    public async Task SuccessReportedWithoutOwnerMap_KeepsBackup()
+    {
+        // Instalator toleruje błąd zapisu mapy i zgłasza sukces. Bez mapy następna transakcja
+        // odmówi zastąpienia katalogu, więc kopia poprzedniej wersji nie może zostać skasowana.
+        CreateOld();
+        await WriteMapAsync(7, "ToU");
+
+        var result = await new ModInstallTransaction().RunAsync(
+            Target,
+            () => { File.WriteAllText(Path.Combine(Target, "new.txt"), "new"); return Task.FromResult(true); },
+            new ModInstallTransaction.ExpectedOwner(7, "ToU"));
+
+        Assert.NotEqual(ModInstallTransaction.Outcome.Success, result.Outcome);
+        Assert.Contains("installation map", result.ErrorMessage);
+        var kept = result.RecoveryPath ?? result.BackupPath;
+        Assert.NotNull(kept);
+        Assert.Equal("old", File.ReadAllText(Path.Combine(kept!, "old.txt")));
     }
 
     [Fact]
