@@ -31,7 +31,6 @@ public sealed class SUSModderApiClient : ISUSModderApiClient
 
     private readonly HttpClient _httpClient;
     private readonly IDiagnosticsOutput _log;
-    private readonly bool _ownsHttpClient;
 
     public string BaseUrl { get; }
 
@@ -47,16 +46,19 @@ public sealed class SUSModderApiClient : ISUSModderApiClient
         BaseUrl = configured.TrimEnd('/');
         StaticAssetsBaseUrl = (configSection["BaseUrl"] ?? "https://susmodder.app/").TrimEnd('/');
 
-        if (httpClient is null)
-        {
-            _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-            _ownsHttpClient = true;
-        }
-        else
-        {
-            _httpClient = httpClient;
-        }
+        // Wspólny klient: nowy HttpClient na instancję zostawiał gniazda w TIME_WAIT. Nagłówki są per żądanie.
+        _httpClient = httpClient ?? SharedHttpClient;
     }
+
+    private static readonly Lazy<HttpClient> Shared = new(() =>
+        new HttpClient(CreateSharedHandler()) { Timeout = TimeSpan.FromSeconds(30) });
+
+    // API v2 nie używa cookies (sprawdzone w susmodder-backend), więc UseCookies=false.
+    internal static SocketsHttpHandler CreateSharedHandler() =>
+        new() { UseCookies = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5) };
+
+    /// <summary>Wspólny klient dla instancji bez wstrzykniętego HttpClient. Nigdy nie jest zwalniany.</summary>
+    internal static HttpClient SharedHttpClient => Shared.Value;
 
     public string BuildModDownloadUrl(int modId, string version, string platform, string arch = "x86")
     {
@@ -444,9 +446,8 @@ public sealed class SUSModderApiClient : ISUSModderApiClient
         return string.IsNullOrEmpty(queryString) ? url : $"{url}?{queryString}";
     }
 
+    // Klient jest wspólny albo wstrzyknięty, więc instancja nigdy go nie zwalnia.
     public void Dispose()
     {
-        if (_ownsHttpClient)
-            _httpClient.Dispose();
     }
 }
