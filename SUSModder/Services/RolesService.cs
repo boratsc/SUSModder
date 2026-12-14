@@ -43,16 +43,16 @@ namespace SUSModder.Services
                 {
                     if (_cachedRoles != null)
                     {
-                        Console.WriteLine($"[RolesService] Using cached roles ({_cachedRoles.Count} roles)");
+                        AppDiagnostics.Write($"[RolesService] Using cached roles ({_cachedRoles.Count} roles)");
                         return _cachedRoles;
                     }
                 }
 
-                Console.WriteLine("[RolesService] Fetching roles from API v2 /roles");
+                AppDiagnostics.Write("[RolesService] Fetching roles from API v2 /roles");
                 var response = await _apiClient.GetRolesAsync();
                 if (!response.IsSuccess)
                 {
-                    Console.WriteLine($"[RolesService] API returned HTTP {response.StatusCode}");
+                    AppDiagnostics.Write($"[RolesService] API returned HTTP {response.StatusCode}");
                     return new List<Role>();
                 }
 
@@ -70,7 +70,7 @@ namespace SUSModder.Services
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[RolesService] Error fetching roles: {ex.Message}");
+                AppDiagnostics.Write($"[RolesService] Error fetching roles: {ex.Message}");
                 return new List<Role>();
             }
         }
@@ -84,7 +84,7 @@ namespace SUSModder.Services
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error checking roles availability: {ex.Message}");
+                AppDiagnostics.Write($"Error checking roles availability: {ex.Message}");
                 return false;
             }
         }

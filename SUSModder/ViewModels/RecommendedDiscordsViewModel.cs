@@ -1,4 +1,5 @@
 ﻿using ReactiveUI;
+using SUSModder.ViewModels.Helpers;
 using System.Collections.ObjectModel;
 using System.Reactive;
 using System;
@@ -605,21 +606,6 @@ namespace SUSModder.ViewModels
             client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
 
             return client;
-        }
-    }
-
-    public class UIDiagnosticsOutput : IDiagnosticsOutput
-    {
-        private readonly Action<string> _messageCallback;
-
-        public UIDiagnosticsOutput(Action<string> messageCallback)
-        {
-            _messageCallback = messageCallback;
-        }
-
-        public void Write(string message)
-        {
-            Dispatcher.UIThread.InvokeAsync(() => _messageCallback(message));
         }
     }
 }

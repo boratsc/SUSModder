@@ -760,7 +760,7 @@ public partial class App : Application
                     if (OperatingSystem.IsWindows())
                         MessageBoxW(IntPtr.Zero, message, "SUSModder", mainWindowShown ? 0x00002030u : 0x00002010u);
                     else
-                        Console.Error.WriteLine(message);
+                        Console.Error.WriteLine(message); // diag-fallback: komunikat dla użytkownika na stderr, nie log
                 }
                 catch (Exception displayError)
                 {

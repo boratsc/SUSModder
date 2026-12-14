@@ -5,15 +5,15 @@ namespace SUSModder.Core.Tests.Diagnostics;
 
 /// <summary>
 /// SUS-38: kod aplikacji loguje przez AppDiagnostics / IDiagnosticsOutput, nie przez Debug.WriteLine
-/// (ten ginie w Release). Wyjątki: sinki zapasowe oznaczone komentarzem "diag-fallback".
+/// (ten ginie w Release), ani Console.WriteLine (nie trafia do pliku logu). Wyjątki: sinki zapasowe oznaczone komentarzem "diag-fallback".
 /// </summary>
 public class NoDebugWriteLineTests
 {
-    private static readonly Regex Call = new(@"\bDebug\.WriteLine\s*\(", RegexOptions.Compiled);
+    private static readonly Regex Call = new(@"\b(?:Debug\.WriteLine|Console\.(?:Error\.)?Write(?:Line)?)\s*\(", RegexOptions.Compiled);
     private const string FallbackMarker = "diag-fallback";
 
     [Fact]
-    public void ProductionCodeDoesNotCallDebugWriteLine()
+    public void ProductionCodeDoesNotCallDebugOrConsoleWriteLine()
     {
         var root = RepoRoot();
         var offenders = new List<string>();
@@ -37,7 +37,7 @@ public class NoDebugWriteLineTests
         }
 
         Assert.True(offenders.Count == 0,
-            "Użyj AppDiagnostics.Write (albo wstrzykniętego IDiagnosticsOutput) zamiast Debug.WriteLine:\n" + string.Join("\n", offenders));
+            "Użyj AppDiagnostics.Write (albo wstrzykniętego IDiagnosticsOutput) zamiast Debug.WriteLine / Console.WriteLine:\n" + string.Join("\n", offenders));
     }
 
     private static string RepoRoot()

@@ -603,12 +603,11 @@ namespace SUSModder.ViewModels
         {
             try
             {
-                Console.WriteLine("[InstallationMap] ===== ROZPOCZĘCIE MIGRACJI =====");
+                AppDiagnostics.Write("[InstallationMap] ===== ROZPOCZĘCIE MIGRACJI =====");
                 AppDiagnostics.Write("[InstallationMap] Rozpoczynam migrację istniejących instalacji...");
 
                 var diagnosticsOutput = new UIDiagnosticsOutput((message) =>
                 {
-                    Console.WriteLine($"[Migration] {message}");
                     AppDiagnostics.Write($"[Migration] {message}");
                 });
 
@@ -621,12 +620,12 @@ namespace SUSModder.ViewModels
                     .ToDictionary(g => g.Key, g => g.First().InstallPath);
                 string platform = DeterminePlatform().ToLower();
 
-                Console.WriteLine($"[InstallationMap] Załadowano {modConfigs.Count} konfiguracji, platforma: {platform}");
+                AppDiagnostics.Write($"[InstallationMap] Załadowano {modConfigs.Count} konfiguracji, platforma: {platform}");
 
                 // KROK 0: Odkryj zainstalowane mody z katalogów
-                Console.WriteLine("[InstallationMap] KROK 0: Odkrywanie zainstalowanych modów...");
+                AppDiagnostics.Write("[InstallationMap] KROK 0: Odkrywanie zainstalowanych modów...");
                 string modsBasePath = PathSettings.ModsInstallPath;
-                Console.WriteLine($"[InstallationMap] Skanowanie katalogu: {modsBasePath}");
+                AppDiagnostics.Write($"[InstallationMap] Skanowanie katalogu: {modsBasePath}");
 
                 // Report leftovers before discovery; never restore them over a newer installation.
                 try
@@ -651,7 +650,7 @@ namespace SUSModder.ViewModels
                     diagnosticsOutput
                 );
 
-                Console.WriteLine($"[InstallationMap] Odkryto {discoveredMaps.Count} modów z Installation Map");
+                AppDiagnostics.Write($"[InstallationMap] Odkryto {discoveredMaps.Count} modów z Installation Map");
 
                 // Import odkrytych modów do config.json
                 if (discoveredMaps.Count > 0)
@@ -665,7 +664,7 @@ namespace SUSModder.ViewModels
                     if (imported.Count > 0)
                     {
                         SaveMigratedInstallState(imported, installPathsBefore, clearInstall: false);
-                        Console.WriteLine($"[InstallationMap] ✅ Zaimportowano {imported.Count} modów do config.json");
+                        AppDiagnostics.Write($"[InstallationMap] ✅ Zaimportowano {imported.Count} modów do config.json");
 
                         // Odśwież UI po imporcie (pomiń jeśli trwa instalacja)
                         if (_activeInstallationsCount == 0)
@@ -677,13 +676,13 @@ namespace SUSModder.ViewModels
                         }
                         else
                         {
-                            Console.WriteLine("[InstallationMap] ⏭ Pomijam odświeżenie UI - trwa instalacja");
+                            AppDiagnostics.Write("[InstallationMap] ⏭ Pomijam odświeżenie UI - trwa instalacja");
                         }
                     }
                 }
 
                 // KROK 1: Walidacja - wyczyść mody które nie istnieją
-                Console.WriteLine("[InstallationMap] KROK 1: Walidacja...");
+                AppDiagnostics.Write("[InstallationMap] KROK 1: Walidacja...");
                 var installedBeforeValidation = modConfigs.Where(c => !string.IsNullOrEmpty(c.InstallPath)).ToList();
                 int cleaned = InstallationMapManager.ValidateAndCleanInstalledMods(
                     modConfigs,
@@ -696,7 +695,7 @@ namespace SUSModder.ViewModels
                     SaveMigratedInstallState(
                         installedBeforeValidation.Where(c => string.IsNullOrEmpty(c.InstallPath)).ToList(),
                         installPathsBefore, clearInstall: true);
-                    Console.WriteLine($"[InstallationMap] ✅ Wyczyszczono {cleaned} modów z config.json");
+                    AppDiagnostics.Write($"[InstallationMap] ✅ Wyczyszczono {cleaned} modów z config.json");
                     AppDiagnostics.Write($"[InstallationMap] Wyczyszczono {cleaned} modów z config.json");
 
                     // Odśwież UI po oczyszczeniu (pomiń jeśli trwa instalacja)
@@ -709,29 +708,29 @@ namespace SUSModder.ViewModels
                     }
                     else
                     {
-                        Console.WriteLine("[InstallationMap] ⏭ Pomijam odświeżenie UI - trwa instalacja");
+                        AppDiagnostics.Write("[InstallationMap] ⏭ Pomijam odświeżenie UI - trwa instalacja");
                     }
                 }
                 else
                 {
-                    Console.WriteLine("[InstallationMap] ✅ Brak modów do wyczyszczenia");
+                    AppDiagnostics.Write("[InstallationMap] ✅ Brak modów do wyczyszczenia");
                 }
 
                 // KROK 2: Migruj istniejące instalacje (te które mają pliki ale nie mają mapy)
-                Console.WriteLine("[InstallationMap] KROK 2: Migracja...");
+                AppDiagnostics.Write("[InstallationMap] KROK 2: Migracja...");
                 int migrated = await InstallationMapManager.MigrateExistingInstallationsAsync(
                     modConfigs,
                     platform,
                     diagnosticsOutput
                 );
 
-                Console.WriteLine($"[InstallationMap] ===== MIGRACJA ZAKOŃCZONA: {migrated} modów zmigrowano =====");
+                AppDiagnostics.Write($"[InstallationMap] ===== MIGRACJA ZAKOŃCZONA: {migrated} modów zmigrowano =====");
                 AppDiagnostics.Write($"[InstallationMap] Migracja zakończona: {migrated} modów zmigrowano");
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[InstallationMap] ❌ BŁĄD podczas migracji: {ex.Message}");
-                Console.WriteLine($"[InstallationMap] Stack trace: {ex.StackTrace}");
+                AppDiagnostics.Write($"[InstallationMap] ❌ BŁĄD podczas migracji: {ex.Message}");
+                AppDiagnostics.Write($"[InstallationMap] Stack trace: {ex.StackTrace}");
                 AppDiagnostics.Write($"[InstallationMap] Błąd podczas migracji: {ex.Message}");
                 // Nie pokazujemy błędu użytkownikowi - migracja nie jest krytyczna
             }

@@ -1,3 +1,4 @@
+using SUSModder.ViewModels.Helpers;
 using SUSModder.Core.Diagnostics;
 using ReactiveUI;
 using SUSModder.Core.Api;

@@ -1,4 +1,5 @@
 ﻿using SUSModder.Core.Models;
+using SUSModder.ViewModels.Helpers;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Diagnostics;
 using SUSModder.ViewModels;
