@@ -75,7 +75,7 @@ public static class CredentialProtector
             Debug.WriteLine($"[CredentialProtector] DPAPI Unprotect: ok ({MaskValue(result)})");
             return result;
         }
-        catch (CryptographicException ex)
+        catch (Exception ex) when (ex is CryptographicException or FormatException)
         {
             Debug.WriteLine($"[CredentialProtector] DPAPI Unprotect failed: {ex.Message}");
             throw new CredentialProtectionException(

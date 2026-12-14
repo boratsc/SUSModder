@@ -264,10 +264,8 @@ public sealed class ModPackInstallerExternalDllTests : IDisposable
     }
 
     [Fact]
-    public async Task CancelDuringLastDllDownload_IsReportedAsFailedDll_NotAsCancellation()
+    public async Task CancelDuringLastDllDownload_IsPropagatedAsCancellation_NotFailedDll()
     {
-        // BUG?: InstallExternalDllAsync łapie każdy wyjątek (także OperationCanceledException) i zwraca false,
-        // więc anulowanie w trakcie pobierania OSTATNIEGO DLL nie propaguje się: wynik to FailedMods + Success=true.
         using var cts = new CancellationTokenSource();
         var handler = new FakeHttpMessageHandler(_ =>
         {
@@ -277,8 +275,9 @@ public sealed class ModPackInstallerExternalDllTests : IDisposable
 
         var result = await InstallAsync(handler, [Ext()], cts.Token);
 
-        Assert.Contains("ext.dll", result.FailedMods);
-        Assert.NotEqual(ModPackInstaller.CancelledErrorCode, result.ErrorMessage);
+        Assert.False(result.Success);
+        Assert.Equal(ModPackInstaller.CancelledErrorCode, result.ErrorMessage);
+        Assert.DoesNotContain("ext.dll", result.FailedMods);
         Assert.False(File.Exists(Path.Combine(PluginsDir, "ext.dll")));
     }
 }

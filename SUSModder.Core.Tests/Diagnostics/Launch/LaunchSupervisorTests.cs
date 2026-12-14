@@ -279,26 +279,29 @@ public sealed class LaunchSupervisorTests : IDisposable
     }
 
     [Fact]
-    public async Task PreLaunchHookFailure_Propagates_NotConvertedToResult()
+    public async Task PreLaunchHookFailure_IsReportedAsProcessStartFailed()
     {
-        // BUG?: wyjątek z OnBeforeLaunchAsync (np. pusty InstallPath w Steam albo brak zapisu steam_appid.txt)
-        // nie jest łapany: LaunchAndObserveAsync rzuca zamiast zwrócić ProcessStartFailed, więc wywołujący musi
-        // sam go obsłużyć. Charakteryzujemy obecne zachowanie.
         var sup = new TestSupervisor { Before = () => throw new InvalidOperationException("InstallPath cannot be empty.") };
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            sup.LaunchAndObserveAsync(Context(), TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken));
+        var result = await sup.LaunchAndObserveAsync(Context(), TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
+
+        Assert.False(result.IsSuccessful);
+        Assert.Equal([DiagnosisCode.ProcessStartFailed], result.DiagnosisCodes);
+        Assert.Equal(DiagnosisSeverity.Critical, result.Severity);
+        Assert.Contains("InstallPath cannot be empty.", result.TechnicalSummary);
         Assert.DoesNotContain("start", sup.Calls);
     }
 
     [Fact]
-    public async Task SteamSupervisor_EmptyInstallPath_ThrowsFromPreLaunchHook()
+    public async Task SteamSupervisor_EmptyInstallPath_ReportsProcessStartFailed()
     {
-        // Ta sama luka na prawdziwym SteamLaunchSupervisor (jego OnBeforeLaunchAsync rzuca dla pustej ścieżki).
         var sup = new SteamLaunchSupervisor();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => sup.LaunchAndObserveAsync(
-            new LaunchContext { InstallPath = "", ExePath = "x" }, TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken));
+        var result = await sup.LaunchAndObserveAsync(
+            new LaunchContext { InstallPath = "", ExePath = "x" }, TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
+
+        Assert.False(result.IsSuccessful);
+        Assert.Equal([DiagnosisCode.ProcessStartFailed], result.DiagnosisCodes);
     }
 
     [Fact]

@@ -85,8 +85,8 @@ namespace SUSModder.Core.Services
                     .Where(e => EntryMatchesPair(e, dllModId, fullModId))
                     .ToList();
 
-                var compatInfo = CompatibilityMerger.PickForDllVersion(
-                    relevant.Count > 0 ? relevant : response.Data.Compatibilities, dllModVersion);
+                // Wpisy wyłącznie innej pary nie mówią nic o zapytanej parze: traktuj jak brak wpisu.
+                var compatInfo = CompatibilityMerger.PickForDllVersion(relevant, dllModVersion);
 
                 if (compatInfo is null)
                     return sqliteEntry?.ToCompatibilityInfo();
@@ -94,11 +94,12 @@ namespace SUSModder.Core.Services
                 _cache.Set(cacheKey, compatInfo, TimeSpan.FromMinutes(CacheExpirationMinutes));
                 return compatInfo;
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
+                // Timeout (cts.CancelAfter), nie anulowanie przez wywołującego.
                 return sqliteEntry?.ToCompatibilityInfo();
             }
-            catch (Exception)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 return sqliteEntry?.ToCompatibilityInfo();
             }

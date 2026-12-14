@@ -258,12 +258,8 @@ public class CatalogSyncSchedulingTests
     }
 
     [Fact]
-    public async Task ExpiredBackoffMinutesAgo_InNonUtcZone_CharacterizesLocalKindSkew()
+    public async Task ExpiredBackoffMinutesAgo_IsParsedAsUtc_RegardlessOfLocalZone()
     {
-        // BUG?: CatalogSyncStateRepository.Get robi DateTime.Parse(...) na zapisanym ISO "...Z" i zwraca Kind=Local,
-        // a CatalogSyncService porównuje to z DateTime.UtcNow (porównanie samych ticków). W strefie UTC+N backoff
-        // i okno "due" wydłużają się o N godzin (np. 1 min backoffu = ok. 61 min w CET), w UTC-N skracają się.
-        // Test charakteryzuje OBECNE zachowanie w dowolnej strefie: oczekiwanie liczone jest z przesunięcia lokalnego.
         await using var h = await SyncHarness.CreateAsync();
         h.Local = [SyncHarness.LocalMod(1)];
         h.CatalogReturns(() => SyncHarness.Ok(SyncHarness.Full(1)));
@@ -271,12 +267,10 @@ public class CatalogSyncSchedulingTests
         h.State.SaveFailure(Catalog, "EXCEPTION", now, now.AddMinutes(-30)); // backoff wygasł 30 min temu
 
         var parsed = h.State.Get(Catalog)!.NextAllowedAttemptUtc!.Value;
-        var offset = TimeZoneInfo.Local.GetUtcOffset(parsed);
         var result = await h.Service.RefreshCatalogIfDueAsync(false, TestContext.Current.CancellationToken);
 
-        var treatedAsActive = offset > TimeSpan.FromMinutes(30);
-        Assert.Equal(DateTimeKind.Local, parsed.Kind);
-        Assert.Equal(treatedAsActive ? CatalogSyncStatus.SkippedBackoff : CatalogSyncStatus.Updated, result.Status);
+        Assert.Equal(DateTimeKind.Utc, parsed.Kind);
+        Assert.Equal(CatalogSyncStatus.Updated, result.Status);
     }
 
     [Fact]
