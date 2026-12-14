@@ -1341,6 +1341,30 @@
   },
   "MainWindow": {
     "ErrorTitle": "Błąd",
+    "MessageInfoTitle": "Informacja",
+    "NoModSelectedMessage": "Nie wybrano moda.",
+    "ModNotInstalledMessage": "Wybrany mod nie jest zainstalowany lub ścieżka instalacji nie istnieje.",
+    "SingleInstance": {
+      "ConfirmMessage": "Czy na pewno chcesz usunąć ograniczenie SingleInstance z moda '{0}'?\n\nTa operacja pozwoli na uruchomienie wielu kopii tego moda jednocześnie.",
+      "BootConfigNotFound": "Nie znaleziono pliku boot.config w ścieżce:\n{0}",
+      "NoLineFound": "Nie znaleziono linijki 'single-instance=' w pliku boot.config.\nMod prawdopodobnie już nie ma ograniczenia SingleInstance.",
+      "Removed": "Pomyślnie usunięto ograniczenie SingleInstance z moda '{0}'.\n\nTeraz możesz uruchomić wiele kopii tego moda jednocześnie.",
+      "RemoveFailed": "Nie udało się usunąć SingleInstance:\n{0}"
+    },
+    "MultipleInstances": {
+      "InstanceCountTitle": "Ilość instancji",
+      "Header": "Uruchom wiele instancji",
+      "Question": "Ile instancji chcesz uruchomić?",
+      "EpicTitle": "Ostrzeżenie - Epic Games",
+      "EpicWarning": "Uruchamianie wielu instancji dla Epic Games może być niestabilne.\n\nCzy na pewno chcesz uruchomić {0} instancji moda '{1}'?",
+      "InstanceError": "Instancja {0}: {1}",
+      "ErrorsHeader": "Błędy:",
+      "AllLaunched": "Pomyślnie uruchomiono wszystkie {0} instancji moda '{1}'.",
+      "SomeLaunched": "Uruchomiono {0} z {1} instancji moda '{2}'.",
+      "NoneLaunched": "Nie udało się uruchomić żadnej instancji moda '{0}'.",
+      "PartialTitle": "Częściowy sukces",
+      "Failed": "Nie udało się uruchomić wielu instancji:\n{0}"
+    },
     "DeveloperMenu": {
       "RemoveSingleInstance": "Usuń SingleInstance",
       "LaunchMultipleInstances": "Uruchom wybraną ilość instancji"
