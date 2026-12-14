@@ -139,8 +139,10 @@ public sealed class SteamVanillaProviderDownloadIsolationTests : IDisposable
         var foreign = new byte[1200];
         Random.Shared.NextBytes(foreign);
         FileStream? lockHandle = null;
+        string? rejectedTemp = null;
         provider.DownloadArchiveForTests = (tempPath, _) =>
         {
+            rejectedTemp = tempPath;
             var bad = new byte[1500];
             Random.Shared.NextBytes(bad);
             File.WriteAllBytes(tempPath, bad);
@@ -164,6 +166,14 @@ public sealed class SteamVanillaProviderDownloadIsolationTests : IDisposable
         try
         {
             var (result, log) = await InvokeAsync(new ModManagerUserCallbacks(), CancellationToken.None, null, provider);
+
+            // Dyskryminator działa tylko, gdy odrzucony plik przetrwał sprzątanie (root pomija prawa katalogu).
+            Assert.NotNull(rejectedTemp);
+            if (!File.Exists(rejectedTemp))
+            {
+                Assert.Skip("Środowisko pozwoliło usunąć odrzucony plik, odmowy nie da się wymusić.");
+                return;
+            }
 
             Assert.False(result.Success, Failure(result, log));
             Assert.Equal(0, extractions);
@@ -250,6 +260,77 @@ public sealed class SteamVanillaProviderDownloadIsolationTests : IDisposable
         // Błąd prywatnej kopii nie przenosi decyzji na obcy wspólny plik: ponowienie pobiera świeże bajty.
         Assert.Equal(Sha256Verifier.ComputeHex(downloads[1]), extracted[1].Hash);
         Assert.Equal(foreign, File.ReadAllBytes(Archive));
+    }
+
+    [Fact(Timeout = 60000)]
+    public async Task Fallback_NewInstallAfterDeclinedRetry_DownloadsFresh_WhenSharedArchiveStillFailed()
+    {
+        Directory.CreateDirectory(_root);
+        var broken = RandomBytes(1200);
+        File.WriteAllBytes(Archive, broken);
+        var declining = new ModManagerUserCallbacks { ConfirmAsync = (_, _) => Task.FromResult(false) };
+        var first = new SteamVanillaProvider(ConfigurationFor(null));
+        first.ExtractForTests = (_, _, _, _, _) => throw new InvalidOperationException("symulowany błąd rozpakowywania");
+
+        var (failed, _) = await InvokeAsync(declining, CancellationToken.None, null, first);
+        Assert.False(failed.Success);
+        Assert.Equal(broken, File.ReadAllBytes(Archive));
+
+        // Nowa instalacja (nowy provider, brak stanu w pamięci) nie wraca do bajtów, które już zawiodły.
+        var fresh = RandomBytes(1500);
+        var downloads = 0;
+        var second = new SteamVanillaProvider(ConfigurationFor(null));
+        second.DownloadArchiveForTests = (tempPath, _) =>
+        {
+            downloads++;
+            File.WriteAllBytes(tempPath, fresh);
+            return Task.FromResult<string?>(Sha256Verifier.ComputeHex(fresh));
+        };
+        var extractedHashes = new List<string>();
+        second.ExtractForTests = (source, payload, _, _, _) =>
+        {
+            extractedHashes.Add(Sha256Verifier.ComputeHex(File.ReadAllBytes(source)));
+            FillGame(payload);
+            return Task.CompletedTask;
+        };
+
+        var (result, log) = await InvokeAsync(new ModManagerUserCallbacks(), CancellationToken.None, null, second);
+
+        Assert.True(result.Success, Failure(result, log));
+        Assert.Equal(1, downloads);
+        Assert.Equal(Sha256Verifier.ComputeHex(fresh), Assert.Single(extractedHashes));
+        // Wspólne archiwum nie jest usuwane bezwarunkowo.
+        Assert.Equal(broken, File.ReadAllBytes(Archive));
+    }
+
+    [Fact]
+    public async Task Fallback_NewInstallAfterDeclinedRetry_ReusesSharedArchive_WhenItChanged()
+    {
+        Directory.CreateDirectory(_root);
+        File.WriteAllBytes(Archive, RandomBytes(1200));
+        var first = new SteamVanillaProvider(ConfigurationFor(null));
+        first.ExtractForTests = (_, _, _, _, _) => throw new InvalidOperationException("symulowany błąd rozpakowywania");
+        await InvokeAsync(new ModManagerUserCallbacks { ConfirmAsync = (_, _) => Task.FromResult(false) }, CancellationToken.None, null, first);
+
+        // Inna operacja podmieniła wspólne archiwum na inne bajty: zapis o błędzie go nie dotyczy.
+        var replaced = RandomBytes(1300);
+        File.WriteAllBytes(Archive, replaced);
+        var second = new SteamVanillaProvider(ConfigurationFor(null));
+        var downloads = 0;
+        second.DownloadArchiveForTests = (_, _) => { downloads++; return Task.FromResult<string?>(null); };
+        var extractedHashes = new List<string>();
+        second.ExtractForTests = (source, payload, _, _, _) =>
+        {
+            extractedHashes.Add(Sha256Verifier.ComputeHex(File.ReadAllBytes(source)));
+            FillGame(payload);
+            return Task.CompletedTask;
+        };
+
+        var (result, log) = await InvokeAsync(new ModManagerUserCallbacks(), CancellationToken.None, null, second);
+
+        Assert.True(result.Success, Failure(result, log));
+        Assert.Equal(0, downloads);
+        Assert.Equal(Sha256Verifier.ComputeHex(replaced), Assert.Single(extractedHashes));
     }
 
     [Fact]

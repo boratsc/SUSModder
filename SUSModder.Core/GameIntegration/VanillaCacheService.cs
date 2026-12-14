@@ -20,6 +20,10 @@ public sealed class VanillaCacheService
     public static string GetArchivePath(string vanillaRoot, string storageVersion) =>
         Path.Combine(vanillaRoot, $"{storageVersion}.7z");
 
+    /// <summary>Hash wspólnego archiwum, którego rozpakowanie zawiodło (zapis po odmowie ponowienia).</summary>
+    public static string GetFailedArchiveRecordPath(string vanillaRoot, string storageVersion) =>
+        Path.Combine(vanillaRoot, $".{storageVersion}.7z.failed");
+
     /// <summary>
     /// Unikalny katalog roboczy producenta cache — na tym samym woluminie co <c>extracted/</c>,
     /// więc publikacja to atomowe przeniesienie katalogu bez kopiowania.
@@ -151,14 +155,29 @@ public sealed class VanillaCacheService
         return stagingPath;
     }
 
+    /// <summary>Wynik publikacji stagingu.</summary>
+    public enum PublishResult
+    {
+        Published,
+        /// <summary>Cel już zawiera poprawny cache (np. równoległej operacji) — wywołujący go używa.</summary>
+        ValidTargetExists,
+        /// <summary>Payload odrzucony albo błąd I/O (także nieudane odłożenie niepoprawnego celu); przyczyna jest w logu.</summary>
+        Failed
+    }
+
+    // Walidacja celu, odłożenie niepoprawnego i publikacja są jedną sekcją krytyczną na ścieżkę cache,
+    // żeby jedna operacja nie odłożyła cache świeżo opublikowanego przez drugą.
+    // shortcut: blokada tylko w obrębie procesu; dwie instancje aplikacji nadal mogą się ścigać (dane zostają w .invalid-*).
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, object> PublishLocks =
+        new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
     /// Publikuje ukończony staging jako cache: walidacja payloadu, marker, potem przeniesienie do
-    /// nieistniejącego celu. Niekompletny payload nie jest publikowany. Istniejący (także
-    /// niepoprawny) cel nie jest nadpisywany ani usuwany: cel, który nie przechodzi walidacji, jest
-    /// przenoszony obok (<c>.invalid-*</c>) i dopiero wtedy publikujemy. Zwraca false przy przegranej
-    /// wyścigu; wywołujący waliduje wtedy istniejący cel.
+    /// nieistniejącego celu. Niekompletny payload nie jest publikowany. Istniejący cel nie jest
+    /// nadpisywany ani usuwany: poprawny zostaje (<see cref="PublishResult.ValidTargetExists"/>),
+    /// niepoprawny jest przenoszony obok (<c>.invalid-*</c>) i dopiero wtedy publikujemy.
     /// </summary>
-    public bool TryPublishStaging(
+    public PublishResult TryPublishStaging(
         string stagingPath,
         string extractedPath,
         string amongVersion,
@@ -180,14 +199,14 @@ public sealed class VanillaCacheService
             || !Directory.Exists(Path.Combine(payloadPath, "Among Us_Data")))
         {
             log?.Invoke("[Vanilla] Nie publikuję niekompletnego payloadu stagingu.");
-            return false;
+            return PublishResult.Failed;
         }
 
         WriteMarker(payloadPath, amongVersion, storageVersion, source, manifestId, buildId);
         if (!IsValidExtractedCache(payloadPath, manifestId))
         {
             log?.Invoke("[Vanilla] Marker stagingu nie przeszedł walidacji — publikacja wstrzymana.");
-            return false;
+            return PublishResult.Failed;
         }
 
         var parent = Path.GetDirectoryName(extractedPath)!;
@@ -198,49 +217,48 @@ public sealed class VanillaCacheService
         catch (Exception ex)
         {
             log?.Invoke($"[Vanilla] Nie można utworzyć katalogu cache: {ex.Message}");
-            return false;
+            return PublishResult.Failed;
         }
 
-        // Niepoprawny cel (np. pusty po przerwanej starszej wersji) blokowałby instalację na stałe.
-        // Odkładamy go pod nową nazwą zamiast kasować; poprawny cel (także legacy bez markera) zostaje.
-        // shortcut: walidacja i przeniesienie nie są atomowe — dwie operacje mogą odłożyć sobie nawzajem
-        // świeży cel (dane zostają w .invalid-*, nic nie ginie); blokada międzyprocesowa, jeśli to wystąpi.
-        if ((Directory.Exists(extractedPath) || File.Exists(extractedPath))
-            && !IsValidExtractedCache(extractedPath, manifestId))
+        lock (PublishLocks.GetOrAdd(Path.GetFullPath(extractedPath), _ => new object()))
         {
-            var quarantine = Path.Combine(parent, $".invalid-{Path.GetFileName(extractedPath)}-{Guid.NewGuid():N}");
+            // Walidacja aktualnego celu dopiero w sekcji krytycznej: cache opublikowany przed chwilą zostaje.
+            if (Directory.Exists(extractedPath) || File.Exists(extractedPath))
+            {
+                if (IsValidExtractedCache(extractedPath, manifestId))
+                    return PublishResult.ValidTargetExists;
+
+                // Niepoprawny cel (np. pusty po przerwanej starszej wersji) blokowałby instalację na stałe.
+                // Odkładamy go pod nową nazwą zamiast kasować.
+                var quarantine = Path.Combine(parent, $".invalid-{Path.GetFileName(extractedPath)}-{Guid.NewGuid():N}");
+                try
+                {
+                    if (Directory.Exists(extractedPath))
+                        Directory.Move(extractedPath, quarantine);
+                    else
+                        File.Move(extractedPath, quarantine);
+                    log?.Invoke($"[Vanilla] Niepoprawny cache odłożony (nie usunięty): {quarantine}");
+                }
+                catch (Exception ex)
+                {
+                    log?.Invoke($"[Vanilla] Nie udało się odłożyć niepoprawnego cache {extractedPath}: {ex.Message}");
+                    return PublishResult.Failed;
+                }
+            }
+
             try
             {
-                if (Directory.Exists(extractedPath))
-                    Directory.Move(extractedPath, quarantine);
-                else
-                    File.Move(extractedPath, quarantine);
-                log?.Invoke($"[Vanilla] Niepoprawny cache odłożony (nie usunięty): {quarantine}");
+                Directory.Move(payloadPath, extractedPath);
+                return PublishResult.Published;
             }
             catch (Exception ex)
             {
-                log?.Invoke($"[Vanilla] Nie udało się odłożyć niepoprawnego cache: {ex.Message}");
-                return false;
+                // Cel mógł pojawić się spoza procesu; jego poprawność rozstrzyga walidacja, nie sam fakt istnienia.
+                if (IsValidExtractedCache(extractedPath, manifestId))
+                    return PublishResult.ValidTargetExists;
+                log?.Invoke($"[Vanilla] Publikacja cache nie powiodła się: {ex.Message}");
+                return PublishResult.Failed;
             }
-        }
-
-        // Bez nadpisywania: Move do istniejącego celu zawsze kończy się błędem.
-        if (Directory.Exists(extractedPath) || File.Exists(extractedPath))
-            return false;
-
-        try
-        {
-            Directory.Move(payloadPath, extractedPath);
-            return true;
-        }
-        catch (Exception) when (Directory.Exists(extractedPath) || File.Exists(extractedPath))
-        {
-            return false;
-        }
-        catch (Exception ex)
-        {
-            log?.Invoke($"[Vanilla] Publikacja cache nie powiodła się: {ex.Message}");
-            return false;
         }
     }
 

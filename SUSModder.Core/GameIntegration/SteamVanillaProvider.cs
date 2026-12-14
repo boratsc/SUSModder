@@ -183,11 +183,13 @@ public sealed class SteamVanillaProvider
                     return VanillaAcquireResult.Fail("Anulowano logowanie Steam.");
                 }
 
-                if (!_cacheService.TryPublishStaging(
+                // Błąd publikacji (także nieudane odłożenie niepoprawnego celu) loguje serwis; o współbieżności
+                // mówimy tylko, gdy cel faktycznie zawiera poprawny cache.
+                if (_cacheService.TryPublishStaging(
                         stagingPath, extractedPath, amongVersion, storageVersion,
-                        VanillaAcquireSource.DepotDownloader, manifest.ManifestId, manifest.BuildId))
+                        VanillaAcquireSource.DepotDownloader, manifest.ManifestId, manifest.BuildId, log.Write)
+                    == VanillaCacheService.PublishResult.ValidTargetExists)
                 {
-                    // Ktoś inny opublikował cel; wynik zależy od walidacji istniejącego celu.
                     log.Write("[Vanilla] Równoległe pobieranie utworzyło już cache — weryfikuję istniejący.");
                 }
 
@@ -241,9 +243,12 @@ public sealed class SteamVanillaProvider
                 // Normalny zwrot RunDownloadAsync oznacza zakończony proces DD (czeka na exit), więc staging jest nasz.
                 producerFinished = true;
 
-                if (!_cacheService.TryPublishStaging(
+                // Błąd publikacji (także nieudane odłożenie niepoprawnego celu) loguje serwis; o współbieżności
+                // mówimy tylko, gdy cel faktycznie zawiera poprawny cache.
+                if (_cacheService.TryPublishStaging(
                         stagingPath, extractedPath, amongVersion, storageVersion,
-                        VanillaAcquireSource.DepotDownloader, manifest.ManifestId, manifest.BuildId))
+                        VanillaAcquireSource.DepotDownloader, manifest.ManifestId, manifest.BuildId, log.Write)
+                    == VanillaCacheService.PublishResult.ValidTargetExists)
                 {
                     log.Write("[Vanilla] Równoległe pobieranie utworzyło już cache — weryfikuję istniejący.");
                 }
@@ -304,6 +309,8 @@ public sealed class SteamVanillaProvider
         // zawiodły (także gdy ta operacja je opublikowała); forceFreshDownload = zawiodła prywatna kopia
         // po kolizji albo hasha nie dało się policzyć, więc wspólny plik nie jest dowodem świeżej treści.
         var archivePath = VanillaCacheService.GetArchivePath(vanillaRoot, storageVersion);
+        // Nowa instalacja po odmowie ponowienia: hash archiwum, które wtedy zawiodło, jest zapisany na dysku.
+        failedArchiveHash ??= ReadFailedArchiveRecord(vanillaRoot, storageVersion, log);
         var apiBaseUrl = (_configuration.GetSection("Configuration")["ApiV2BaseUrl"] ?? ApiV2Defaults.BaseUrl).TrimEnd('/');
         var downloadUrl = $"{apiBaseUrl}/downloads/vanilla/{storageVersion}";
 
@@ -455,9 +462,12 @@ public sealed class SteamVanillaProvider
 
                 ct.ThrowIfCancellationRequested();
 
-                if (!_cacheService.TryPublishStaging(
+                // Błąd publikacji (także nieudane odłożenie niepoprawnego celu) loguje serwis; o współbieżności
+                // mówimy tylko, gdy cel faktycznie zawiera poprawny cache.
+                if (_cacheService.TryPublishStaging(
                         stagingPath, extractedPath, amongVersion, storageVersion,
-                        VanillaAcquireSource.Fallback7z, manifest?.ManifestId, manifest?.BuildId))
+                        VanillaAcquireSource.Fallback7z, manifest?.ManifestId, manifest?.BuildId, log.Write)
+                    == VanillaCacheService.PublishResult.ValidTargetExists)
                 {
                     log.Write("[Vanilla] Równoległe rozpakowywanie utworzyło już cache — weryfikuję istniejący.");
                 }
@@ -488,7 +498,10 @@ public sealed class SteamVanillaProvider
                 archivePath, VanillaCacheService.GetArchivePath(vanillaRoot, storageVersion), StringComparison.Ordinal);
 
             if (userCallbacks.ConfirmAsync is null)
+            {
+                RecordFailedSharedArchive(vanillaRoot, storageVersion, failedHash, failedPrivateCopy, log);
                 return VanillaAcquireResult.Fail(ex.Message);
+            }
 
             // Anulowanie w trakcie błędu nie może zamienić się w pytanie o ponowienie.
             ct.ThrowIfCancellationRequested();
@@ -497,7 +510,10 @@ public sealed class SteamVanillaProvider
                 "Błąd rozpakowywania");
 
             if (!retry)
+            {
+                RecordFailedSharedArchive(vanillaRoot, storageVersion, failedHash, failedPrivateCopy, log);
                 return VanillaAcquireResult.Fail(ex.Message);
+            }
 
             // Ponowienie nie rozpakowuje ponownie tych samych bajtów: hash wspólnego archiwum (także
             // opublikowanego przez tę operację) wymusza świeże pobranie, gdy plik się nie zmienił;
@@ -519,6 +535,41 @@ public sealed class SteamVanillaProvider
             _cacheService.TryDeleteArchiveWhenExtractedCacheValid(vanillaRoot, storageVersion, log.Write);
         }
         return VanillaAcquireResult.Ok(VanillaAcquireSource.Fallback7z);
+    }
+
+    /// <summary>
+    /// Zapisuje hash wspólnego archiwum, którego rozpakowanie zawiodło, żeby kolejna instalacja pobrała świeżą
+    /// kopię zamiast ponownie użyć tych bajtów. Archiwum nie jest usuwane (może należeć do innej operacji).
+    /// Pusty zapis = hasha nie dało się policzyć. Błąd prywatnej kopii nie dotyczy wspólnego pliku.
+    /// </summary>
+    private static void RecordFailedSharedArchive(
+        string vanillaRoot, string storageVersion, string? failedHash, bool failedPrivateCopy, IDiagnosticsOutput log)
+    {
+        if (failedPrivateCopy)
+            return;
+
+        try
+        {
+            File.WriteAllText(VanillaCacheService.GetFailedArchiveRecordPath(vanillaRoot, storageVersion), failedHash ?? string.Empty);
+        }
+        catch (Exception ex)
+        {
+            log.Write($"[Vanilla] Nie udało się zapisać informacji o uszkodzonym archiwum: {ex.Message}");
+        }
+    }
+
+    private static string? ReadFailedArchiveRecord(string vanillaRoot, string storageVersion, IDiagnosticsOutput log)
+    {
+        var path = VanillaCacheService.GetFailedArchiveRecordPath(vanillaRoot, storageVersion);
+        try
+        {
+            return File.Exists(path) ? File.ReadAllText(path).Trim() : null;
+        }
+        catch (Exception ex)
+        {
+            log.Write($"[Vanilla] Nie udało się odczytać informacji o uszkodzonym archiwum: {ex.Message}");
+            return null;
+        }
     }
 
     /// <summary>Prywatna ścieżka pobrania obok wspólnego archiwum (na tym samym woluminie dla atomowego publikowania).</summary>
