@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text.Json;
 using SUSModder.Core.Configuration;
+using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Data;
 using SUSModder.Core.Utilities;
 
@@ -97,7 +98,7 @@ namespace SUSModder.Core.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[UserSettingsService] Błąd wczytywania ustawień: {ex.Message}");
+                AppDiagnostics.Write($"[UserSettingsService] Błąd wczytywania ustawień: {ex.Message}");
                 _cachedSettings = null;
                 throw;
             }
@@ -142,7 +143,7 @@ namespace SUSModder.Core.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[UserSettingsService] Błąd zapisu ustawień: {ex.Message}");
+                AppDiagnostics.Write($"[UserSettingsService] Błąd zapisu ustawień: {ex.Message}");
                 throw;
             }
         }
@@ -173,7 +174,7 @@ namespace SUSModder.Core.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[UserSettingsService] Błąd wczytywania wersji: {ex.Message}");
+                AppDiagnostics.Write($"[UserSettingsService] Błąd wczytywania wersji: {ex.Message}");
                 _cachedVersion = new AppVersion();
                 return _cachedVersion;
             }
@@ -191,11 +192,11 @@ namespace SUSModder.Core.Services
                 File.WriteAllText(VersionFilePath, json);
 
                 _cachedVersion = version;
-                System.Diagnostics.Debug.WriteLine($"[UserSettingsService] Zapisano wersję do: {VersionFilePath}");
+                AppDiagnostics.Write($"[UserSettingsService] Zapisano wersję do: {VersionFilePath}");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[UserSettingsService] Błąd zapisu wersji: {ex.Message}");
+                AppDiagnostics.Write($"[UserSettingsService] Błąd zapisu wersji: {ex.Message}");
                 throw;
             }
         }
@@ -262,7 +263,7 @@ namespace SUSModder.Core.Services
                 // Migration 1 (v2.4.0): Domyślnie włącz opcje system tray
                 while (settings.SettingsVersion < 1)
                 {
-                    System.Diagnostics.Debug.WriteLine("[UserSettingsService] Migracja ustawień do wersji 1: włączanie domyślnych opcji tray");
+                    AppDiagnostics.Write("[UserSettingsService] Migracja ustawień do wersji 1: włączanie domyślnych opcji tray");
 
                     if (!settings.MinimizeToTray)
                     {
@@ -284,12 +285,12 @@ namespace SUSModder.Core.Services
                 if (changed)
                 {
                     SaveUserSettings(settings);
-                    System.Diagnostics.Debug.WriteLine($"[UserSettingsService] Migracja ustawień zakończona (SettingsVersion={settings.SettingsVersion})");
+                    AppDiagnostics.Write($"[UserSettingsService] Migracja ustawień zakończona (SettingsVersion={settings.SettingsVersion})");
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[UserSettingsService] Błąd migracji ustawień: {ex.Message}");
+                AppDiagnostics.Write($"[UserSettingsService] Błąd migracji ustawień: {ex.Message}");
                 throw;
             }
         }
@@ -307,7 +308,7 @@ namespace SUSModder.Core.Services
                 return false;
 
             var correctedPath = PathSettings.DefaultModsPath;
-            System.Diagnostics.Debug.WriteLine(
+            AppDiagnostics.Write(
                 $"[UserSettingsService] Korekta mods_install_path: '{settings.ModsInstallPath}' -> '{correctedPath}' ({validation.ErrorCode})");
 
             settings.ModsInstallPath = correctedPath;
