@@ -33,9 +33,15 @@ namespace SUSModder.Core.Configuration
         /// Odłączona kopia wpisu, używana do przywracania stanu po nieudanej operacji.
         /// MemberwiseClone zamiast round-tripu JSON, bo część pól ma [JsonIgnore].
         /// </summary>
-        /// <remarks>shortcut: kopia płytka — gdyby doszła właściwość będąca mutowalną kolekcją,
-        /// trzeba ją kopiować jawnie; przy obecnych polach (skalary i stringi) to bez znaczenia.</remarks>
-        public ModConfiguration Copy() => (ModConfiguration)MemberwiseClone();
+        /// <remarks>Lista wydań jest kopiowana osobno; elementy <see cref="ModRelease"/> pozostają współdzielone.
+        /// Subskrybenci zdarzeń nie przechodzą do kopii.</remarks>
+        public ModConfiguration Copy()
+        {
+            var copy = (ModConfiguration)MemberwiseClone();
+            copy.AvailableReleases = new List<ModRelease>(AvailableReleases);
+            copy.PropertyChanged = null;
+            return copy;
+        }
 
         public bool IsSelected
         {

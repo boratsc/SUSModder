@@ -34,6 +34,34 @@ public class ModInstallTransactionTests : IDisposable
     }
 
     [Fact]
+    public async Task Success_WhenKeepBackupRequested_KeepsPreviousCopyAndReportsIt()
+    {
+        // SUS-67: zmiana wersji nie odtworzyła wszystkich dodatków - stara kopia nie może zniknąć.
+        CreateOld();
+        var result = await new ModInstallTransaction().RunAsync(Target,
+            () => { File.WriteAllText(Path.Combine(Target, "new.txt"), "new"); return Task.FromResult(true); },
+            keepBackupOnSuccess: () => true);
+
+        Assert.Equal(ModInstallTransaction.Outcome.Success, result.Outcome);
+        Assert.True(File.Exists(Path.Combine(Target, "new.txt")));
+        Assert.NotNull(result.RecoveryPath);
+        Assert.Equal("old", File.ReadAllText(Path.Combine(result.RecoveryPath!, "old.txt")));
+    }
+
+    [Fact]
+    public async Task Success_WhenKeepBackupDeclined_RemovesBackupAndReportsNoRecoveryPath()
+    {
+        CreateOld();
+        var result = await new ModInstallTransaction().RunAsync(Target,
+            () => { File.WriteAllText(Path.Combine(Target, "new.txt"), "new"); return Task.FromResult(true); },
+            keepBackupOnSuccess: () => false);
+
+        Assert.Equal(ModInstallTransaction.Outcome.Success, result.Outcome);
+        Assert.Null(result.RecoveryPath);
+        Assert.Empty(Directory.GetDirectories(_root, "*.backup-*"));
+    }
+
+    [Fact]
     public async Task False_RestoresOriginal()
     {
         CreateOld();

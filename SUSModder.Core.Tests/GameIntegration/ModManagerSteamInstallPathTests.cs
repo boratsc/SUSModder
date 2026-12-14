@@ -62,8 +62,9 @@ public sealed class ModManagerSteamInstallPathTests : IDisposable
 
         Assert.False(await manager.ModifyEpicAsync(mod)); // invalid archive stops before configuration writes
         // SUS-27: pierwszy, pusty cel (custom) jest dozwolony — instalator go nie kasuje, a archiwum
-        // jest błędne, więc katalog zostaje pusty. Katalog domyślny nie jest dotykany.
-        Assert.Empty(Directory.EnumerateFileSystemEntries(custom));
+        // jest błędne, więc cel nie dostaje żadnych plików (SUS-67: kopiowanie idzie przez katalog roboczy,
+        // więc cel może w ogóle nie powstać). Katalog domyślny nie jest dotykany.
+        Assert.False(Directory.Exists(custom) && Directory.EnumerateFileSystemEntries(custom).Any());
         Assert.Equal("default", File.ReadAllText(Path.Combine(defaultGame, "old.txt")));
     }
 

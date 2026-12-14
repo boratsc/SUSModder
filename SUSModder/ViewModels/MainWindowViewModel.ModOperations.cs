@@ -395,6 +395,32 @@ namespace SUSModder.ViewModels
                     string? installFailureCode = null;
                     var transactionLog = new BufferingDiagnosticsOutput(new DebugDiagnosticsOutput());
 
+                    // Transakcja zastępuje cały katalog, a instalator zapisuje mapę bez dodatków DLL.
+                    // Dodatki z mapy odtwarzamy jak w aktualizacji; gdy nie wszystkie wróciły (albo mapy
+                    // nie da się odczytać), kopia starego katalogu zostaje i użytkownik dostaje jej ścieżkę.
+                    var configService = new ConfigService();
+                    var addonPreservationService = new FullModAddonPreservationService(
+                        configService, new DllModificationService(configService, transactionLog), transactionLog);
+                    FullModAddonSnapshot? addonSnapshot;
+                    try
+                    {
+                        addonSnapshot = await addonPreservationService.CaptureFromInstallationMapAsync(new ModConfiguration
+                        {
+                            Id = modItem.Id, ModName = modItem.Name, ModType = "full",
+                            ModVersion = modConfig.ModVersion, InstallPath = target
+                        });
+                    }
+                    catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+                    {
+                        addonSnapshot = FullModAddonSnapshot.Empty(modItem.Id, modItem.Name, target);
+                    }
+                    catch (Exception ex) when (ex is InvalidDataException or System.Text.Json.JsonException)
+                    {
+                        transactionLog.Write($"[InstallSpecificVersion] Nie da się odczytać dodatków z mapy instalacji: {ex.Message}");
+                        addonSnapshot = null;
+                    }
+                    bool keepPreviousCopy = addonSnapshot == null;
+
                     var transaction = await new ModInstallTransaction(transactionLog).RunAsync(target, async () =>
                     {
                         ModInstallResult installed = platform.Equals("epic", StringComparison.OrdinalIgnoreCase)
@@ -406,6 +432,21 @@ namespace SUSModder.ViewModels
                         if (!installed.Success)
                             return false;
 
+                        if (addonSnapshot != null)
+                        {
+                            var reloaded = configService.LoadConfig();
+                            var installedConfig = reloaded.FirstOrDefault(c => c.Id == modItem.Id && modItem.Id > 0)
+                                ?? reloaded.FirstOrDefault(c => c.ModName == modItem.Name);
+                            if (installedConfig == null)
+                            {
+                                keepPreviousCopy = !addonSnapshot.IsEmpty;
+                            }
+                            else
+                            {
+                                var restoreResult = await addonPreservationService.RestoreToFullModAsync(installedConfig, addonSnapshot, platform);
+                                keepPreviousCopy = restoreResult.HasProblems;
+                            }
+                        }
                         // Przypięcie wybranej wersji przed zatwierdzeniem transakcji: po skasowaniu kopii
                         // nieudany zapis zostawiłby betę bez przypięcia, a użytkownik widziałby sukces (SUS-66).
                         bool installedOlderThanLatest = !string.Equals(
@@ -424,7 +465,15 @@ namespace SUSModder.ViewModels
                             pinnedInstallVersion: pinInstalledVersion ? selectedVersion.ModVersion : null,
                             installedIsBeta: selectedVersion.IsBeta,
                             transactionLog);
-                    }, new ModInstallTransaction.ExpectedOwner(modItem.Id, modItem.Name));
+                    }, new ModInstallTransaction.ExpectedOwner(modItem.Id, modItem.Name),
+                    keepBackupOnSuccess: () => keepPreviousCopy);
+
+                    if (transaction.Outcome == ModInstallTransaction.Outcome.Success && transaction.RecoveryPath != null)
+                    {
+                        string keptPath = transaction.RecoveryPath;
+                        await Dispatcher.UIThread.InvokeAsync(() => ToastService.ShowWarning(
+                            _localizationService.GetFormatted("ModOperations.VersionChangeAddonsKept", keptPath)));
+                    }
 
                     success = transaction.Outcome == ModInstallTransaction.Outcome.Success;
                     if (!success)

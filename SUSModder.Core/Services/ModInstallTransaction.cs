@@ -14,7 +14,12 @@ public sealed class ModInstallTransaction
     private readonly IDiagnosticsOutput? _log;
     public ModInstallTransaction(IDiagnosticsOutput? log = null) => _log = log;
 
-    public async Task<Result> RunAsync(string targetDirectory, Func<Task<bool>> install, ExpectedOwner? expectedOwner = null)
+    /// <param name="keepBackupOnSuccess">
+    /// Pytane po udanej instalacji: true = kopia poprzedniego katalogu zostaje (np. nie wszystkie lokalne
+    /// dodatki dało się odtworzyć) i wraca jako <see cref="Result.RecoveryPath"/>, żeby wskazać ją użytkownikowi.
+    /// </param>
+    public async Task<Result> RunAsync(string targetDirectory, Func<Task<bool>> install, ExpectedOwner? expectedOwner = null,
+        Func<bool>? keepBackupOnSuccess = null)
     {
         ArgumentNullException.ThrowIfNull(install);
         string target;
@@ -94,6 +99,11 @@ public sealed class ModInstallTransaction
                 }
                 else
                 {
+                    if (backup != null && keepBackupOnSuccess?.Invoke() == true)
+                    {
+                        Log($"mod_backup_kept: backup={backup}");
+                        return new(Outcome.Success, null, backup, backup, null);
+                    }
                     if (backup != null)
                     {
                         try { Directory.Delete(backup, true); }

@@ -70,7 +70,7 @@ public sealed class UpdatePreviewService
     /// Gdy serwis kompatybilności nie jest dostępny (brak klienta API), prognoza nadal
     /// powstaje — zgodność dodatków będzie wtedy jawnie „nieznana”.
     /// </summary>
-    public static UpdatePreviewService CreateDefault()
+    public static UpdatePreviewService CreateDefault(IDiagnosticsOutput? log = null)
     {
         var configService = new ConfigService();
 
@@ -78,7 +78,7 @@ public sealed class UpdatePreviewService
         try
         {
             lookup = new CompatibilityServiceUpdateLookup(
-                new CompatibilityService(new NullDiagnosticsOutput()));
+                new CompatibilityService(log ?? new NullDiagnosticsOutput()));
         }
         catch (Exception ex)
         {

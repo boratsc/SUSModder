@@ -386,6 +386,8 @@ namespace SUSModder.Core.GameIntegration
             string tempDirectory = Path.Combine(baseDirectory, "temp", uniqueTempId);
             Directory.CreateDirectory(tempDirectory);
             string modFile = Path.Combine(tempDirectory, "mod.zip");
+            // Katalog roboczy pierwszej instalacji (bez transakcji): pliki trafiają do celu dopiero po pełnym kopiowaniu.
+            string? stagingPath = null;
 
             try
             {
@@ -474,10 +476,10 @@ namespace SUSModder.Core.GameIntegration
                     }
                 }
 
-                if (!Directory.Exists(gameBasePath))
-                {
-                    Directory.CreateDirectory(gameBasePath);
-                }
+                // Bez transakcji nie ma kopii do wycofania: przerwane kopiowanie (np. brak miejsca)
+                // zostawiłoby częściowe pliki w celu i każde ponowienie trafiłoby na odmowę powyżej.
+                // Kopiujemy do katalogu obok celu (ten sam wolumin) i publikujemy go jednym przeniesieniem.
+                stagingPath = gameBasePath + ".staging-" + Guid.NewGuid().ToString("N");
             }
             else
             {
@@ -560,8 +562,22 @@ namespace SUSModder.Core.GameIntegration
                 return false;
             }
 
-            Write($"Kopiuję pliki z {sourcePath} do {gameBasePath}");
-            FileSystemUtilities.CopyDirectoryContents(sourcePath, gameBasePath);
+            Write($"Kopiuję pliki z {sourcePath} do {stagingPath ?? gameBasePath}");
+            if (stagingPath != null)
+            {
+                Directory.CreateDirectory(stagingPath);
+                FileSystemUtilities.CopyDirectoryContents(sourcePath, stagingPath);
+                // Pusty cel (np. po wcześniejszej nieudanej próbie) usuwamy bez rekurencji: jeśli w międzyczasie
+                // pojawiły się w nim pliki, Delete rzuci wyjątek i nic nie zostanie nadpisane.
+                if (Directory.Exists(gameBasePath))
+                    Directory.Delete(gameBasePath);
+                Directory.Move(stagingPath, gameBasePath);
+                stagingPath = null;
+            }
+            else
+            {
+                FileSystemUtilities.CopyDirectoryContents(sourcePath, gameBasePath);
+            }
 
             ProgressChanged?.Invoke(90, "Aktualizowanie konfiguracji...");
 
@@ -614,6 +630,12 @@ namespace SUSModder.Core.GameIntegration
             finally
             {
                 ModsStorageCleanupService.TryDeleteInstallTempDirectory(tempDirectory, Write);
+                // Nieopublikowany katalog roboczy zawiera wyłącznie pliki tej próby.
+                if (stagingPath != null && Directory.Exists(stagingPath))
+                {
+                    try { Directory.Delete(stagingPath, true); }
+                    catch (Exception ex) { Write($"[WARNING] Nie udało się usunąć katalogu roboczego '{stagingPath}': {ex.Message}"); }
+                }
             }
         }
 
@@ -838,6 +860,33 @@ namespace SUSModder.Core.GameIntegration
                 return;
             }
 
+            // Legendary trzyma jedną rejestrację gry, a polecenia (uninstall, install, launch) idą po samym
+            // identyfikatorze. Całą operację od sprawdzenia wpisu do startu gry trzymamy pod jedną blokadą:
+            // inaczej drugi zestaw mógłby przepiąć wpis między sprawdzeniem a destrukcyjnym uninstall.
+            // Druga operacja nie czeka (instalacja może trwać długo) - dostaje czytelny błąd.
+            // Aplikacja ma jedną instancję (mutex w Program.cs), więc blokada w procesie wystarcza.
+            if (!await EpicGameOperationLock.WaitAsync(0))
+            {
+                ReportEpicFailure(modConfig,
+                    "BŁĄD: trwa inna operacja Epic (instalacja lub uruchomienie innego zestawu) - poczekaj na jej zakończenie i spróbuj ponownie.");
+                return;
+            }
+
+            try
+            {
+                await HandleEpicGameLockedAsync(modConfig);
+            }
+            finally
+            {
+                EpicGameOperationLock.Release();
+            }
+        }
+
+        /// <summary>Jedna operacja Epic na legendary naraz w całej aplikacji (SUS-65).</summary>
+        internal static readonly System.Threading.SemaphoreSlim EpicGameOperationLock = new(1, 1);
+
+        private async Task HandleEpicGameLockedAsync(ModConfiguration modConfig)
+        {
             if (!File.Exists(legendaryPath))
             {
                 // Ręcznie wybrane wydanie ma pierwszeństwo — przypięta wersja go nie nadpisuje.

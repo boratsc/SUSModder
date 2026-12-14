@@ -80,6 +80,23 @@ public sealed class VersionChangeTransactionTests : IDisposable
     }
 
     [Fact]
+    public void VersionChangePreservesDllAddonsOrKeepsPreviousCopy()
+    {
+        // SUS-67: transakcja zastępuje cały katalog, a instalator zapisuje mapę bez dodatków DLL.
+        var source = Source("MainWindowViewModel.ModOperations.cs");
+        var method = Slice(source, "private async Task InstallSpecificVersionAsync(", "private string InstallTransactionFailureMessage(");
+
+        var capture = method.IndexOf("CaptureFromInstallationMapAsync(", StringComparison.Ordinal);
+        var run = method.IndexOf(".RunAsync(target,", StringComparison.Ordinal);
+        var restore = method.IndexOf("RestoreToFullModAsync(installedConfig, addonSnapshot, platform)", StringComparison.Ordinal);
+        Assert.True(capture >= 0 && capture < run, "Dodatki trzeba odczytać przed przeniesieniem katalogu do kopii");
+        Assert.True(restore > run, "Dodatki trzeba odtworzyć wewnątrz transakcji");
+        Assert.Contains("keepPreviousCopy = restoreResult.HasProblems;", method);
+        Assert.Contains("keepBackupOnSuccess: () => keepPreviousCopy", method);
+        Assert.Contains("ModOperations.VersionChangeAddonsKept", method);
+    }
+
+    [Fact]
     public void VersionChangeKeepsRecordedInstallPath()
     {
         var source = Source("MainWindowViewModel.ModOperations.cs");
