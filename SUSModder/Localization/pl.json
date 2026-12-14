@@ -867,7 +867,9 @@
       "Message": "Nie można potwierdzić zalogowania do konta Epic Games. Bez aktywnej sesji aplikacja nie będzie działać poprawnie w trybie Epic.",
       "LoginButton": "Zaloguj się",
       "SwitchToSteamButton": "Zmień na Steam",
-      "CloseButton": "Zamknij"
+      "CloseButton": "Zamknij",
+      "RestartTitle": "Wymagany restart aplikacji",
+      "RestartMessage": "Sprawdzanie sesji Epic Games nie zakończyło się w wyznaczonym czasie, więc polecenia Epic są zablokowane do restartu.\n\n1. Zamknij SUSModder.\n2. Upewnij się, że legendary.exe nie działa (Menedżer zadań).\n3. Uruchom SUSModder ponownie."
     },
     "PlatformSelection": {
       "Title": "Wybierz platformę",
@@ -1374,6 +1376,7 @@
     "NoUpdatesAvailable": "Brak dostępnych aktualizacji",
     "UpdateConfigError": "Błąd aktualizacji",
     "UpdateComplete": "Aktualizacja zakończona",
+    "VersionChangeAddonsKept": "Wersja zmieniona, ale nie wszystkie dodatki DLL udało się odtworzyć. Poprzedni folder zestawu został zachowany: {0}",
     "ModUpdatedSuccess": "Mod '{0}' został pomyślnie zaktualizowany do wersji {1}.",
     "UpdateError": "Błąd podczas aktualizacji: {0}",
     "InfoTitle": "Informacja",

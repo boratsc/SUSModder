@@ -505,6 +505,82 @@ public class EpicVersionManagerLegendaryFlowTests
     }
 
     [Fact]
+    public async Task HandleEpicGameAsync_WhenAnotherEpicOperationRuns_RunsNoLegendaryCommands()
+    {
+        // SUS-65: drugi zestaw nie może wejść między sprawdzenie wpisu legendary a uninstall/install/launch.
+        using var sandbox = new LegendaryConfigSandbox();
+        sandbox.WriteMetadata(AppId, MetadataWithBaseUrls);
+
+        var runner = new FakeLegendaryRunner(_ => LegendaryRunResult.Success());
+        var manager = CreateManager(runner, sandbox);
+
+        LegendaryProcessGuard.Reset();
+        Assert.True(await EpicVersionManager.EpicGameOperationLock.WaitAsync(TimeSpan.FromSeconds(5)));
+        try
+        {
+            string? reportedMod = null;
+            manager.EpicLaunchError += (modName, _) => reportedMod = modName;
+
+            await manager.HandleEpicGameAsync(CreateModConfig(Path.GetTempPath()));
+
+            Assert.Empty(runner.Commands);
+            Assert.NotNull(reportedMod);
+        }
+        finally
+        {
+            EpicVersionManager.EpicGameOperationLock.Release();
+        }
+    }
+
+    [Fact]
+    public void LegendaryProcessGuard_TryStart_DoesNotStartWhenBlocked()
+    {
+        LegendaryProcessGuard.Reset();
+        try
+        {
+            bool started = false;
+            Assert.True(LegendaryProcessGuard.TryStart(() => started = true));
+            Assert.True(started);
+
+            started = false;
+            LegendaryProcessGuard.MarkUnfinished();
+            Assert.False(LegendaryProcessGuard.TryStart(() => started = true));
+            Assert.False(started);
+        }
+        finally
+        {
+            LegendaryProcessGuard.Reset();
+        }
+    }
+
+    [Fact]
+    public async Task ExecuteLegendaryProcessAsync_WhenBlocked_DoesNotStartProcess()
+    {
+        // SUS-67: wspólna ścieżka startu (także izolowany runner, który pomija wcześniejsze sprawdzenie)
+        // sama odmawia startu, gdy blokada jest ustawiona.
+        using var sandbox = new LegendaryConfigSandbox();
+        var manager = CreateManager(new FakeLegendaryRunner(_ => LegendaryRunResult.Success()), sandbox);
+
+        LegendaryProcessGuard.Reset();
+        try
+        {
+            LegendaryProcessGuard.MarkUnfinished();
+            string missingExecutable = Path.Combine(
+                Path.GetTempPath(),
+                "susmodder-no-such-legendary-" + Guid.NewGuid().ToString("N") + ".exe");
+
+            var result = await manager.ExecuteLegendaryProcessAsync(missingExecutable, "--version", TimeSpan.FromSeconds(5), null);
+
+            Assert.True(result.TimedOut);
+            Assert.Contains(EpicVersionManager.BlockedCommandMessage, result.StandardError);
+        }
+        finally
+        {
+            LegendaryProcessGuard.Reset();
+        }
+    }
+
+    [Fact]
     public async Task Reinstallation_WhenManifestDownloadFails_DoesNotRunUninstall()
     {
         using var sandbox = new LegendaryConfigSandbox();
