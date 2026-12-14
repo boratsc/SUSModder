@@ -472,30 +472,34 @@ public class UserSettingsConcurrencyTests
     [Fact]
     public async Task ConcurrentIndependentWrites_OnSharedConnection_PreserveBothChanges()
     {
-        var path = Path.Combine(Path.GetTempPath(), $"sus-settings-{Guid.NewGuid():N}.db");
-        try
+        // Wyścig na wspólnym połączeniu ujawniał się rzadko (fałszywy konflikt), stąd wiele powtórzeń.
+        for (var i = 0; i < 100; i++)
         {
-            await using var db = new DatabaseService(path);
-            await db.InitializeAsync();
-            var first = new UserSettingsService(new UserSettingsRepository(db));
-            var second = new UserSettingsService(new UserSettingsRepository(db));
-            var firstCopy = first.LoadUserSettings();
-            var secondCopy = second.LoadUserSettings();
-            firstCopy.Language = "en";
-            secondCopy.Theme = "light";
-            using var start = new ManualResetEventSlim(false);
-            var a = Task.Run(() => { start.Wait(); first.SaveUserSettings(firstCopy); });
-            var b = Task.Run(() => { start.Wait(); second.SaveUserSettings(secondCopy); });
-            start.Set();
-            await Task.WhenAll(a, b);
+            var path = Path.Combine(Path.GetTempPath(), $"sus-settings-{Guid.NewGuid():N}.db");
+            try
+            {
+                await using var db = new DatabaseService(path);
+                await db.InitializeAsync();
+                var first = new UserSettingsService(new UserSettingsRepository(db));
+                var second = new UserSettingsService(new UserSettingsRepository(db));
+                var firstCopy = first.LoadUserSettings();
+                var secondCopy = second.LoadUserSettings();
+                firstCopy.Language = "en";
+                secondCopy.Theme = "light";
+                using var start = new ManualResetEventSlim(false);
+                var a = Task.Run(() => { start.Wait(); first.SaveUserSettings(firstCopy); });
+                var b = Task.Run(() => { start.Wait(); second.SaveUserSettings(secondCopy); });
+                start.Set();
+                await Task.WhenAll(a, b);
 
-            var actual = new UserSettingsRepository(db).LoadSettings();
-            Assert.Equal("en", actual.Language);
-            Assert.Equal("light", actual.Theme);
-        }
-        finally
-        {
-            try { File.Delete(path); } catch (IOException) { }
+                var actual = new UserSettingsRepository(db).LoadSettings();
+                Assert.Equal("en", actual.Language);
+                Assert.Equal("light", actual.Theme);
+            }
+            finally
+            {
+                try { File.Delete(path); } catch (IOException) { }
+            }
         }
     }
 

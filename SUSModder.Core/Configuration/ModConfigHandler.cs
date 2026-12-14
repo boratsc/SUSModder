@@ -487,6 +487,7 @@ namespace SUSModder.Core.Configuration
             // Atomowość między plikami: najpierw całe archiwum do katalogu roboczego w tym samym katalogu (ta sama
             // partycja), dopiero po pełnym sukcesie podmiana celów. Uszkodzony wpis przerywa przed pierwszą podmianą.
             Directory.CreateDirectory(root);
+            RemoveStaleStagingDirectories(root);
             string staging = Path.Combine(root, ".susmodder-extract-" + Path.GetRandomFileName());
             Directory.CreateDirectory(staging);
             try
@@ -501,12 +502,40 @@ namespace SUSModder.Core.Configuration
                     staged.Add((temporary, files[i].Path));
                 }
 
-                foreach (var (temporary, target) in staged)
+                // Podmiana wszystko albo nic: stary plik celu jest kopiowany do katalogu roboczego, a przy błędzie
+                // (np. zablokowany drugi plik) już podmienione cele wracają do stanu sprzed importu.
+                var replaced = new List<(string Target, string? Backup)>();
+                try
                 {
-                    EnsureNoLinks(target, root);
-                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                    EnsureNoLinks(target, root);
-                    File.Move(temporary, target, true);
+                    foreach (var (temporary, target) in staged)
+                    {
+                        EnsureNoLinks(target, root);
+                        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                        EnsureNoLinks(target, root);
+                        string? backup = null;
+                        if (File.Exists(target))
+                        {
+                            backup = Path.Combine(staging, "backup-" + replaced.Count);
+                            File.Copy(target, backup);
+                        }
+                        File.Move(temporary, target, true);
+                        replaced.Add((target, backup));
+                    }
+                }
+                catch
+                {
+                    for (int i = replaced.Count - 1; i >= 0; i--)
+                    {
+                        try
+                        {
+                            if (replaced[i].Backup != null)
+                                File.Move(replaced[i].Backup!, replaced[i].Target, true);
+                            else
+                                File.Delete(replaced[i].Target);
+                        }
+                        catch (Exception ex) { SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[ModConfigHandler] Nie przywrócono {replaced[i].Target}: {ex.Message}"); }
+                    }
+                    throw;
                 }
             }
             finally
@@ -515,6 +544,20 @@ namespace SUSModder.Core.Configuration
                 try { Directory.Delete(staging, recursive: true); }
                 catch (Exception ex) { SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[ModConfigHandler] Nie usunięto katalogu roboczego {staging}: {ex.Message}"); }
             }
+        }
+
+        // Katalog roboczy zostaje po ubiciu procesu w trakcie importu; stare (starsze niż doba) usuwamy przy kolejnym.
+        private static void RemoveStaleStagingDirectories(string root)
+        {
+            try
+            {
+                foreach (var directory in Directory.EnumerateDirectories(root, ".susmodder-extract-*"))
+                {
+                    if (DateTime.UtcNow - Directory.GetLastWriteTimeUtc(directory) > TimeSpan.FromDays(1))
+                        Directory.Delete(directory, recursive: true);
+                }
+            }
+            catch (Exception ex) { SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[ModConfigHandler] Nie usunięto starych katalogów roboczych: {ex.Message}"); }
         }
 
         // Sprawdza dowiązania/reparse points tylko w łańcuchu od `path` w górę do `root` (włącznie).
