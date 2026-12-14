@@ -93,7 +93,7 @@ namespace SUSModder.Views
             catch (Exception ex)
             {
                 AppDiagnostics.Write($"[VelopackUpdateDialog] {ex}");
-                await ShowErrorAndCloseAsync(_localizationService.GetFormatted("Updates.UnexpectedUpdateError", ex.Message));
+                await ShowErrorAndCloseAsync(_localizationService.Get("Updates.UnexpectedUpdateError"));
             }
         }
 

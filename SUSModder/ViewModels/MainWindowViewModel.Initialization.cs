@@ -198,7 +198,7 @@ namespace SUSModder.ViewModels
 
                 if (showErrorsToUser)
                 {
-                    await ShowErrorDialogAsync(BuildUpdateErrorMessage(ex.Message), GetUpdateDialogTitle());
+                    await ShowErrorDialogAsync(BuildUpdateErrorMessage(null), GetUpdateDialogTitle());
                 }
             }
         }
@@ -282,7 +282,7 @@ namespace SUSModder.ViewModels
 
                 if (showErrorsToUser)
                 {
-                    await ShowErrorDialogAsync(BuildUpdateErrorMessage(ex.Message), GetUpdateDialogTitle());
+                    await ShowErrorDialogAsync(BuildUpdateErrorMessage(null), GetUpdateDialogTitle());
                 }
             }
             // NIE dispose'uj - service jest używany przez cały cykl życia aplikacji

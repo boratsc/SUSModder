@@ -81,7 +81,7 @@ namespace SUSModder.ViewModels
             catch (Exception ex)
             {
                 await ShowErrorDialogAsync(
-                    string.Format(_localizationService.Get("UI.Repair.Error"), ex.Message),
+                    _localizationService.Get("UI.Repair.Error"),
                     _localizationService.Get("Dialogs.Error.Title"));
                 return;
             }
@@ -120,7 +120,7 @@ namespace SUSModder.ViewModels
                 catch (Exception ex)
                 {
                     await ShowErrorDialogAsync(
-                        string.Format(_localizationService.Get("UI.Repair.Error"), ex.Message),
+                        _localizationService.Get("UI.Repair.Error"),
                         _localizationService.Get("Dialogs.Error.Title"));
                     return;
                 }

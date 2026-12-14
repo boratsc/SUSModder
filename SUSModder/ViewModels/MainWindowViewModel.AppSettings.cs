@@ -33,7 +33,7 @@ namespace SUSModder.ViewModels
             {
                 AppDiagnostics.Write($"Error opening app settings panel: {ex.Message}");
                 await ShowErrorDialogAsync(
-                    _localizationService.GetFormatted("Settings.Main.OpenFailed", ex.Message),
+                    _localizationService.Get("Settings.Main.OpenFailed"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
         }

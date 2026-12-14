@@ -12,6 +12,15 @@ namespace SUSModder.ViewModels
     /// Singleton serwis zarządzający kolejką powiadomień toast.
     /// Odpowiada za enqueue, auto-close, limit widocznych toastów.
     /// Wszystkie operacje na ObservableCollection są wykonywane na UI thread.
+    ///
+    /// Reguła raportowania błędów (SUS-43): każdy catch loguje przez AppDiagnostics.Write (typ wyjątku + kontekst),
+    /// a użytkownik dostaje najwyżej jedną formę, nigdy surowego ex.Message i nigdy okna razem z toastem dla tego samego błędu:
+    /// <list type="number">
+    /// <item>okno dialogowe (DialogHost / ShowErrorAsync): użytkownik sam uruchomił akcję, ta się nie udała i trzeba coś zrobić; zlokalizowana treść
+    /// (ShowDetailedErrorDialogAsync tylko dla błędu startu),</item>
+    /// <item>toast (ToastService.ShowWarning/ShowError): operacje w tle, zbiorcze i porażki częściowe,</item>
+    /// <item>tylko log: best-effort z fallbackiem.</item>
+    /// </list>
     /// </summary>
     public class ToastService : ReactiveObject
     {

@@ -682,7 +682,8 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                await ShowErrorDialogAsync(ex.Message, _localizationService.Get("UI.Packs.Update"));
+                AppDiagnostics.Write($"[ShowInfo] {ex}");
+                await ShowErrorDialogAsync(_localizationService.Get("Errors.OperationFailed"), _localizationService.Get("UI.Packs.Update"));
             }
             finally
             {
@@ -864,7 +865,8 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                await ShowErrorDialogAsync(ex.Message, _localizationService.Get("UI.Buttons.Launch"));
+                AppDiagnostics.Write($"[LaunchPackInstanceCoreAsync] {ex}");
+                await ShowErrorDialogAsync(_localizationService.Get("Errors.OperationFailed"), _localizationService.Get("UI.Buttons.Launch"));
             }
             finally
             {
@@ -904,7 +906,8 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                await ShowErrorDialogAsync(ex.Message, _localizationService.Get("UI.Packs.Rename"));
+                AppDiagnostics.Write($"[RenameSelectedPackInstanceAsync] {ex}");
+                await ShowErrorDialogAsync(_localizationService.Get("Errors.OperationFailed"), _localizationService.Get("UI.Packs.Rename"));
             }
         }
 
@@ -933,7 +936,8 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                await ShowErrorDialogAsync(ex.Message, _localizationService.Get("UI.Packs.EditTouConfig"));
+                AppDiagnostics.Write($"[ApplySelectedPackTouConfigAsync] {ex}");
+                await ShowErrorDialogAsync(_localizationService.Get("Errors.OperationFailed"), _localizationService.Get("UI.Packs.EditTouConfig"));
             }
         }
 
@@ -978,7 +982,8 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                await ShowErrorDialogAsync(ex.Message, _localizationService.Get("UI.Packs.SaveTouConfig"));
+                AppDiagnostics.Write($"[CapturePackTouConfigAsync] {ex}");
+                await ShowErrorDialogAsync(_localizationService.Get("Errors.OperationFailed"), _localizationService.Get("UI.Packs.SaveTouConfig"));
             }
         }
 
@@ -1014,7 +1019,8 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                await ShowErrorDialogAsync(ex.Message, _localizationService.Get("UI.Packs.CloneTitle"));
+                AppDiagnostics.Write($"[CloneSelectedPackInstanceAsync] {ex}");
+                await ShowErrorDialogAsync(_localizationService.Get("Errors.OperationFailed"), _localizationService.Get("UI.Packs.CloneTitle"));
             }
             finally
             {
@@ -1046,7 +1052,8 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                await ShowErrorDialogAsync(FormatPackInstanceError(ex.Message), title);
+                AppDiagnostics.Write($"[DeleteSelectedPackInstanceAsync] {ex}");
+                await ShowErrorDialogAsync(FormatPackInstanceError(ex), title);
             }
         }
 
@@ -1080,6 +1087,12 @@ namespace SUSModder.ViewModels
                 _ => "Manual"
             };
         }
+
+        // Wyjątki usuwania/klonowania niosą kod błędu w Message: mapujemy go na tekst, nieznany kod to komunikat ogólny.
+        private string FormatPackInstanceError(Exception ex) =>
+            ex.Message is "mod_instance_delete_map_mismatch" or "mod_instance_not_found" or "mod_instance_clone_map_mismatch"
+                ? FormatPackInstanceError(ex.Message)
+                : _localizationService.Get("Errors.OperationFailed");
 
         private string FormatPackInstanceError(string? errorCodeOrMessage)
         {

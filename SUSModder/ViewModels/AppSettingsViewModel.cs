@@ -624,9 +624,10 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
+                AppDiagnostics.Write($"[LegendaryVersion] {ex}");
                 await ShowErrorAsync(
                     L("Dialogs.Error.Title"),
-                    LF("Settings.LegendaryVersion.Errors.Unknown", ex.Message));
+                    LF("Settings.LegendaryVersion.Errors.Unknown", "unknown"));
                 RaiseLegendaryMode();
             }
             finally
@@ -862,8 +863,8 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                AppDiagnostics.Write($"Error in folder picker: {ex.Message}");
-                await ShowErrorAsync(_localizationService?.Get("Settings.Paths.ModsInstallPath.PickerErrorTitle") ?? "Błąd podczas wybierania folderu", ex.Message);
+                AppDiagnostics.Write($"Error in folder picker: {ex}");
+                await ShowErrorAsync(_localizationService?.Get("Settings.Paths.ModsInstallPath.PickerErrorTitle") ?? "Błąd podczas wybierania folderu", _localizationService?.Get("Errors.OperationFailed") ?? "Operacja nie powiodła się. Szczegóły zapisano w logu.");
             }
         }
 
@@ -916,8 +917,9 @@ namespace SUSModder.ViewModels
                 catch (Exception ex)
                 {
                     var title = _localizationService?.Get("AppSettings.AccessError") ?? "Błąd dostępu";
-                    var messageTemplate = _localizationService?.Get("AppSettings.CannotAccessDirectory") ?? "Nie można utworzyć lub uzyskać dostępu do katalogu:\n{0}\n\nBłąd: {1}";
-                    var message = string.Format(messageTemplate, ModsInstallPath, ex.Message);
+                    AppDiagnostics.Write($"Cannot access mods directory: {ex}");
+                    var messageTemplate = _localizationService?.Get("AppSettings.CannotAccessDirectory") ?? "Nie można utworzyć lub uzyskać dostępu do katalogu:\n{0}";
+                    var message = string.Format(messageTemplate, ModsInstallPath);
                     await ShowErrorAsync(title, message);
                     return;
                 }
@@ -1005,10 +1007,10 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                AppDiagnostics.Write($"Error saving settings: {ex.Message}");
+                AppDiagnostics.Write($"Error saving settings: {ex}");
                 var title = _localizationService?.Get("AppSettings.SaveError") ?? "Błąd zapisu";
-                var message = _localizationService?.Get("AppSettings.SaveErrorMessage") ?? "Nie udało się zapisać ustawień:\n{0}";
-                await ShowErrorAsync(title, string.Format(message, ex.Message));
+                var message = _localizationService?.Get("AppSettings.SaveErrorMessage") ?? "Nie udało się zapisać ustawień. Szczegóły zapisano w logu.";
+                await ShowErrorAsync(title, message);
             }
         }
 
@@ -1106,11 +1108,10 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
+                AppDiagnostics.Write($"[FactoryReset] {ex}");
                 await ShowErrorAsync(
                     _localizationService?.Get("Tools.FactoryReset.ErrorTitle") ?? "Reset nie zakończył się",
-                    _localizationService?.GetFormatted(
-                        "Tools.FactoryReset.ErrorMessage",
-                        ex.Message) ?? $"Reset aplikacji nie zakończył się prawidłowo. Niektóre pliki mogły zostać już usunięte. Szczegóły: {ex.Message}");
+                    _localizationService?.Get("Tools.FactoryReset.ErrorMessage") ?? "Reset aplikacji nie zakończył się prawidłowo. Niektóre pliki mogły zostać już usunięte. Szczegóły zapisano w logu.");
             }
         }
     }

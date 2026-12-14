@@ -74,7 +74,7 @@ namespace SUSModder.ViewModels
             {
                 AppDiagnostics.Write($"Error during update check: {ex.Message}");
                 await ShowErrorDialogAsync(
-                    _localizationService.GetFormatted("Updates.CheckFailed", ex.Message),
+                    _localizationService.Get("Updates.CheckFailed"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
         }
@@ -1048,8 +1048,7 @@ namespace SUSModder.ViewModels
                         await ShowErrorDialogAsync(
                             _localizationService.GetFormatted(
                                 "Updates.DllUpdateError",
-                                updateInfo.DllMod.ModName,
-                                ex.Message),
+                                updateInfo.DllMod.ModName),
                             _localizationService.Get("Updates.DllUpdateFailedTitle"));
                     }
                 }
@@ -1062,7 +1061,7 @@ namespace SUSModder.ViewModels
             {
                 _diagnosticsOutput?.Write($"[CheckDllUpdates ERROR] {ex.Message}");
                 await ShowErrorDialogAsync(
-                    _localizationService.GetFormatted("Updates.DllCheckError", ex.Message),
+                    _localizationService.Get("Updates.DllCheckError"),
                     _localizationService.Get("Updates.DllUpdateFailedTitle"));
             }
         }

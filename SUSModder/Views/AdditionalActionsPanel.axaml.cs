@@ -55,8 +55,9 @@ namespace SUSModder.Views
             }
             catch (Exception ex)
             {
+                AppDiagnostics.Write($"[OnSaveLocalConfigClick] {ex}");
                 await ShowErrorDialogAsync(
-                    _localizationService.GetFormatted("Tools.SaveLocalError", ex.Message),
+                    _localizationService.Get("Tools.SaveLocalError"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
         }
@@ -100,11 +101,13 @@ namespace SUSModder.Views
             }
             catch (DirectoryNotFoundException ex)
             {
-                await ShowErrorDialogAsync(ex.Message, _localizationService.Get("Dialogs.Error.Title"));
+                AppDiagnostics.Write($"[OnLoadLocalConfigClick] {ex}");
+                await ShowErrorDialogAsync(_localizationService.Get("Errors.OperationFailed"), _localizationService.Get("Dialogs.Error.Title"));
             }
             catch (FileNotFoundException ex)
             {
-                await ShowErrorDialogAsync(ex.Message, _localizationService.Get("Dialogs.Error.Title"));
+                AppDiagnostics.Write($"[OnLoadLocalConfigClick] {ex}");
+                await ShowErrorDialogAsync(_localizationService.Get("Errors.OperationFailed"), _localizationService.Get("Dialogs.Error.Title"));
             }
             catch (UnsafeConfigArchiveException ex)
             {
@@ -122,8 +125,9 @@ namespace SUSModder.Views
             }
             catch (Exception ex)
             {
+                AppDiagnostics.Write($"[OnLoadLocalConfigClick] {ex}");
                 await ShowErrorDialogAsync(
-                    _localizationService.GetFormatted("Tools.LoadLocalError", ex.Message),
+                    _localizationService.Get("Tools.LoadLocalError"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
         }
@@ -151,18 +155,18 @@ namespace SUSModder.Views
             catch (FileNotFoundException ex)
             {
                 AppDiagnostics.Write($"[UI] FileNotFoundException: {ex.Message}");
-                await ShowErrorDialogAsync(ex.Message, _localizationService.Get("Errors.FileNotFound"));
+                await ShowErrorDialogAsync(_localizationService.Get("Errors.OperationFailed"), _localizationService.Get("Errors.FileNotFound"));
             }
             catch (InvalidOperationException ex)
             {
                 AppDiagnostics.Write($"[UI] InvalidOperationException: {ex.Message}");
-                await ShowErrorDialogAsync(ex.Message, _localizationService.Get("Dialogs.Error.Title"));
+                await ShowErrorDialogAsync(_localizationService.Get("Errors.OperationFailed"), _localizationService.Get("Dialogs.Error.Title"));
             }
             catch (HttpRequestException ex)
             {
                 AppDiagnostics.Write($"[UI] HttpRequestException: {ex.Message}");
                 await ShowErrorDialogAsync(
-                    _localizationService.GetFormatted("Tools.NetworkError", ex.Message),
+                    _localizationService.Get("Tools.NetworkError"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
             catch (TimeoutException ex)
@@ -176,7 +180,7 @@ namespace SUSModder.Views
             {
                 AppDiagnostics.Write($"[UI] Exception: {ex}");
                 await ShowErrorDialogAsync(
-                    _localizationService.GetFormatted("Tools.UnexpectedError", ex.Message),
+                    _localizationService.Get("Tools.UnexpectedError"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
         }
@@ -235,13 +239,13 @@ namespace SUSModder.Views
             catch (InvalidOperationException ex)
             {
                 AppDiagnostics.Write($"[UI] InvalidOperationException: {ex.Message}");
-                await ShowErrorDialogAsync(ex.Message, _localizationService.Get("Dialogs.Error.Title"));
+                await ShowErrorDialogAsync(_localizationService.Get("Errors.OperationFailed"), _localizationService.Get("Dialogs.Error.Title"));
             }
             catch (HttpRequestException ex)
             {
                 AppDiagnostics.Write($"[UI] HttpRequestException: {ex.Message}");
                 await ShowErrorDialogAsync(
-                    _localizationService.GetFormatted("Tools.NetworkError", ex.Message),
+                    _localizationService.Get("Tools.NetworkError"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
             catch (TimeoutException ex)
@@ -255,7 +259,7 @@ namespace SUSModder.Views
             {
                 AppDiagnostics.Write($"[UI] Exception: {ex}");
                 await ShowErrorDialogAsync(
-                    _localizationService.GetFormatted("Tools.UnexpectedError", ex.Message),
+                    _localizationService.Get("Tools.UnexpectedError"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
         }
@@ -278,8 +282,9 @@ namespace SUSModder.Views
             }
             catch (Exception ex)
             {
+                AppDiagnostics.Write($"[OnLoadLocalTxtConfigClick] {ex}");
                 await ShowErrorDialogAsync(
-                    _localizationService.GetFormatted("Tools.LoadTxtError", ex.Message),
+                    _localizationService.Get("Tools.LoadTxtError"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
         }
@@ -312,7 +317,7 @@ namespace SUSModder.Views
             {
                 AppDiagnostics.Write($"[UI] Exception w OnChangePresetNamesClick: {ex}");
                 await ShowErrorDialogAsync(
-                    _localizationService.GetFormatted("Tools.UnexpectedError", ex.Message),
+                    _localizationService.Get("Tools.UnexpectedError"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
         }
@@ -338,8 +343,9 @@ namespace SUSModder.Views
             }
             catch (Exception ex)
             {
+                AppDiagnostics.Write($"[OnLobbySetClick] {ex}");
                 await ShowErrorDialogAsync(
-                    _localizationService.GetFormatted("Tools.LobbySetError", ex.Message),
+                    _localizationService.Get("Tools.LobbySetError"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
         }

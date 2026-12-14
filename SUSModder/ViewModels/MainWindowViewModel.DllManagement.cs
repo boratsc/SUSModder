@@ -617,7 +617,7 @@ namespace SUSModder.ViewModels
             {
                 AppDiagnostics.Write($"Error installing DLL: {ex.Message}");
                 await ShowErrorDialogAsync(
-                    _localizationService.GetFormatted("UI.DllManager.InstallError", ex.Message),
+                    _localizationService.Get("UI.DllManager.InstallError"),
                     _localizationService.Get("UI.DllManager.InstallTitle"));
             }
             finally { NotifyStorageFilesChanged(); }
@@ -666,7 +666,7 @@ namespace SUSModder.ViewModels
             {
                 AppDiagnostics.Write($"Error uninstalling DLL: {ex.Message}");
                 await ShowErrorDialogAsync(
-                    _localizationService.GetFormatted("UI.DllManager.UninstallError", ex.Message),
+                    _localizationService.Get("UI.DllManager.UninstallError"),
                     _localizationService.Get("UI.DllManager.UninstallTitle"));
             }
             finally { NotifyStorageFilesChanged(); }

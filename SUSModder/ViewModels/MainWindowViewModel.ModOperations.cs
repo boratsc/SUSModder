@@ -307,7 +307,7 @@ namespace SUSModder.ViewModels
             {
                 AppDiagnostics.Write($"[InstallWithVersionSelection] Błąd: {ex.Message}");
                 await _userInteractionService.ShowErrorAsync(
-                    _localizationService.GetFormatted("ModOperations.InstallError", ex.Message),
+                    _localizationService.Get("ModOperations.InstallError"),
                     _localizationService.Get("MainWindow.ErrorTitle"));
             }
         }
@@ -1245,7 +1245,7 @@ namespace SUSModder.ViewModels
             {
                 AppDiagnostics.Write($"[Update] Exception: {ex.Message}");
                 await ShowErrorDialogAsync(
-                    _localizationService.GetFormatted("ModOperations.UpdateError", ex.Message),
+                    _localizationService.Get("ModOperations.UpdateError"),
                     _localizationService.Get("ModOperations.UpdateConfigError"));
             }
             finally

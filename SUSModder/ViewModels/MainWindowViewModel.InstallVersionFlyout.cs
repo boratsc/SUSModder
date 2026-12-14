@@ -183,7 +183,7 @@ public partial class MainWindowViewModel
         {
             AppDiagnostics.Write($"[InstallVersionFlyout] Błąd: {ex.Message}");
             await _userInteractionService.ShowErrorAsync(
-                _localizationService.GetFormatted("ModOperations.InstallError", ex.Message),
+                _localizationService.Get("ModOperations.InstallError"),
                 _localizationService.Get("MainWindow.ErrorTitle"));
         }
     }

@@ -45,7 +45,7 @@ namespace SUSModder.ViewModels
             {
                 AppDiagnostics.Write($"Error opening SUStats config panel: {ex.Message}");
                 await ShowErrorDialogAsync(
-                    _localizationService.GetFormatted("SUStatsConfig.OpenFailed", ex.Message),
+                    _localizationService.Get("SUStatsConfig.OpenFailed"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
         }
@@ -78,8 +78,9 @@ namespace SUSModder.ViewModels
             catch (Exception ex)
             {
                 // Dialog błędu na UI thread
+                AppDiagnostics.Write($"[ExecuteFixBlackScreenAsync] {ex}");
                 await ShowErrorDialogAsync(
-                    string.Format(_localizationService.Get("UI.Repair.Error"), ex.Message),
+                    _localizationService.Get("UI.Repair.Error"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
         }
@@ -98,8 +99,9 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
+                AppDiagnostics.Write($"[ExecuteRepairOptionFromModalAsync] {ex}");
                 await ShowErrorDialogAsync(
-                    string.Format(_localizationService.Get("UI.Repair.Error"), ex.Message),
+                    _localizationService.Get("UI.Repair.Error"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
         }
@@ -217,8 +219,9 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
+                AppDiagnostics.Write($"[EpicUserInteractionAdapter] {ex}");
                 await ShowErrorDialogAsync(
-                    string.Format(_localizationService.Get("UI.Repair.EpicAuth.Error"), ex.Message),
+                    _localizationService.Get("UI.Repair.EpicAuth.Error"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
         }
@@ -253,8 +256,9 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
+                AppDiagnostics.Write($"[EpicUserInteractionAdapter] {ex}");
                 await ShowErrorDialogAsync(
-                    string.Format(_localizationService.Get("UI.Repair.EpicAuth.Error"), ex.Message),
+                    _localizationService.Get("UI.Repair.EpicAuth.Error"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
         }
@@ -365,7 +369,7 @@ namespace SUSModder.ViewModels
             {
                 AppDiagnostics.Write($"[FixCertificates] Błąd: {ex.Message}");
                 await ShowErrorDialogAsync(
-                    string.Format(_localizationService.Get("UI.Repair.Certificates.Error"), ex.Message),
+                    _localizationService.Get("UI.Repair.Certificates.Error"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
             finally
@@ -440,7 +444,7 @@ namespace SUSModder.ViewModels
             {
                 AppDiagnostics.Write($"[FixRegions] Błąd: {ex.Message}");
                 await ShowErrorDialogAsync(
-                    string.Format(_localizationService.Get("UI.Repair.Error"), ex.Message),
+                    _localizationService.Get("UI.Repair.Error"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
         }

@@ -848,8 +848,9 @@ public ReactiveCommand<Unit, Unit> CreateLocalPackCommand { get; } = null!;
             {
                 try
                 {
+                    AppDiagnostics.Write($"[HandleCommandError] {ex}");
                     await ShowErrorDialogAsync(
-                        _localizationService.GetFormatted("Dialogs.Error.CommandMessage", ex.Message),
+                        _localizationService.Get("Dialogs.Error.CommandMessage"),
                         _localizationService.Get("Dialogs.Error.Title"));
                 }
                 catch (Exception innerEx)
