@@ -25,6 +25,8 @@ public class VersionComparisonTests
     [InlineData("1.2.0-beta.1", "1.2.0-beta", true)]
     [InlineData("1.2.0-beta", "1.2.0-beta.1", false)]
     [InlineData("1.2.0-beta", "1.2.0-1", true)]
+    [InlineData("3", "2", true)]
+    [InlineData("unknown", "2", false)]
     [InlineData("1.2.0-BETA", "1.2.0-beta", false)]
     [InlineData("1.2.0+build.2", "1.2.0+build.1", false)]
     [InlineData("999999999999999999999.0", "999999999999999999998.0", true)]
