@@ -427,7 +427,11 @@ namespace SUSModder.Core.Data
         [
             new(2, "Discord OAuth2", (conn, tx, cmd) =>
             {
-                EnsureColumn(cmd, "ALTER TABLE user_settings ADD COLUMN active_sustats_guild_id TEXT DEFAULT NULL;");
+                // Debug.WriteLine jest [Conditional]: efekt uboczny EnsureColumn musi być poza jego argumentami.
+                var added = EnsureColumn(cmd, "ALTER TABLE user_settings ADD COLUMN active_sustats_guild_id TEXT DEFAULT NULL;");
+                System.Diagnostics.Debug.WriteLine(added
+                    ? "[DatabaseService] Dodano kolumnę active_sustats_guild_id."
+                    : "[DatabaseService] Kolumna active_sustats_guild_id już istnieje - pomijam.");
 
                 cmd.CommandText = @"
                     CREATE TABLE IF NOT EXISTS discord_auth (
@@ -455,9 +459,13 @@ namespace SUSModder.Core.Data
                     );";
                 cmd.ExecuteNonQuery();
             }),
-            AddColumns(3, "lobby board columns",
-                "ALTER TABLE mods ADD COLUMN LobbyRegionBaseUrl TEXT;",
-                "ALTER TABLE mods ADD COLUMN SupportsLobbySharing INTEGER NOT NULL DEFAULT 0;"),
+            new(3, "lobby board columns", (conn, tx, cmd) =>
+            {
+                if (EnsureColumn(cmd, "ALTER TABLE mods ADD COLUMN LobbyRegionBaseUrl TEXT;"))
+                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Dodano kolumnę LobbyRegionBaseUrl.");
+                if (EnsureColumn(cmd, "ALTER TABLE mods ADD COLUMN SupportsLobbySharing INTEGER NOT NULL DEFAULT 0;"))
+                    System.Diagnostics.Debug.WriteLine("[DatabaseService] Dodano kolumnę SupportsLobbySharing.");
+            }),
             AddColumns(4, "mod pack sharing",
                 "ALTER TABLE user_settings ADD COLUMN mod_packs_enabled INTEGER NOT NULL DEFAULT 1;",
                 "ALTER TABLE user_settings ADD COLUMN mod_packs_auto_install INTEGER NOT NULL DEFAULT 0;"),
@@ -805,15 +813,16 @@ namespace SUSModder.Core.Data
             new(@"^ALTER TABLE (\w+) ADD COLUMN (\w+) ");
 
         /// <summary>Wykonuje <paramref name="alterSql"/> (ALTER TABLE t ADD COLUMN c ...), jeśli kolumny jeszcze nie ma.</summary>
-        private static void EnsureColumn(SqliteCommand cmd, string alterSql)
+        private static bool EnsureColumn(SqliteCommand cmd, string alterSql)
         {
             var match = AddColumnSql.Match(alterSql);
             if (!match.Success)
                 throw new ArgumentException("Oczekiwano ALTER TABLE <tabela> ADD COLUMN <kolumna> ...", nameof(alterSql));
-            EnsureColumn(cmd, match.Groups[1].Value, match.Groups[2].Value, alterSql);
+            return EnsureColumn(cmd, match.Groups[1].Value, match.Groups[2].Value, alterSql);
         }
 
-        private static void EnsureColumn(SqliteCommand cmd, string table, string column, string alterSql)
+        /// <returns>true, jeśli kolumnę dodano; false, jeśli już istniała.</returns>
+        private static bool EnsureColumn(SqliteCommand cmd, string table, string column, string alterSql)
         {
             cmd.CommandText = $@"
                 SELECT COUNT(*) FROM pragma_table_info('{table}')
@@ -824,6 +833,7 @@ namespace SUSModder.Core.Data
                 cmd.CommandText = alterSql;
                 cmd.ExecuteNonQuery();
             }
+            return !exists;
         }
 
         /// <summary>

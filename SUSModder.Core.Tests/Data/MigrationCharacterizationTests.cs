@@ -30,6 +30,7 @@ public class MigrationCharacterizationTests : IDisposable
           source_updated_at TEXT
           status TEXT NOT NULL
           warning TEXT
+          check status IN ('F','W','NT','NW')
         table discord_auth
           access_token_enc TEXT NOT NULL
           created_at TEXT NOT NULL DEFAULT datetime('now')
@@ -40,6 +41,7 @@ public class MigrationCharacterizationTests : IDisposable
           refresh_token_enc TEXT NOT NULL
           token_type TEXT NOT NULL DEFAULT 'Bearer'
           updated_at TEXT NOT NULL DEFAULT datetime('now')
+          check id = 1
         table favorite_mods
           created_at TEXT NOT NULL DEFAULT datetime('now')
           mod_id INTEGER NOT NULL PK1
@@ -61,6 +63,7 @@ public class MigrationCharacterizationTests : IDisposable
           id INTEGER PK1
           instance_id TEXT NOT NULL
           updated_at TEXT NOT NULL DEFAULT datetime('now')
+          fk instance_id -> mod_instances(instance_id) ON DELETE CASCADE ON UPDATE NO ACTION
         table mod_instance_dlls
           created_at TEXT NOT NULL DEFAULT datetime('now')
           dll_mod_id INTEGER
@@ -72,6 +75,7 @@ public class MigrationCharacterizationTests : IDisposable
           sha256 TEXT
           source TEXT NOT NULL DEFAULT 'catalog'
           vt_status TEXT NOT NULL DEFAULT 'unknown'
+          fk instance_id -> mod_instances(instance_id) ON DELETE CASCADE ON UPDATE NO ACTION
         table mod_instances
           among_version TEXT NOT NULL DEFAULT ''
           auto_update_enabled INTEGER NOT NULL DEFAULT 0
@@ -119,6 +123,7 @@ public class MigrationCharacterizationTests : IDisposable
           VtScanStatus TEXT
           VtStats TEXT
           popularity_30d INTEGER NOT NULL DEFAULT 0
+          check ModType IN ('full', 'dll', 'Vanilla')
         table sustats_credentials
           created_at TEXT NOT NULL DEFAULT datetime('now')
           endpoint TEXT NOT NULL
@@ -178,6 +183,7 @@ public class MigrationCharacterizationTests : IDisposable
           tray_first_minimize_shown INTEGER NOT NULL DEFAULT 0
           update_channel TEXT NOT NULL DEFAULT 'release'
           vanilla_install_path TEXT NOT NULL DEFAULT ''
+          check id = 1
         index idx_compat_cache_dll ON compatibility_cache: CREATE INDEX idx_compat_cache_dll ON compatibility_cache(dll_mod_id, dll_mod_version)
         index idx_compat_cache_full ON compatibility_cache: CREATE INDEX idx_compat_cache_full ON compatibility_cache(full_mod_id, full_mod_version)
         index idx_mod_instance_configs_instance ON mod_instance_configs: CREATE INDEX idx_mod_instance_configs_instance ON mod_instance_configs(instance_id)
@@ -257,7 +263,8 @@ public class MigrationCharacterizationTests : IDisposable
     [Fact]
     public async Task InterruptedMigration_StopsAtLastCommittedVersion_AndResumesOnNextStart()
     {
-        // v5 -> v6 usuwa wpisy legacy; wyzwalacz blokujący DELETE przerywa migrację v6.
+        // Wznowienie po awarii: v5 -> v6 usuwa wpisy legacy; wyzwalacz blokujący DELETE przerywa v6.
+        // Atomowość (rollback wcześniejszych kroków) dowodzi FailedMigration_RollsBackEarlierChangesOfSameMigration.
         var dbPath = Path.Combine(_tempDir.Path, "interrupted.db");
         await SeedDatabaseAtVersionAsync(dbPath, 5);
         Exec(dbPath, """
@@ -289,6 +296,32 @@ public class MigrationCharacterizationTests : IDisposable
         Assert.Equal(DatabaseService.LatestSchemaVersion, ReadVersion(dbPath));
         Assert.Equal(Normalize(ExpectedSchema), Snapshot(dbPath));
         AssertSeedDataPreserved(dbPath, 5);
+    }
+
+    [Fact]
+    public async Task FailedMigration_RollsBackEarlierChangesOfSameMigration()
+    {
+        // Migracja z dwoma krokami: pierwszy się udaje, drugi rzuca. Bez transakcji pierwszy
+        // krok zostałby w bazie (RAISE(ABORT) w jednej instrukcji tego nie udowadnia).
+        var dbPath = Path.Combine(_tempDir.Path, "rollback.db");
+        await using var db = new DatabaseService(dbPath);
+        await db.InitializeAsync();
+        var conn = db.GetConnection();
+        db.DiagnosticSink = _ => { };
+
+        Assert.Throws<InvalidOperationException>(() =>
+            db.RunMigrationForTests(conn, version: 10, entryVersion: 0, (_, _, cmd) =>
+            {
+                cmd.CommandText = "INSERT INTO favorite_mods (mod_id) VALUES (777);";
+                cmd.ExecuteNonQuery();
+                cmd.CommandText = "ALTER TABLE user_settings ADD COLUMN rollback_probe TEXT;";
+                cmd.ExecuteNonQuery();
+                throw new InvalidOperationException("krok 2");
+            }));
+
+        Assert.Equal(0L, Scalar(dbPath, "SELECT COUNT(*) FROM favorite_mods WHERE mod_id = 777;"));
+        Assert.Equal(0L, Scalar(dbPath, "SELECT COUNT(*) FROM pragma_table_info('user_settings') WHERE name = 'rollback_probe';"));
+        Assert.Equal(DatabaseService.LatestSchemaVersion, ReadVersion(dbPath));
     }
 
     // ---- budowa bazy w wersji N ----
@@ -409,6 +442,19 @@ public class MigrationCharacterizationTests : IDisposable
                   .Append(r.GetInt64(4) > 0 ? " PK" + r.GetInt64(4) : "")
                   .Append('\n');
             }
+            r.Close();
+
+            // Klucze obce (w tym ON DELETE/UPDATE) i CHECK: ich utrata zmienia zachowanie bazy bez zmiany kolumn.
+            cmd.CommandText = $"SELECT \"from\", \"table\", \"to\", on_update, on_delete FROM pragma_foreign_key_list('{table}') ORDER BY \"from\", \"table\", \"to\";";
+            using (var fk = cmd.ExecuteReader())
+                while (fk.Read())
+                    sb.Append("  fk ").Append(fk.GetString(0)).Append(" -> ").Append(fk.GetString(1))
+                      .Append('(').Append(fk.IsDBNull(2) ? "" : fk.GetString(2)).Append(')')
+                      .Append(" ON DELETE ").Append(fk.GetString(4)).Append(" ON UPDATE ").Append(fk.GetString(3)).Append('\n');
+
+            cmd.CommandText = $"SELECT sql FROM sqlite_master WHERE type = 'table' AND name = '{table}';";
+            foreach (var check in ExtractChecks((string)cmd.ExecuteScalar()!).OrderBy(c => c, StringComparer.Ordinal))
+                sb.Append("  check ").Append(check).Append('\n');
         }
 
         using (var cmd = conn.CreateCommand())
@@ -426,6 +472,20 @@ public class MigrationCharacterizationTests : IDisposable
 
         sb.Append("user_version ").Append(Scalar(conn, "PRAGMA user_version;")).Append('\n');
         return sb.ToString();
+    }
+
+    /// <summary>Wyrażenia CHECK(...) z CREATE TABLE (z zagnieżdżonymi nawiasami), z ujednoliconymi białymi znakami.</summary>
+    private static IEnumerable<string> ExtractChecks(string createSql)
+    {
+        foreach (Match m in Regex.Matches(createSql, @"CHECK\s*\(", RegexOptions.IgnoreCase))
+        {
+            var depth = 1;
+            var i = m.Index + m.Length;
+            var start = i;
+            for (; i < createSql.Length && depth > 0; i++)
+                depth += createSql[i] == '(' ? 1 : createSql[i] == ')' ? -1 : 0;
+            yield return Regex.Replace(createSql[start..(i - 1)], @"\s+", " ").Trim();
+        }
     }
 
     private static string Normalize(string s) => s.Replace("\r\n", "\n").TrimEnd('\n') + "\n";
