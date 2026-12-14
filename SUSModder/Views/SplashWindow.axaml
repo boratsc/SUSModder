@@ -32,9 +32,9 @@
                     <!-- Gradient złota palety: gold → goldHighlight → goldPressed -->
                     <Border.Background>
                         <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
-                            <GradientStop Color="#F7AE27" Offset="0.0" />
-                            <GradientStop Color="#FFCB58" Offset="0.5" />
-                            <GradientStop Color="#DC8D12" Offset="1.0" />
+                            <GradientStop Color="{DynamicResource AccentPrimaryColor}" Offset="0.0" />
+                            <GradientStop Color="{DynamicResource UpdateAlertColor}" Offset="0.5" />
+                            <GradientStop Color="{DynamicResource AccentMutedColor}" Offset="1.0" />
                         </LinearGradientBrush>
                     </Border.Background>
                 </Border>

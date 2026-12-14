@@ -5,6 +5,13 @@
     "ServerUnavailable": "Cannot select a DLL version for {0}: the server is unavailable."
   },
   "App": {
+    "InitErrorTitle": "Error while initializing the application",
+    "ErrorDetails": {
+      "Message": "Message: {0}",
+      "Type": "Error type: {0}",
+      "Inner": "Inner error: {0}",
+      "StackTrace": "Stack trace:\n{0}"
+    },
     "WindowTitle": {
       "BetaVersion": "beta version {0}"
     }
@@ -466,6 +473,7 @@
       "InstalledMods": "Installed mods: ",
       "InstalledModsCount": "Installed mods: {0}",
       "AvailableUpdatesCount": "Available updates: {0}",
+      "AvailableUpdatesTooltipHeader": "Available mod updates:",
       "InstalledModsList": "📦 Installed mods:",
       "UpdatesRequiredList": "⚠️ Require updates:",
       "API": "API",
@@ -711,6 +719,13 @@
     "NoAvailableMods": "No DLL modifications available",
     "CheckConnection": "Check internet connection or repository configuration",
     "OperationsComplete": "Operations completed",
+    "Summary": {
+      "Installed": "✅ Installed: {0}",
+      "InstallFailed": "❌ Installation failed: {0}",
+      "Removed": "✅ Removed: {0}",
+      "RemoveFailed": "❌ Removal failed: {0}",
+      "Header": "{0} Operations completed"
+    },
     "BackButton": "Back",
     "CloseButton": "Close",
     "ConfirmChanges": "Confirm changes",
@@ -883,6 +898,10 @@
       "Header": "Downloading Among Us from Steam",
       "Description": "SUSModder never asks for your Steam password. Scan the code in the Steam app on your phone.",
       "StatusPreparing": "Preparing Steam login...",
+      "StatusDownloading": "Downloading: {0}% {1}",
+      "StatusScanCode": "Scan the code in the Steam app on your phone.",
+      "StatusWaitingForQr": "Waiting for the Steam QR code...",
+      "StatusFailed": "Login failed.",
       "FallbackButton": "Use backup copy (7z)",
       "CancelButton": "Cancel"
     },
@@ -1252,7 +1271,23 @@
     "CancelButton": "❌ Cancel"
   },
   "Splash": {
-    "Loading": "Loading..."
+    "Loading": "Loading...",
+    "Progress": {
+      "Logging": "Starting logging...",
+      "Interface": "Loading the interface...",
+      "Config": "Loading configuration...",
+      "Finalizing": "Finishing up...",
+      "EpicCheck": "Checking Epic Games sign-in...",
+      "EpicPrepare": "Preparing Epic Games...",
+      "EpicVerify": "Verifying the Epic Games session...",
+      "EpicLogin": "Signing in to Epic Games...",
+      "ModConfig": "Loading mod configuration...",
+      "DetectGame": "Detecting Among Us...",
+      "RefreshMods": "Refreshing the mod list...",
+      "Resources": "Loading resources...",
+      "Services": "Starting services...",
+      "Ready": "Ready!"
+    }
   },
   "LanguageSelection": {
     "WindowTitle": "Language Selection"

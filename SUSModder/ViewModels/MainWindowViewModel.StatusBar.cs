@@ -600,7 +600,7 @@ public int AvailableUpdatesCount
 
                     // Stwórz tooltip
                     var tooltipBuilder = new System.Text.StringBuilder();
-                    tooltipBuilder.AppendLine("Dostępne aktualizacje modów:");
+                    tooltipBuilder.AppendLine(_localizationService.Get("UI.StatusBar.AvailableUpdatesTooltipHeader"));
                     foreach (var update in result.InstalledModUpdates)
                     {
                         tooltipBuilder.AppendLine($"• {update.ModName}");

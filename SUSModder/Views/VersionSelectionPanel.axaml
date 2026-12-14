@@ -30,7 +30,7 @@
                                FontWeight="Bold"
                                Foreground="{DynamicResource OnAccentTextBrush}"
                                TextWrapping="Wrap"/>
-                    <TextBlock FontSize="12" Foreground="#E0FFFFFF">
+                    <TextBlock FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}">
                         <Run Text="{loc:Localize Tools.VersionSelection.CurrentVersion}"/>
                         <Run Text=" "/>
                         <Run Text="{Binding CurrentVersion}" FontWeight="Bold"/>

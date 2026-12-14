@@ -381,15 +381,15 @@ namespace SUSModder.ViewModels
 
         private async Task ShowDetailedErrorDialogAsync(string title, Exception ex)
         {
-            var errorMessage = $"Komunikat: {ex.Message}\n\n";
-            errorMessage += $"Typ błędu: {ex.GetType().Name}\n\n";
+            var errorMessage = _localizationService.GetFormatted("App.ErrorDetails.Message", ex.Message) + "\n\n";
+            errorMessage += _localizationService.GetFormatted("App.ErrorDetails.Type", ex.GetType().Name) + "\n\n";
 
             if (ex.InnerException != null)
             {
-                errorMessage += $"Błąd wewnętrzny: {ex.InnerException.Message}\n\n";
+                errorMessage += _localizationService.GetFormatted("App.ErrorDetails.Inner", ex.InnerException.Message) + "\n\n";
             }
 
-            errorMessage += $"Stack Trace:\n{ex.StackTrace}";
+            errorMessage += _localizationService.GetFormatted("App.ErrorDetails.StackTrace", ex.StackTrace ?? string.Empty);
             await ShowInlineDialogAsync(title, errorMessage, InlineDialogMode.Message);
         }
     }

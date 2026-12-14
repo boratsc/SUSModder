@@ -49,14 +49,14 @@ namespace SUSModder.ViewModels
                 LoadAppVersion();
                 
                 // KROK 1: Ładowanie konfiguracji modów (10%)
-                progressCallback?.Invoke(0.0, "Ładowanie konfiguracji modów...");
+                progressCallback?.Invoke(0.0, _localizationService.Get("Splash.Progress.ModConfig"));
                 var configService = new ConfigService();
                 var configs = await configService.LoadConfigAsync();
                 System.Diagnostics.Debug.WriteLine($"Loaded {configs.Count} configs from service");
                 _loadedConfigs = configs;
 
                 // KROK 2: Wyszukiwanie i konfiguracja Vanilla Among Us (30%)
-                progressCallback?.Invoke(0.1, "Wykrywanie Among Us...");
+                progressCallback?.Invoke(0.1, _localizationService.Get("Splash.Progress.DetectGame"));
                 bool vanillaSetupSuccess = await SetupVanillaGameAsync();
 
                 // KROK 3: Odświeżenie konfiguracji i interfejsu (40%)
@@ -69,7 +69,7 @@ namespace SUSModder.ViewModels
                 });
 
                 // KROK 4: Odświeżenie interfejsu (70%)
-                progressCallback?.Invoke(0.4, "Odświeżanie listy modów...");
+                progressCallback?.Invoke(0.4, _localizationService.Get("Splash.Progress.RefreshMods"));
                 await RefreshModsListAsync(preloadedConfigs: _loadedConfigs);
                 await RefreshPackInstancesAsync();
 
@@ -77,7 +77,7 @@ namespace SUSModder.ViewModels
                 _isInitializing = false;
 
                 // KROK 5: Równoległe operacje w tle (80%)
-                progressCallback?.Invoke(0.6, "Ładowanie zasobów...");
+                progressCallback?.Invoke(0.6, _localizationService.Get("Splash.Progress.Resources"));
                 var backgroundTasks = new List<Task>
                 {
                     // Preload ikon modów
@@ -114,16 +114,16 @@ namespace SUSModder.ViewModels
                 // Nie czekamy na backgroundTasks - niech działają w tle
 
                 // KROK 6: Odświeżenie panelu statusu (90%)
-                progressCallback?.Invoke(0.8, "Finalizacja...");
+                progressCallback?.Invoke(0.8, _localizationService.Get("Splash.Progress.Finalizing"));
                 await RefreshStatusBarAsync();
 
                 // KROK 7: Uruchom auto-refresh (95%)
-                progressCallback?.Invoke(0.9, "Uruchamianie usług...");
+                progressCallback?.Invoke(0.9, _localizationService.Get("Splash.Progress.Services"));
                 StartApiStatusAutoRefresh();
                 StartModUpdatesAutoRefresh();
 
                 // KROK 8: Finalizacja (100%)
-                progressCallback?.Invoke(1.0, "Gotowe!");
+                progressCallback?.Invoke(1.0, _localizationService.Get("Splash.Progress.Ready"));
 
                 // KROK 9: Sprawdź rejestrację w Windows Registry (nie blokuje, tylko na Windows)
                 if (OperatingSystem.IsWindows())
@@ -137,7 +137,7 @@ namespace SUSModder.ViewModels
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Error during application initialization: {ex.Message}");
-                await ShowDetailedErrorDialogAsync("Błąd podczas inicjalizacji aplikacji", ex);
+                await ShowDetailedErrorDialogAsync(_localizationService.Get("App.InitErrorTitle"), ex);
             }
         }
 
