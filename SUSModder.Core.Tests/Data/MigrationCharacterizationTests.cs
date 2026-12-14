@@ -19,7 +19,7 @@ public class MigrationCharacterizationTests : IDisposable
 
     // Kolumny porządkowane po nazwie: ALTER TABLE dopisuje kolumnę na końcu, więc kolejność
     // w bazie migrowanej różni się od świeżej, a typ/NOT NULL/DEFAULT/PK muszą być identyczne.
-    private const string ExpectedSchema = """
+    internal const string ExpectedSchema = """
         table compatibility_cache
           dll_mod_id INTEGER NOT NULL PK3
           dll_mod_version TEXT NOT NULL PK4
@@ -356,7 +356,7 @@ public class MigrationCharacterizationTests : IDisposable
         [24] = ([], [("mod_instances", "repair_paused_origin")]),
     };
 
-    private static async Task SeedDatabaseAtVersionAsync(string dbPath, int version)
+    internal static async Task SeedDatabaseAtVersionAsync(string dbPath, int version)
     {
         await using (var db = new DatabaseService(dbPath))
             await db.InitializeAsync();
@@ -488,7 +488,7 @@ public class MigrationCharacterizationTests : IDisposable
         }
     }
 
-    private static string Normalize(string s) => s.Replace("\r\n", "\n").TrimEnd('\n') + "\n";
+    internal static string Normalize(string s) => s.Replace("\r\n", "\n").TrimEnd('\n') + "\n";
 
     private static SqliteConnection Open(string dbPath)
     {
