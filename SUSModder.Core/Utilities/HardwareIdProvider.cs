@@ -37,7 +37,7 @@ namespace SUSModder.Core.Utilities
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Failed to generate hardware hash: {ex.Message}");
+                    SUSModder.Core.Diagnostics.AppDiagnostics.Write($"Failed to generate hardware hash: {ex.Message}");
                     _cachedHash = AnonymousUserHash.CreateFallback();
                     return _cachedHash;
                 }
@@ -72,7 +72,7 @@ namespace SUSModder.Core.Utilities
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error getting hardware ID: {ex.Message}");
+                SUSModder.Core.Diagnostics.AppDiagnostics.Write($"Error getting hardware ID: {ex.Message}");
                 // Stały materiał diagnostyczny; fallback przy błędzie zapewnia trwały hash.
                 sb.Append(Environment.MachineName);
                 sb.Append(Environment.UserName);

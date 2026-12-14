@@ -199,6 +199,8 @@ public partial class App : Application
 
     public override void Initialize()
     {
+        // SUS-38 faza 3: klasy statyczne Core (bez DI) logują tym samym sinkiem co reszta aplikacji.
+        SUSModder.Core.Diagnostics.AppDiagnostics.Current = DebugDiagnosticsOutput.Instance;
         AvaloniaXamlLoader.Load(this);
 #if DEBUG
         // Bridge for the standalone Avalonia Developer Tools (F12 in DEBUG).
