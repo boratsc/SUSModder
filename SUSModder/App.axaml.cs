@@ -711,7 +711,7 @@ public partial class App : Application
             string? logPath = null;
             try
             {
-                var directory = Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData), "SUSModder");
+                var directory = SUSModder.Core.Utilities.AppPaths.Roaming();
                 Directory.CreateDirectory(directory);
                 var path = Path.Combine(directory, "error.log");
                 // Jeden zapis: oryginalna treść bez zmian + opcjonalna linia numeru migracji.

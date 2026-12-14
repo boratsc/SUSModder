@@ -14,10 +14,7 @@ namespace SUSModder.Core.Services
     public class UserSettingsService
     {
         // Internal, nie readonly: szew dla testów, żeby flagi resetu fabrycznego nie lądowały w prawdziwym %APPDATA%.
-        internal static string AppDataFolder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "SUSModder"
-        );
+        internal static string AppDataFolder = AppPaths.Roaming();
 
         // Internal, nie readonly: szew dla testów, żeby nie pisać version.json do katalogu bin.
         internal static string VersionFilePath = Path.Combine(AppContext.BaseDirectory, "version.json");

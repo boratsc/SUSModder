@@ -31,18 +31,13 @@ namespace SUSModder.Core.GameIntegration
             if (IsUsableAppDirectory(appContextDir))
                 return appContextDir;
 
-            return Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "SUSModder");
+            return AppPaths.Roaming();
         }
 
         private static string ResolveWritableLogsDirectory(string appDir)
         {
             // Preferuj %APPDATA%\SUSModder\logs — zawsze zapisywalne (także przy instalacji w Program Files).
-            var appDataLogs = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "SUSModder",
-                "logs");
+            var appDataLogs = AppPaths.Roaming("logs");
 
             try
             {
