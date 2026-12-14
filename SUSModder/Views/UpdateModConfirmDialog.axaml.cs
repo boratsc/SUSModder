@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Storage;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -174,7 +175,7 @@ namespace SUSModder.Views
                 _previewCancellation?.Dispose();
                 _previewCancellation = new CancellationTokenSource();
 
-                var service = UpdatePreviewService.CreateDefault();
+                var service = UpdatePreviewService.CreateDefault(App.GetService<IDiagnosticsOutput>());
                 var preview = await service.BuildPreviewAsync(
                     _updateInfo,
                     ResolvePlatform(),

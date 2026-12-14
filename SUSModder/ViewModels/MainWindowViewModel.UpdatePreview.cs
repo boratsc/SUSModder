@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -53,7 +54,7 @@ namespace SUSModder.ViewModels
 
             try
             {
-                var service = UpdatePreviewService.CreateDefault();
+                var service = UpdatePreviewService.CreateDefault(App.GetService<IDiagnosticsOutput>());
                 return await service.BuildPreviewsAsync(updates);
             }
             catch (Exception ex)
