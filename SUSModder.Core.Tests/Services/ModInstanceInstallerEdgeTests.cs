@@ -271,21 +271,21 @@ public class ModInstanceInstallerEdgeTests : IDisposable
     }
 
     [Fact]
-    public async Task Update_InstallerReportsSuccessButWritesNothing_DropsPreviousFiles()
+    public async Task Update_InstallerReportsSuccessButWritesNothing_RestoresPreviousFilesAndFails()
     {
         var (repo, db) = await RepoAsync();
         await using var _ = db;
         var path = AddInstance(repo, "empty-success");
         var service = new ModInstanceInstaller(repo, new ScriptedInstaller(_ => Task.FromResult(ModInstallResult.Succeeded())));
 
-        await UpdateAsync(service, "empty-success");
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => UpdateAsync(service, "empty-success"));
 
-        // BUG?: w odróżnieniu od ModInstallTransaction (odmawia usunięcia kopii, gdy cel jest pusty) aktualizacja instancji
-        // ufa fladze sukcesu: instalator "z sukcesem" bez żadnych plików zostawia tylko mapę, a stare pliki
-        // użytkownika znikają razem z kopią zapasową, a baza dostaje nową wersję.
-        Assert.Equal(new[] { ".susmodder-install.json" }, Names(path));
+        // Jak w ModInstallTransaction: sukces bez plików to porażka, kopia wraca, baza zostaje przy starej wersji.
+        Assert.Equal("mod_instance_install_empty", ex.Message);
+        Assert.Equal("old", File.ReadAllText(Path.Combine(path, "user.txt")));
+        Assert.Equal(new[] { "user.txt" }, Names(path));
         Assert.Empty(Directory.GetDirectories(_temp.Path, "empty-success.backup-*"));
-        Assert.Equal("5.6.0", repo.GetInstance("empty-success")!.FullModVersion);
+        Assert.Equal("old", repo.GetInstance("empty-success")!.FullModVersion);
     }
 
     [Fact]
@@ -587,12 +587,31 @@ public class ModInstanceInstallerEdgeTests : IDisposable
 
         Assert.Equal("no space left on device", ex.Message);
         Assert.Empty(repo.GetAllInstances());
-        // BUG?: nieudana instalacja nowej instancji zostawia na dysku częściowe pliki i brak wpisu w bazie,
-        // czyli osierocony katalog, którego nic nie posprząta (ponowna instalacja w to samo miejsce da mod_instance_target_not_empty).
-        Assert.True(File.Exists(Path.Combine(target, "partial.zip")));
-        var retry = await Assert.ThrowsAsync<IOException>(() => service.InstallFullModInstanceAsync(
+        // Katalog stworzony przez nieudaną próbę znika, więc ponowna instalacja w to samo miejsce nie kończy się target_not_empty.
+        Assert.False(Directory.Exists(target));
+        var retry = await Assert.ThrowsAsync<InvalidOperationException>(() => service.InstallFullModInstanceAsync(
             NewVersion(), "Name", "steam", requestedInstallPath: target));
-        Assert.Equal("mod_instance_target_not_empty", retry.Message);
+        Assert.Equal("no space left on device", retry.Message);
+    }
+
+    [Fact]
+    public async Task InstallNew_InstallerFailure_PreExistingEmptyDir_IsEmptiedButKept()
+    {
+        var (repo, db) = await RepoAsync();
+        await using var _ = db;
+        var target = Path.Combine(_temp.Path, "pre-existing");
+        Directory.CreateDirectory(target);
+        var service = new ModInstanceInstaller(repo, new ScriptedInstaller(dir =>
+        {
+            File.WriteAllText(Path.Combine(dir, "partial.zip"), "half");
+            return Task.FromResult(ModInstallResult.Failed("boom"));
+        }));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.InstallFullModInstanceAsync(
+            NewVersion(), "Name", "steam", requestedInstallPath: target));
+
+        Assert.True(Directory.Exists(target));
+        Assert.Empty(Directory.GetFileSystemEntries(target));
     }
 
     [Fact]
@@ -661,20 +680,19 @@ public class ModInstanceInstallerEdgeTests : IDisposable
     }
 
     [Fact]
-    public async Task InstallNew_MapSaveFails_NormalOriginKeepsRowAndFiles()
+    public async Task InstallNew_MapSaveFails_NormalOriginRollsBackRowAndCleansDirectory()
     {
         var (repo, db) = await RepoAsync();
         await using var _ = db;
+        var target = Path.Combine(_temp.Path, "no-map");
         var service = new ModInstanceInstaller(repo, new FakeFullModInstaller(), null, (_, _) => throw new IOException("map write failed"));
 
         await Assert.ThrowsAsync<IOException>(() => service.InstallFullModInstanceAsync(
-            NewVersion(), "Name", "steam", requestedInstallPath: Path.Combine(_temp.Path, "no-map")));
+            NewVersion(), "Name", "steam", requestedInstallPath: target));
 
-        // BUG?: zwykła instalacja bez zapisanej mapy zostaje jako wpis w bazie, ale bez mapy własności
-        // (kolejne aktualizacje przez ModInstallTransaction odmówią, bo nie ma dowodu własności).
-        Assert.Single(repo.GetAllInstances());
-        Assert.True(File.Exists(Path.Combine(_temp.Path, "no-map", "Among Us.exe")));
-        Assert.False(File.Exists(Path.Combine(_temp.Path, "no-map", ".susmodder-install.json")));
+        // Wpis bez mapy własności nie zostaje w bazie, a katalog stworzony przez próbę nie blokuje ponowienia.
+        Assert.Empty(repo.GetAllInstances());
+        Assert.False(Directory.Exists(target));
     }
 
     [Fact]

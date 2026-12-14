@@ -181,7 +181,7 @@ public class ModConfigHandlerExtractEdgeTests : IDisposable
     }
 
     [Fact]
-    public void ExtractConfig_CorruptEntryData_LeavesNoTempFilesAndKeepsLaterTargets()
+    public void ExtractConfig_CorruptEntryData_IsAtomicAndLeavesNoTempFiles()
     {
         string game = Game();
         File.WriteAllText(Path.Combine(game, "a.txt"), "old-a");
@@ -191,11 +191,10 @@ public class ModConfigHandlerExtractEdgeTests : IDisposable
 
         Assert.Throws<InvalidDataException>(() => ModConfigHandler.ExtractConfig(zip, game));
 
+        // Uszkodzony wpis przerywa import przed jakąkolwiek podmianą: żaden plik celu nie jest zmieniony.
+        Assert.Equal("old-a", File.ReadAllText(Path.Combine(game, "a.txt")));
         Assert.Equal("old-b", File.ReadAllText(Path.Combine(game, "b.txt")));
-        Assert.Equal(2, Directory.GetFiles(game).Length);
-        // BUG?: rozpakowanie nie jest atomowe między plikami. Uszkodzony wpis (CRC/strumień) wykrywa się dopiero
-        // przy kopiowaniu, więc a.txt jest już nadpisany, choć import jako całość się nie powiódł.
-        Assert.Equal("new-a", File.ReadAllText(Path.Combine(game, "a.txt")));
+        Assert.Equal(new[] { "a.txt", "b.txt" }, Directory.GetFileSystemEntries(game).Select(Path.GetFileName).OrderBy(n => n).ToArray());
     }
 
     private static void CorruptEntryData(string zipPath, string entryName)
