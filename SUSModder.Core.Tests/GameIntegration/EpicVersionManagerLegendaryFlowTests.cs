@@ -600,6 +600,30 @@ public class EpicVersionManagerLegendaryFlowTests
         Assert.DoesNotContain(runner.Commands, c => c.Contains("uninstall"));
     }
 
+    [Theory]
+    [InlineData("2026-8-18", "2026.8.18")]
+    [InlineData("unknown", AmongVersion)]
+    [InlineData("../../x", AmongVersion)] // wartość z pliku nie może wyprowadzić ścieżki manifestu poza katalog
+    public async Task Reinstallation_UsesAmongVersionFromInstallationMap_NotFromCatalogRow(string mapVersion, string expected)
+    {
+        using var sandbox = new LegendaryConfigSandbox();
+        using var manifestDirectory = new TempDirectory();
+        sandbox.WriteMetadata(AppId, MetadataWithBaseUrls);
+
+        // Katalog wskazuje bieżące wydanie (np. betę na nowszej grze), a zainstalowany jest mod pod 2026.8.18.
+        var modConfig = CreateModConfig(manifestDirectory.Path);
+        manifestDirectory.WriteFile(".susmodder-install.json",
+            $"{{\"fullMod\":{{\"modId\":42,\"amongVersion\":\"{mapVersion}\"}}}}");
+
+        var runner = new FakeLegendaryRunner(_ => LegendaryRunResult.Success());
+        using var downloads = PrepareManifestDownload(available: false);
+        var manager = CreateManager(runner, sandbox, manifestDirectory.Path);
+
+        await manager.PerformReinstallationSequence(modConfig);
+
+        Assert.EndsWith($"{AppId}_{expected}.manifest", Assert.Single(downloads.DownloadedUrls));
+    }
+
     [Fact]
     public async Task Reinstallation_WhenAnotherPackIsRegistered_ReleasesItWithoutDeletingAndInstalls()
     {

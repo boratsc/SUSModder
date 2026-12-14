@@ -977,7 +977,7 @@ namespace SUSModder.Core.GameIntegration
                 Write("[Preflight] Brak wpisu instalacji w legendary (świeża instalacja) - przechodzę do instalacji.");
             }
 
-            string amongVersionFormatted = modConfig.AmongVersion?.Replace("-", ".") ?? string.Empty;
+            string amongVersionFormatted = await ResolveInstalledAmongVersionAsync(modConfig);
 
             // Manifest musi istnieć przed pierwszą próbą instalacji z --manifest (fallback poniżej).
             // Bez niego nie wolno odinstalowywać gry - pobranie musi zakończyć się sukcesem.
