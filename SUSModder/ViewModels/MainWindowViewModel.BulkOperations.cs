@@ -744,7 +744,7 @@ namespace SUSModder.ViewModels
             }
             finally
             {
-                IsBulkQueueRunning = false;
+                await Dispatcher.UIThread.InvokeAsync(() => { IsBulkQueueRunning = false; });
                 BulkQueueStatusText = string.Empty;
                 ClearBulkSelection();
                 await RefreshPackInstancesAsync();
@@ -784,7 +784,7 @@ namespace SUSModder.ViewModels
             }
             finally
             {
-                IsBulkQueueRunning = false;
+                await Dispatcher.UIThread.InvokeAsync(() => { IsBulkQueueRunning = false; });
                 BulkQueueStatusText = string.Empty;
                 ClearBulkSelection();
                 await RefreshModsListAsync();
@@ -802,9 +802,13 @@ namespace SUSModder.ViewModels
 
             try
             {
-                currentSelectedMod.ShowProgress = true;
-                currentSelectedMod.IsInstalling = true;
-                currentSelectedMod.InstallStatusMessage = _localizationService.Get("ModOperations.DeletingFiles");
+                // Metoda działa na wątku puli (kolejka bulk), a IsInstalling jest bindowane do UI.
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    currentSelectedMod.ShowProgress = true;
+                    currentSelectedMod.IsInstalling = true;
+                    currentSelectedMod.InstallStatusMessage = _localizationService.Get("ModOperations.DeletingFiles");
+                });
 
                 var diagnosticsOutput = new UIDiagnosticsOutput(msg =>
                     System.Diagnostics.Debug.WriteLine($"[BulkUninstall] {msg}"));
@@ -837,10 +841,13 @@ namespace SUSModder.ViewModels
             }
             finally
             {
-                currentSelectedMod.ShowProgress = false;
-                currentSelectedMod.IsInstalling = false;
-                currentSelectedMod.InstallProgress = 0;
-                currentSelectedMod.InstallStatusMessage = string.Empty;
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    currentSelectedMod.ShowProgress = false;
+                    currentSelectedMod.IsInstalling = false;
+                    currentSelectedMod.InstallProgress = 0;
+                    currentSelectedMod.InstallStatusMessage = string.Empty;
+                });
             }
         }
 

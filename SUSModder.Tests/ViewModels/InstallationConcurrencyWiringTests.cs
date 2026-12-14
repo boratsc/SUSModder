@@ -56,6 +56,8 @@ public sealed class InstallationConcurrencyWiringTests
         if (tryBlock < 0) tryBlock = method.IndexOf("try\r\n", StringComparison.Ordinal);
         Assert.True(dispatch >= 0 && dispatch < tryBlock);
         var dispatched = method[dispatch..tryBlock];
+        // Jedno wywołanie: rozbicie check i set na dwa InvokeAsync traci atomowość.
+        Assert.Equal(1, Regex.Matches(dispatched, "Dispatcher.UIThread.InvokeAsync").Count);
         Assert.Contains("if (currentSelectedMod.IsInstalling)", dispatched);
         Assert.Contains("currentSelectedMod.IsInstalling = true;", dispatched);
         // Licznik w tej samej operacji co rezerwacja karty (bez okna dla odświeżenia katalogu).
@@ -79,6 +81,7 @@ public sealed class InstallationConcurrencyWiringTests
         if (tryBlock < 0) tryBlock = method.IndexOf("try\r\n", StringComparison.Ordinal);
         Assert.True(dispatch >= 0 && dispatch < tryBlock);
         var dispatched = method[dispatch..tryBlock];
+        Assert.Equal(1, Regex.Matches(dispatched, "Dispatcher.UIThread.InvokeAsync").Count);
         Assert.Contains("if (modItem.IsInstalling)", dispatched);
         Assert.Contains("modItem.IsInstalling = true;", dispatched);
         Assert.Contains("EnterInstallation();", dispatched);

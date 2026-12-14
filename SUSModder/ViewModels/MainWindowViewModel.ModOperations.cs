@@ -226,16 +226,22 @@ namespace SUSModder.ViewModels
             }
             finally
             {
-                await Dispatcher.UIThread.InvokeAsync(() =>
+                try
                 {
-                    currentSelectedMod.ShowProgress = false;
-                    currentSelectedMod.InstallProgress = 0;
-                    currentSelectedMod.InstallStatusMessage = string.Empty;
-                    currentSelectedMod.DownloadSpeed = null;
-                    currentSelectedMod.IsInstalling = false;
-                });
-
-                ExitInstallation();
+                    await Dispatcher.UIThread.InvokeAsync(() =>
+                    {
+                        currentSelectedMod.ShowProgress = false;
+                        currentSelectedMod.InstallProgress = 0;
+                        currentSelectedMod.InstallStatusMessage = string.Empty;
+                        currentSelectedMod.DownloadSpeed = null;
+                        currentSelectedMod.IsInstalling = false;
+                    });
+                }
+                finally
+                {
+                    // Licznik zwalniany nawet gdy dispatcher nie przyjmie resetu (zamknięcie w trakcie instalacji).
+                    ExitInstallation();
+                }
 
                 await ShowPendingDllDialogsIfNeeded();
                 await RefreshStatusBarAsync();
@@ -449,15 +455,21 @@ namespace SUSModder.ViewModels
             finally
             {
                 // Ukryj progress bar
-                await Dispatcher.UIThread.InvokeAsync(() =>
+                try
                 {
-                    modItem.ShowProgress = false;
-                    modItem.InstallProgress = 0;
-                    modItem.InstallStatusMessage = string.Empty;
-                    modItem.IsInstalling = false;
-                });
-
-                ExitInstallation();
+                    await Dispatcher.UIThread.InvokeAsync(() =>
+                    {
+                        modItem.ShowProgress = false;
+                        modItem.InstallProgress = 0;
+                        modItem.InstallStatusMessage = string.Empty;
+                        modItem.IsInstalling = false;
+                    });
+                }
+                finally
+                {
+                    // Licznik zwalniany nawet gdy dispatcher nie przyjmie resetu (zamknięcie w trakcie instalacji).
+                    ExitInstallation();
+                }
 
                 // Jeśli to była ostatnia instalacja, pokaż wszystkie oczekujące dialogi DLL
                 await ShowPendingDllDialogsIfNeeded();
