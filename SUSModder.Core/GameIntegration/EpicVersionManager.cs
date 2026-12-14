@@ -1606,7 +1606,7 @@ namespace SUSModder.Core.GameIntegration
                 Write("[Preflight] Brak wpisu instalacji w legendary (świeża instalacja) - przechodzę do instalacji.");
             }
 
-            string amongVersionFormatted = modConfig.AmongVersion?.Replace("-", ".") ?? string.Empty;
+            string amongVersionFormatted = await ResolveInstalledAmongVersionAsync(modConfig);
 
             // Manifest musi istnieć przed pierwszą próbą instalacji z --manifest (fallback poniżej).
             // Bez niego nie wolno odinstalowywać gry - pobranie musi zakończyć się sukcesem.
@@ -1685,13 +1685,28 @@ namespace SUSModder.Core.GameIntegration
             return true;
         }
 
+        /// <summary>
+        /// Wersja Among Us dla zainstalowanego moda. Wiersz katalogu opisuje bieżące wydanie
+        /// (bywa nim beta na innej wersji gry), więc pierwszeństwo ma mapa instalacji.
+        /// </summary>
+        private static async Task<string> ResolveInstalledAmongVersionAsync(ModConfiguration modConfig)
+        {
+            var fullMod = (await InstallationMapManager.LoadInstallationMapAsync(modConfig.InstallPath))?.FullMod;
+            string? version = fullMod?.ModId == modConfig.Id
+                              // Wartość z pliku trafia do nazwy manifestu - tylko format rrrr-m-d / rrrr.m.d.
+                              && System.Text.RegularExpressions.Regex.IsMatch(fullMod.AmongVersion ?? "", @"^\d+([.-]\d+){2}$")
+                ? fullMod.AmongVersion
+                : modConfig.AmongVersion;
+            return version?.Replace("-", ".") ?? string.Empty;
+        }
+
         internal async Task<bool> PerformReinstallationSequence(ModConfiguration modConfig)
         {
             try
             {
                 Write($"Rozpoczynam automatyczną reinstalację dla moda: {modConfig.ModName} (próba {_retryCount}/{MaxRetryAttempts})");
 
-                string amongVersionFormatted = modConfig.AmongVersion?.Replace("-", ".") ?? string.Empty;
+                string amongVersionFormatted = await ResolveInstalledAmongVersionAsync(modConfig);
 
                 // Wykonaj sekwencję reinstalacji
                 if (modConfig.Id != 0) // Dla modów (nie vanilla)

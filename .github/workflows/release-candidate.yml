@@ -42,6 +42,11 @@ on:
         required: false
         type: string
         default: ""
+      announceDiscord:
+        description: "Announce the release on Discord"
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -418,7 +423,7 @@ jobs:
 
       - name: Announce on Discord
         # Depends on the publish step only: a failed main fast-forward stays red but does not skip the announcement.
-        if: ${{ !cancelled() && steps.publish_release.outcome == 'success' && contains(github.event.inputs.publishTarget, 'server') }}
+        if: ${{ !cancelled() && steps.publish_release.outcome == 'success' && contains(github.event.inputs.publishTarget, 'server') && github.event.inputs.announceDiscord != 'false' }}
         env:
           DC_WEBHOOK: ${{ secrets.DC_WEBHOOK }}
           CHANGELOG_MARKDOWN: ${{ github.event.inputs.changelogMarkdown }}
