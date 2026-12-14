@@ -143,7 +143,7 @@ public sealed class VanillaCacheSafetyTests : IDisposable
         var method = typeof(SteamVanillaProvider).GetMethod("AcquireViaFallback7zAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
         var task = (Task<VanillaAcquireResult>)method.Invoke(provider, new object?[]
         {
-            "test", "test", _root, source, target, null, new ProgressReporter(), new NullDiagnosticsOutput(), callbacks, CancellationToken.None, null
+            "test", "test", _root, source, target, null, new ProgressReporter(), new NullDiagnosticsOutput(), callbacks, CancellationToken.None, null, false
         })!;
 
         await Assert.ThrowsAsync<IOException>(() => task);
@@ -165,7 +165,7 @@ public sealed class VanillaCacheSafetyTests : IDisposable
         using var locked = new FileStream(Path.Combine(source, "Among Us.exe"), FileMode.Open, FileAccess.Read, FileShare.None);
         var task = (Task<VanillaAcquireResult>)method.Invoke(provider, new object?[]
         {
-            "test", "test", _root, source, target, null, new ProgressReporter(), new NullDiagnosticsOutput(), new ModManagerUserCallbacks(), CancellationToken.None, null
+            "test", "test", _root, source, target, null, new ProgressReporter(), new NullDiagnosticsOutput(), new ModManagerUserCallbacks(), CancellationToken.None, null, false
         })!;
 
         await Assert.ThrowsAsync<IOException>(() => task);

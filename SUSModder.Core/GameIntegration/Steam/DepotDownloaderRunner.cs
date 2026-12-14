@@ -293,12 +293,12 @@ public sealed partial class DepotDownloaderRunner
                     logText = outputLog.ToString();
                 if (ContainsTwoFactorPrompt(logText))
                 {
-                    throw new InvalidOperationException(
+                    throw new DepotDownloaderExitedException(
                         "Wymagane logowanie Steam (QR). Sesja wygasła — zaloguj się ponownie.");
                 }
 
                 var errorDetail = ParseDdError(logText);
-                throw new InvalidOperationException(
+                throw new DepotDownloaderExitedException(
                     $"DepotDownloader zakończył się kodem {process.ExitCode}: {errorDetail}");
             }
 
@@ -512,3 +512,9 @@ public sealed partial class DepotDownloaderRunner
         }
     }
 }
+
+/// <summary>
+/// Błąd zgłoszony dopiero po potwierdzonym wyjściu procesu DepotDownloader (zaczekano na exit i strumienie):
+/// proces nie pisze już do katalogu pobierania. Przerwanie przez Kill bez czekania nie używa tego typu.
+/// </summary>
+public sealed class DepotDownloaderExitedException(string message) : InvalidOperationException(message);

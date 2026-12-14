@@ -21,6 +21,8 @@ public sealed class SteamVanillaProvider
     internal Func<string, string, string?, IProgress<ExtractionProgress>?, CancellationToken, Task>? ExtractForTests { get; set; }
     internal Func<string, string, bool, IDiagnosticsOutput, CancellationToken, Task>? RunDownloadForTests { get; set; }
     internal Action<string>? BeforeArchivePublishForTests { get; set; }
+    /// <summary>Testowy szew: zastępuje odczyt zapisanej sesji Steam z konfiguracji użytkownika.</summary>
+    internal Func<bool>? HasSavedCredentialsForTests { get; set; }
     /// <summary>
     /// Testowy szew pobrania: zapisuje własny plik tymczasowy i zwraca oczekiwany hash nagłówka
     /// (lub <c>null</c>). Produkcyjna ścieżka nie jest przez to zmieniona.
@@ -112,7 +114,8 @@ public sealed class SteamVanillaProvider
             log,
             userCallbacks,
             ct,
-            failedArchiveHash: null);
+            failedArchiveHash: null,
+            forceFreshDownload: false);
     }
 
     private async Task<VanillaAcquireResult> TryDepotDownloaderAsync(
@@ -127,7 +130,7 @@ public sealed class SteamVanillaProvider
         ModManagerUserCallbacks userCallbacks,
         CancellationToken ct)
     {
-        var useQr = !_depotDownloader.HasSavedCredentials();
+        var useQr = !(HasSavedCredentialsForTests?.Invoke() ?? _depotDownloader.HasSavedCredentials());
 
         if (useQr)
         {
@@ -139,7 +142,7 @@ public sealed class SteamVanillaProvider
 
             // Producent (proces DepotDownloader w dialogu QR) pisze wyłącznie do własnego stagingu.
             // Przy anulowaniu nie ma gwarancji, że proces przestał pisać — staging zostaje, nigdy nie staje się cache.
-            var stagingPath = _cacheService.CreateStaging(vanillaRoot, storageVersion);
+            var stagingPath = _cacheService.CreateStaging(vanillaRoot, storageVersion, log.Write);
             var producerFinished = false;
 
             try
@@ -180,20 +183,18 @@ public sealed class SteamVanillaProvider
                     return VanillaAcquireResult.Fail("Anulowano logowanie Steam.");
                 }
 
-                if (!_cacheService.TryPublishStaging(
+                // Błąd publikacji (także nieudane odłożenie niepoprawnego celu) loguje serwis; o współbieżności
+                // mówimy tylko, gdy cel faktycznie zawiera poprawny cache.
+                if (_cacheService.TryPublishStaging(
                         stagingPath, extractedPath, amongVersion, storageVersion,
-                        VanillaAcquireSource.DepotDownloader, manifest.ManifestId, manifest.BuildId))
+                        VanillaAcquireSource.DepotDownloader, manifest.ManifestId, manifest.BuildId, log.Write)
+                    == VanillaCacheService.PublishResult.ValidTargetExists)
                 {
-                    // Ktoś inny opublikował cel; wynik zależy od walidacji istniejącego celu.
-                    producerFinished = false;
                     log.Write("[Vanilla] Równoległe pobieranie utworzyło już cache — weryfikuję istniejący.");
                 }
 
                 if (!_cacheService.IsValidExtractedCache(extractedPath, manifest.ManifestId))
-                {
-                    producerFinished = false;
                     return VanillaAcquireResult.Fail("Pobieranie ze Steam nie utworzyło cache vanilli.");
-                }
 
                 progress.Report(55, "Kopiowanie gry vanilla...");
                 _cacheService.CopyExtractedToTarget(extractedPath, targetDirectory);
@@ -201,9 +202,10 @@ public sealed class SteamVanillaProvider
             }
             finally
             {
-                // Przy anulowaniu/błędzie producent może jeszcze pisać — przegrany staging nigdy nie staje się cache.
+                // Dialog QR zwraca true dopiero po zakończeniu procesu DD; przy anulowaniu/błędzie producent
+                // może jeszcze pisać — wtedy staging zostaje i nigdy nie staje się cache.
                 if (producerFinished)
-                    _cacheService.TryDeleteOwnStaging(stagingPath, log.Write);
+                    _cacheService.DeleteOwnStaging(stagingPath, log.Write);
                 else
                     log.Write($"[Vanilla] Staging zostawiony (możliwy proces producenta): {stagingPath}");
             }
@@ -211,8 +213,8 @@ public sealed class SteamVanillaProvider
 
         try
         {
-            // Producent z zapisanymi danymi kończy się przed zwrotem, więc staging nie jest już w użyciu.
-            var stagingPath = _cacheService.CreateStaging(vanillaRoot, storageVersion);
+            var stagingPath = _cacheService.CreateStaging(vanillaRoot, storageVersion, log.Write);
+            var producerFinished = false;
 
             try
             {
@@ -226,30 +228,48 @@ public sealed class SteamVanillaProvider
                     }
                 };
 
-                if (RunDownloadForTests is { } downloadForTests)
-                    await downloadForTests(Path.Combine(stagingPath, "payload"), manifest.ManifestId, false, log, ct);
-                else
-                    await _depotDownloader.RunDownloadAsync(
-                        Path.Combine(stagingPath, "payload"),
-                        manifest.ManifestId,
-                        useQrAuth: false,
-                        log,
-                        ct);
+                try
+                {
+                    if (RunDownloadForTests is { } downloadForTests)
+                        await downloadForTests(Path.Combine(stagingPath, "payload"), manifest.ManifestId, false, log, ct);
+                    else
+                        await _depotDownloader.RunDownloadAsync(
+                            Path.Combine(stagingPath, "payload"),
+                            manifest.ManifestId,
+                            useQrAuth: false,
+                            log,
+                            ct);
+                }
+                catch (DepotDownloaderExitedException)
+                {
+                    // Niezerowy kod: runner zaczekał na wyjście procesu, więc nikt już nie pisze do stagingu.
+                    producerFinished = true;
+                    throw;
+                }
 
+                // Normalny zwrot RunDownloadAsync oznacza zakończony proces DD (czeka na exit), więc staging jest nasz,
+                // także gdy użytkownik anulował już po zakończeniu pobierania.
+                producerFinished = true;
                 // Proces DD może zwrócić powodzenie już po anulowaniu użytkownika — nie publikujmy wtedy cache.
                 ct.ThrowIfCancellationRequested();
 
-                if (!_cacheService.TryPublishStaging(
+                // Błąd publikacji (także nieudane odłożenie niepoprawnego celu) loguje serwis; o współbieżności
+                // mówimy tylko, gdy cel faktycznie zawiera poprawny cache.
+                if (_cacheService.TryPublishStaging(
                         stagingPath, extractedPath, amongVersion, storageVersion,
-                        VanillaAcquireSource.DepotDownloader, manifest.ManifestId, manifest.BuildId))
+                        VanillaAcquireSource.DepotDownloader, manifest.ManifestId, manifest.BuildId, log.Write)
+                    == VanillaCacheService.PublishResult.ValidTargetExists)
                 {
                     log.Write("[Vanilla] Równoległe pobieranie utworzyło już cache — weryfikuję istniejący.");
                 }
             }
             finally
             {
-                // Usunięcie katalogu wymaga dowodu własności, którego nazwa nie daje — staging zostaje.
-                _cacheService.TryDeleteOwnStaging(stagingPath, log.Write);
+                // Anulowanie w trakcie albo limit czasu: DD dostaje Kill bez potwierdzenia wyjścia — staging zostaje.
+                if (producerFinished)
+                    _cacheService.DeleteOwnStaging(stagingPath, log.Write);
+                else
+                    log.Write($"[Vanilla] Staging zostawiony (możliwy proces producenta): {stagingPath}");
             }
 
             if (!_cacheService.IsValidExtractedCache(extractedPath, manifest.ManifestId))
@@ -292,31 +312,49 @@ public sealed class SteamVanillaProvider
         IDiagnosticsOutput log,
         ModManagerUserCallbacks userCallbacks,
         CancellationToken ct,
-        string? failedArchiveHash)
+        string? failedArchiveHash,
+        bool forceFreshDownload)
     {
-        // Własność wspólnego pliku: pusty hash = plik istnieje, ale nie jest nasz (nie usuwamy go);
-        // niepusty = hash treści uszkodzonego pliku, który właśnie zawiódł (ponawiamy świeżym pobraniem).
-        // Deklaracja zachowuje oryginalną nazwę parametru i jego użycie w tej samej metodzie.
-        var failedHash = failedArchiveHash;
+        // Ponowienie po błędzie rozpakowania: failedArchiveHash = SHA-256 bajtów wspólnego archiwum, które
+        // zawiodły (także gdy ta operacja je opublikowała); forceFreshDownload = zawiodła prywatna kopia
+        // po kolizji albo hasha nie dało się policzyć, więc wspólny plik nie jest dowodem świeżej treści.
         var archivePath = VanillaCacheService.GetArchivePath(vanillaRoot, storageVersion);
+        // Nowa instalacja po odmowie ponowienia: hash archiwum, które wtedy zawiodło, jest zapisany na dysku.
+        if (failedArchiveHash is null && !forceFreshDownload)
+        {
+            var record = ReadFailedArchiveRecord(vanillaRoot, storageVersion, log);
+            // Pusty rekord = hasha nie dało się wtedy policzyć: stan archiwum nieustalony, więc pobieramy świeżą kopię.
+            if (record is { Length: 0 })
+                forceFreshDownload = true;
+            else
+                failedArchiveHash = record;
+        }
         var apiBaseUrl = (_configuration.GetSection("Configuration")["ApiV2BaseUrl"] ?? ApiV2Defaults.BaseUrl).TrimEnd('/');
         var downloadUrl = $"{apiBaseUrl}/downloads/vanilla/{storageVersion}";
 
         // Prywatny plik pobrania: wspólne archiwum nigdy nie przechodzi przez stan częściowy,
         // a przegrana operacja nie dotyka pliku zwycięzcy ani cudzego archiwum.
         string? tempPath = null;
-        // Ścieżka użyta do rozpakowania: wspólne archiwum albo zweryfikowane tegoroczne pobranie.
+        // Ścieżka użyta do rozpakowania: wspólne archiwum albo zweryfikowane pobranie tej operacji.
         string extractionSourcePath = archivePath;
 
         try
         {
             var sharedExists = File.Exists(archivePath);
-            if (sharedExists && failedHash is not null
-                && string.Equals(await TryGetFileHashAsync(archivePath), failedHash, StringComparison.Ordinal))
+            if (sharedExists && forceFreshDownload)
             {
-                // Ten sam uszkodzony plik, który właśnie zawiódł — pobieramy świeżą kopię.
-                log.Write("[Vanilla] Wspólne archiwum nadal uszkodzone — pobieram świeżą kopię.");
+                log.Write("[Vanilla] Ponowienie po błędzie rozpakowania — pobieram świeżą kopię.");
                 sharedExists = false;
+            }
+            else if (sharedExists && failedArchiveHash is not null)
+            {
+                var sharedHash = await TryGetFileHashAsync(archivePath, ct);
+                if (sharedHash is null || string.Equals(sharedHash, failedArchiveHash, StringComparison.OrdinalIgnoreCase))
+                {
+                    // Ten sam uszkodzony (albo nieczytelny) plik, który właśnie zawiódł — pobieramy świeżą kopię.
+                    log.Write("[Vanilla] Wspólne archiwum nadal uszkodzone — pobieram świeżą kopię.");
+                    sharedExists = false;
+                }
             }
 
             if (!sharedExists)
@@ -326,19 +364,19 @@ public sealed class SteamVanillaProvider
 
                 Directory.CreateDirectory(Path.GetDirectoryName(archivePath)!);
                 tempPath = CreateDownloadTempPath(archivePath);
-                var downloaded = await DownloadArchiveAsync(downloadUrl, tempPath, archivePath, progress, log, userCallbacks, ct);
-                if (!downloaded)
+                var outcome = await DownloadArchiveAsync(downloadUrl, tempPath, archivePath, progress, log, userCallbacks, ct);
+                if (outcome == DownloadOutcome.Failed)
                 {
-                    if (!File.Exists(tempPath) || !File.Exists(archivePath)
-                        || !await IsPublishedDownloadDifferentBytesAsync(tempPath, archivePath))
-                    {
-                        return VanillaAcquireResult.Fail("Nie udało się pobrać paczki vanilla 7z.");
-                    }
+                    // Także niezgodny SHA-256: plik nigdy nie trafia do rozpakowania, nawet gdy nie dało się go usunąć.
+                    return VanillaAcquireResult.Fail("Nie udało się pobrać paczki vanilla 7z.");
+                }
 
-                    // Publikacja przegrała z istniejącym plikiem, ale własne, ukończone i zweryfikowane
-                    // pobranie ma inne bajty: rozpakowujemy je bez dotykania wspólnego archiwum.
+                if (outcome == DownloadOutcome.LostPublication)
+                {
+                    // Ukończone i zweryfikowane pobranie przegrało publikację z istniejącym plikiem:
+                    // rozpakowujemy własne bajty bez dotykania wspólnego archiwum.
                     extractionSourcePath = tempPath;
-                    log.Write("[Vanilla] Wspólne archiwum zajęte przez inną treść — rozpakowuję własne zweryfikowane pobranie.");
+                    log.Write("[Vanilla] Wspólne archiwum już istnieje — rozpakowuję własne zweryfikowane pobranie.");
                 }
             }
             else
@@ -412,7 +450,7 @@ public sealed class SteamVanillaProvider
         try
         {
             // Producent 7z pracuje tylko we własnym stagingu; cel publikacji nigdy nie jest usuwany.
-            var stagingPath = _cacheService.CreateStaging(vanillaRoot, storageVersion);
+            var stagingPath = _cacheService.CreateStaging(vanillaRoot, storageVersion, log.Write);
             try
             {
                 progress.Report(50, "Rozpakowywanie gry vanilla (7z)...");
@@ -442,17 +480,27 @@ public sealed class SteamVanillaProvider
 
                 ct.ThrowIfCancellationRequested();
 
-                if (!_cacheService.TryPublishStaging(
+                // Archiwum rozpakowane bez struktury gry to błąd źródła, nie publikacji: ta sama obsługa co
+                // wyjątek ekstraktora (hash, pytanie o ponowienie, rekord .failed), bez usuwania wspólnego archiwum.
+                if (!File.Exists(Path.Combine(payloadPath, "Among Us.exe"))
+                    || !Directory.Exists(Path.Combine(payloadPath, "Among Us_Data")))
+                    throw new InvalidDataException("Rozpakowana paczka vanilla nie zawiera plików gry.");
+
+                // Błąd publikacji (także nieudane odłożenie niepoprawnego celu) loguje serwis; o współbieżności
+                // mówimy tylko, gdy cel faktycznie zawiera poprawny cache.
+                if (_cacheService.TryPublishStaging(
                         stagingPath, extractedPath, amongVersion, storageVersion,
-                        VanillaAcquireSource.Fallback7z, manifest?.ManifestId, manifest?.BuildId))
+                        VanillaAcquireSource.Fallback7z, manifest?.ManifestId, manifest?.BuildId, log.Write)
+                    == VanillaCacheService.PublishResult.ValidTargetExists)
                 {
                     log.Write("[Vanilla] Równoległe rozpakowywanie utworzyło już cache — weryfikuję istniejący.");
                 }
             }
             finally
             {
-                // Usunięcie katalogu wymaga dowodu własności, którego nazwa nie daje — staging zostaje.
-                _cacheService.TryDeleteOwnStaging(stagingPath, log.Write);
+                // Staging utworzyła ta operacja, a ekstraktor działa w procesie i został już zaczekany
+                // (sukces, błąd albo anulowanie) — nikt do niego nie pisze, więc sprzątamy własną kopię.
+                _cacheService.DeleteOwnStaging(stagingPath, log.Write);
             }
 
             if (!_cacheService.IsValidExtractedCache(extractedPath, manifest?.ManifestId))
@@ -468,31 +516,41 @@ public sealed class SteamVanillaProvider
             log.Write($"[Vanilla] Błąd rozpakowywania 7z: {ex.Message}");
 
             // Wspólne archiwum może być cudze (lub świeżo pobrane przez równoległą operację) —
-            // nigdy nie usuwamy go w tej ścieżce. Usuwamy tylko etapowo własny plik z tej samej treści.
-            failedHash = await TryGetFileHashAsync(archivePath);
+            // nigdy nie usuwamy go w tej ścieżce. Zapamiętujemy tylko, które bajty zawiodły.
+            failedHash = await TryGetFileHashAsync(archivePath, ct);
+            var failedPrivateCopy = !string.Equals(
+                archivePath, VanillaCacheService.GetArchivePath(vanillaRoot, storageVersion), StringComparison.Ordinal);
+            // Prywatna kopia to zawsze własny plik .download tej operacji; ekstraktor skończył, hash odczytany,
+            // więc usuwamy ją przed ponowieniem, żeby kolejne próby nie trzymały pełnych archiwów. Wspólnego nie ruszamy.
+            if (failedPrivateCopy)
+                DeleteOwnDownloadTemp(archivePath, log);
 
             if (userCallbacks.ConfirmAsync is null)
+            {
+                RecordFailedSharedArchive(vanillaRoot, storageVersion, failedHash, failedPrivateCopy, log);
                 return VanillaAcquireResult.Fail(ex.Message);
+            }
 
+            // Anulowanie w trakcie błędu nie może zamienić się w pytanie o ponowienie.
+            ct.ThrowIfCancellationRequested();
             var retry = await userCallbacks.ConfirmAsync(
                 $"Błąd rozpakowywania vanilla 7z:\n{ex.Message}\n\nSpróbować ponownie?",
                 "Błąd rozpakowywania");
 
             if (!retry)
+            {
+                RecordFailedSharedArchive(vanillaRoot, storageVersion, failedHash, failedPrivateCopy, log);
                 return VanillaAcquireResult.Fail(ex.Message);
+            }
 
-            // Ponowienie nie może ponownie rozpakować tego samego uszkodzonego pliku — pobierze
-            // świeżą kopię do prywatnego pliku i użyje jej jako źródła rozpakowania, bez nadpisywania
-            // wspólnej kopii. Hash uszkodzenia jest parametrem tej operacji: równoległe operacje nie
-            // mieszają stanu; przy kolizji wspólny plik nie był źródłem, więc świeże pobranie wystarczy.
+            // Ponowienie nie rozpakowuje ponownie tych samych bajtów: hash wspólnego archiwum (także
+            // opublikowanego przez tę operację) wymusza świeże pobranie, gdy plik się nie zmienił;
+            // błąd prywatnej kopii po kolizji albo brak hasha wymusza pobranie zawsze.
             return await AcquireViaFallback7zAsync(
                 amongVersion, storageVersion, vanillaRoot, extractedPath, targetDirectory,
                 manifest, progress, log, userCallbacks, ct,
-                // Pusty hash oznacza, że wspólny plik nie był źródłem (kolizja) — ponowienie nie
-                // może go usunąć ani uznać za świeżą treść.
-                failedArchiveHash: string.Equals(archivePath, ownedArchivePath, StringComparison.Ordinal)
-                    ? null
-                    : failedHash);
+                failedArchiveHash: failedHash,
+                forceFreshDownload: failedPrivateCopy || failedHash is null);
         }
 
         progress.Report(55, "Kopiowanie gry vanilla...");
@@ -505,6 +563,45 @@ public sealed class SteamVanillaProvider
             _cacheService.TryDeleteArchiveWhenExtractedCacheValid(vanillaRoot, storageVersion, log.Write);
         }
         return VanillaAcquireResult.Ok(VanillaAcquireSource.Fallback7z);
+    }
+
+    /// <summary>
+    /// Zapisuje hash wspólnego archiwum, którego rozpakowanie zawiodło, żeby kolejna instalacja pobrała świeżą
+    /// kopię zamiast ponownie użyć tych bajtów. Archiwum nie jest usuwane (może należeć do innej operacji).
+    /// Pusty zapis = hasha nie dało się policzyć. Błąd prywatnej kopii nie dotyczy wspólnego pliku.
+    /// </summary>
+    private static void RecordFailedSharedArchive(
+        string vanillaRoot, string storageVersion, string? failedHash, bool failedPrivateCopy, IDiagnosticsOutput log)
+    {
+        if (failedPrivateCopy)
+            return;
+
+        try
+        {
+            File.WriteAllText(VanillaCacheService.GetFailedArchiveRecordPath(vanillaRoot, storageVersion), failedHash ?? string.Empty);
+        }
+        catch (Exception ex)
+        {
+            log.Write($"[Vanilla] Nie udało się zapisać informacji o uszkodzonym archiwum: {ex.Message}");
+        }
+    }
+
+    private static string? ReadFailedArchiveRecord(string vanillaRoot, string storageVersion, IDiagnosticsOutput log)
+    {
+        var path = VanillaCacheService.GetFailedArchiveRecordPath(vanillaRoot, storageVersion);
+        if (!File.Exists(path))
+            return null;
+
+        try
+        {
+            return File.ReadAllText(path).Trim();
+        }
+        catch (Exception ex)
+        {
+            // Rekord istnieje, ale jest nieczytelny: stan archiwum nieustalony, jak przy pustym rekordzie.
+            log.Write($"[Vanilla] Nie udało się odczytać informacji o uszkodzonym archiwum: {ex.Message}");
+            return string.Empty;
+        }
     }
 
     /// <summary>Prywatna ścieżka pobrania obok wspólnego archiwum (na tym samym woluminie dla atomowego publikowania).</summary>
@@ -536,65 +633,90 @@ public sealed class SteamVanillaProvider
     /// dowodzi własności, więc podmiana pliku w trakcie może sprawić, że zwycięzcą jest inna treść — wynik
     /// jest wtedy niepewny i zgłaszany jako błąd, a istniejący plik zawsze zostaje nietknięty.
     /// </summary>
-    private static bool TryPublishDownload(string tempPath, string archivePath, IDiagnosticsOutput log)
+    private static DownloadOutcome TryPublishDownload(string tempPath, string archivePath, IDiagnosticsOutput log)
     {
         try
         {
-            File.Move(tempPath, archivePath, overwrite: false);
-            return true;
+            MoveNoReplace(tempPath, archivePath);
+            return DownloadOutcome.Published;
         }
-        catch (Exception) when (File.Exists(archivePath))
+        catch (Exception) when (File.Exists(archivePath) && File.Exists(tempPath))
         {
             // Kolizja: równoległa operacja opublikowała pierwsza. Nie usuwamy ani nie zmieniamy zwycięzcy.
             log.Write($"[Vanilla] Równoległe pobranie opublikowało archiwum — zostawiam istniejący plik: {archivePath}");
-            return false;
+            return DownloadOutcome.LostPublication;
         }
         catch (Exception ex)
         {
             log.Write($"[Vanilla] Nie udało się opublikować archiwum 7z: {ex.Message}");
-            return false;
+            return DownloadOutcome.Failed;
         }
     }
 
-    private static async Task<string?> TryGetFileHashAsync(string path)
+    /// <summary>
+    /// Przeniesienie bez nadpisywania, atomowe względem równoległego publikującego. Na Windows robi to
+    /// <c>File.Move</c> (MoveFileEx bez REPLACE_EXISTING). Na Unix <c>File.Move</c> sprawdza cel i dopiero
+    /// potem robi rename, więc dwa równoległe wywołania oba "wygrywają" — używamy link(), który zwraca EEXIST.
+    /// </summary>
+    private static void MoveNoReplace(string source, string destination)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            File.Move(source, destination, overwrite: false);
+            return;
+        }
+
+        if (UnixLink(source, destination) != 0)
+        {
+            var errno = System.Runtime.InteropServices.Marshal.GetLastPInvokeError();
+            if (File.Exists(destination))
+                throw new IOException($"Plik docelowy już istnieje (errno {errno}): {destination}");
+
+            // shortcut: system plików bez twardych dowiązań (np. exFAT) — wracamy do nieatomowego File.Move;
+            // blokada międzyprocesowa, jeśli taki wolumin ma obsługiwać równoległe instalacje.
+            File.Move(source, destination, overwrite: false);
+            return;
+        }
+
+        // Publikacja już się udała; pozostały plik tymczasowy sprząta DeleteOwnDownloadTemp.
+        try { File.Delete(source); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "link", SetLastError = true)]
+    private static extern int UnixLink(string oldPath, string newPath);
+
+    /// <summary>SHA-256 pliku albo <c>null</c> przy błędzie odczytu. Anulowanie zawsze propaguje.</summary>
+    private static async Task<string?> TryGetFileHashAsync(string path, CancellationToken ct)
     {
         try
         {
-            return File.Exists(path) ? await Sha256Verifier.ComputeFileHexAsync(path) : null;
+            return File.Exists(path) ? await Sha256Verifier.ComputeFileHexAsync(path, ct) : null;
         }
-        catch
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            ct.ThrowIfCancellationRequested();
             return null;
         }
     }
 
     /// <summary>
-    /// Potwierdza, że przeegrane pobranie to inna, kompletna treść niż istniejący plik (rozmiar i SHA-256).
-    /// Niezmienialny wynik → nie można udowodnić świeżości, więc nie jest używane jako źródło ekstrakcji.
+    /// Wynik pobrania. Tylko <see cref="LostPublication"/> pozwala rozpakować prywatny plik: pobranie
+    /// ukończone i zweryfikowane, ale wspólną ścieżkę zajął już inny plik.
     /// </summary>
-    private static async Task<bool> IsPublishedDownloadDifferentBytesAsync(string tempPath, string archivePath)
+    private enum DownloadOutcome
     {
-        try
-        {
-            if (new FileInfo(tempPath).Length != new FileInfo(archivePath).Length)
-                return true;
-
-            var tempHash = await Sha256Verifier.ComputeFileHexAsync(tempPath);
-            var sharedHash = await Sha256Verifier.ComputeFileHexAsync(archivePath);
-            return !string.Equals(tempHash, sharedHash, StringComparison.OrdinalIgnoreCase);
-        }
-        catch
-        {
-            return false;
-        }
+        /// <summary>Błąd pobrania, niezgodny SHA-256 albo odmowa ponowienia — nic nie rozpakowujemy.</summary>
+        Failed,
+        Published,
+        LostPublication
     }
 
     /// <summary>
     /// Pobiera archiwum do prywatnego pliku (<paramref name="tempPath"/>, zawsze świeżo tworzonego przez
     /// <c>CreateNew</c>) i publikuje go pod <paramref name="archivePath"/> dopiero po ukończeniu i weryfikacji SHA-256.
-    /// Wspólne archiwum nie jest nadpisywane: przy kolizji wygrywa istniejący plik, a świeża kopia jest usuwana.
+    /// Wspólne archiwum nie jest nadpisywane: przy kolizji wygrywa istniejący plik.
     /// </summary>
-    private async Task<bool> DownloadArchiveAsync(
+    private async Task<DownloadOutcome> DownloadArchiveAsync(
         string url,
         string tempPath,
         string archivePath,
@@ -611,13 +733,12 @@ public sealed class SteamVanillaProvider
             if (expected is not null
                 && !string.Equals(await Sha256Verifier.ComputeFileHexAsync(tempPath, ct), expected, StringComparison.OrdinalIgnoreCase))
             {
+                log.Write("[Vanilla] Niezgodny SHA256 archiwum 7z — odrzucam plik.");
                 try { File.Delete(tempPath); } catch { }
-                return false;
+                return DownloadOutcome.Failed;
             }
 
-            BeforeArchivePublishForTests?.Invoke(archivePath);
-            ct.ThrowIfCancellationRequested();
-            return TryPublishDownload(tempPath, archivePath, log);
+            return PublishVerifiedDownload(tempPath, archivePath, log, ct);
         }
 
         while (true)
@@ -667,15 +788,13 @@ public sealed class SteamVanillaProvider
                         // Niezgodny hash = uszkodzony/usunięty po stronie serwera plik; ponowne pobranie nic nie da.
                         log.Write($"[Vanilla] Niezgodny SHA256 archiwum 7z: oczekiwano {expectedHash}, otrzymano {actualHash} — usuwam plik.");
                         try { File.Delete(tempPath); } catch { }
-                        return false;
+                        return DownloadOutcome.Failed;
                     }
 
                     log.Write($"[Vanilla] SHA256 archiwum 7z OK: {actualHash}");
                 }
 
-                BeforeArchivePublishForTests?.Invoke(archivePath);
-                ct.ThrowIfCancellationRequested();
-                return TryPublishDownload(tempPath, archivePath, log);
+                return PublishVerifiedDownload(tempPath, archivePath, log, ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -697,15 +816,26 @@ public sealed class SteamVanillaProvider
                 catch { }
 
                 if (userCallbacks.ConfirmAsync is null)
-                    return false;
+                    return DownloadOutcome.Failed;
 
                 var retry = await userCallbacks.ConfirmAsync(
                     "Wystąpił błąd podczas pobierania pliku vanilla. Czy chcesz spróbować ponownie?",
                     "Błąd pobierania");
 
                 if (!retry)
-                    return false;
+                    return DownloadOutcome.Failed;
             }
         }
+    }
+
+    private DownloadOutcome PublishVerifiedDownload(string tempPath, string archivePath, IDiagnosticsOutput log, CancellationToken ct)
+    {
+        BeforeArchivePublishForTests?.Invoke(archivePath);
+        ct.ThrowIfCancellationRequested();
+        var outcome = TryPublishDownload(tempPath, archivePath, log);
+        // Anulowanie w trakcie publikacji nie może zostać zgłoszone jako kolizja do rozpakowania.
+        if (outcome == DownloadOutcome.LostPublication)
+            ct.ThrowIfCancellationRequested();
+        return outcome;
     }
 }

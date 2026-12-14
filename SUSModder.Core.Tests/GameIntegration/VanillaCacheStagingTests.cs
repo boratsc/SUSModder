@@ -6,6 +6,7 @@ using SUSModder.Core.Tests.Support;
 using SUSModder.Core.Tests.Storage;
 using SUSModder.Core.Utilities;
 using Xunit;
+using PublishResult = SUSModder.Core.GameIntegration.VanillaCacheService.PublishResult;
 
 namespace SUSModder.Core.Tests.GameIntegration;
 
@@ -54,13 +55,14 @@ public sealed class VanillaCacheStagingTests : IDisposable
         var published = _cache.TryPublishStaging(
             staging, Extracted(), "v1", "v1", VanillaAcquireSource.Fallback7z, null, null);
 
-        Assert.True(published);
+        Assert.Equal(PublishResult.Published, published);
         Assert.True(_cache.IsValidExtractedCache(Extracted()));
         Assert.Equal("game", File.ReadAllText(Path.Combine(Extracted(), "Among Us.exe")));
-        // Po przeniesieniu payloadu agent nie kasuje katalogu stagingu: nazwa nie dowodzi własności.
         Assert.False(Directory.Exists(Path.Combine(staging, "payload")));
-        _cache.TryDeleteOwnStaging(staging);
-        Assert.True(Directory.Exists(staging), "Sprzątanie stage'u nie usuwa katalogu bez dowodu własności.");
+        // Właściciel (ta operacja utworzyła staging) sprząta pusty już katalog.
+        _cache.DeleteOwnStaging(staging);
+        Assert.False(Directory.Exists(staging));
+        Assert.True(_cache.IsValidExtractedCache(Extracted()));
     }
 
     [Fact]
@@ -102,7 +104,7 @@ public sealed class VanillaCacheStagingTests : IDisposable
         var published = _cache.TryPublishStaging(
             staging, foreign, "v1", "v1", VanillaAcquireSource.Fallback7z, null, null);
 
-        Assert.False(published);
+        Assert.Equal(PublishResult.ValidTargetExists, published);
         Assert.Equal("old game", File.ReadAllText(Path.Combine(foreign, "Among Us.exe")));
         Assert.Equal("keep", File.ReadAllText(Path.Combine(foreign, "user-notes.txt")));
         Assert.True(Directory.Exists(staging), "Przegrana publikacja nie może usuwać własnego stagingu.");
@@ -113,16 +115,35 @@ public sealed class VanillaCacheStagingTests : IDisposable
     }
 
     [Fact]
-    public void Publish_ExistingEmptyTarget_IsNotOverwritten()
+    public void Publish_ExistingInvalidTarget_IsQuarantinedNotDeleted_AndCacheRecovers()
     {
+        // Niepoprawny cel (np. po przerwanej starszej wersji) nie może blokować instalacji na zawsze,
+        // ale jego zawartość nie może zniknąć.
         Directory.CreateDirectory(Extracted());
+        File.WriteAllText(Path.Combine(Extracted(), "user-notes.txt"), "keep");
         var staging = CreateStagingWithGame();
 
-        Assert.False(_cache.TryPublishStaging(
+        Assert.Equal(PublishResult.Published, _cache.TryPublishStaging(
             staging, Extracted(), "v1", "v1", VanillaAcquireSource.Fallback7z, null, null));
-        Assert.False(Directory.Exists(Path.Combine(Extracted(), "Among Us.exe")));
-        // Pusty obcy katalog nie ma struktury gry, więc nie jest cache — ale nie został nadpisany.
-        Assert.False(_cache.IsValidExtractedCache(Extracted()));
+
+        Assert.True(_cache.IsValidExtractedCache(Extracted()));
+        Assert.Equal("game", File.ReadAllText(Path.Combine(Extracted(), "Among Us.exe")));
+        var quarantined = Assert.Single(Directory.GetDirectories(Path.GetDirectoryName(Extracted())!, ".invalid-v1-*"));
+        Assert.Equal("keep", File.ReadAllText(Path.Combine(quarantined, "user-notes.txt")));
+    }
+
+    [Fact]
+    public void Publish_TargetWithOtherManifest_IsQuarantined_MarkerlessLegacyIsNot()
+    {
+        var staging = CreateStagingWithGame();
+        Assert.Equal(PublishResult.Published, _cache.TryPublishStaging(staging, Extracted(), "v1", "v1", VanillaAcquireSource.DepotDownloader, "old", null));
+
+        // Ten sam klucz wersji, inny manifest: cel jest niepoprawny dla nowego producenta — odłożony, nie usunięty.
+        var newer = CreateStagingWithGame();
+        Assert.Equal(PublishResult.Published, _cache.TryPublishStaging(newer, Extracted(), "v1", "v1", VanillaAcquireSource.DepotDownloader, "new", null));
+        Assert.True(_cache.IsValidExtractedCache(Extracted(), "new"));
+        var quarantined = Assert.Single(Directory.GetDirectories(Path.GetDirectoryName(Extracted())!, ".invalid-v1-*"));
+        Assert.True(_cache.IsValidExtractedCache(quarantined, "old"));
     }
 
     [Fact]
@@ -134,12 +155,13 @@ public sealed class VanillaCacheStagingTests : IDisposable
         var firstWon = _cache.TryPublishStaging(first, Extracted(), "v1", "v1", VanillaAcquireSource.Fallback7z, null, null);
         var secondWon = _cache.TryPublishStaging(second, Extracted(), "v1", "v1", VanillaAcquireSource.Fallback7z, null, null);
 
-        Assert.True(firstWon);
-        Assert.False(secondWon);
+        Assert.Equal(PublishResult.Published, firstWon);
+        Assert.Equal(PublishResult.ValidTargetExists, secondWon);
         Assert.True(_cache.IsValidExtractedCache(Extracted()));
-        Assert.True(Directory.Exists(second), "Staging przegranego zostaje do sprawdzenia.");
-        _cache.TryDeleteOwnStaging(second);
-        Assert.True(Directory.Exists(second), "Sama nazwa stagingu nie wystarcza, by go usunąć.");
+        Assert.True(Directory.Exists(second), "Przegrana publikacja sama nie usuwa stagingu.");
+        // Właściciel przegranego stagingu sprząta własną kopię; opublikowany cache zostaje.
+        _cache.DeleteOwnStaging(second);
+        Assert.False(Directory.Exists(second));
         Assert.True(_cache.IsValidExtractedCache(Extracted()), "Sprzątanie stagingu nie dotyka opublikowanego cache.");
     }
 
@@ -147,11 +169,14 @@ public sealed class VanillaCacheStagingTests : IDisposable
     public void Publish_NeverOverwritesExistingValidCache()
     {
         var staging = CreateStagingWithGame();
-        Assert.True(_cache.TryPublishStaging(staging, Extracted(), "v1", "v1", VanillaAcquireSource.Fallback7z, null, null));
+        Assert.Equal(PublishResult.Published, _cache.TryPublishStaging(staging, Extracted(), "v1", "v1", VanillaAcquireSource.Fallback7z, null, null));
 
+        // Kompletny nowszy payload też nie nadpisuje poprawnego celu ani go nie odkłada.
         var later = _cache.CreateStaging(_root, "v1");
+        FillGame(Path.Combine(later, "payload"));
         File.WriteAllText(Path.Combine(later, "payload", "Among Us.exe"), "newer");
-        Assert.False(_cache.TryPublishStaging(later, Extracted(), "v1", "v1", VanillaAcquireSource.Fallback7z, null, null));
+        Assert.Equal(PublishResult.ValidTargetExists, _cache.TryPublishStaging(later, Extracted(), "v1", "v1", VanillaAcquireSource.Fallback7z, null, null));
+        Assert.Empty(Directory.GetDirectories(Path.GetDirectoryName(Extracted())!, ".invalid-*"));
         Assert.Equal("game", File.ReadAllText(Path.Combine(Extracted(), "Among Us.exe")));
     }
 
@@ -200,9 +225,9 @@ public sealed class VanillaCacheStagingTests : IDisposable
             // Równoległy producent wygrywa publikację, zanim przegrany próbuje opublikować.
             var winner = _cache.CreateStaging(_root, "v1");
             FillGame(Path.Combine(winner, "payload"));
-            Assert.True(_cache.TryPublishStaging(
+            Assert.Equal(PublishResult.Published, _cache.TryPublishStaging(
                 winner, Extracted(), "v1", "v1", VanillaAcquireSource.Fallback7z, null, null));
-            _cache.TryDeleteOwnStaging(winner);
+            _cache.DeleteOwnStaging(winner);
             return Task.CompletedTask;
         };
 
@@ -215,56 +240,49 @@ public sealed class VanillaCacheStagingTests : IDisposable
         Assert.True(File.Exists(archive), "Istniejące archiwum nie należy do tej operacji i musi pozostać.");
     }
 
-    [Fact]
-    public async Task Qr_CancelAfterProducerFinished_DoesNotPublishStrangerPayload_AndKeepsIt()
+    [Fact(Timeout = 30000)]
+    public async Task Qr_CancelAfterProducerReturn_DoesNotPublish_AndKeepsStagingForProducer()
     {
-        var provider = new SteamVanillaProvider(new ConfigurationBuilder().Build());
-        var method = typeof(SteamVanillaProvider).GetMethod(
-            "TryDepotDownloaderAsync", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        // Szew wymusza gałąź QR niezależnie od zapisanej sesji Steam na tej maszynie.
+        var provider = new SteamVanillaProvider(new ConfigurationBuilder().Build())
+        {
+            HasSavedCredentialsForTests = () => false
+        };
         using var cts = new CancellationTokenSource();
-        string? producerPath = null;
+        var releaseProducer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task? producer = null;
+        string? payload = null;
+        var qrCalls = 0;
         var callbacks = new ModManagerUserCallbacks
         {
-            // Producent trwa (zwrot nie oznacza zakończenia procesu) i użytkownik anuluje —
-            // staging zostaje porzucony, nigdy nie staje się cache i nie jest kasowany.
+            // Zwrot callbacku nie oznacza końca producenta: zapisuje on dopiero po sygnale testu.
             RunSteamQrDownloadAsync = context =>
             {
-                producerPath = Path.GetDirectoryName(context.ExtractedCachePath)!;
-                // Proces producenta domyka zapis dopiero po zwrocie/w anulowaniu (jak strumień stdout DD):
-                // katalog stagingu nie może zniknąć, zanim to zrobi.
-                var payload = context.ExtractedCachePath;
-                _ = Task.Run(async () =>
+                qrCalls++;
+                payload = context.ExtractedCachePath;
+                producer = Task.Run(async () =>
                 {
-                    try
-                    {
-                        Directory.CreateDirectory(Path.Combine(payload, "Among Us_Data"));
-                        File.WriteAllText(Path.Combine(payload, "Among Us.exe"), "partial");
-                        await Task.Delay(150, CancellationToken.None);
-                        File.WriteAllText(Path.Combine(payload, "Among Us.exe"), "game");
-                    }
-                    catch (Exception ex)
-                    {
-                        System.Diagnostics.Debug.WriteLine($"[VanillaCacheStagingTests] Producent: {ex.Message}");
-                    }
+                    await releaseProducer.Task;
+                    FillGame(context.ExtractedCachePath);
                 });
                 cts.Cancel();
                 return Task.FromResult(true);
             }
         };
-        var manifest = new SteamManifestInfo { AmongVersion = "v1", ManifestId = "m1" };
-        var task = (Task<VanillaAcquireResult>)method.Invoke(provider, new object?[]
-        {
-            "v1", "v1", _root, Extracted("v1"), Path.Combine(_root, "target"), manifest,
-            new ProgressReporter(), new NullDiagnosticsOutput(), callbacks, cts.Token
-        })!;
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => InvokeDepotAsync(provider, callbacks, cts.Token));
+
+        Assert.Equal(1, qrCalls);
+        Assert.NotNull(payload);
+        Assert.False(Directory.Exists(Extracted("v1")), "Anulowane pobieranie nie może opublikować cache.");
+        Assert.True(Directory.Exists(payload), $"Staging zniknął, choć producent może jeszcze pisać: {payload}");
+
+        // Producent kończy zapis już po anulowaniu — trafia do zachowanego stagingu, nigdy do cache.
+        releaseProducer.SetResult();
+        await producer!.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.Equal("game", File.ReadAllText(Path.Combine(payload, "Among Us.exe")));
+        Assert.False(File.Exists(Path.Combine(payload, VanillaCacheService.CacheMarkerFileName)));
         Assert.False(Directory.Exists(Extracted("v1")));
-        Assert.NotNull(producerPath);
-        var payload = Path.Combine(producerPath, "payload");
-        Assert.True(Directory.Exists(producerPath), $"Staging zniknął: {producerPath}");
-        Assert.True(Directory.Exists(payload), $"Payload zniknął; zawartość stagingu: [{string.Join(",", Directory.EnumerateFileSystemEntries(producerPath))}]");
-        Assert.False(_cache.IsValidExtractedCache(payload), "Porzucony staging nigdy nie jest gotowym cache.");
     }
 
     [Fact]
@@ -274,7 +292,7 @@ public sealed class VanillaCacheStagingTests : IDisposable
         var staging = _cache.CreateStaging(_root, "v1");
         File.WriteAllText(Path.Combine(staging, "payload", "Among Us.exe"), "partial");
 
-        Assert.False(_cache.TryPublishStaging(
+        Assert.Equal(PublishResult.Failed, _cache.TryPublishStaging(
             staging, Extracted(), "v1", "v1", VanillaAcquireSource.Fallback7z, null, null));
         Assert.False(Directory.Exists(Extracted()));
         Assert.True(File.Exists(Path.Combine(staging, "payload", "Among Us.exe")));
@@ -283,59 +301,245 @@ public sealed class VanillaCacheStagingTests : IDisposable
     }
 
     [Fact]
-    public void TryDeleteOwnStaging_RefusesForeignDirectory()
+    public void DeleteOwnStaging_RefusesDirectoryWithoutStagingName()
     {
         var foreign = Path.Combine(_root, "not-a-staging");
         Directory.CreateDirectory(foreign);
         File.WriteAllText(Path.Combine(foreign, "keep.txt"), "keep");
 
-        _cache.TryDeleteOwnStaging(foreign);
+        _cache.DeleteOwnStaging(foreign);
 
         Assert.Equal("keep", File.ReadAllText(Path.Combine(foreign, "keep.txt")));
     }
 
     [Fact]
-    public void TryDeleteOwnStaging_ExistingStagingWithData_IsNotDeleted()
+    public void CreateStaging_WarnsAboutLeftoverStagings_WithoutDeletingThem()
     {
-        // Nazwa .staging-* nie dowodzi własności: katalog z danymi mógł powstać pod tą ścieżką później.
-        var staging = CreateStagingWithGame();
-        var sentinel = Path.Combine(staging, "payload", "user-notes.txt");
-        File.WriteAllText(sentinel, "keep");
+        var leftovers = Enumerable.Range(0, VanillaCacheService.LeftoverStagingWarningThreshold)
+            .Select(_ => CreateStagingWithGame())
+            .ToArray();
+        var messages = new List<string>();
 
-        _cache.TryDeleteOwnStaging(staging);
+        var fresh = _cache.CreateStaging(_root, "v1", messages.Add);
 
-        Assert.Equal("keep", File.ReadAllText(sentinel));
-        Assert.Equal("game", File.ReadAllText(Path.Combine(staging, "payload", "Among Us.exe")));
+        var warning = Assert.Single(messages);
+        Assert.All(leftovers, l => Assert.Contains(l, warning));
+        Assert.All(leftovers, l => Assert.True(File.Exists(Path.Combine(l, "payload", "Among Us.exe"))));
+        Assert.True(Directory.Exists(fresh));
     }
 
     [Fact]
-    public async Task Depot_CancelAfterProducerReturn_PublishesNoCache_AndKeepsStaging()
+    public async Task Fallback_ExtractionError_RemovesOwnStaging_AndKeepsArchive()
     {
+        var archive = VanillaCacheService.GetArchivePath(_root, "v1");
+        Directory.CreateDirectory(_root);
+        File.WriteAllBytes(archive, new byte[1000]);
         var provider = new SteamVanillaProvider(new ConfigurationBuilder().Build());
+        provider.ExtractForTests = (_, path, _, _, _) =>
+        {
+            // Częściowy zapis pełnej kopii gry, potem błąd: każda próba zostawiałaby nową kopię.
+            FillGame(path);
+            throw new InvalidOperationException("symulowany błąd rozpakowywania");
+        };
+
+        var result = await InvokeFallbackAsync("v1", CancellationToken.None, new ModManagerUserCallbacks(), provider, Path.Combine(_root, "target"));
+
+        Assert.False(result.Success);
+        Assert.Empty(Directory.GetDirectories(Path.GetDirectoryName(Extracted())!, ".staging-*"));
+        Assert.True(File.Exists(archive), "Wspólne archiwum nie jest kasowane przy błędzie rozpakowania.");
+    }
+
+    [Fact]
+    public async Task Fallback_EmptyExtractedTargetFromInterruptedRun_DoesNotBlockInstall()
+    {
+        var archive = VanillaCacheService.GetArchivePath(_root, "v1");
+        Directory.CreateDirectory(_root);
+        File.WriteAllBytes(archive, new byte[1000]);
+        Directory.CreateDirectory(Extracted());
+        var provider = new SteamVanillaProvider(new ConfigurationBuilder().Build());
+        provider.ExtractForTests = (_, path, _, _, _) =>
+        {
+            FillGame(path);
+            return Task.CompletedTask;
+        };
+        var target = Path.Combine(_root, "target");
+
+        var result = await InvokeFallbackAsync("v1", CancellationToken.None, new ModManagerUserCallbacks(), provider, target);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal("game", File.ReadAllText(Path.Combine(target, "Among Us.exe")));
+        Assert.True(_cache.IsValidExtractedCache(Extracted()));
+        Assert.Single(Directory.GetDirectories(Path.GetDirectoryName(Extracted())!, ".invalid-v1-*"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Depot_CancelAfterProducerReturn_PublishesNoCache_StagingKeptOnlyForQr(bool hasSavedCredentials)
+    {
+        // Gałąź (zapisana sesja vs QR) wybiera test, nie stan konfiguracji Steam na maszynie.
+        var provider = new SteamVanillaProvider(new ConfigurationBuilder().Build())
+        {
+            HasSavedCredentialsForTests = () => hasSavedCredentials
+        };
         using var cts = new CancellationTokenSource();
         string? producerPath = null;
+        var producerCalls = 0;
         void FillAndCancel(string payload)
         {
+            producerCalls++;
             producerPath = Path.GetDirectoryName(payload);
             FillGame(payload);
             // Proces DD zwraca powodzenie w tym samym momencie, w którym użytkownik anuluje.
             cts.Cancel();
         }
 
-        // Deterministycznie dla obu gałęzi (zależnej od zapisanych danych logowania): obie kończą anulowaniem.
+        var qrUsed = false;
         provider.RunDownloadForTests = (payload, _, _, _, _) => { FillAndCancel(payload); return Task.CompletedTask; };
         var callbacks = new ModManagerUserCallbacks
         {
-            RunSteamQrDownloadAsync = context => { FillAndCancel(context.ExtractedCachePath); return Task.FromResult(true); }
+            RunSteamQrDownloadAsync = context => { qrUsed = true; FillAndCancel(context.ExtractedCachePath); return Task.FromResult(true); }
         };
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             InvokeDepotAsync(provider, callbacks, cts.Token));
 
+        Assert.Equal(1, producerCalls);
+        Assert.Equal(!hasSavedCredentials, qrUsed);
+
         Assert.False(Directory.Exists(Extracted("v1")), "Anulowane pobieranie nie może opublikować cache.");
         Assert.NotNull(producerPath);
-        Assert.True(Directory.Exists(Path.Combine(producerPath, "payload")),
-            $"Staging/payload nie może zniknąć po anulowaniu: {producerPath}");
+        // DD z zapisaną sesją: zwrot RunDownloadAsync potwierdza wyjście procesu, więc własny staging jest sprzątany.
+        // QR: zwrot dialogu po anulowaniu nie jest takim potwierdzeniem — staging zostaje.
+        Assert.Equal(!hasSavedCredentials, Directory.Exists(producerPath));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Depot_ProducerError_RemovesStagingOnlyAfterConfirmedExit(bool confirmedExit)
+    {
+        var provider = new SteamVanillaProvider(new ConfigurationBuilder().Build())
+        {
+            HasSavedCredentialsForTests = () => true,
+            RunDownloadForTests = (payload, _, _, _, _) =>
+            {
+                FillGame(payload);
+                // Niezerowy kod po czekaniu na wyjście procesu vs limit czasu/Kill bez potwierdzenia.
+                throw confirmedExit
+                    ? new SUSModder.Core.GameIntegration.Steam.DepotDownloaderExitedException("kod 1")
+                    : new InvalidOperationException("limit czasu");
+            }
+        };
+
+        var result = await InvokeDepotAsync(provider, new ModManagerUserCallbacks(), CancellationToken.None);
+
+        Assert.False(result.Success);
+        Assert.False(Directory.Exists(Extracted("v1")));
+        var stagings = Directory.GetDirectories(Path.GetDirectoryName(Extracted("v1"))!, ".staging-*");
+        Assert.Equal(confirmedExit ? 0 : 1, stagings.Length);
+    }
+
+    [Fact(Timeout = 60000)]
+    public void Publish_ParallelRecoveryOfInvalidTarget_NeverQuarantinesFreshCache()
+    {
+        // Wiele prób zwiększa szansę trafienia w okno wyścigu; bariera startuje obie publikacje naraz.
+        for (var i = 0; i < 20; i++)
+        {
+            var version = $"p{i}";
+            var target = Extracted(version);
+            Directory.CreateDirectory(target);
+            var stagings = new[] { _cache.CreateStaging(_root, version), _cache.CreateStaging(_root, version) };
+            foreach (var staging in stagings)
+                FillGame(Path.Combine(staging, "payload"));
+            using var barrier = new Barrier(2);
+            var timeouts = 0;
+
+            var results = stagings
+                .Select(staging => Task.Run(() =>
+                {
+                    if (!barrier.SignalAndWait(TimeSpan.FromSeconds(20)))
+                        Interlocked.Increment(ref timeouts);
+                    return _cache.TryPublishStaging(staging, target, version, version, VanillaAcquireSource.Fallback7z, null, null);
+                }))
+                .ToArray();
+            Task.WaitAll(results, TestContext.Current.CancellationToken);
+
+            Assert.Equal(0, timeouts);
+            Assert.Single(results, r => r.Result == PublishResult.Published);
+            Assert.Single(results, r => r.Result == PublishResult.ValidTargetExists);
+            Assert.True(_cache.IsValidExtractedCache(target));
+            // Odłożony jest tylko pierwotny pusty katalog, nigdy świeżo opublikowany cache.
+            var quarantined = Assert.Single(Directory.GetDirectories(Path.GetDirectoryName(target)!, $".invalid-{version}-*"));
+            Assert.Empty(Directory.EnumerateFileSystemEntries(quarantined));
+        }
+    }
+
+    [Fact]
+    public void Publish_QuarantineFailure_IsReportedAsFailure_WithReasonInLog()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Odmowę przeniesienia wymuszamy prawami katalogu Unix.");
+            return;
+        }
+
+        Directory.CreateDirectory(Extracted());
+        var staging = CreateStagingWithGame();
+        var parent = Path.GetDirectoryName(Extracted())!;
+        var messages = new List<string>();
+        File.SetUnixFileMode(parent, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        try
+        {
+            if (CanWrite(parent))
+            {
+                Assert.Skip("Środowisko (np. root) pomija prawa katalogu, odmowy nie da się wymusić.");
+                return;
+            }
+
+            var result = _cache.TryPublishStaging(staging, Extracted(), "v1", "v1", VanillaAcquireSource.Fallback7z, null, null, messages.Add);
+
+            Assert.Equal(PublishResult.Failed, result);
+            Assert.Contains(messages, m => m.Contains("Nie udało się odłożyć niepoprawnego cache", StringComparison.Ordinal));
+            Assert.True(Directory.Exists(Extracted()), "Niepoprawny cel nie może zniknąć.");
+        }
+        finally
+        {
+            File.SetUnixFileMode(parent, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    [Fact]
+    public async Task Depot_EmptyExtractedTargetFromInterruptedRun_DoesNotBlockInstall()
+    {
+        Directory.CreateDirectory(Extracted("v1"));
+        var provider = new SteamVanillaProvider(new ConfigurationBuilder().Build())
+        {
+            HasSavedCredentialsForTests = () => true,
+            RunDownloadForTests = (payload, _, _, _, _) => { FillGame(payload); return Task.CompletedTask; }
+        };
+
+        var result = await InvokeDepotAsync(provider, new ModManagerUserCallbacks(), CancellationToken.None);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal("game", File.ReadAllText(Path.Combine(_root, "target", "Among Us.exe")));
+        Assert.True(_cache.IsValidExtractedCache(Extracted("v1"), "m1"));
+        Assert.Single(Directory.GetDirectories(Path.GetDirectoryName(Extracted("v1"))!, ".invalid-v1-*"));
+    }
+
+    private static bool CanWrite(string directory)
+    {
+        var probe = Path.Combine(directory, ".probe-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            File.WriteAllText(probe, string.Empty);
+            File.Delete(probe);
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private async Task<VanillaAcquireResult> InvokeDepotAsync(
@@ -367,7 +571,7 @@ public sealed class VanillaCacheStagingTests : IDisposable
         var task = (Task<VanillaAcquireResult>)method.Invoke(provider, new object?[]
         {
             storageVersion, storageVersion, _root, Extracted(storageVersion), target, null,
-            new ProgressReporter(), new NullDiagnosticsOutput(), callbacks, ct, null
+            new ProgressReporter(), new NullDiagnosticsOutput(), callbacks, ct, null, false
         })!;
 
         return await task;

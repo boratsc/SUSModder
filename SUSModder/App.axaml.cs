@@ -659,8 +659,8 @@ public partial class App : Application
                 mainWindow.Show();
                 mainWindowShown = true;
 
-            // Status migracji bazy (SUS-40) bierze język z wcześniej wybranego ustawienia,
-            // nie z kultury systemu (EN na polskim Windows ma dawać EN).
+                // Zamknij splash z fade out
+                if (_splashWindow != null)
                 {
                     await _splashWindow.CloseWithFadeAsync();
                 }
