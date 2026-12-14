@@ -20,7 +20,8 @@ public class FirstStartMigrationStreamTests : IDisposable
         var sink = new RecordingDiagnosticsOutput();
         await using var db = new DatabaseService(Path.Combine(_tempDir.Path, "first-start.db"), sink);
 
-        await db.InitializeAsync();
+        // InitializeAsync() bez argumentu nadpisałby odbiornik z konstruktora wartością null.
+        await db.InitializeAsync(sink);
 
         Assert.Equal(DatabaseService.LatestSchemaVersion, GetUserVersion(db));
         Assert.True(TableExists(db, "mod_instances"));

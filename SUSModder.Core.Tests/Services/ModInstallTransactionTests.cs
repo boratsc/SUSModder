@@ -174,6 +174,36 @@ public class ModInstallTransactionTests : IDisposable
         Assert.True(Directory.Exists(backup), "Skan tylko zgłasza, nic nie usuwa.");
     }
 
+    [Fact]
+    public void OrphanScan_FindsBackupNextToInstallInPreviousModsFolder()
+    {
+        // Katalog modów zmieniono, a instalacja nadal wskazuje stary; kopia leży obok niej.
+        var oldLibrary = Path.Combine(_root, "old-library");
+        var install = Path.Combine(oldLibrary, "ToU");
+        var backup = install + ".backup-" + Guid.NewGuid().ToString("N");
+        Directory.CreateDirectory(install);
+        Directory.CreateDirectory(backup);
+        var currentLibrary = Path.Combine(_root, "current");
+        Directory.CreateDirectory(currentLibrary);
+
+        var roots = ModInstallTransaction.BackupScanRoots(currentLibrary, new[] { install, null, "relative/path", install });
+        var result = ModInstallTransaction.FindOrphanedBackups(roots);
+
+        Assert.Equal(new[] { currentLibrary, oldLibrary }, roots);
+        Assert.Equal(new[] { backup }, result);
+    }
+
+    [Theory]
+    [InlineData("ToU.backup-0123456789abcdef0123456789ABCDEF", true)]
+    [InlineData("AmongUs.recovery-20260101010101", true)]
+    [InlineData("My.backup-mod", false)]
+    [InlineData("Mod.recovery-old", false)]
+    [InlineData("Mod.backup-0123456789abcdef0123456789abcdef-copy", false)]
+    public void TransactionLeftover_RequiresFullSuffix(string name, bool expected)
+    {
+        Assert.Equal(expected, ModInstallTransaction.IsTransactionLeftover(Path.Combine(_root, name)));
+    }
+
     private async Task WriteMapAsync(int modId, string modName)
     {
         Directory.CreateDirectory(Target);
@@ -227,7 +257,7 @@ public class ModInstallTransactionTests : IDisposable
 
         var result = await new ModInstallTransaction().RunAsync(
             Target,
-            () => { File.WriteAllText(Path.Combine(Target, "new.txt"), "new"); return Task.FromResult(true); },
+            async () => { File.WriteAllText(Path.Combine(Target, "new.txt"), "new"); await WriteMapAsync(7, "ToU"); return true; },
             new ModInstallTransaction.ExpectedOwner(7, "ToU"));
 
         Assert.Equal(ModInstallTransaction.Outcome.Success, result.Outcome);
@@ -243,14 +273,35 @@ public class ModInstallTransactionTests : IDisposable
 
         var result = await new ModInstallTransaction().RunAsync(
             Target,
-            () =>
+            async () =>
             {
                 File.WriteAllText(Path.Combine(Target, "new.txt"), "new");
-                return Task.FromResult(true);
+                await WriteMapAsync(7, "ToU");
+                return true;
             },
             new ModInstallTransaction.ExpectedOwner(7, "ToU"));
 
         Assert.Equal(ModInstallTransaction.Outcome.Success, result.Outcome);
+    }
+
+    [Fact]
+    public async Task SuccessReportedWithoutOwnerMap_KeepsBackup()
+    {
+        // Instalator toleruje błąd zapisu mapy i zgłasza sukces. Bez mapy następna transakcja
+        // odmówi zastąpienia katalogu, więc kopia poprzedniej wersji nie może zostać skasowana.
+        CreateOld();
+        await WriteMapAsync(7, "ToU");
+
+        var result = await new ModInstallTransaction().RunAsync(
+            Target,
+            () => { File.WriteAllText(Path.Combine(Target, "new.txt"), "new"); return Task.FromResult(true); },
+            new ModInstallTransaction.ExpectedOwner(7, "ToU"));
+
+        Assert.NotEqual(ModInstallTransaction.Outcome.Success, result.Outcome);
+        Assert.Contains("installation map", result.ErrorMessage);
+        var kept = result.RecoveryPath ?? result.BackupPath;
+        Assert.NotNull(kept);
+        Assert.Equal("old", File.ReadAllText(Path.Combine(kept!, "old.txt")));
     }
 
     [Fact]

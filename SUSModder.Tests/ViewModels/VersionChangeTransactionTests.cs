@@ -295,7 +295,7 @@ public sealed class VersionChangeTransactionTests : IDisposable
         Assert.True(resolve < run, "Cel przed transakcją");
         Assert.Contains("Updates.PlatformUnknown", method);
         Assert.Contains("finally", method);
-        Assert.Contains("if (counted)", method);
+        Assert.Contains("ExitInstallation();", method);
         // Czytamy ustawienia bezpośrednio (nie przez DeterminePlatform, który maskuje błąd jako steam)
         // i tylko raz — dokładnie ta sprawdzona wartość trafia dalej.
         Assert.Contains("_userSettingsService.LoadUserSettings().Mode", method);
@@ -365,7 +365,7 @@ public sealed class VersionChangeTransactionTests : IDisposable
 
         // Istniejące sprzątanie i komunikacja porażki nietknięte, a komunikat idzie PO finally.
         Assert.True(failureFlow > finallyIndex, "Flow błędu musi być PO finally, nie w catch");
-        Assert.Contains("if (counted)", method);
+        Assert.Contains("ExitInstallation();", method);
         Assert.DoesNotContain("ShowPostInstallFailureFlowAsync(str", method);
     }
 

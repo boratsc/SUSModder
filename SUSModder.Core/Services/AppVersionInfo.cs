@@ -8,7 +8,8 @@ public static class AppVersionInfo
     {
         try
         {
-            return new UserSettingsService().LoadAppVersion().CurrentVersion;
+            var version = new UserSettingsService().LoadAppVersion().CurrentVersion;
+            return string.IsNullOrWhiteSpace(version) ? "Nieznana" : version;
         }
         catch (Exception ex)
         {

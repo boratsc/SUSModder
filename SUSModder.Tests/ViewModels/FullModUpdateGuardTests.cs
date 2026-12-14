@@ -29,8 +29,9 @@ public sealed class FullModUpdateGuardTests
         Assert.DoesNotContain("BlockInstalledModUpdate", shared);
         shared = shared[shared.IndexOf("private async Task<bool> UpdateSingleModWithDialogAsync(", StringComparison.Ordinal)..];
         Assert.DoesNotContain("if (!string.IsNullOrEmpty(previousCard.InstallPath))", shared);
-        Assert.Contains("InstallActivity.Enter()", shared);
-        Assert.Contains("InstallActivity.Exit()", shared);
+        // EnterInstallation/ExitInstallation rejestrują instalację także w InstallActivity.
+        Assert.Contains("EnterInstallation()", shared);
+        Assert.Contains("ExitInstallation()", shared);
         Assert.Contains("InstallActivity.IsBusy", Source("AppSettingsViewModel.cs"));
         Assert.Contains("new ModInstallTransaction.ExpectedOwner(modItem.Id, modItem.Name)", shared);
         Assert.Contains(".RunAsync(target,", shared);

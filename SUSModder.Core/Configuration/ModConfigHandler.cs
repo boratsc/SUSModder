@@ -503,7 +503,12 @@ namespace SUSModder.Core.Configuration
                 }
                 finally
                 {
-                    if (created) File.Delete(temporary);
+                    // Sprzątanie best-effort: błąd usuwania nie może przesłonić błędu ekstrakcji.
+                    if (created)
+                    {
+                        try { File.Delete(temporary); }
+                        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[ModConfigHandler] Nie usunięto pliku roboczego {temporary}: {ex.Message}"); }
+                    }
                 }
             }
         }

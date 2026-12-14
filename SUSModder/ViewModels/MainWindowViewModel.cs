@@ -117,6 +117,24 @@ namespace SUSModder.ViewModels
             IsAnyModInstalling = _activeInstallationsCount > 0;
         }
 
+        /// <summary>
+        /// Rejestruje instalację w liczniku widoku i w <see cref="InstallActivity"/> (blokada zapisu ustawień).
+        /// Wołać w tej samej operacji, która rezerwuje kartę; każde wejście zwalnia <see cref="ExitInstallation"/> w finally.
+        /// </summary>
+        private void EnterInstallation()
+        {
+            System.Threading.Interlocked.Increment(ref _activeInstallationsCount);
+            InstallActivity.Enter();
+            SyncIsAnyModInstalling();
+        }
+
+        private void ExitInstallation()
+        {
+            InstallActivity.Exit();
+            System.Threading.Interlocked.Decrement(ref _activeInstallationsCount);
+            SyncIsAnyModInstalling();
+        }
+
         // Velopack update service - musi być jako pole aby móc reinicjalizować po zmianie kanału
         private VelopackUpdateService? _velopackUpdateService;
 

@@ -79,7 +79,20 @@ public sealed class ModInstallTransaction
             Directory.CreateDirectory(target);
             if (await install())
             {
-                if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any())
+                if (!(Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any()))
+                {
+                    // Instalator zgłosił sukces, ale katalog docelowy jest pusty, czyli nic nie zostało
+                    // zainstalowane (np. katalog modów zmieniono w trakcie pobierania i instalator pisał
+                    // gdzie indziej). Backup jest wtedy jedyną kopią danych i nie wolno go skasować.
+                    cause = "install reported success but the target directory is empty";
+                }
+                else if (expectedOwner != null && !await IsOwnedByAsync(target, expectedOwner))
+                {
+                    // Instalatory tolerują błąd zapisu mapy, ale bez niej następna transakcja odmówi
+                    // zastąpienia tego katalogu - kopia nie może zniknąć na podstawie samych plików.
+                    cause = "install reported success but the installation map is missing or does not match the mod";
+                }
+                else
                 {
                     if (backup != null)
                     {
@@ -88,11 +101,6 @@ public sealed class ModInstallTransaction
                     }
                     return new(Outcome.Success, null, backup, null, null);
                 }
-
-                // Instalator zgłosił sukces, ale katalog docelowy jest pusty, czyli nic nie zostało
-                // zainstalowane (np. katalog modów zmieniono w trakcie pobierania i instalator pisał
-                // gdzie indziej). Backup jest wtedy jedyną kopią danych i nie wolno go skasować.
-                cause = "install reported success but the target directory is empty";
                 Log(cause);
             }
             else
@@ -140,11 +148,30 @@ public sealed class ModInstallTransaction
     /// Takie katalogi zawierają pełną mapę instalacji, więc bez tego rozróżnienia wyglądałyby
     /// na zwykłą instalację moda.
     /// </summary>
-    public static bool IsTransactionLeftover(string path)
+    public static bool IsTransactionLeftover(string path) =>
+        // Pełny sufiks (guid / znacznik czasu), żeby mod z „.backup-" w nazwie nie wypadł z wykrywania.
+        System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(path),
+            @"\.(backup-[0-9a-f]{32}|recovery-[0-9]{14})$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Katalogi do skanu pozostałości: bieżący katalog modów oraz katalogi nadrzędne zapisanych
+    /// instalacji. Instalacja może nadal wskazywać poprzedni katalog modów, a transakcja robi kopię
+    /// obok rzeczywistego celu - skan samego bieżącego katalogu by jej nie znalazł.
+    /// </summary>
+    public static IReadOnlyList<string> BackupScanRoots(string modsInstallPath, IEnumerable<string?> installPaths)
     {
-        var name = Path.GetFileName(path);
-        return name.Contains(".backup-", StringComparison.OrdinalIgnoreCase)
-            || name.Contains(".recovery-", StringComparison.OrdinalIgnoreCase);
+        var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        return installPaths
+            .Where(p => !string.IsNullOrWhiteSpace(p) && Path.IsPathFullyQualified(p))
+            .Select(p => Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(p!)))
+            .Where(p => !string.IsNullOrEmpty(p))
+            .Select(p => p!)
+            .Prepend(modsInstallPath)
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .Select(p => Path.TrimEndingDirectorySeparator(p))
+            .Distinct(comparer)
+            .ToList();
     }
 
     public static IReadOnlyList<string> FindOrphanedBackups(IEnumerable<string> rootDirectories)
@@ -174,7 +201,8 @@ public sealed class ModInstallTransaction
             }
             catch (Exception) { }
         }
-        return results;
+        // Korzeń i jego podkatalog mogą być oba skanowane (katalog modów i katalog moda Epic).
+        return results.Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal).ToList();
     }
 
     private static async Task<bool> IsOwnedByAsync(string target, ExpectedOwner owner)

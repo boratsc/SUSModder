@@ -27,6 +27,33 @@ public class UserSettingsConcurrencyTests
         }
     }
 
+    [Fact]
+    public async Task Save_ComparesAgainstRawStoredValue_NotNormalizedDefault()
+    {
+        // Spacje w mod_list_sort są normalizowane do PopularityDesc; warunek zapisu musi jednak
+        // porównać to, co leży w bazie, inaczej każda zmiana sortowania kończy się fałszywym konfliktem.
+        var path = Path.Combine(Path.GetTempPath(), $"sus-settings-{Guid.NewGuid():N}.db");
+        try
+        {
+            await using var db = new DatabaseService(path);
+            await db.InitializeAsync();
+            var repository = new UserSettingsRepository(db);
+            repository.UpdateSetting("mod_list_sort", "   ");
+            repository.ClearCache();
+
+            var settings = repository.LoadSettings();
+            settings.ModListSort = "NameAsc";
+            repository.SaveSettings(settings);
+            repository.ClearCache();
+
+            Assert.Equal("NameAsc", repository.LoadSettings().ModListSort);
+        }
+        finally
+        {
+            try { File.Delete(path); } catch (IOException) { }
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
