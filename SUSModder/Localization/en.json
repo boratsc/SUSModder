@@ -1341,6 +1341,30 @@
   },
   "MainWindow": {
     "ErrorTitle": "Error",
+    "MessageInfoTitle": "Information",
+    "NoModSelectedMessage": "No mod is selected.",
+    "ModNotInstalledMessage": "The selected mod is not installed or its install path does not exist.",
+    "SingleInstance": {
+      "ConfirmMessage": "Do you want to remove the SingleInstance restriction from mod '{0}'?\n\nThis allows several copies of this mod to run at the same time.",
+      "BootConfigNotFound": "The boot.config file was not found at:\n{0}",
+      "NoLineFound": "No 'single-instance=' line was found in boot.config.\nThe mod probably no longer has the SingleInstance restriction.",
+      "Removed": "The SingleInstance restriction was removed from mod '{0}'.\n\nYou can now run several copies of this mod at the same time.",
+      "RemoveFailed": "Failed to remove SingleInstance:\n{0}"
+    },
+    "MultipleInstances": {
+      "InstanceCountTitle": "Number of instances",
+      "Header": "Launch multiple instances",
+      "Question": "How many instances do you want to launch?",
+      "EpicTitle": "Warning - Epic Games",
+      "EpicWarning": "Launching multiple instances for Epic Games may be unstable.\n\nDo you really want to launch {0} instances of mod '{1}'?",
+      "InstanceError": "Instance {0}: {1}",
+      "ErrorsHeader": "Errors:",
+      "AllLaunched": "All {0} instances of mod '{1}' were launched successfully.",
+      "SomeLaunched": "Launched {0} of {1} instances of mod '{2}'.",
+      "NoneLaunched": "No instance of mod '{0}' could be launched.",
+      "PartialTitle": "Partial success",
+      "Failed": "Failed to launch multiple instances:\n{0}"
+    },
     "DeveloperMenu": {
       "RemoveSingleInstance": "Remove SingleInstance",
       "LaunchMultipleInstances": "Launch selected number of instances"
