@@ -213,14 +213,26 @@ public sealed class ModPackServiceValidatePackTests : IDisposable
         Assert.True(result.BlocksExternalDllInstall);
     }
 
-    [Fact]
-    public void ScanningStatusWinsOverNonCleanArtifact()
+    [Theory]
+    [InlineData("rejected")]
+    [InlineData("suspicious")]
+    public void ScanningPackWithRejectedOrSuspiciousArtifact_IsRejectedNotPending(string artifactStatus)
     {
-        // BUG?: zestaw w skanowaniu z już odrzuconym artefaktem zgłasza PENDING_SCAN zamiast REJECTED
-        // (kolejność gałęzi). Instalacja i tak jest zablokowana, zmienia się tylko komunikat dla użytkownika.
         var pack = CatalogPack();
         pack.Status = "scanning";
-        pack.CustomArtifacts = [Artifact("rejected")];
+        pack.CustomArtifacts = [Artifact(artifactStatus)];
+
+        var result = _service.ValidatePack(pack, externalDllConsentGiven: true);
+
+        Assert.Equal("CUSTOM_CONTENT_REJECTED", result.ErrorCode);
+    }
+
+    [Fact]
+    public void ScanningPackWithPendingArtifact_StaysPendingScan()
+    {
+        var pack = CatalogPack();
+        pack.Status = "scanning";
+        pack.CustomArtifacts = [Artifact("pending")];
 
         var result = _service.ValidatePack(pack, externalDllConsentGiven: true);
 
@@ -228,10 +240,20 @@ public sealed class ModPackServiceValidatePackTests : IDisposable
     }
 
     [Fact]
-    public void NotInstallableWinsOverBlockedStatus()
+    public void ScanningPackWithRejectedExternalDll_IsRejectedNotPending()
     {
-        // BUG?: Installable=false + status "blocked" daje PENDING_SCAN ("jeszcze skanowane"), mimo że
-        // IsBlockedOrNonCleanPack uznaje taki zestaw za zablokowany. Instalacja pozostaje zablokowana.
+        var pack = CatalogPack();
+        pack.Status = "scanning";
+        pack.ExternalDlls = [ExternalDll("rejected")];
+
+        var result = _service.ValidatePack(pack, externalDllConsentGiven: true);
+
+        Assert.Equal("CUSTOM_CONTENT_REJECTED", result.ErrorCode);
+    }
+
+    [Fact]
+    public void BlockedStatusWinsOverNotInstallable()
+    {
         var pack = CatalogPack();
         pack.Status = "blocked";
         pack.Installable = false;
@@ -240,7 +262,7 @@ public sealed class ModPackServiceValidatePackTests : IDisposable
         var result = _service.ValidatePack(pack, externalDllConsentGiven: true);
 
         Assert.True(pack.IsBlockedOrNonCleanPack);
-        Assert.Equal("CUSTOM_CONTENT_PENDING_SCAN", result.ErrorCode);
+        Assert.Equal("CUSTOM_CONTENT_REJECTED", result.ErrorCode);
     }
 
     // --- zewnętrzne DLL: SUSPICIOUS / PENDING / CONSENT ---

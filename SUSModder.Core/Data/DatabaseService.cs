@@ -905,7 +905,16 @@ namespace SUSModder.Core.Data
                 if (File.Exists(_dbPath))
                 {
                     var backupPath = _dbPath + ".bak";
-                    File.Copy(_dbPath, backupPath, overwrite: true);
+                    // Kopia przez API backupu SQLite obejmuje zmiany z -wal (File.Copy samego .db je gubił).
+                    File.Delete(backupPath);
+                    using var dest = new SqliteConnection(new SqliteConnectionStringBuilder
+                    {
+                        DataSource = backupPath,
+                        Mode = SqliteOpenMode.ReadWriteCreate,
+                        Pooling = false
+                    }.ToString());
+                    dest.Open();
+                    GetConnection().BackupDatabase(dest);
                     System.Diagnostics.Debug.WriteLine($"[DatabaseService] Backup utworzony: {backupPath}");
                 }
             }

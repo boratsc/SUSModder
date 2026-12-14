@@ -411,11 +411,9 @@ public sealed class Legacy3xDatabaseUpgradeTests : IDisposable
     }
 
     [Fact]
-    public async Task Backup_IsCopyOfDatabaseFileOnly_ChangesStillSittingInWalAreNotInIt()
+    public async Task Backup_IsConsistentCopy_IncludesChangesStillSittingInWal()
     {
-        // BUG?: BackupDatabase robi File.Copy samego pliku .db, bez -wal i bez checkpointu. Po awarii/zabiciu
-        // procesu zatwierdzone zmiany mogą być tylko w -wal, więc .bak jest starszym stanem niż baza użytkownika
-        // (tu: bez ostatniego wpisu i z poprzednim numerem wersji). Test opisuje obecne zachowanie.
+        // Kopia przez API backupu SQLite zawiera też zatwierdzone zmiany, które siedzą tylko w -wal.
         var dbPath = BuildFixture("bak-wal", Release315Schema, Release315Data);
         await using var previousProcess = new DatabaseService(dbPath);
         await previousProcess.InitializeAsync();
@@ -430,8 +428,8 @@ public sealed class Legacy3xDatabaseUpgradeTests : IDisposable
             await next.InitializeAsync();
 
         using var backup = Open(dbPath + ".bak");
-        Assert.Equal(0L, Scalar(backup, "SELECT COUNT(*) FROM favorite_mods WHERE mod_id = 999;"));
-        Assert.Equal(24L, Scalar(backup, "PRAGMA user_version;"));
+        Assert.Equal(1L, Scalar(backup, "SELECT COUNT(*) FROM favorite_mods WHERE mod_id = 999;"));
+        Assert.Equal(23L, Scalar(backup, "PRAGMA user_version;"));
         live.Dispose();
     }
 

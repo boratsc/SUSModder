@@ -295,11 +295,9 @@ public sealed class SteamVanillaProviderFailureModeTests : IDisposable
     }
 
     [Fact(Timeout = 30000)]
-    public async Task TinyArchive_IsRejectedAsInvalid_ButStaysPublished()
+    public async Task TinyArchive_IsRejectedAsInvalid_AndNextAttemptDownloadsAgain()
     {
-        // BUG?: poprawna suma, ale archiwum < 1000 B przechodzi weryfikację i publikację, a dopiero potem jest
-        // odrzucane jako "nieprawidłowe" - plik zostaje na dysku jako wspólne archiwum. Kolejna próba użyje go
-        // z dysku bez pobierania i znów zawiedzie (tutaj: serwer drugi raz nie jest nawet pytany).
+        // Archiwum < 1000 B zostaje na dysku, ale jest zapisane jako uszkodzone, więc kolejna próba pobiera od nowa.
         var tiny = new byte[] { 1, 2, 3 };
         using var server = new ScriptedServer(GoodArchive(tiny), GoodArchive(Padded()));
         var provider = new SteamVanillaProvider(ConfigFor(server.BaseUrl))
@@ -308,14 +306,12 @@ public sealed class SteamVanillaProviderFailureModeTests : IDisposable
         };
 
         var (first, _) = await FallbackAsync(provider, new ModManagerUserCallbacks());
-        var (second, log) = await FallbackAsync(provider, new ModManagerUserCallbacks());
+        var (second, _) = await FallbackAsync(provider, new ModManagerUserCallbacks());
 
         Assert.False(first.Success);
         Assert.Equal("Paczka vanilla 7z jest nieprawidłowa lub pusta.", first.ErrorMessage);
-        Assert.True(File.Exists(Archive));
-        Assert.False(second.Success);
-        Assert.Equal(1, server.Requests);
-        Assert.Contains(log.Messages, m => m.Contains("Używam cache archiwum", StringComparison.Ordinal));
+        Assert.True(second.Success);
+        Assert.Equal(2, server.Requests);
     }
 
     // ---------- brak miejsca na dysku ----------

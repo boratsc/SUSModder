@@ -110,17 +110,25 @@ public sealed class ModUninstallSafetyTests : IDisposable
     }
 
     [Fact]
-    public void IsSafeToDelete_DirectoryWithAmongUsExecutableOutsideSteam_IsNotRecognizedAsGame()
+    public void IsSafeToDelete_DirectoryWithAmongUsExecutableOutsideModsRoot_IsRejected()
     {
-        // BUG?: straż rozpoznaje tylko Steam (steamapps\common) i katalogi systemowe. Katalog z "Among Us.exe"
-        // poza nimi (np. instalacja Epic w niestandardowym miejscu) przechodzi jako "bezpieczny do usunięcia",
-        // choć ModsInstallPathGuard.Validate/ApplicationFactoryResetService traktują go jako grę.
         var game = Path.Combine(_temp.Path, "games", "AmongUs");
-        Directory.CreateDirectory(game);
+        var sub = Path.Combine(game, "BepInEx");
+        Directory.CreateDirectory(sub);
         File.WriteAllText(Path.Combine(game, AmongUsPathDiscovery.GameExeName), string.Empty);
 
-        Assert.True(ModsInstallPathGuard.TryFindAmongUsInstallRoot(game, out _));
-        Assert.True(ModsInstallPathGuard.IsSafeToDelete(game, _modsRoot));
+        Assert.False(ModsInstallPathGuard.IsSafeToDelete(game, _modsRoot));
+        Assert.False(ModsInstallPathGuard.IsSafeToDelete(sub, _modsRoot));
+    }
+
+    [Fact]
+    public void IsSafeToDelete_ModInstanceInsideModsRootWithOwnAmongUsExecutable_IsAllowed()
+    {
+        var mod = Path.Combine(_modsRoot, "TOU");
+        Directory.CreateDirectory(mod);
+        File.WriteAllText(Path.Combine(mod, AmongUsPathDiscovery.GameExeName), string.Empty);
+
+        Assert.True(ModsInstallPathGuard.IsSafeToDelete(mod, _modsRoot));
     }
 
     // ---------------------------------------------------------------- kaskada usuwania (SM-INS-631, 633)

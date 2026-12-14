@@ -135,6 +135,13 @@ namespace SUSModder.Core.Utilities
             if (IsUnderProtectedSystemDirectory(full) || IsSteamGameInstallPath(full))
                 return false;
 
+            // Instalacja gry (Among Us.exe w ścieżce lub nad nią) poza katalogiem modów; instancje modów
+            // w modsRoot mają własne Among Us.exe i nie mogą być blokowane.
+            var insideModsRoot = !string.IsNullOrWhiteSpace(modsRoot) &&
+                IsSameOrSubPath(Environment.ExpandEnvironmentVariables(modsRoot), full);
+            if (!insideModsRoot && TryFindAmongUsInstallRoot(full, out _))
+                return false;
+
             // Ścieżka równa lub nadrzędna wobec katalogu modów albo profilu użytkownika skasowałaby wszystkie mody / dane.
             foreach (var guarded in new[] { modsRoot, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) })
             {
