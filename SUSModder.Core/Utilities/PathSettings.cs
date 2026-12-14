@@ -46,7 +46,7 @@ namespace SUSModder.Core.Utilities
         public static void RefreshSettings()
         {
             _cachedModsInstallPath = null;
-            System.Diagnostics.Debug.WriteLine("PathSettings cache cleared - will reload on next access");
+            SUSModder.Core.Diagnostics.AppDiagnostics.Write("PathSettings cache cleared - will reload on next access");
         }
 
         public static string GetDefaultModsPath()
@@ -82,7 +82,7 @@ namespace SUSModder.Core.Utilities
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error reading ModsInstallPath: {ex.Message}");
+                SUSModder.Core.Diagnostics.AppDiagnostics.Write($"Error reading ModsInstallPath: {ex.Message}");
                 _cachedModsInstallPath = _defaultModsPath;
                 return _cachedModsInstallPath;
             }
