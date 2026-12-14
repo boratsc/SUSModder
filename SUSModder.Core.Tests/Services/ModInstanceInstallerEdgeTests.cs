@@ -595,6 +595,59 @@ public class ModInstanceInstallerEdgeTests : IDisposable
     }
 
     [Fact]
+    public async Task InstallNew_AddInstanceFails_CleansDirectoryCreatedByThisRun()
+    {
+        var (repo, db) = await RepoAsync();
+        await using var _ = db;
+        using (var trigger = db.GetConnection().CreateCommand())
+        {
+            trigger.CommandText = "CREATE TRIGGER fail_add BEFORE INSERT ON mod_instances BEGIN SELECT RAISE(FAIL, 'add failed'); END;";
+            trigger.ExecuteNonQuery();
+        }
+        var target = Path.Combine(_temp.Path, "add-fail");
+        var service = new ModInstanceInstaller(repo, new ScriptedInstaller(dir =>
+        {
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, "mod.dll"), "x");
+            return Task.FromResult(ModInstallResult.Succeeded());
+        }));
+
+        await Assert.ThrowsAnyAsync<Exception>(() => service.InstallFullModInstanceAsync(
+            NewVersion(), "Name", "steam", requestedInstallPath: target));
+
+        Assert.False(Directory.Exists(target));
+    }
+
+    [Fact]
+    public async Task InstallNew_ParallelInstallToSameDirectory_SecondIsRejectedAndDoesNotTouchFirstFiles()
+    {
+        var (repo, db) = await RepoAsync();
+        await using var _ = db;
+        var target = Path.Combine(_temp.Path, "parallel");
+        var started = new TaskCompletionSource();
+        var release = new TaskCompletionSource();
+        var service = new ModInstanceInstaller(repo, new ScriptedInstaller(async dir =>
+        {
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, "first.dll"), "x");
+            started.SetResult();
+            await release.Task;
+            return ModInstallResult.Failed("first failed");
+        }));
+        var first = service.InstallFullModInstanceAsync(NewVersion(), "Name", "steam", requestedInstallPath: target);
+        await started.Task;
+
+        var ex = await Assert.ThrowsAsync<IOException>(() => service.InstallFullModInstanceAsync(
+            NewVersion(), "Name", "steam", requestedInstallPath: target));
+
+        Assert.Equal("mod_instance_target_not_empty", ex.Message);
+        Assert.True(File.Exists(Path.Combine(target, "first.dll")));
+        release.SetResult();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => first);
+        Assert.False(Directory.Exists(target));
+    }
+
+    [Fact]
     public async Task InstallNew_InstallerFailure_PreExistingEmptyDir_IsEmptiedButKept()
     {
         var (repo, db) = await RepoAsync();

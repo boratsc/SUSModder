@@ -155,7 +155,8 @@ namespace SUSModder.Core.Data
                 return;
             }
 
-            using var cmd = _db.GetConnection().CreateCommand();
+            var conn = _db.GetConnection();
+            using var cmd = conn.CreateCommand();
             cmd.CommandText = "UPDATE user_settings SET " +
                 string.Join(", ", affected.Select((field, i) => $"{field.Column} = @value{i}")) +
                 " WHERE id = 1 AND " +
@@ -166,7 +167,12 @@ namespace SUSModder.Core.Data
                 cmd.Parameters.AddWithValue($"@value{i}", current[column] ?? DBNull.Value);
                 cmd.Parameters.AddWithValue($"@baseline{i}", raw[column] ?? DBNull.Value);
             }
-            if (cmd.ExecuteNonQuery() != 1)
+            // Wspólne połączenie: Microsoft.Data.Sqlite liczy zmienione wiersze różnicą sqlite3_total_changes,
+            // więc równoległy UPDATE z innego wątku zafałszowałby wynik i dał fałszywy konflikt.
+            int changedRows;
+            lock (conn)
+                changedRows = cmd.ExecuteNonQuery();
+            if (changedRows != 1)
                 throw new UserSettingsConflictException();
 
             foreach (var field in affected)
@@ -189,7 +195,8 @@ namespace SUSModder.Core.Data
             using var cmd = conn.CreateCommand();
             cmd.CommandText = $"UPDATE user_settings SET {columnName} = @value WHERE id = 1;";
             cmd.Parameters.AddWithValue("@value", value);
-            cmd.ExecuteNonQuery();
+            lock (conn)
+                cmd.ExecuteNonQuery();
 
             // Unieważnij cache
             lock (_cacheLock)
