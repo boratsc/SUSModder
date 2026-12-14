@@ -27,6 +27,12 @@ public abstract class LaunchSupervisor
     /// </summary>
     private static readonly TimeSpan PostLaunchAbortGrace = TimeSpan.FromMinutes(3);
 
+    /// <summary>
+    /// Nazwa procesu gry szukana przez obserwatora. Szew testowy: testy podstawiają nazwę, której na maszynie nie ma,
+    /// żeby nie zależeć od uruchomionego Among Us; produkcja zawsze używa domyślnej.
+    /// </summary>
+    protected virtual string GameProcessName => GameProcessObserver.DefaultProcessName;
+
     public async Task<LaunchResult> LaunchAndObserveAsync(
         LaunchContext context,
         TimeSpan? observationWindow = null,
@@ -143,7 +149,7 @@ public abstract class LaunchSupervisor
             var launchTask = launchAction(cancellationToken);
 
             var (found, exitedEarly, processId) = await GameProcessObserver.WaitAndObserveAsync(
-                GameProcessObserver.DefaultProcessName,
+                GameProcessName,
                 context.ExePath,
                 appearTimeout,
                 window,
@@ -257,7 +263,7 @@ public abstract class LaunchSupervisor
     {
         return GameProcessObserver.ObserveWithRestartGraceAsync(
             process,
-            GameProcessObserver.DefaultProcessName,
+            GameProcessName,
             exePathHint: null,
             window,
             DefaultRestartGrace,
