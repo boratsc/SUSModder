@@ -155,6 +155,26 @@ public sealed class ModInstallTransaction
             || name.Contains(".recovery-", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// Katalogi do skanu pozostałości: bieżący katalog modów oraz katalogi nadrzędne zapisanych
+    /// instalacji. Instalacja może nadal wskazywać poprzedni katalog modów, a transakcja robi kopię
+    /// obok rzeczywistego celu - skan samego bieżącego katalogu by jej nie znalazł.
+    /// </summary>
+    public static IReadOnlyList<string> BackupScanRoots(string modsInstallPath, IEnumerable<string?> installPaths)
+    {
+        var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        return installPaths
+            .Where(p => !string.IsNullOrWhiteSpace(p) && Path.IsPathFullyQualified(p))
+            .Select(p => Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(p!)))
+            .Where(p => !string.IsNullOrEmpty(p))
+            .Select(p => p!)
+            .Prepend(modsInstallPath)
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .Select(p => Path.TrimEndingDirectorySeparator(p))
+            .Distinct(comparer)
+            .ToList();
+    }
+
     public static IReadOnlyList<string> FindOrphanedBackups(IEnumerable<string> rootDirectories)
     {
         var results = new List<string>();
@@ -182,7 +202,8 @@ public sealed class ModInstallTransaction
             }
             catch (Exception) { }
         }
-        return results;
+        // Korzeń i jego podkatalog mogą być oba skanowane (katalog modów i katalog moda Epic).
+        return results.Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal).ToList();
     }
 
     private static async Task<bool> IsOwnedByAsync(string target, ExpectedOwner owner)

@@ -174,6 +174,25 @@ public class ModInstallTransactionTests : IDisposable
         Assert.True(Directory.Exists(backup), "Skan tylko zgłasza, nic nie usuwa.");
     }
 
+    [Fact]
+    public void OrphanScan_FindsBackupNextToInstallInPreviousModsFolder()
+    {
+        // Katalog modów zmieniono, a instalacja nadal wskazuje stary; kopia leży obok niej.
+        var oldLibrary = Path.Combine(_root, "old-library");
+        var install = Path.Combine(oldLibrary, "ToU");
+        var backup = install + ".backup-" + Guid.NewGuid().ToString("N");
+        Directory.CreateDirectory(install);
+        Directory.CreateDirectory(backup);
+        var currentLibrary = Path.Combine(_root, "current");
+        Directory.CreateDirectory(currentLibrary);
+
+        var roots = ModInstallTransaction.BackupScanRoots(currentLibrary, new[] { install, null, "relative/path", install });
+        var result = ModInstallTransaction.FindOrphanedBackups(roots);
+
+        Assert.Equal(new[] { currentLibrary, oldLibrary }, roots);
+        Assert.Equal(new[] { backup }, result);
+    }
+
     private async Task WriteMapAsync(int modId, string modName)
     {
         Directory.CreateDirectory(Target);

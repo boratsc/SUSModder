@@ -595,7 +595,8 @@ namespace SUSModder.ViewModels
                 // Report leftovers before discovery; never restore them over a newer installation.
                 try
                 {
-                    var backups = ModInstallTransaction.FindOrphanedBackups(new[] { PathSettings.ModsInstallPath });
+                    var backups = ModInstallTransaction.FindOrphanedBackups(ModInstallTransaction.BackupScanRoots(
+                        PathSettings.ModsInstallPath, modConfigs.Select(c => c.InstallPath)));
                     foreach (var backup in backups)
                         diagnosticsOutput.Write($"[ModInstallTransaction] {backup}");
 
