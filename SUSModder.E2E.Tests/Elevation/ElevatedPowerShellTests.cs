@@ -108,6 +108,25 @@ public sealed class ElevatedPowerShellTests : IDisposable
     }
 
     [Fact]
+    public async Task ElevatedDelete_UacDenied_ReturnsFalseAndKeepsDirectory()
+    {
+        Assert.SkipUnless(IsWindows, "Tylko Windows");
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("SUSMODDER_E2E_UAC_DENY") == "1",
+            "Wymaga interaktywnej sesji i odmowy w oknie UAC (SKRYPTY/Test/uac-answer-vm202.sh deny)");
+        var target = Path.Combine(_ctx.ArtifactsDir, "uac-denied " + NastyName);
+        Directory.CreateDirectory(Path.Combine(target, "sub"));
+        File.WriteAllText(Path.Combine(target, "sub", "f.txt"), "x");
+
+        // Produkcyjna prywatna metoda: odmowa w UAC = Win32Exception 1223 z Process.Start, łapana i zamieniana w false.
+        var method = typeof(FileSystemUtilities).GetMethod("DeleteWithElevatedPermissionsWindows",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        var ok = await (Task<bool>)method.Invoke(null, new object?[] { target, null })!;
+
+        Assert.False(ok);
+        Assert.True(File.Exists(Path.Combine(target, "sub", "f.txt")), "Odmowa UAC nie może usuwać danych");
+    }
+
+    [Fact]
     public void CertificateRepair_CertutilThenImport_WorksWithNastyTempPath()
     {
         Assert.SkipUnless(IsWindows, "Tylko Windows");
