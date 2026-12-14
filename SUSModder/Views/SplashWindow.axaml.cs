@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using System;
 using System.Threading.Tasks;
@@ -17,6 +19,12 @@ namespace SUSModder.Views
             InitializeComponent();
             _progressBar = this.FindControl<Border>("ProgressBar");
             _loadingText = this.FindControl<TextBlock>("LoadingText");
+
+            // SUS-79: świąteczny splash 21.12 - 01.01
+            if (SUSModder.Services.Seasonal.IsChristmasNow)
+            {
+                this.FindControl<Image>("SplashImage")!.Source = new Bitmap(AssetLoader.Open(new Uri("avares://SUSModder/Assets/splashscreen-xmas.jpg")));
+            }
         }
 
         /// <summary>
