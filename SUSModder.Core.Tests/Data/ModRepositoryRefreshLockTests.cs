@@ -16,10 +16,12 @@ public class ModRepositoryRefreshLockTests
         var api = new Mock<ISUSModderApiClient>(MockBehavior.Strict);
         var repo = new ModRepository(db, api.Object);
         var gate = GetRefreshLock(repo);
+        int? countDuringFetch = null;
         api.Setup(x => x.GetCatalogAsModConfigurationsAsync(It.IsAny<CancellationToken>()))
             .Returns(() =>
             {
-                Assert.Equal(0, gate.CurrentCount);
+                // Asercja w callbacku zostałaby połknięta przez FetchFromApiAsync - zapisujemy stan.
+                countDuringFetch = gate.CurrentCount;
                 return Task.FromResult(new List<ModConfiguration> { new() { Id = 1 } });
             });
 
@@ -29,6 +31,7 @@ public class ModRepositoryRefreshLockTests
             var refresh = repo.RefreshFromApiAsync();
             Assert.Same(refresh, await Task.WhenAny(refresh, Task.Delay(TimeSpan.FromSeconds(3))));
             Assert.False(await refresh);
+            Assert.Equal(0, countDuringFetch);
             Assert.Equal(1, gate.CurrentCount);
             api.Verify(x => x.GetCatalogAsModConfigurationsAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
