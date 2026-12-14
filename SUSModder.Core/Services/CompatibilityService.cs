@@ -85,8 +85,8 @@ namespace SUSModder.Core.Services
                     .Where(e => EntryMatchesPair(e, dllModId, fullModId))
                     .ToList();
 
-                var compatInfo = CompatibilityMerger.PickBestFromEntries(
-                    relevant.Count > 0 ? relevant : response.Data.Compatibilities);
+                var compatInfo = CompatibilityMerger.PickForDllVersion(
+                    relevant.Count > 0 ? relevant : response.Data.Compatibilities, dllModVersion);
 
                 if (compatInfo is null)
                     return sqliteEntry?.ToCompatibilityInfo();

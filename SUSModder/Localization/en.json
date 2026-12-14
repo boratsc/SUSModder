@@ -271,6 +271,7 @@
       "TouConfigGlobalMissing": "settings.amogus_TOU not found — launch ToU in-game or save a local config first.",
       "Update": "Update pack",
       "UpdateProgress": "Updating pack…",
+      "UpdateBlockedByDll": "Cannot update: a DLL add-on in this pack has no release for the newer mod version.",
       "UpdateSuccess": "Pack \"{0}\" updated to version {1}.",
       "Repair": {
         "Action": "Repair pack",
