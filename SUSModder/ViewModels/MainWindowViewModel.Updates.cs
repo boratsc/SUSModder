@@ -1145,7 +1145,7 @@ namespace SUSModder.ViewModels
             DllUpdateProgressDialog? progressDialog)
         {
             progressDialog?.UpdateProgress(0, updateInfo.SelectedLocations.Count,
-                updateInfo.DllMod.ModName, "Pobieranie i instalacja...");
+                updateInfo.DllMod.ModName, _localizationService.Get("Updates.DllUpdateInstalling"));
             var result = await manager.UpdateDllInLocationsAsync(updateInfo, platform);
 
             progressDialog?.SetCompleted();

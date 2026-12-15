@@ -101,7 +101,7 @@
 				<ItemsControl x:Name="LogItemsControl"
                               Margin="10">
 					<ItemsControl.ItemTemplate>
-						<DataTemplate DataType="models:LogEntry">
+						<DataTemplate x:DataType="models:LogEntry" DataType="models:LogEntry">
 							<TextBlock Classes="log-entry"
                                        Text="{Binding Text}"
                                        Classes.log-info="{Binding IsInfo}"

@@ -872,6 +872,7 @@
       "Step3Desc": "Wybierz go z katalogu i kliknij Zainstaluj.",
       "Message": "SUSModder nie znalazł instalacji gry Among Us w systemie.\n\nAby wskazać grę ręcznie, kliknij „Przeglądaj” i wybierz plik Among Us.exe z folderu gry Steam (zwykle: …\\steamapps\\common\\Among Us\\Among Us.exe).\n\nUpewnij się, że Among Us jest zainstalowany w bibliotece Steam.",
       "BrowseButton": "Wybierz folder gry",
+      "PickerTitle": "Wybierz plik Among Us.exe",
       "CloseButton": "Pomiń na teraz",
       "InvalidFileTitle": "Nieprawidłowy plik",
       "InvalidFileMessage": "Wybrany plik musi nazywać się „Among Us.exe” i pochodzić z folderu instalacji gry Among Us w Steam."
@@ -1311,6 +1312,10 @@
     "NoGuilds": "Brak serwerów z aktywnym SUStats",
     "LoadingGuilds": "Pobieranie serwerów...",
     "LoginError": "Błąd logowania: {0}",
+    "CallbackTitle": "Autoryzacja zakończona",
+    "CallbackBody": "Możesz zamknąć to okno i wrócić do aplikacji SUSModder.",
+    "ListenerStartFailed": "Nie można uruchomić nasłuchiwania na porcie {0}.",
+    "CallbackMissingCode": "Odpowiedź z Discorda nie zawiera kodu autoryzacyjnego.",
     "SessionExpired": "Sesja Discord wygasła. Zaloguj się ponownie.",
     "BrowserOpenFailed": "Nie udało się otworzyć przeglądarki systemowej.",
     "LoginPrompt": "Aby korzystać ze statystyk, zaloguj się przez Discord.",
@@ -1495,6 +1500,7 @@
     "DllUpdateFailed": "Nie udało się zaktualizować {0} w żadnej lokalizacji.\n\nNieudane lokalizacje:\n• {1}",
     "DllUpdateFailedTitle": "Błąd aktualizacji",
     "DllUpdateError": "Błąd podczas aktualizacji {0}. Szczegóły zapisano w logu.",
+    "DllUpdateInstalling": "Pobieranie i instalacja...",
     "DllCheckError": "Błąd podczas sprawdzania aktualizacji DLL. Szczegóły zapisano w logu.",
     "FullMod": {
       "RestoringDllAddons": "Przywracanie {0} addonów DLL...",
@@ -1531,6 +1537,7 @@
     "UnreadOverlay": "{0} nowych wiadomości",
     "ContextMenu": {
       "Restore": "Przywróć SUSModder",
+      "LaunchMod": "Uruchom {0}",
       "Exit": "Zamknij"
     },
     "FirstMinimize": {
