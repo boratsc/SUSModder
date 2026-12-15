@@ -84,6 +84,7 @@ namespace SUSModder.Core.Data
                 lock (_cacheLock)
                 {
                     _cachedMods = ReadAllModsFromDb();
+                    NormalizeIconReferences(_cachedMods);
                 }
             }
         }
@@ -260,6 +261,7 @@ namespace SUSModder.Core.Data
             lock (_cacheLock)
             {
                 _cachedMods = ReadAllModsFromDb();
+                NormalizeIconReferences(_cachedMods);
             }
 
             return true;
