@@ -21,7 +21,7 @@ public sealed class SilentFailureWiringTests
         Assert.Contains("var results = await RunBulkQueueAsync(", bulk);
         Assert.Contains("results.Where(r => !r.Success).Select(r => r.ModName)", bulk);
         Assert.Equal(2, Regex.Matches(bulk, "var failed = await RunPackBulkQueueAsync").Count);
-        Assert.Contains("if (!await processAsync(pack, CancellationToken.None))", bulk);
+        Assert.Contains("await processAsync(pack, CancellationToken.None)", bulk);
         Assert.Contains("ShowBulkFailuresAsync(failed, \"UI.Bulk.Packs.DeleteFailed\"", bulk);
         Assert.Contains("ShowBulkFailuresAsync(failed, \"UI.Bulk.Packs.UpdateFailed\"", bulk);
     }
@@ -39,7 +39,10 @@ public sealed class SilentFailureWiringTests
         var queueStart = source.IndexOf("private async Task<IReadOnlyList<string>> RunPackBulkQueueAsync(", StringComparison.Ordinal);
         var queueEnd = source.IndexOf("private async Task<IReadOnlyList<ModInstallQueueItemResult>> RunBulkQueueAsync(", queueStart, StringComparison.Ordinal);
         Assert.True(queueStart >= 0 && queueEnd > queueStart);
-        Assert.Matches(@"catch\s*\(Exception ex\)\s*\{[\s\S]*?failed\.Add\(pack\.DisplayName\);\s*\}\s*finally", source[queueStart..queueEnd]);
+        // SUS-49: wyjątek z pozycji zamienia OperationRunner na Failed (OperationRunnerTests), więc każdy wynik
+        // inny niż sukces (porażka, wyjątek, zestaw zajęty) trafia na listę.
+        Assert.Contains("await Operations.RunAsync(new PackOperationTarget(pack)", source[queueStart..queueEnd]);
+        Assert.Matches(@"if \(outcome != OperationOutcome\.Succeeded\)\s*failed\.Add\(pack\.DisplayName\);", source[queueStart..queueEnd]);
     }
 
     [Fact]
