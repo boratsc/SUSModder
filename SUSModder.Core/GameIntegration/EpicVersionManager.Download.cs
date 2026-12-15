@@ -216,6 +216,7 @@ namespace SUSModder.Core.GameIntegration
         {
             using var client = contentFetcher == null ? new HttpClient() : null;
             string tempPath = filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            HttpResponseMessage? response = null;
 
             try
             {
@@ -225,13 +226,13 @@ namespace SUSModder.Core.GameIntegration
                 Stream? contentStream = null;
                 if (contentFetcher == null)
                 {
-                    var response = await client!.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
-                    if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                    // Bez tokenu pobierania, bez ponowienia i bez anulowania (zachowanie zastane).
+                    response = await FullModDownload.GetAsync(client!, url, authorization: null);
+                    if (response == null)
                     {
                         Write($"Nie znaleziono zasobu dla URL: {url}.");
                         return false;
                     }
-                    response.EnsureSuccessStatusCode();
 
                     totalBytes = response.Content.Headers.ContentLength ?? -1L;
                     contentStream = await response.Content.ReadAsStreamAsync();
@@ -246,34 +247,23 @@ namespace SUSModder.Core.GameIntegration
                 var canReportProgress = totalBytes != -1L;
 
                 using (contentStream)
-                using (var fs = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 8192, true))
                 {
-                    var buffer = new byte[8192];
-                    long totalBytesRead = 0L;
-                    int bytesRead;
-                    var lastProgressReport = DateTime.Now;
-
                     ProgressChanged?.Invoke(20, "Pobieranie pliku...");
 
-                    while ((bytesRead = await contentStream.ReadAsync(buffer, 0, buffer.Length)) != 0)
+                    // Reportuj progress co 500ms
+                    await FullModDownload.CopyToFileAsync(contentStream, tempPath, TimeSpan.FromMilliseconds(500), totalBytesRead =>
                     {
-                        await fs.WriteAsync(buffer, 0, bytesRead);
-                        totalBytesRead += bytesRead;
+                        if (!canReportProgress)
+                            return;
+                        var progressPercentage = (int)((totalBytesRead * 100L) / totalBytes);
+                        // Mapuj na zakres 20-35% (pobieranie to część całego procesu)
+                        var mappedProgress = 20 + (progressPercentage * 15 / 100);
 
-                        // Reportuj progress co 500ms
-                        if (canReportProgress && DateTime.Now - lastProgressReport > TimeSpan.FromMilliseconds(500))
-                        {
-                            var progressPercentage = (int)((totalBytesRead * 100L) / totalBytes);
-                            // Mapuj na zakres 20-35% (pobieranie to część całego procesu)
-                            var mappedProgress = 20 + (progressPercentage * 15 / 100);
+                        var downloadedMB = totalBytesRead / (1024.0 * 1024.0);
+                        var totalMB = totalBytes / (1024.0 * 1024.0);
 
-                            var downloadedMB = totalBytesRead / (1024.0 * 1024.0);
-                            var totalMB = totalBytes / (1024.0 * 1024.0);
-
-                            ProgressChanged?.Invoke(mappedProgress, $"Pobieranie: {downloadedMB:F1} MB / {totalMB:F1} MB");
-                            lastProgressReport = DateTime.Now;
-                        }
-                    }
+                        ProgressChanged?.Invoke(mappedProgress, $"Pobieranie: {downloadedMB:F1} MB / {totalMB:F1} MB");
+                    });
                 }
 
                 if (canReportProgress)
@@ -299,6 +289,7 @@ namespace SUSModder.Core.GameIntegration
                 // Plik tymczasowy nigdy nie zostaje - w przypadku błędu na ścieżce docelowej
                 // nie ma ani pliku częściowego, ani starej zawartości.
                 TryDeleteFile(tempPath);
+                response?.Dispose();
             }
         }
     }
