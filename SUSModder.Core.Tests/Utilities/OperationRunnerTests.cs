@@ -252,4 +252,85 @@ public class OperationRunnerTests
         Assert.Equal((false, false, 0), atAfter);
         Assert.Equal(new[] { "enter", "exit" }, h.Events);
     }
+
+    // Etap 4: aktualizacja moda (ręczna, interaktywna, automatyczna, zbiorcza) sprawdza tylko rezerwację.
+    [Fact]
+    public async Task IgnoreTargetBusy_RunsOnForeignCardFlagWithoutTouchingIt()
+    {
+        var h = new Harness();
+        var card = new Card { IsBusy = true }; // flagę trzyma ktoś inny (bez rezerwacji)
+        var ran = false;
+
+        var outcome = await h.Runner.RunAsync(card,
+            new OperationOptions { CountsAsInstallation = true, IgnoreTargetBusy = true },
+            () => { ran = true; return Task.CompletedTask; });
+
+        Assert.Equal(OperationOutcome.Succeeded, outcome);
+        Assert.True(ran);
+        Assert.Empty(card.Calls);  // ani blokada, ani zdjęcie cudzej flagi
+        Assert.True(card.IsBusy);
+        Assert.False(h.IsReserved("Mod"));
+        Assert.Equal(new[] { "enter", "exit" }, h.Events);
+    }
+
+    [Fact]
+    public async Task IgnoreTargetBusy_StillRefusesWhenTheReservationIsHeld()
+    {
+        var h = new Harness();
+        var card = new Card();
+        var busyCalls = 0;
+        h.Reservations.TryReserve("Mod");
+
+        var outcome = await h.Runner.RunAsync(card,
+            new OperationOptions
+            {
+                CountsAsInstallation = true,
+                IgnoreTargetBusy = true,
+                OnBusy = () => { busyCalls++; return Task.CompletedTask; }
+            },
+            () => throw new InvalidOperationException("nie powinno ruszyć"));
+
+        Assert.Equal(OperationOutcome.Busy, outcome);
+        Assert.Equal(1, busyCalls);
+        Assert.Empty(card.Calls);
+        Assert.Empty(h.Events);
+        Assert.True(h.IsReserved("Mod")); // rezerwacja właściciela nietknięta
+    }
+
+    // Aktualizacja z oknem postępu: karta zablokowana (C1), pasek w oknie, nie na karcie.
+    [Fact]
+    public async Task IgnoreTargetBusy_OnFreeCardBlocksItLikeAnyOperation()
+    {
+        var h = new Harness();
+        var card = new Card();
+        bool? busyInBody = null;
+
+        await h.Runner.RunAsync(card,
+            new OperationOptions { IgnoreTargetBusy = true, ShowProgress = false },
+            () => { busyInBody = card.IsBusy && !card.ShowsProgress; return Task.CompletedTask; });
+
+        Assert.True(busyInBody);
+        Assert.Equal(new[] { "SetBusy(True,False)", "SetBusy(False,False)" }, card.Calls);
+    }
+
+    // Cofnięcie konfiguracji po nieudanej aktualizacji jest częścią operacji: biegnie, zanim rezerwacja puści.
+    [Fact]
+    public async Task WorkAtTheEndOfTheBodyRunsWhileTheModIsStillReserved()
+    {
+        var h = new Harness();
+        bool? reservedDuringRollback = null;
+
+        var outcome = await h.Runner.RunAsync(new Card(),
+            new OperationOptions { CountsAsInstallation = true, IgnoreTargetBusy = true },
+            async () =>
+            {
+                await Task.Yield();
+                reservedDuringRollback = h.IsReserved("Mod");
+                return OperationOutcome.Failed;
+            });
+
+        Assert.Equal(OperationOutcome.Failed, outcome);
+        Assert.True(reservedDuringRollback);
+        Assert.False(h.IsReserved("Mod"));
+    }
 }
