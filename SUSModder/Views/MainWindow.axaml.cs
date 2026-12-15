@@ -464,11 +464,25 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         }
     }
 
-    private static void FocusFirstIn(Control overlay)
+    // Gdy fokus zniknął (np. zamknięty dialog nad nadal otwartym modalem), Tab startowałby od początku okna
+    // i trafiał pod modal. Wciągamy go z powrotem do najwyższego widocznego overlaya.
+    private void OnTabTunnel(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Tab)
+            return;
+        var overlay = this.GetLogicalDescendants().OfType<Border>()
+            .LastOrDefault(b => b.Classes.Contains("tool-modal-overlay") && b.IsVisible);
+        if (overlay == null || FocusManager?.GetFocusedElement() is Visual f && f.GetVisualAncestors().Contains(overlay))
+            return;
+        FocusFirstIn(overlay, NavigationMethod.Tab);
+        e.Handled = true;
+    }
+
+    private static void FocusFirstIn(Control overlay, NavigationMethod method = NavigationMethod.Unspecified)
     {
         var target = overlay.GetVisualDescendants().OfType<InputElement>()
             .FirstOrDefault(c => c.Focusable && c.IsEffectivelyVisible && c.IsEffectivelyEnabled && c.IsTabStop);
-        (target ?? overlay).Focus();
+        (target ?? overlay).Focus(method);
     }
 
     protected override void OnOpened(EventArgs e)
@@ -478,6 +492,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
             return;
         _chatAnchorStartupApplied = true;
         TrapFocusInModalOverlays();
+        AddHandler(KeyDownEvent, OnTabTunnel, RoutingStrategies.Tunnel);
         FitToWorkArea();
 
         // Po restarcie preferencja jest już w VM, ale okno startuje wąskie — przywróć dokowanie.

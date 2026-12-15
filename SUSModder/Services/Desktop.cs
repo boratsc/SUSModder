@@ -62,13 +62,28 @@ public static class Desktop
         }
     }
 
-    public static void RestartApp()
+    /// <summary>Uruchamia nową instancję i kończy tę. Gdy start się nie uda, aplikacja zostaje otwarta (zwraca false).</summary>
+    public static bool RestartApp()
     {
-        Process.Start(new ProcessStartInfo
+        try
         {
-            FileName = Environment.ProcessPath!,
-            UseShellExecute = true
-        });
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = Environment.ProcessPath!,
+                Arguments = RestartedArg,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.Write($"[Desktop] Restart aplikacji nie powiódł się: {ex.Message}");
+            return false;
+        }
+
         Environment.Exit(0);
+        return true;
     }
+
+    /// <summary>Argument nowej instancji po restarcie: czeka na zwolnienie mutexu przez zamykającą się instancję.</summary>
+    public const string RestartedArg = "--restarted";
 }

@@ -20,6 +20,9 @@ internal static class Program
     {
         Console.OutputEncoding = Encoding.UTF8;
 
+        // SUS-68: sink przed pierwszym wpisem (App.Initialize ustawia go dopiero po starcie Avalonii, więc wpisy Main przepadały).
+        AppDiagnostics.Current = DebugDiagnosticsOutput.Instance;
+
         // Loguj argumenty startowe dla diagnostyki deep linków
         if (args.Length > 0)
         {
@@ -29,7 +32,8 @@ internal static class Program
         // Handle Velopack activation hooks before any other startup logic
         VelopackApp.Build().Run();
 
-        _instanceMutex = DeepLinkIpc.TryAcquirePrimaryInstanceMutex();
+        _instanceMutex = DeepLinkIpc.TryAcquirePrimaryInstanceMutex(
+            Array.IndexOf(args, Services.Desktop.RestartedArg) >= 0 ? TimeSpan.FromSeconds(10) : default);
         if (_instanceMutex == null)
         {
             // Główna instancja już działa — ponów IPC (pipe mógł nie być jeszcze gotowy przy starcie).
