@@ -24,22 +24,22 @@ public class UserSettingsServiceLoadFailureTests
     }
 
     [Fact]
-    public void FailedMigrationSave_DiscardsPartialCache_AndRetryLoadsAndMigrates()
+    public void FailedMigrationSave_KeepsLoadedSettings_AndNextStartRetriesMigration()
     {
         var repository = new FakeRepository { FailSave = true };
         repository.Settings.SettingsVersion = 0;
-        var service = new UserSettingsService(repository);
 
-        Assert.Throws<IOException>(() => service.LoadUserSettings());
-        Assert.Equal(0, repository.SaveCount);
-        repository.FailLoad = true;
-        Assert.Throws<IOException>(() => service.LoadUserSettings());
-
-        repository.FailLoad = false;
-        repository.FailSave = false;
-        var settings = service.LoadUserSettings();
+        // SUS-68: błąd zapisu migracji nie przerywa wczytania; ustawienia z bazy zostają.
+        var settings = new UserSettingsService(repository).LoadUserSettings();
         Assert.Equal("stored-theme", settings.Theme);
-        Assert.Equal(1, settings.SettingsVersion);
+        Assert.Equal(0, repository.SaveCount);
+        Assert.Equal(0, repository.Settings.SettingsVersion);
+
+        // Kolejny start (nowa instancja, zapis już działa) powtarza migrację i zapisuje wersję.
+        repository.FailSave = false;
+        var retried = new UserSettingsService(repository).LoadUserSettings();
+        Assert.Equal("stored-theme", retried.Theme);
+        Assert.Equal(1, retried.SettingsVersion);
         Assert.Equal(1, repository.SaveCount);
     }
 

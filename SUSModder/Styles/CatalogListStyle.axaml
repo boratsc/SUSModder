@@ -260,6 +260,27 @@
 		<Setter Property="ClipToBounds" Value="True"/>
 	</Style>
 
+	<!-- SUS-51: wspólny nagłówek szuflad moda i zestawu (ikona 88, tytuł, podtytuł, chipy). -->
+	<Style Selector="Border.catalog-detail-icon > Image">
+		<Setter Property="Width" Value="88"/>
+		<Setter Property="Height" Value="88"/>
+		<Setter Property="Stretch" Value="UniformToFill"/>
+	</Style>
+
+	<Style Selector="TextBlock.catalog-detail-title">
+		<Setter Property="FontSize" Value="26"/>
+		<Setter Property="FontWeight" Value="Bold"/>
+		<Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+		<Setter Property="TextWrapping" Value="Wrap"/>
+	</Style>
+
+	<Style Selector="TextBlock.catalog-detail-subtitle">
+		<Setter Property="FontSize" Value="13"/>
+		<Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+		<Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+		<Setter Property="MaxLines" Value="1"/>
+	</Style>
+
 	<Style Selector="Border.catalog-detail-chip">
 		<Setter Property="CornerRadius" Value="6"/>
 		<Setter Property="Padding" Value="8,3"/>
