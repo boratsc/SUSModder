@@ -14,7 +14,7 @@
 
     <Border CornerRadius="12" ClipToBounds="True">
         <Panel>
-            <Image Source="/Assets/splashscreen.jpg"
+            <Image x:Name="SplashImage" Source="/Assets/splashscreen.jpg"
                    Stretch="UniformToFill"
                    HorizontalAlignment="Stretch"
                    VerticalAlignment="Stretch"/>
