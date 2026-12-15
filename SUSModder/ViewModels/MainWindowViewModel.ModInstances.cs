@@ -314,6 +314,14 @@ namespace SUSModder.ViewModels
             {
                 IsPackContentsSectionExpanded = !IsPackContentsSectionExpanded;
             });
+
+            // SUS-49 C5: wyjątek z prologu operacji (przed runnerem) to dialog, nie zamknięcie aplikacji
+            // przez domyślny handler ReactiveUI.
+            LaunchPackInstanceCommand.ThrownExceptions.Subscribe(HandleCommandError);
+            UpdatePackInstanceCommand.ThrownExceptions.Subscribe(HandleCommandError);
+            ClonePackInstanceCommand.ThrownExceptions.Subscribe(HandleCommandError);
+            DeletePackInstanceCommand.ThrownExceptions.Subscribe(HandleCommandError);
+            PackInstanceDoubleClickCommand.ThrownExceptions.Subscribe(HandleCommandError);
         }
 
         /// <summary>
@@ -558,12 +566,16 @@ namespace SUSModder.ViewModels
             if (instance == null)
                 return;
 
-            pack.IsBusy = true;
-            pack.Progress = 0;
-            pack.StatusMessage = _localizationService.Get("UI.Packs.UpdateProgress");
-
-            try
+            // RaiseBulkUiProperties po IsBusy=false, żeby licznik zbiorczy znów widział zestaw.
+            await Operations.RunAsync(new PackOperationTarget(pack),
+                PackOperation(_localizationService.Get("UI.Packs.Update"), after: _ =>
+                {
+                    RaiseBulkUiProperties();
+                    return Task.CompletedTask;
+                }),
+                async () =>
             {
+                pack.StatusMessage = _localizationService.Get("UI.Packs.UpdateProgress");
                 var platform = DeterminePlatform();
                 var progressReporter = new UIProgressReporter((percent, _) =>
                 {
@@ -680,19 +692,7 @@ namespace SUSModder.ViewModels
 
                 ToastService.ShowSuccess(
                     _localizationService.GetFormatted("UI.Packs.UpdateSuccess", pack.DisplayName, updatedMod.ModVersion));
-            }
-            catch (Exception ex)
-            {
-                AppDiagnostics.Write($"[ShowInfo] {ex}");
-                await ShowErrorDialogAsync(_localizationService.Get("Errors.OperationFailed"), _localizationService.Get("UI.Packs.Update"));
-            }
-            finally
-            {
-                pack.IsBusy = false;
-                pack.Progress = 0;
-                pack.StatusMessage = string.Empty;
-                RaiseBulkUiProperties(); // po IsBusy=false, żeby licznik zbiorczy znów widział zestaw
-            }
+            });
         }
 
         /// <summary>
@@ -814,19 +814,13 @@ namespace SUSModder.ViewModels
                 PngFileName = pack.PngFileName
             };
 
-            pack.IsBusy = true;
-            pack.Progress = 0;
-            try
-            {
-                SelectedMod = pseudoItem;
-                await LaunchPackInstanceCoreAsync(pseudoItem, modConfig, pack.InstanceId);
-            }
-            finally
-            {
-                pack.IsBusy = false;
-                pack.Progress = 0;
-                pack.StatusMessage = string.Empty;
-            }
+            await Operations.RunAsync(new PackOperationTarget(pack),
+                PackOperation(_localizationService.Get("UI.Buttons.Launch")),
+                () =>
+                {
+                    SelectedMod = pseudoItem;
+                    return LaunchPackInstanceCoreAsync(pseudoItem, modConfig, pack.InstanceId);
+                });
         }
 
         private async Task LaunchPackInstanceCoreAsync(ModItem uiItem, ModConfiguration modConfig, string instanceId)
@@ -1007,36 +1001,22 @@ namespace SUSModder.ViewModels
             if (options == null)
                 return;
 
-            // Dialog był otwarty: w tym czasie mogła ruszyć aktualizacja.
-            if (pack.IsFileOperationRunning)
-            {
-                ToastService.ShowWarning(_localizationService.Get("ModPacks.PackOperationBusy"));
-                return;
-            }
+            // Dialog był otwarty: w tym czasie mogła ruszyć aktualizacja; runner sprawdza zajętość ponownie (odmowa = toast).
+            await Operations.RunAsync(new PackOperationTarget(pack),
+                PackOperation(_localizationService.Get("UI.Packs.CloneTitle")),
+                async () =>
+                {
+                    var clone = await App.GetService<ModInstanceInstaller>().CloneInstanceAsync(
+                        pack.InstanceId,
+                        options,
+                        log: _diagnosticsOutput);
 
-            pack.IsBusy = true;
-            try
-            {
-                var clone = await App.GetService<ModInstanceInstaller>().CloneInstanceAsync(
-                    pack.InstanceId,
-                    options,
-                    log: _diagnosticsOutput);
-
-                await RefreshPackInstancesAsync();
-                SelectedPackInstance = PackInstances.FirstOrDefault(p => p.InstanceId == clone.InstanceId);
-                await ShowMessageAsync(
-                    _localizationService.Get("UI.Packs.CloneSuccess"),
-                    _localizationService.Get("UI.Packs.CloneTitle"));
-            }
-            catch (Exception ex)
-            {
-                AppDiagnostics.Write($"[CloneSelectedPackInstanceAsync] {ex}");
-                await ShowErrorDialogAsync(_localizationService.Get("Errors.OperationFailed"), _localizationService.Get("UI.Packs.CloneTitle"));
-            }
-            finally
-            {
-                pack.IsBusy = false;
-            }
+                    await RefreshPackInstancesAsync();
+                    SelectedPackInstance = PackInstances.FirstOrDefault(p => p.InstanceId == clone.InstanceId);
+                    await ShowMessageAsync(
+                        _localizationService.Get("UI.Packs.CloneSuccess"),
+                        _localizationService.Get("UI.Packs.CloneTitle"));
+                });
         }
 
         private async Task DeleteSelectedPackInstanceAsync()
@@ -1061,30 +1041,15 @@ namespace SUSModder.ViewModels
                 _localizationService.Get("UI.Packs.DeleteFilesConfirmation"),
                 title);
 
-            // Dialogi były otwarte: w tym czasie mogła ruszyć aktualizacja. IsBusy blokuje też ją na czas usuwania.
-            if (pack.IsFileOperationRunning)
-            {
-                ToastService.ShowWarning(_localizationService.Get("ModPacks.PackOperationBusy"));
-                return;
-            }
-
-            pack.IsBusy = true;
-            try
+            // Dialogi były otwarte: w tym czasie mogła ruszyć aktualizacja; runner sprawdza zajętość ponownie (odmowa = toast),
+            // a rezerwacja zestawu blokuje też ją na czas usuwania.
+            await Operations.RunAsync(new PackOperationTarget(pack), PackOperation(title), async () =>
             {
                 await App.GetService<ModInstanceInstaller>()
                     .DeleteInstanceAsync(pack.InstanceId, deleteFiles, _diagnosticsOutput);
                 SelectedPackInstance = null;
                 await RefreshPackInstancesAsync();
-            }
-            catch (Exception ex)
-            {
-                AppDiagnostics.Write($"[DeleteSelectedPackInstanceAsync] {ex}");
-                await ShowErrorDialogAsync(FormatPackInstanceError(ex), title);
-            }
-            finally
-            {
-                pack.IsBusy = false;
-            }
+            });
         }
 
         private Task ShareSelectedPackInstanceViaCreatorAsync() =>
@@ -1121,6 +1086,7 @@ namespace SUSModder.ViewModels
         // Wyjątki usuwania/klonowania niosą kod błędu w Message: mapujemy go na tekst, nieznany kod to komunikat ogólny.
         private string FormatPackInstanceError(Exception ex) =>
             ex.Message is "mod_instance_delete_map_mismatch" or "mod_instance_not_found" or "mod_instance_clone_map_mismatch"
+                or "mod_instance_update_in_progress"
                 ? FormatPackInstanceError(ex.Message)
                 : _localizationService.Get("Errors.OperationFailed");
 
@@ -1134,6 +1100,8 @@ namespace SUSModder.ViewModels
                 "mod_instance_delete_map_mismatch" => _localizationService.Get("UI.Packs.DeleteMapMismatch"),
                 "mod_instance_not_found" => _localizationService.Get("UI.Packs.InstanceNotFound"),
                 "mod_instance_clone_map_mismatch" => _localizationService.Get("UI.Packs.CloneMapMismatch"),
+                // SUS-49 C9: odmowa Core (pojedyncza i zbiorcza aktualizacja tego samego zestawu) zamiast ogólnego błędu.
+                "mod_instance_update_in_progress" => _localizationService.Get("ModPacks.PackOperationBusy"),
                 _ => errorCodeOrMessage
             };
         }

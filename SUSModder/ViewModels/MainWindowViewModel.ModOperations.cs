@@ -1275,7 +1275,7 @@ namespace SUSModder.ViewModels
 
         #region Uninstall
 
-        private async void Uninstall()
+        private async Task UninstallAsync()
         {
             if (_isInitializing)
                 return;
@@ -1285,20 +1285,31 @@ namespace SUSModder.ViewModels
 
             var currentSelectedMod = SelectedMod;
 
-            // Ta sama rezerwacja co przy instalacji, aktualizacji i odinstalowaniu zbiorczym (SUS-49 C1):
-            // aktualizacja z oknem postępu nie ustawia IsInstalling, a auto-aktualizacja go nie sprawdza.
-            if (!_modReservations.TryBegin(currentSelectedMod.Name, currentSelectedMod.IsInstalling))
+            // SUS-49: rezerwacja moda (jak instalacja, aktualizacja i odinstalowanie zbiorcze, C1), blokada karty
+            // na czas decyzji i licznik pracy w toku (C10: FAB, odświeżenie listy czeka) idą przez wspólny runner.
+            await Operations.RunAsync(new ModItemOperationTarget(currentSelectedMod), new OperationOptions
             {
-                ToastService.ShowWarning(_localizationService.Get("ModOperations.ModBusy"));
-                return;
-            }
-
-            try
+                CountsAsInstallation = true,
+                OnBusy = () =>
+                {
+                    ToastService.ShowWarning(_localizationService.Get("ModOperations.ModBusy"));
+                    return Task.CompletedTask;
+                },
+                OnError = _ => ShowErrorDialogAsync(
+                    _localizationService.GetFormatted("ModOperations.UninstallFailed", currentSelectedMod.Name),
+                    _localizationService.Get("Dialogs.Error.Title")),
+                // Jak po instalacji: dialogi DLL odłożone na czas licznika > 0 nie mogą czekać do następnej instalacji.
+                After = async _ =>
+                {
+                    await ShowPendingDllDialogsIfNeeded();
+                    await RefreshStatusBarAsync();
+                }
+            }, async () =>
             {
                 if (string.IsNullOrEmpty(currentSelectedMod.InstallPath))
                 {
                     AppDiagnostics.Write("Mod nie jest zainstalowany.");
-                    return;
+                    return OperationOutcome.Failed;
                 }
 
                 if (!ModsInstallPathGuard.IsSafeToDelete(currentSelectedMod.InstallPath, PathSettings.ModsInstallPath))
@@ -1306,12 +1317,9 @@ namespace SUSModder.ViewModels
                     await ShowErrorDialogAsync(
                         _localizationService.GetFormatted("ModOperations.UnsafeUninstallPath", currentSelectedMod.Name, currentSelectedMod.InstallPath),
                         _localizationService.Get("Dialogs.Error.Title"));
-                    return;
+                    return OperationOutcome.Failed;
                 }
 
-                // Pokaż progress bar
-                currentSelectedMod.ShowProgress = true;
-                currentSelectedMod.IsInstalling = true;
                 currentSelectedMod.InstallProgress = 25;
                 currentSelectedMod.InstallStatusMessage = _localizationService.Get("ModOperations.StartingUninstall");
 
@@ -1330,13 +1338,7 @@ namespace SUSModder.ViewModels
                 });
 
                 if (!confirmed)
-                {
-                    currentSelectedMod.ShowProgress = false;
-                    currentSelectedMod.IsInstalling = false;
-                    currentSelectedMod.InstallProgress = 0;
-                    currentSelectedMod.InstallStatusMessage = string.Empty;
-                    return;
-                }
+                    return OperationOutcome.Cancelled;
 
                 currentSelectedMod.InstallProgress = 25;
                 currentSelectedMod.InstallStatusMessage = _localizationService.Get("ModOperations.DeletingFiles");
@@ -1363,7 +1365,7 @@ namespace SUSModder.ViewModels
 
                     // InstallPath zostaje w konfiguracji: mod nadal ma pliki na dysku i da się ponowić odinstalowanie.
                     AppDiagnostics.Write($"OSTRZEŻENIE: Niepełne usunięcie katalogu: {currentSelectedMod.InstallPath}");
-                    return;
+                    return OperationOutcome.Failed;
                 }
 
                 AppDiagnostics.Write($"Pomyślnie usunięto katalog: {currentSelectedMod.InstallPath}");
@@ -1413,26 +1415,8 @@ namespace SUSModder.ViewModels
                 // Powiadomienie toast
                 ToastService.ShowInfo(
                     _localizationService.GetFormatted("Toast.ModDeleted", currentSelectedMod.Name));
-            }
-            catch (Exception ex)
-            {
-                AppDiagnostics.Write($"[Uninstall] Exception: {ex.Message}");
-                await ShowErrorDialogAsync(
-                    _localizationService.GetFormatted("ModOperations.UninstallFailed", currentSelectedMod.Name),
-                    _localizationService.Get("Dialogs.Error.Title"));
-            }
-            finally
-            {
-                // Ukryj progress bar
-                currentSelectedMod.ShowProgress = false;
-                currentSelectedMod.InstallProgress = 0;
-                currentSelectedMod.InstallStatusMessage = string.Empty;
-                currentSelectedMod.IsInstalling = false;
-                ReleaseModOperation(currentSelectedMod.Name);
-
-                // Odśwież statystyki status bara
-                await RefreshStatusBarAsync();
-            }
+                return OperationOutcome.Succeeded;
+            });
         }
 
         /// <summary>
