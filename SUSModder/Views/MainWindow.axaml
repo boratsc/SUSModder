@@ -1667,8 +1667,11 @@
 			</ScrollViewer>
 		</Border>
 
+		<!-- SUS-50: dialogi ModalDialog jako nakładka w oknie (nad menu „Więcej” i modalami, pod toastami) -->
+		<local:ModalOverlayHost x:Name="ModalOverlay" Grid.Row="0" Grid.RowSpan="3" ZIndex="200"/>
+
 		<!-- Toast notification overlay – na samej górze z-order, nad modalami -->
-		<local:ToastHost Grid.Row="0" Grid.RowSpan="3"/>
+		<local:ToastHost Grid.Row="0" Grid.RowSpan="3" ZIndex="300"/>
 
 	</Grid>
 </Window>

@@ -177,6 +177,95 @@ namespace SUSModder.Views
             Build(options);
         }
 
+        /// <summary>Nakładka okna głównego, w której dialog jest pokazany (albo czeka w kolejce); null = zwykłe okno.</summary>
+        private ModalOverlayHost? _overlayHost;
+
+        /// <summary>Dialog jest otwarty: w nakładce okna głównego albo jako widoczne okno (zamiast IsVisible).</summary>
+        public bool IsOpen => _overlayHost != null || IsVisible;
+
+        /// <summary>Dialog pokazany w nakładce okna głównego, nie jako osobne okno.</summary>
+        public bool IsInOverlay => _overlayHost != null;
+
+        // ---------- pokazywanie: nakładka w oknie głównym, a bez niej zwykłe okno ----------
+        // Metody ukrywają te z Window (new), więc wywołania na typie dialogu (dialog.ShowDialog(owner), Close())
+        // trafiają tutaj bez zmian w kodzie wywołującym. Nakładka jest wtedy, gdy właściciel ma ModalOverlayHost
+        // (MainWindow) i jest widoczny albo gdy właścicielem jest dialog z nakładki (dialog zagnieżdżony).
+        // W pozostałych przypadkach (splash, inne okna, testy bez MainWindow) dialog jest oknem jak dotąd.
+
+        public new Task ShowDialog(Window owner) => ShowDialog<object?>(owner);
+
+        public new async Task<TResult> ShowDialog<TResult>(Window owner)
+        {
+            var host = OverlayFor(owner, out var nested);
+            if (host == null)
+                return await base.ShowDialog<TResult>(owner);
+
+            var result = await OpenInOverlay(host, modal: true, nested);
+            return result is TResult typed ? typed : default!;
+        }
+
+        /// <summary>Bez czekania na zamknięcie (okna postępu). W nakładce nie blokuje kolejki dialogów.</summary>
+        public new void Show(Window owner)
+        {
+            var host = OverlayFor(owner, out var nested);
+            if (host == null)
+            {
+                base.Show(owner);
+                return;
+            }
+
+            _ = OpenInOverlay(host, modal: false, nested);
+        }
+
+        public new void Close()
+        {
+            if (_overlayHost != null)
+                _overlayHost.Close(this, null);
+            else
+                base.Close();
+        }
+
+        public new void Close(object? dialogResult)
+        {
+            if (_overlayHost != null)
+                _overlayHost.Close(this, dialogResult);
+            else
+                base.Close(dialogResult);
+        }
+
+        private static ModalOverlayHost? OverlayFor(Window owner, out bool nested)
+        {
+            nested = owner is ModalDialog { _overlayHost: not null };
+            return nested ? ((ModalDialog)owner)._overlayHost : ModalOverlayHost.For(owner);
+        }
+
+        private Task<object?> OpenInOverlay(ModalOverlayHost host, bool modal, bool nested)
+        {
+            if (_overlayHost != null || IsVisible)
+                throw new InvalidOperationException("Dialog jest już otwarty.");
+
+            // Treść przechodzi z okna do karty nakładki; nazwy (FindControl) zostają w zakresie nazw okna.
+            var content = (Control)Content!;
+            Content = null;
+            // W nakładce wejście jak panel sukcesu: sam fade-in-panel, bez wjazdu ikony i treści.
+            foreach (var control in content.GetLogicalDescendants().OfType<Control>().Prepend(content))
+            {
+                control.Classes.Remove("modal-icon-anim");
+                control.Classes.Remove("content-panel");
+            }
+
+            _overlayHost = host;
+            return host.Open(this, content, modal, nested);
+        }
+
+        internal void OnOverlayOpened() => OnOpened(EventArgs.Empty);
+
+        internal void OnOverlayClosed()
+        {
+            _overlayHost = null;
+            OnClosed(EventArgs.Empty);
+        }
+
         /// <summary>Wynik klikniętego przycisku (<see cref="ModalDialogButton.Result"/>); null, gdy okno zamknięto bez wyboru.</summary>
         public object? ResultValue { get; private set; }
 

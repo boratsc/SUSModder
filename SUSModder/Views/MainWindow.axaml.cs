@@ -753,6 +753,9 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
     {
         if (e.Key != Key.Escape)
             return;
+        // Escape należy do dialogu w nakładce (przycisk IsCancel), nie do warstw okna pod nim.
+        if (ModalOverlay.HasDialogs)
+            return;
         if (DataContext is not MainWindowViewModel vm)
             return;
 
