@@ -111,6 +111,12 @@ namespace SUSModder.Views
         /// <summary>Dowolna treść własna okna (ostrzeżenie, nazwa, lista...). Nazwane kontrolki da się znaleźć FindControl.</summary>
         public Control? Body { get; init; }
 
+        /// <summary>
+        /// Body zajmuje całą wolną wysokość karty (wiersz * zamiast Auto): listy i logi z własnym przewijaniem
+        /// rosną razem z oknem. Treść jest wtedy w wierszach Grid (jak <see cref="ContentInGridRows"/>).
+        /// </summary>
+        public bool StretchBody { get; init; }
+
         public IReadOnlyList<ModalDialogCheckBox> CheckBoxes { get; init; } = Array.Empty<ModalDialogCheckBox>();
 
         /// <summary>
@@ -322,7 +328,7 @@ namespace SUSModder.Views
 
             // Siatka zamiast StackPanel tylko tam, gdzie dawne okno układało treść w wierszach Grid
             // (inaczej zaokrąglanie wysokości tekstu przesuwa elementy o 1-2 px).
-            Panel content = options.ContentInGridRows
+            Panel content = options.ContentInGridRows || options.StretchBody
                 ? new Grid { RowSpacing = options.ContentSpacing }
                 : new StackPanel { Spacing = options.ContentSpacing };
             if (animated)
@@ -379,7 +385,7 @@ namespace SUSModder.Views
                 foreach (var child in rows.Children)
                 {
                     Grid.SetRow(child, rows.RowDefinitions.Count);
-                    rows.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                    rows.RowDefinitions.Add(new RowDefinition(options.StretchBody && child == options.Body ? GridLength.Star : GridLength.Auto));
                 }
             }
 
