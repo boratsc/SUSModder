@@ -1,7 +1,7 @@
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Storage;
 using Avalonia.Controls;
-using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using System;
@@ -25,7 +25,7 @@ namespace SUSModder.Views
     /// Podsumowanie jest wyłącznie odczytem i nie obiecuje wyniku:
     /// brak danych oznacza niepewność, nigdy potwierdzoną zgodność.
     /// </summary>
-    public partial class UpdateModConfirmDialog : Window
+    public class UpdateModConfirmDialog : ModalDialog
     {
         /// <summary>
         /// Komplet kluczy lokalizacyjnych potrzebnych do renderowania podsumowania.
@@ -50,7 +50,7 @@ namespace SUSModder.Views
             "Dialogs.UpdateMod.Preview.ConfigUnknown"
         };
 
-        public bool Result { get; private set; }
+        public bool Result => ResultValue is true;
 
         /// <summary>
         /// Podsumowanie aktualizacji zbudowane dla tego dialogu (null, gdy nie udało się go przygotować).
@@ -74,10 +74,24 @@ namespace SUSModder.Views
         private readonly ModUpdateInfo? _updateInfo;
         private CancellationTokenSource? _previewCancellation;
 
+        // Kontrolki szczegółów (dawne nazwy z axaml, FindControl i testy ich używają).
+        private readonly TextBlock CurrentModVersionText = CreateText(null, 13, "TextPrimaryBrush", FontWeight.SemiBold, nameof(CurrentModVersionText));
+        private readonly TextBlock NewModVersionText = CreateText(null, 13, "AccentBrush", FontWeight.SemiBold, nameof(NewModVersionText));
+        private readonly TextBlock AmongVersionText = CreateText(null, 13, "TextPrimaryBrush", FontWeight.SemiBold, nameof(AmongVersionText));
+        private readonly Border PreviewBorder = new() { Name = nameof(PreviewBorder), IsVisible = false };
+        private readonly TextBlock PreviewHeaderText = CreateText(null, 13, "TextPrimaryBrush", FontWeight.SemiBold, nameof(PreviewHeaderText));
+        private readonly TextBlock PreviewLoadingText = CreateText(null, 12, "TextSecondaryBrush", name: nameof(PreviewLoadingText));
+        private readonly TextBlock PreviewErrorText = CreateText(null, 12, "DangerBrush", name: nameof(PreviewErrorText));
+        private readonly TextBlock PreviewAddonsHeaderText = CreateText(null, 12, "TextSecondaryBrush", FontWeight.Medium, nameof(PreviewAddonsHeaderText));
+        private readonly StackPanel PreviewAddonList = new() { Name = nameof(PreviewAddonList), Spacing = 3 };
+        private readonly TextBlock PreviewConfigHeaderText = CreateText(null, 12, "TextSecondaryBrush", FontWeight.Medium, nameof(PreviewConfigHeaderText));
+        private readonly TextBlock PreviewConfigText = CreateText(null, 12, "TextSecondaryBrush", name: nameof(PreviewConfigText));
+        private readonly Border DownloadSizeInfoBorder;
+        private readonly TextBlock DownloadSizeText;
+
         public UpdateModConfirmDialog()
+            : this(new ModUpdateInfo(), new UpdatePreview())
         {
-            InitializeComponent();
-            _localizationService = App.GetService<ILocalizationService>();
         }
 
         public UpdateModConfirmDialog(ModUpdateInfo updateInfo)
@@ -91,19 +105,34 @@ namespace SUSModder.Views
         /// </summary>
         public UpdateModConfirmDialog(ModUpdateInfo updateInfo, UpdatePreview? preview)
         {
-            InitializeComponent();
             _localizationService = App.GetService<ILocalizationService>();
             _updateInfo = updateInfo;
-
-            Title = _localizationService.Get("Dialogs.UpdateMod.Title");
-            TitleText.Text = _localizationService.GetFormatted("Dialogs.UpdateMod.TitleWithName", updateInfo.ModName);
-            MessageText.Text = _localizationService.Get("Dialogs.UpdateMod.Message");
+            (DownloadSizeInfoBorder, DownloadSizeText) = CreateInfoRow(
+                FluentIcons.Common.Symbol.ArrowDownload, nameof(DownloadSizeInfoBorder), nameof(DownloadSizeText), HorizontalAlignment.Stretch);
 
             // Ustaw informacje o wersjach
             var unknownVersion = _localizationService.Get("Dialogs.UpdateMod.UnknownVersion");
             CurrentModVersionText.Text = updateInfo.CurrentVersion ?? unknownVersion;
             NewModVersionText.Text = updateInfo.NewVersion ?? unknownVersion;
             AmongVersionText.Text = updateInfo.RemoteMod?.AmongVersion ?? unknownVersion;
+
+            Width = 550;
+            Height = 500;
+            Build(new ModalDialogOptions
+            {
+                WindowTitle = _localizationService.Get("Dialogs.UpdateMod.Title"),
+                Icon = FluentIcons.Common.Symbol.ArrowSync,
+                Title = _localizationService.GetFormatted("Dialogs.UpdateMod.TitleWithName", updateInfo.ModName),
+                Message = _localizationService.Get("Dialogs.UpdateMod.Message"),
+                MessageMaxWidth = 420,
+                Details = CreateDetailsContent(),
+                ContentMaxHeight = 330,
+                Buttons = new[]
+                {
+                    new ModalDialogButton("ConfirmButton", _localizationService.Get("Dialogs.UpdateMod.UpdateButton"), ModalButtonRole.Primary) { Result = true, IsDefault = true, ShakeIntensity = 6 },
+                    new ModalDialogButton("CancelButton", _localizationService.Get("Updates.NoLater"), ModalButtonRole.Secondary) { Result = false, IsCancel = true }
+                }
+            });
 
             // Asynchronicznie sprawdź rozmiar pliku do pobrania
             var downloadLink = updateInfo.RemoteMod?.GitHubRepoOrLink;
@@ -120,6 +149,42 @@ namespace SUSModder.Views
             {
                 _ = LoadPreviewAsync();
             }
+        }
+
+        /// <summary>„Szczegóły”: wersje, rozmiar do pobrania i podsumowanie aktualizacji (3.1-06).</summary>
+        private Control CreateDetailsContent()
+        {
+            var versions = CreateValueGrid(
+                (_localizationService.Get("Dialogs.UpdateMod.CurrentVersion"), CurrentModVersionText),
+                (_localizationService.Get("Dialogs.UpdateMod.NewVersion"), NewModVersionText),
+                (_localizationService.Get("Dialogs.UpdateMod.AmongVersion"), AmongVersionText));
+
+            // Podsumowanie ukryte, dopóki nie ma kompletu kluczy lokalizacyjnych: bez tekstu nieprzetłumaczonego.
+            foreach (var text in new[] { PreviewHeaderText, PreviewLoadingText, PreviewErrorText, PreviewConfigText })
+                text.TextWrapping = TextWrapping.Wrap;
+            PreviewLoadingText.IsVisible = false;
+            PreviewErrorText.IsVisible = false;
+            PreviewAddonsHeaderText.IsVisible = false;
+            PreviewConfigHeaderText.Margin = new Avalonia.Thickness(0, 4, 0, 0);
+            PreviewConfigHeaderText.IsVisible = false;
+            PreviewConfigText.IsVisible = false;
+            PreviewBorder.Classes.Add("modal-info-row");
+            PreviewBorder.Child = new StackPanel
+            {
+                Spacing = 8,
+                Children =
+                {
+                    PreviewHeaderText, PreviewLoadingText, PreviewErrorText, PreviewAddonsHeaderText,
+                    PreviewAddonList, PreviewConfigHeaderText, PreviewConfigText
+                }
+            };
+
+            return new StackPanel
+            {
+                Spacing = 8,
+                Margin = new Avalonia.Thickness(0, 8, 0, 0),
+                Children = { versions, DownloadSizeInfoBorder, PreviewBorder }
+            };
         }
 
         private async Task LoadDownloadSizeAsync(string downloadUrl)
@@ -307,18 +372,6 @@ namespace SUSModder.Views
             {
                 return "steam";
             }
-        }
-
-        private void ConfirmButton_Click(object? sender, RoutedEventArgs e)
-        {
-            Result = true;
-            Close();
-        }
-
-        private void CancelButton_Click(object? sender, RoutedEventArgs e)
-        {
-            Result = false;
-            Close();
         }
 
         protected override void OnClosed(EventArgs e)

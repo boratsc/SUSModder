@@ -1,22 +1,42 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
-using System;
 using SUSModder.Core.Services.Localization;
 
 namespace SUSModder.Views
 {
-    public partial class UpdateProgressDialog : Window
+    /// <summary>E6: postęp aktualizacji moda/paczki; procent w złotym okręgu i pasek GOLD, bez przycisków.</summary>
+    public class UpdateProgressDialog : ModalDialog
     {
         private readonly ILocalizationService _localizationService;
+        private readonly TextBlock _modNameText;
+        private readonly TextBlock _statusText = new() { Name = "StatusText", Margin = new Thickness(0, 0, 0, 10) };
         private string _modName = string.Empty;
         private string _status = string.Empty;
         private int _progress = 0;
 
         public UpdateProgressDialog()
         {
-            InitializeComponent();
-            DataContext = this;
             _localizationService = App.GetService<ILocalizationService>();
+            _statusText.Classes.Add("modal-message");
+            Width = 500;
+            Height = 280;
+            Build(new ModalDialogOptions
+            {
+                Animation = ModalDialogAnimation.FadeOnly,
+                Title = string.Empty,
+                TitleName = "ModNameText",
+                TitleMargin = new Thickness(0, 0, 0, 12),
+                Body = _statusText,
+                ShowProgress = true,
+                // Zakładamy, że szerokość kontenera to ~410px (440 - 30 padding)
+                ProgressTrackWidth = 410,
+                ContentSpacing = 0,
+                ContentInGridRows = true,
+                PinActionsToBottom = false,
+            });
+            _modNameText = this.FindControl<TextBlock>("ModNameText")!;
+            DataContext = this;
         }
 
         public UpdateProgressDialog(string modName) : this()
@@ -33,7 +53,7 @@ namespace SUSModder.Views
                 _modName = value;
                 Dispatcher.UIThread.Post(() =>
                 {
-                    ModNameText.Text = _localizationService.GetFormatted("Dialogs.Progress.UpdateLabel", value);
+                    _modNameText.Text = _localizationService.GetFormatted("Dialogs.Progress.UpdateLabel", value);
                 });
             }
         }
@@ -46,7 +66,7 @@ namespace SUSModder.Views
                 _status = value;
                 Dispatcher.UIThread.Post(() =>
                 {
-                    StatusText.Text = value;
+                    _statusText.Text = value;
                 });
             }
         }
@@ -57,14 +77,7 @@ namespace SUSModder.Views
             set
             {
                 _progress = value;
-                Dispatcher.UIThread.Post(() =>
-                {
-                    BigPercentText.Text = $"{value}%";
-                    PercentText.Text = $"{value}%";
-                    // Zakładamy, że szerokość kontenera to ~410px (440 - 30 padding)
-                    var maxWidth = 410.0;
-                    ProgressFill.Width = (maxWidth * value) / 100.0;
-                });
+                Dispatcher.UIThread.Post(() => SetProgress(value));
             }
         }
 

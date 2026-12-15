@@ -2,7 +2,8 @@ using System;
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Interactivity;
+using System.Threading.Tasks;
+using FluentIcons.Common;
 using Avalonia.Layout;
 using Avalonia.Media;
 using SUSModder.Core.Models;
@@ -10,26 +11,56 @@ using SUSModder.Core.Services.Localization;
 
 namespace SUSModder.Views
 {
-    public partial class ChangelogDialog : Window
+    public class ChangelogDialog : ModalDialog
     {
         private readonly ChangelogData _changelogData;
         private readonly ILocalizationService _localizationService;
 
-        public ChangelogDialog()
-        {
-            InitializeComponent();
+        private readonly TextBlock VersionDateText = new() { Name = nameof(VersionDateText), Margin = new Thickness(0, 2, 0, 0) };
+        private readonly StackPanel SectionsContainer = new() { Name = nameof(SectionsContainer), Spacing = 0 };
 
-            _changelogData = new ChangelogData();
-            _localizationService = null!;
+        public ChangelogDialog()
+            : this(new ChangelogData(), App.GetService<ILocalizationService>())
+        {
         }
 
         public ChangelogDialog(ChangelogData changelogData, ILocalizationService localizationService)
-            : this()
         {
             _changelogData = changelogData ?? throw new ArgumentNullException(nameof(changelogData));
             _localizationService = localizationService ?? throw new ArgumentNullException(nameof(localizationService));
+            VersionDateText.Classes.Add("modal-message");
+
+            Width = 550;
+            Height = 480;
+            Build(new ModalDialogOptions
+            {
+                WindowTitle = _localizationService.Get("Changelog.WindowTitle"),
+                Icon = Symbol.Info,
+                // Tytuł i wersja w jednym bloku nad listą sekcji (jak w dawnym układzie wierszy Grid).
+                Body = CreateBody(),
+                Padding = new Thickness(24, 40, 24, 24),
+                ContentSpacing = 0,
+                ContentInGridRows = true,
+                PinActionsToBottom = false,
+                Buttons = new[]
+                {
+                    new ModalDialogButton("CloseButton", _localizationService.Get("Changelog.CloseButton"), ModalButtonRole.Primary) { IsDefault = true, IsCancel = true },
+                    new ModalDialogButton("GitHubButton", _localizationService.Get("Changelog.GitHubButton"), ModalButtonRole.Secondary) { OnClick = _ => OpenGitHub() }
+                }
+            });
 
             PopulateDialog();
+        }
+
+        private Grid CreateBody()
+        {
+            var title = new TextBlock { Text = _localizationService.Get("Changelog.WindowTitle") };
+            title.Classes.Add("modal-title");
+            var header = new StackPanel { Spacing = 6, Margin = new Thickness(0, 0, 0, 16), Children = { title, VersionDateText } };
+            // Sekcje changeloga (dodawane dynamicznie z kodu)
+            var sections = new ScrollViewer { MaxHeight = 240, Content = SectionsContainer };
+            Grid.SetRow(sections, 1);
+            return new Grid { RowDefinitions = new RowDefinitions("Auto,Auto"), Children = { header, sections } };
         }
 
         private void PopulateDialog()
@@ -98,14 +129,10 @@ namespace SUSModder.Views
             // (StackPanel poziomy nie pozwala na TextWrapping, bo daje nieskończoną szerokość)
             foreach (var item in section.Items)
             {
-                stackPanel.Children.Add(new TextBlock
-                {
-                    Text = "•  " + item,
-                    TextWrapping = TextWrapping.Wrap,
-                    FontSize = 13,
-                    Foreground = (IBrush)Application.Current!.FindResource("TextSecondaryBrush")!,
-                    Margin = new Thickness(4, 1, 0, 1)
-                });
+                var bullet = CreateText("•  " + item, 13, "TextSecondaryBrush");
+                bullet.TextWrapping = TextWrapping.Wrap;
+                bullet.Margin = new Thickness(4, 1, 0, 1);
+                stackPanel.Children.Add(bullet);
             }
 
             border.Child = stackPanel;
@@ -129,12 +156,7 @@ namespace SUSModder.Views
             return section.Title ?? string.Empty;
         }
 
-        private void OnCloseButtonClick(object? sender, RoutedEventArgs e)
-        {
-            Close();
-        }
-
-        private void OnGitHubButtonClick(object? sender, RoutedEventArgs e)
+        private Task OpenGitHub()
         {
             if (!string.IsNullOrWhiteSpace(_changelogData.GithubUrl))
             {
@@ -142,6 +164,7 @@ namespace SUSModder.Views
             }
 
             Close();
+            return Task.CompletedTask;
         }
     }
 }
