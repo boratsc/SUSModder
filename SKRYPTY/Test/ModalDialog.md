@@ -87,4 +87,10 @@ nad `ResultValue`. Wzory: `MessageDialog`, `ConfirmDialog`, `PromptDialog` (ogó
 
 Testy headless: `SUSModder.Tests/Headless/ModalDialogHeadlessTests.cs` (sam `ModalDialog`),
 `ModalDialogsCharacterizationTests.cs` (zachowanie dawnych okien) i `ModalOverlayHeadlessTests.cs` (nakładka: wynik,
-Enter/Escape, kolejka, dialog zagnieżdżony, postęp, zamknięcie właściciela, fallback do okna). Uruchomienie: `Headless-vm201.md`.
+Enter/Escape, kolejka, dialog zagnieżdżony, postęp, zamknięcie właściciela, fallback do okna) oraz
+`ModalOverlayRenderTests.cs`: render Skia karty w nakładce ze stylami aplikacji (Opacity 1, niezerowe Bounds ikony
+i tytułu, jasne piksele nad przyciskami; klatki `sus50-overlay-<dialog>.png` w katalogu tymczasowym). Testy struktury
+nie wykryją niewidocznej treści: nowy sposób pokazywania sprawdzaj renderem.
+
+Klasy animacji wejścia (`modal-fade`, `modal-icon-anim`, `content-panel`) `ModalDialog` dodaje dopiero przy pokazaniu
+jako okno. Dodane wcześniej startowały na zegarze niepokazanego okna i w nakładce treść zostawała z Opacity 0. Uruchomienie: `Headless-vm201.md`.

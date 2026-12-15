@@ -23,5 +23,7 @@ public static class HeadlessTestAppBuilder
 {
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<HeadlessTestApp>()
-            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = true });
+            // Skia zamiast atrapy rysowania: testy widoczności mogą wyrenderować klatkę (CaptureRenderedFrame).
+            .UseSkia()
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
 }

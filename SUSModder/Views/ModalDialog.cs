@@ -163,6 +163,11 @@ namespace SUSModder.Views
         private const string StylesUri = "avares://SUSModder/Styles/ModalDialogStyle.axaml";
 
         private ModalDialogOptions _options = new();
+
+        // Klasy animacji wejścia dodawane dopiero przy pokazaniu jako okno. Dodane w Build uruchamiały animacje
+        // od razu (okno jest korzeniem drzewa także przed Show) na zegarze okna, które w nakładce nigdy nie rusza:
+        // treść zostawała na klatce 0% (Opacity 0) także po przeniesieniu do nakładki i zdjęciu klas.
+        private readonly List<(StyledElement Element, string Class)> _animationClasses = new();
         private TextBlock? _bigPercentText;
         private TextBlock? _percentText;
         private Border? _progressFill;
@@ -198,7 +203,10 @@ namespace SUSModder.Views
         {
             var host = OverlayFor(owner, out var nested);
             if (host == null)
+            {
+                EnableWindowAnimations();
                 return await base.ShowDialog<TResult>(owner);
+            }
 
             var result = await OpenInOverlay(host, modal: true, nested);
             return result is TResult typed ? typed : default!;
@@ -210,6 +218,7 @@ namespace SUSModder.Views
             var host = OverlayFor(owner, out var nested);
             if (host == null)
             {
+                EnableWindowAnimations();
                 base.Show(owner);
                 return;
             }
@@ -245,17 +254,19 @@ namespace SUSModder.Views
                 throw new InvalidOperationException("Dialog jest już otwarty.");
 
             // Treść przechodzi z okna do karty nakładki; nazwy (FindControl) zostają w zakresie nazw okna.
+            // W nakładce wejście jak panel sukcesu (sam fade-in-panel): klas animacji okna nie dodajemy wcale.
             var content = (Control)Content!;
             Content = null;
-            // W nakładce wejście jak panel sukcesu: sam fade-in-panel, bez wjazdu ikony i treści.
-            foreach (var control in content.GetLogicalDescendants().OfType<Control>().Prepend(content))
-            {
-                control.Classes.Remove("modal-icon-anim");
-                control.Classes.Remove("content-panel");
-            }
 
             _overlayHost = host;
             return host.Open(this, content, modal, nested);
+        }
+
+        private void EnableWindowAnimations()
+        {
+            foreach (var (element, cssClass) in _animationClasses)
+                element.Classes.Add(cssClass);
+            _animationClasses.Clear();
         }
 
         internal void OnOverlayOpened() => OnOpened(EventArgs.Empty);
@@ -295,7 +306,7 @@ namespace SUSModder.Views
             if (options.Animation != ModalDialogAnimation.None)
             {
                 Styles.Add(new StyleInclude(new Uri(StylesUri)) { Source = new Uri(StylesUri) });
-                Classes.Add(options.Animation == ModalDialogAnimation.Full ? "modal-fade" : "modal-fade-quick");
+                _animationClasses.Add((this, options.Animation == ModalDialogAnimation.Full ? "modal-fade" : "modal-fade-quick"));
             }
 
             var animated = options.Animation == ModalDialogAnimation.Full;
@@ -316,7 +327,7 @@ namespace SUSModder.Views
                 : new StackPanel { Spacing = options.ContentSpacing };
             if (animated)
             {
-                content.Classes.Add("content-panel");
+                _animationClasses.Add((content, "content-panel"));
                 content.RenderTransform = new TranslateTransform();
             }
 
@@ -521,7 +532,7 @@ namespace SUSModder.Views
                 border.Classes.Add("danger");
             if (animated)
             {
-                border.Classes.Add("modal-icon-anim");
+                _animationClasses.Add((border, "modal-icon-anim"));
                 border.RenderTransform = new TranslateTransform();
             }
 
