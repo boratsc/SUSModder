@@ -89,19 +89,28 @@ public sealed class InstallationConcurrencyWiringTests
     }
 
     [Fact]
-    public void SharedUpdateReservesModBeforeTouchingCardAndReleasesAfterRollback()
+    public void SharedUpdateGoesThroughTheRunnerAndRollsBackInsideTheReservation()
     {
-        // SUS-66: ręczna, automatyczna i zbiorcza aktualizacja wchodzą tą samą metodą; rezerwacja
-        // przed try (odmowa nie gasi postępu cudzej operacji), zwolnienie w finally, czyli po FailAsync.
+        // SUS-49 etap 4: interaktywna, automatyczna i zbiorcza aktualizacja wchodzą tą samą obwiednią.
+        // Rezerwacja, blokada karty i licznik w runnerze (zachowanie: OperationRunnerTests.IgnoreTargetBusy_*);
+        // cofnięcie konfiguracji (FailAsync) jest w rdzeniu, czyli w ciele operacji, przed zwolnieniem rezerwacji.
         var source = File.ReadAllText(Path.Combine(DirectoryPath(), "MainWindowViewModel.Updates.cs"));
-        var method = Method(source, "private async Task<bool> UpdateSingleModWithDialogAsync(", "private void UpdateModProgress(");
-        int reserve = method.IndexOf("if (!TryReserveModOperation(modItem.Name))", StringComparison.Ordinal);
-        int enter = method.IndexOf("EnterInstallation();", StringComparison.Ordinal);
-        int catchBlock = method.LastIndexOf("await FailAsync(_localizationService.Get(\"Updates.TransactionNotStarted\"));", StringComparison.Ordinal);
-        int release = method.IndexOf("ReleaseModOperation(modItem.Name);", StringComparison.Ordinal);
-        Assert.True(reserve >= 0 && reserve < enter);
-        Assert.True(catchBlock > 0 && release > catchBlock);
-        Assert.Contains("Updates.ModBusy", method[reserve..enter]);
+        var envelope = Method(source, "private async Task<bool> UpdateSingleModWithDialogAsync(", "private async Task<bool> UpdateModCoreAsync(");
+        Assert.Contains("await Operations.RunAsync(new ModItemOperationTarget(modItem)", envelope);
+        Assert.Contains("CountsAsInstallation = true", envelope);
+        Assert.Contains("IgnoreTargetBusy = true", envelope);
+        Assert.Contains("ShowProgress = progressDialog == null", envelope);
+        Assert.Contains("OnBusy = () => RecordFailure(\"Updates.ModBusy\")", envelope);
+        Assert.Contains("UpdateModCoreAsync(modItem, progressDialog,", envelope);
+        Assert.Contains("After = _ => ShowPendingDllDialogsIfNeeded()", envelope);
+
+        var core = Method(source, "private async Task<bool> UpdateModCoreAsync(", "private void UpdateModProgress(");
+        Assert.Contains("await FailAsync(_localizationService.Get(\"Updates.TransactionNotStarted\"));", core);
+        // Rdzeń nie zarządza ani rezerwacją, ani licznikiem, ani flagą karty: robi to wyłącznie runner.
+        Assert.DoesNotContain("EnterInstallation(", core);
+        Assert.DoesNotContain("ExitInstallation(", core);
+        Assert.DoesNotContain("_modReservations", core);
+        Assert.DoesNotContain("IsInstalling =", core);
     }
 
     [Fact]

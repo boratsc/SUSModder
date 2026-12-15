@@ -26,6 +26,23 @@ public sealed class SilentFailureWiringTests
         Assert.Contains("ShowBulkFailuresAsync(failed, \"UI.Bulk.Packs.UpdateFailed\"", bulk);
     }
 
+    // SUS-49 C7: zbiorcza aktualizacja przy niedostępnym katalogu mówi to samo co „Sprawdź aktualizacje".
+    [Fact]
+    public void BulkUpdateReportsCatalogFailureLikeTheInteractiveCheck()
+    {
+        var source = File.ReadAllText(Path.Combine(RepoRoot(), "SUSModder", "ViewModels", "MainWindowViewModel.BulkOperations.cs"));
+        var start = source.IndexOf("private async Task BulkUpdateSelectedAsync()", StringComparison.Ordinal);
+        var end = source.IndexOf("var updatesByName", start, StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start);
+        var guard = source[start..end];
+        // Review #107: niedostępny katalog (HTTP 503) to Success=true z pustą listą; sygnał CatalogUnavailable z Core.
+        Assert.Matches(@"if \(!check\.Success \|\| check\.CatalogUnavailable\)\s*\{(\s*//[^\n]*)*\s*await ShowErrorDialogAsync\(", guard);
+        Assert.Contains("_localizationService.Get(\"Updates.CheckFailedWithoutDetails\")", guard);
+        Assert.Contains("_localizationService.GetFormatted(\"Updates.CheckFailed\", check.ErrorMessage", guard);
+        var interactive = File.ReadAllText(Path.Combine(RepoRoot(), "SUSModder", "ViewModels", "MainWindowViewModel.Updates.cs"));
+        Assert.Contains("GetFormatted(\"Updates.CheckFailed\", result.ErrorMessage", interactive);
+    }
+
     [Fact]
     public void PackQueueRecordsExceptionsAndSkipsMissingUpdates()
     {

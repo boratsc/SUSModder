@@ -1176,13 +1176,32 @@ namespace SUSModder.ViewModels
 
             var currentSelectedMod = SelectedMod;
             bool showNoUpdateMessage = false;
-            bool updateSuccessful = false;
             string? successMessage = null;
 
-            try
+            // SUS-49 etap 4: rezerwacja moda i blokada karty od sprawdzenia katalogu do końca aktualizacji
+            // (wcześniej rezerwacja dopiero w rdzeniu, więc aktualizacja w tle mogła wejść między sprawdzenie a start).
+            // Rdzeń wołany bezpośrednio: rezerwację trzyma ten runner, a cofnięcie konfiguracji biegnie w jej trakcie.
+            // Licznik instalacji dopiero od faktycznej aktualizacji (review #107): przy liczniku > 0 synchronizacja
+            // katalogu pomija przeładowanie listy na stałe, a „Dodaj DLL" trafia do kolejki.
+            await Operations.RunAsync(new ModItemOperationTarget(currentSelectedMod), new OperationOptions
             {
-                currentSelectedMod.ShowProgress = true;
-                currentSelectedMod.IsInstalling = true;
+                OnBusy = () =>
+                {
+                    ToastService.ShowWarning(_localizationService.Get("ModOperations.ModBusy"));
+                    return Task.CompletedTask;
+                },
+                OnError = _ => ShowErrorDialogAsync(
+                    _localizationService.Get("ModOperations.UpdateError"),
+                    _localizationService.Get("ModOperations.UpdateConfigError")),
+                After = async _ =>
+                {
+                    await ShowPendingDllDialogsIfNeeded();
+                    await RefreshStatusBarAsync();
+                    AvailableUpdatesCount = 0;
+                    await CheckForModUpdatesForStatusBarAsync(force: true);
+                }
+            }, async () =>
+            {
                 currentSelectedMod.InstallStatusMessage = _localizationService.Get("Updates.CheckingUpdate");
                 currentSelectedMod.InstallProgress = 10;
 
@@ -1195,43 +1214,36 @@ namespace SUSModder.ViewModels
                     await Task.Delay(1500);
                     showNoUpdateMessage = true;
                     ToastService.ShowInfo(_localizationService.Get("Toast.AllModsUpToDate"));
+                    return OperationOutcome.Succeeded;
                 }
-                else
+
+                string? failureMessage = null;
+                bool updated;
+                try
                 {
-                    string? failureMessage = null;
-                    bool success = await UpdateSingleModWithDialogAsync(currentSelectedMod, null, onFailure: message => failureMessage = message, checkedUpdate: updatedModConfig);
-                    if (success)
-                    {
-                        currentSelectedMod.InstallProgress = 100;
-                        currentSelectedMod.InstallStatusMessage = _localizationService.Get("ModOperations.UpdateComplete");
-                        updateSuccessful = true;
-                        successMessage = _localizationService.GetFormatted("ModOperations.ModUpdatedSuccess", currentSelectedMod.Name, currentSelectedMod.ModVersion);
-                        ToastService.ShowSuccess(_localizationService.GetFormatted("Toast.ModUpdated", currentSelectedMod.Name, currentSelectedMod.ModVersion));
-                        RefreshModsSortingKeepSelection(currentSelectedMod);
-                    }
-                    else if (failureMessage != null)
-                    {
-                        await ShowErrorDialogAsync(failureMessage, _localizationService.Get("ModOperations.UpdateConfigError"));
-                    }
+                    EnterInstallation(); // podbija licznik jako pierwsze, więc Exit w finally jest zawsze sparowane
+                    updated = await UpdateModCoreAsync(currentSelectedMod, null, onFailure: message => failureMessage = message, checkedUpdate: updatedModConfig);
                 }
-            }
-            catch (Exception ex)
-            {
-                AppDiagnostics.Write($"[Update] Exception: {ex.Message}");
-                await ShowErrorDialogAsync(
-                    _localizationService.Get("ModOperations.UpdateError"),
-                    _localizationService.Get("ModOperations.UpdateConfigError"));
-            }
-            finally
-            {
-                currentSelectedMod.ShowProgress = false;
-                currentSelectedMod.InstallProgress = 0;
-                currentSelectedMod.InstallStatusMessage = string.Empty;
-                currentSelectedMod.IsInstalling = false;
-                await RefreshStatusBarAsync();
-                AvailableUpdatesCount = 0;
-                await CheckForModUpdatesForStatusBarAsync(force: true);
-            }
+                finally
+                {
+                    ExitInstallation();
+                }
+
+                if (!updated)
+                {
+                    // Dialog błędu, gdy karta jest jeszcze zablokowana (jak przed migracją).
+                    if (failureMessage != null)
+                        await ShowErrorDialogAsync(failureMessage, _localizationService.Get("ModOperations.UpdateConfigError"));
+                    return OperationOutcome.Failed;
+                }
+
+                currentSelectedMod.InstallProgress = 100;
+                currentSelectedMod.InstallStatusMessage = _localizationService.Get("ModOperations.UpdateComplete");
+                successMessage = _localizationService.GetFormatted("ModOperations.ModUpdatedSuccess", currentSelectedMod.Name, currentSelectedMod.ModVersion);
+                ToastService.ShowSuccess(_localizationService.GetFormatted("Toast.ModUpdated", currentSelectedMod.Name, currentSelectedMod.ModVersion));
+                RefreshModsSortingKeepSelection(currentSelectedMod);
+                return OperationOutcome.Succeeded;
+            });
 
             if (showNoUpdateMessage)
             {
@@ -1239,7 +1251,7 @@ namespace SUSModder.ViewModels
                     _localizationService.Get("ModOperations.InfoTitle"),
                     _localizationService.GetFormatted("ModOperations.AlreadyLatestVersion", currentSelectedMod.Name));
             }
-            else if (updateSuccessful && successMessage != null)
+            else if (successMessage != null)
             {
                 await ShowMessageAsync(_localizationService.Get("ModOperations.SuccessTitle"), successMessage);
             }

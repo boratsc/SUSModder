@@ -285,7 +285,8 @@ public sealed class VersionChangeTransactionTests : IDisposable
         Assert.True(fail > read && fail < touched,
             "Odmowa platformy musi iść przez FailAsync przed zapisem konfiguracji");
         Assert.DoesNotContain("ShowPostInstallFailureFlowAsync", method);
-        Assert.Contains("finally", method);
+        // Sprzątanie (rezerwacja, licznik, karta) przy każdym wyjściu robi runner (SUS-49 etap 4).
+        Assert.Contains("await Operations.RunAsync(new ModItemOperationTarget(modItem)", method);
         // Platforma czytana bezpośrednio z ustawień, wzorem ścieżki aktualizacji: DeterminePlatform
         // połyka błąd odczytu i zwraca steam, więc nie wolno go tu użyć (SUS-44).
         Assert.Contains("_userSettingsService.LoadUserSettings().Mode", method);

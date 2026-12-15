@@ -28,6 +28,13 @@ namespace SUSModder.Core.Utilities
         /// <summary>false: karta zablokowana, ale bez paska (postęp pokazywany gdzie indziej).</summary>
         public bool ShowProgress { get; init; } = true;
 
+        /// <summary>
+        /// Wejście sprawdza tylko rezerwację, nie flagę karty (aktualizacja moda: celowo, żeby odmowa nie zależała
+        /// od flagi ustawianej przez wołającego). Karta zajęta już przy wejściu nie jest ruszana ani przy wejściu,
+        /// ani przy sprzątaniu: flagę zdejmuje ten, kto ją ustawił.
+        /// </summary>
+        public bool IgnoreTargetBusy { get; init; }
+
         /// <summary>Odmowa (karta zajęta albo rezerwacja u kogoś innego). null = cicho (kolejki).</summary>
         public Func<Task>? OnBusy { get; init; }
 
@@ -87,11 +94,15 @@ namespace SUSModder.Core.Utilities
             {
                 await _onUiThread(() =>
                 {
-                    if (!_reservations.TryBegin(key, target.IsBusy))
+                    var cardBusy = target.IsBusy;
+                    if (!_reservations.TryBegin(key, cardBusy && !options.IgnoreTargetBusy))
                         return;
                     reserved = true;
-                    busySet = true; // przed wywołaniem: częściowo ustawioną flagę też trzeba zdjąć
-                    target.SetBusy(true, options.ShowProgress);
+                    if (!cardBusy)
+                    {
+                        busySet = true; // przed wywołaniem: częściowo ustawioną flagę też trzeba zdjąć
+                        target.SetBusy(true, options.ShowProgress);
+                    }
                     if (options.CountsAsInstallation)
                     {
                         counted = true;

@@ -55,6 +55,47 @@ public sealed class OperationGuardWiringTests
         Assert.Contains("UninstallCommand.ThrownExceptions.Subscribe(HandleCommandError);", vm);
     }
 
+    // SUS-49 etap 4: ręczne „Aktualizuj" trzyma rezerwację od sprawdzenia katalogu do końca aktualizacji
+    // i woła rdzeń bezpośrednio (obwiednia UpdateSingleModWithDialogAsync dostałaby odmowę od własnej rezerwacji).
+    [Fact]
+    public void ManualUpdateRunsThroughTheRunnerAndCallsTheCoreUnderItsReservation()
+    {
+        var update = Method(Source("ModOperations"), "private async Task UpdateSelectedModAsync()");
+
+        var run = update.IndexOf("await Operations.RunAsync(new ModItemOperationTarget(currentSelectedMod)", StringComparison.Ordinal);
+        Assert.True(run >= 0);
+        Assert.True(run < update.IndexOf("CheckSingleModUpdateAsync(", StringComparison.Ordinal));
+        Assert.True(run < update.IndexOf("await UpdateModCoreAsync(currentSelectedMod, null,", StringComparison.Ordinal));
+        Assert.Contains("checkedUpdate: updatedModConfig", update);
+        Assert.DoesNotContain("UpdateSingleModWithDialogAsync(", update);
+        // Review #107: licznik instalacji tylko wokół rdzenia, nie w czasie sprawdzania katalogu (synchronizacja
+        // katalogu pomija przeładowanie listy przy liczniku > 0, a „Dodaj DLL" idzie do kolejki).
+        Assert.DoesNotContain("CountsAsInstallation", update);
+        int check = update.IndexOf("CheckSingleModUpdateAsync(", StringComparison.Ordinal);
+        int enter = update.IndexOf("EnterInstallation();", StringComparison.Ordinal);
+        int core = update.IndexOf("await UpdateModCoreAsync(currentSelectedMod, null,", StringComparison.Ordinal);
+        int exit = update.IndexOf("ExitInstallation();", StringComparison.Ordinal);
+        Assert.True(check < enter && enter < core && core < exit);
+        Assert.Contains("finally", update[core..exit]);
+        Assert.Contains("ModOperations.ModBusy", update);
+        Assert.Contains("ModOperations.UpdateError", update);
+        // Odświeżenia po operacji w After (po zwolnieniu licznika, wyjątek do logu); komunikat sukcesu po nich.
+        var after = update.IndexOf("After = ", StringComparison.Ordinal);
+        Assert.True(after > run && after < update.IndexOf("CheckForModUpdatesForStatusBarAsync(force: true)", StringComparison.Ordinal));
+        // Kolejka dialogów DLL opróżniana po każdym wyniku (także „brak aktualizacji").
+        Assert.Contains("await ShowPendingDllDialogsIfNeeded();", update[after..update.IndexOf("}, async () =>", after, StringComparison.Ordinal)]);
+        Assert.True(update.LastIndexOf("ModOperations.SuccessTitle", StringComparison.Ordinal) > update.IndexOf("});", after, StringComparison.Ordinal));
+        Assert.DoesNotContain("IsInstalling = true", update);
+    }
+
+    [Fact]
+    public void ManualUpdateCommandIsTaskBasedWithErrorHandler()
+    {
+        var vm = Source("cs");
+        Assert.Contains("UpdateCommand = ReactiveCommand.CreateFromTask(UpdateSelectedModAsync);", vm);
+        Assert.Contains("UpdateCommand.ThrownExceptions.Subscribe(HandleCommandError);", vm);
+    }
+
     [Fact]
     public void LaunchRunsThroughTheRunnerSoSUStatsDecisionIsUnderTheReservation()
     {
@@ -165,7 +206,7 @@ public sealed class OperationGuardWiringTests
         var mod = new ModItem { Name = "Town of Us" };
         var target = new SUSModder.ViewModels.Helpers.ModItemOperationTarget(mod);
 
-        Assert.Equal("Town of Us", target.Key); // TryReserveModOperation(modItem.Name) w aktualizacji
+        Assert.Equal("Town of Us", target.Key); // ten sam klucz w aktualizacji (UpdateSingleModWithDialogAsync)
 
         target.SetBusy(true, false);
         Assert.True(mod.IsInstalling);

@@ -140,20 +140,9 @@ namespace SUSModder.ViewModels
             SyncIsAnyModInstalling();
         }
 
-        // SUS-66: jedna instalacja/aktualizacja na mod naraz. IsInstalling tego nie zapewnia: ścieżka
-        // automatyczna go nie sprawdza, a ręczna ustawia go przed wejściem do wspólnej aktualizacji.
+        // SUS-66: jedna operacja na mod naraz. IsInstalling tego nie zapewnia: aktualizacja moda wchodzi
+        // tylko po rezerwacji (OperationOptions.IgnoreTargetBusy). Rezerwuje wyłącznie OperationRunner.
         private readonly SUSModder.Core.Utilities.ModOperationReservations _modReservations = new();
-
-        /// <summary>Rezerwuje mod na czas całej operacji, łącznie z cofnięciem konfiguracji po błędzie.</summary>
-        internal bool TryReserveModOperation(string modName)
-        {
-            return _modReservations.TryReserve(modName);
-        }
-
-        internal void ReleaseModOperation(string modName)
-        {
-            _modReservations.Release(modName);
-        }
 
         // SUS-49: wspólna obwiednia operacji (rezerwacja + blokada karty + licznik + sprzątanie + siatka na wyjątki).
         private SUSModder.Core.Utilities.OperationRunner? _operationRunner;
@@ -817,6 +806,7 @@ public ReactiveCommand<Unit, Unit> CreateLocalPackCommand { get; } = null!;
             CheckForAppUpdatesCommand.ThrownExceptions.Subscribe(HandleCommandError);
             // SUS-49 C5: wyjątek spoza runnera to dialog, nie zamknięcie aplikacji przez domyślny handler ReactiveUI.
             UninstallCommand.ThrownExceptions.Subscribe(HandleCommandError);
+            UpdateCommand.ThrownExceptions.Subscribe(HandleCommandError);
 
             AppDiagnostics.Write("[MainWindowViewModel] Starting Discord icon preloader...");
             _ = Task.Run(async () =>
