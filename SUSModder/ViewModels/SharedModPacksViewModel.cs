@@ -140,6 +140,8 @@ public sealed class SharedModPacksViewModel : ViewModelBase
         {
             this.RaiseAndSetIfChanged(ref _isLoading, value);
             this.RaisePropertyChanged(nameof(IsNotLoading));
+            this.RaisePropertyChanged(nameof(IsSharedPacksGridVisible));
+            this.RaisePropertyChanged(nameof(ShowSharedPacksEmptyState));
         }
     }
 
@@ -155,6 +157,7 @@ public sealed class SharedModPacksViewModel : ViewModelBase
             this.RaisePropertyChanged(nameof(HeaderText));
             this.RaisePropertyChanged(nameof(ShowSharedPacksEmptyState));
             this.RaisePropertyChanged(nameof(IsSharedPacksGridVisible));
+            this.RaisePropertyChanged(nameof(IsAtLimit));
         }
     }
 
@@ -166,6 +169,7 @@ public sealed class SharedModPacksViewModel : ViewModelBase
         {
             this.RaiseAndSetIfChanged(ref _maxAllowed, value);
             this.RaisePropertyChanged(nameof(HeaderText));
+            this.RaisePropertyChanged(nameof(IsAtLimit));
         }
     }
 
