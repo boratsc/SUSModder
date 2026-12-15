@@ -112,5 +112,11 @@ namespace SUSModder.Core.GameIntegration
             _output?.Write(line);
             LogToFile(line);
         }
+
+        /// <summary>Wspólne kroki instalacji (FullModArchive) piszą przez <see cref="Write"/>, więc trafiają też do epic.log.txt.</summary>
+        private sealed class EpicLogOutput(EpicVersionManager owner) : IDiagnosticsOutput
+        {
+            public void Write(string line) => owner.Write(line);
+        }
     }
 }
