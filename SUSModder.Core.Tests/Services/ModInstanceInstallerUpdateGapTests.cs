@@ -218,9 +218,18 @@ public class ModInstanceInstallerUpdateGapTests : IDisposable
         var (db, repo) = await OpenAsync();
         await using var _ = db;
         var path = AddInstance(repo, "a", version: "1.2.3", amongVersion: "game-1");
-
-        await Assert.ThrowsAsync<ArgumentNullException>(() =>
-            Update(new ModInstanceInstaller(repo, new FakeFullModInstaller()), "a", NewFull(version: null, among: null)));
+        // Budowanie adresu pobrania zależy od globalnego klienta API; test odtwarza stan bez niego.
+        var previousClient = SUSModderApiClientProvider.TryGetDefault();
+        SUSModderApiClientProvider.ResetForTests();
+        try
+        {
+            await Assert.ThrowsAsync<ArgumentNullException>(() =>
+                Update(new ModInstanceInstaller(repo, new FakeFullModInstaller()), "a", NewFull(version: null, among: null)));
+        }
+        finally
+        {
+            if (previousClient != null) SUSModderApiClientProvider.SetDefault(previousClient);
+        }
 
         var stored = repo.GetInstance("a")!;
         Assert.Equal(("1.2.3", "game-1"), (stored.FullModVersion, stored.AmongVersion));
