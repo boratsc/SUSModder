@@ -820,7 +820,7 @@ namespace SUSModder.ViewModels
                         AppDiagnostics.Write($"[BulkUninstall] {msg}"));
 
                     bool deleteSuccess = await FileSystemUtilities.SafeDeleteDirectoryAsync(
-                        currentSelectedMod.InstallPath,
+                        currentSelectedMod.InstallPath!,
                         currentSelectedMod.Name,
                         diagnosticsOutput,
                         ShowConfirmDialogAsync);

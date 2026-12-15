@@ -140,7 +140,7 @@ public sealed partial class ModPackInstaller
         if (!TryBuildCustomFullModConfig(pack, customFull, out config, out errorMessage))
             return false;
 
-        var strict = WithExactGameVersion(config, pack, bypassTrimmedMetadata: true);
+        var strict = WithExactGameVersion(config!, pack, bypassTrimmedMetadata: true);
         if (strict == null)
         {
             // Fail-closed: nie zostawiajmy przyciętego configu z pierwszego kroku, bo wywołujący mógłby go użyć.
