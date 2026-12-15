@@ -165,7 +165,7 @@ public sealed class OperationGuardWiringTests
         var mod = new ModItem { Name = "Town of Us" };
         var target = new SUSModder.ViewModels.Helpers.ModItemOperationTarget(mod);
 
-        Assert.Equal("Town of Us", target.Key); // TryReserveModOperation(modItem.Name) w aktualizacji
+        Assert.Equal("Town of Us", target.Key); // ten sam klucz w aktualizacji (UpdateSingleModWithDialogAsync)
 
         target.SetBusy(true, false);
         Assert.True(mod.IsInstalling);

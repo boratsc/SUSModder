@@ -5,7 +5,7 @@ namespace SUSModder.ViewModels.Helpers;
 /// <summary>Karta moda dla <see cref="OperationRunner"/>: IsInstalling blokuje akcje, ShowProgress pokazuje pasek.</summary>
 internal sealed class ModItemOperationTarget(ModItem mod) : IOperationTarget
 {
-    // Sama nazwa: ten sam klucz rezerwacji co aktualizacja (TryReserveModOperation).
+    // Sama nazwa: jeden klucz rezerwacji dla instalacji, aktualizacji, odinstalowania i uruchomienia.
     public string Key => mod.Name;
     public bool IsBusy => mod.IsInstalling;
 

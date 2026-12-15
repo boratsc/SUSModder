@@ -578,6 +578,12 @@ namespace SUSModder.ViewModels
             return existingModItem;
         }
 
+        /// <summary>
+        /// Aktualizacja moda przez wspólny runner (SUS-49 etap 4): rezerwacja moda i blokada karty razem, licznik
+        /// instalacji, sprzątanie zawsze. Wejście tylko po rezerwacji (IgnoreTargetBusy): flaga karty nie decyduje
+        /// o odmowie, a cudzej flagi runner nie zdejmuje. Z oknem postępu karta jest zablokowana bez paska (C1).
+        /// Wołający, który sam trzyma rezerwację moda (ręczne „Aktualizuj"), woła <see cref="UpdateModCoreAsync"/>.
+        /// </summary>
         private async Task<bool> UpdateSingleModWithDialogAsync(
             ModItem modItem,
             UpdateProgressDialog? progressDialog,
@@ -586,7 +592,41 @@ namespace SUSModder.ViewModels
             Action<string>? onFailure = null,
             ModConfiguration? checkedUpdate = null)
         {
-            bool counted = false;
+            // Odmowa i wyjątek spoza rdzenia idą tym samym kanałem co błąd aktualizacji (podsumowanie, onFailure),
+            // bez cofania konfiguracji: nic jeszcze nie zostało zapisane.
+            Task RecordFailure(string key)
+            {
+                var message = _localizationService.Get(key);
+                _updateFailureDetails[modItem.Name] = message;
+                onFailure?.Invoke(message);
+                return Task.CompletedTask;
+            }
+
+            var outcome = await Operations.RunAsync(new ModItemOperationTarget(modItem), new OperationOptions
+            {
+                CountsAsInstallation = true,
+                IgnoreTargetBusy = true,
+                ShowProgress = progressDialog == null,
+                OnBusy = () => RecordFailure("Updates.ModBusy"),
+                OnError = _ => RecordFailure("Updates.TransactionNotStarted")
+            }, async () => await UpdateModCoreAsync(modItem, progressDialog, approvedTarget, onTargetDrift, onFailure, checkedUpdate)
+                ? OperationOutcome.Succeeded
+                : OperationOutcome.Failed);
+            return outcome == OperationOutcome.Succeeded;
+        }
+
+        /// <summary>
+        /// Rdzeń aktualizacji moda: transakcja, kopia zapasowa, cofnięcie konfiguracji i karty po błędzie.
+        /// Wołający musi trzymać rezerwację moda i licznik instalacji (runner), bo cofnięcie biegnie w jej trakcie.
+        /// </summary>
+        private async Task<bool> UpdateModCoreAsync(
+            ModItem modItem,
+            UpdateProgressDialog? progressDialog,
+            ApprovedUpdateTarget? approvedTarget = null,
+            Action? onTargetDrift = null,
+            Action<string>? onFailure = null,
+            ModConfiguration? checkedUpdate = null)
+        {
             var configService = new ConfigService();
             var diagnosticsOutput = new UIDiagnosticsOutput(message =>
                 AppDiagnostics.Write($"[Update-{modItem.Name}] {message}"));
@@ -643,27 +683,8 @@ namespace SUSModder.ViewModels
                 onFailure?.Invoke(message);
             }
 
-            // Rezerwacja przed jakąkolwiek zmianą karty: przy odmowie finally nie może zgasić
-            // postępu operacji, która trzyma ten mod.
-            if (!TryReserveModOperation(modItem.Name))
-            {
-                await FailAsync(_localizationService.Get("Updates.ModBusy"));
-                return false;
-            }
-
             try
             {
-                EnterInstallation();
-                counted = true;
-                if (progressDialog == null)
-                    await Dispatcher.UIThread.InvokeAsync(() =>
-                    {
-                        modItem.IsInstalling = true;
-                        modItem.ShowProgress = true;
-                        modItem.InstallStatusMessage = _localizationService.Get("Updates.CheckingUpdate");
-                        modItem.InstallProgress = 5;
-                    });
-
                 previousEntry = configService.LoadConfig().FirstOrDefault(c => c.ModName == modItem.Name)?.Copy();
                 UpdateModProgress(modItem, progressDialog, 10, _localizationService.Get("Updates.CheckingUpdate"));
                 // Ścieżka ręczna przekazuje wynik swojego sprawdzenia: drugie pobranie katalogu mogłoby
@@ -829,24 +850,6 @@ namespace SUSModder.ViewModels
                 AppDiagnostics.Write($"Error updating single mod {modItem.Name}: {ex}");
                 await FailAsync(_localizationService.Get("Updates.TransactionNotStarted"));
                 return false;
-            }
-            finally
-            {
-                ReleaseModOperation(modItem.Name);
-                if (counted)
-                {
-                    ExitInstallation();
-                }
-                if (progressDialog == null)
-                {
-                    Dispatcher.UIThread.Post(() =>
-                    {
-                        modItem.ShowProgress = false;
-                        modItem.IsInstalling = false;
-                        modItem.InstallStatusMessage = string.Empty;
-                        modItem.InstallProgress = 0;
-                    });
-                }
             }
         }
 
