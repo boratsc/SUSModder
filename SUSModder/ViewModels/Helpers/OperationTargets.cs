@@ -29,7 +29,9 @@ internal sealed class ModItemOperationTarget(ModItem mod) : IOperationTarget
 /// <summary>Wiersz zestawu dla <see cref="OperationRunner"/>. Klucz po InstanceId przetrwa podmianę wiersza przy odświeżeniu listy.</summary>
 internal sealed class PackOperationTarget(ModInstanceItem pack) : IOperationTarget
 {
-    public string Key => "pack:" + pack.InstanceId;
+    public static string KeyFor(string instanceId) => "pack:" + instanceId;
+
+    public string Key => KeyFor(pack.InstanceId);
     public bool IsBusy => pack.IsFileOperationRunning;
 
     public void SetBusy(bool busy, bool showProgress)
@@ -38,4 +40,12 @@ internal sealed class PackOperationTarget(ModInstanceItem pack) : IOperationTarg
         pack.Progress = 0;
         pack.StatusMessage = string.Empty;
     }
+}
+
+/// <summary>Sama rezerwacja klucza, bez karty (zestaw bez wiersza na liście, naprawa z własnymi flagami).</summary>
+internal sealed class ReservationOnlyTarget(string key) : IOperationTarget
+{
+    public string Key => key;
+    public bool IsBusy => false;
+    public void SetBusy(bool busy, bool showProgress) { }
 }

@@ -9,6 +9,7 @@ using SUSModder.Core.Configuration;
 using SUSModder.Core.Data;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Utilities;
 using SUSModder.Services;
 using SUSModder.ViewModels.Helpers;
 
@@ -139,24 +140,41 @@ public partial class MainWindowViewModel
             new ModPackRepairOutcome(ModPackRepairOutcomeKind.Unavailable, "mod_pack_repair_failed"),
             item.SourcePackCode);
         // Blokada jest tylko na tym wpisie: naprawa innego zestawu ani jego aktualizacja nie czekają.
-        item.IsRepairActionRunning = true;
-        try
-        {
-            outcome = await GetModPackRepairFlow().RepairAsync(
-                item,
-                () => ReferenceEquals(SelectedPackInstance, item));
-        }
-        catch (Exception ex)
-        {
-            AppDiagnostics.Write($"[PackRepair] Błąd akcji: {ex.Message}");
-            await Dispatcher.UIThread.InvokeAsync(() => ShowErrorDialogAsync(
-                ModPackRepairMessages.Error(_localizationService, "mod_pack_repair_failed"),
-                _localizationService.Get("UI.Packs.Repair.FailedTitle")));
-        }
-        finally
-        {
-            item.IsRepairActionRunning = false;
-        }
+        // SUS-49 (review #106): ta sama rezerwacja zestawu co aktualizacja, uruchomienie, klon i usunięcie. Flagi
+        // wiersza nie wystarczą: odświeżenie listy podmienia wiersz w trakcie operacji (nowy obiekt bez flag).
+        // Odmowa = toast, bez kroku naprawy; wynik zostaje Unavailable bez kodu (bez drugiego komunikatu).
+        var busy = await Operations.RunAsync(new ReservationOnlyTarget(PackOperationTarget.KeyFor(item.InstanceId)),
+            new OperationOptions
+            {
+                OnBusy = () =>
+                {
+                    ToastService.ShowWarning(_localizationService.Get("ModPacks.PackOperationBusy"));
+                    return Task.CompletedTask;
+                }
+            },
+            async () =>
+            {
+                item.IsRepairActionRunning = true;
+                try
+                {
+                    outcome = await GetModPackRepairFlow().RepairAsync(
+                        item,
+                        () => ReferenceEquals(SelectedPackInstance, item));
+                }
+                catch (Exception ex)
+                {
+                    AppDiagnostics.Write($"[PackRepair] Błąd akcji: {ex.Message}");
+                    await Dispatcher.UIThread.InvokeAsync(() => ShowErrorDialogAsync(
+                        ModPackRepairMessages.Error(_localizationService, "mod_pack_repair_failed"),
+                        _localizationService.Get("UI.Packs.Repair.FailedTitle")));
+                }
+                finally
+                {
+                    item.IsRepairActionRunning = false;
+                }
+            }) == OperationOutcome.Busy;
+        if (busy)
+            return;
 
         if (outcome.Outcome is { Kind: ModPackRepairOutcomeKind.Unavailable, ErrorCode: not null } &&
             outcome.Outcome.ErrorCode != "mod_pack_repair_in_progress")

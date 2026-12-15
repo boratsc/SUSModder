@@ -76,6 +76,9 @@ namespace SUSModder.Core.Utilities
 
         public async Task<OperationOutcome> RunAsync(IOperationTarget target, OperationOptions options, Func<Task<OperationOutcome>> body)
         {
+            // Klucz raz przy wejściu: zwalniamy dokładnie to, co zarezerwowaliśmy, nawet gdy źródło klucza
+            // (np. nazwa moda) zmieni się w trakcie operacji.
+            var key = target.Key;
             bool reserved = false, busySet = false, counted = false;
             Exception? error = null;
             var outcome = OperationOutcome.Failed;
@@ -84,7 +87,7 @@ namespace SUSModder.Core.Utilities
             {
                 await _onUiThread(() =>
                 {
-                    if (!_reservations.TryBegin(target.Key, target.IsBusy))
+                    if (!_reservations.TryBegin(key, target.IsBusy))
                         return;
                     reserved = true;
                     busySet = true; // przed wywołaniem: częściowo ustawioną flagę też trzeba zdjąć
@@ -103,7 +106,7 @@ namespace SUSModder.Core.Utilities
 
             if (error == null && !reserved)
             {
-                await SafeAsync(target, "OnBusy", options.OnBusy);
+                await SafeAsync(key, "OnBusy", options.OnBusy);
                 return OperationOutcome.Busy;
             }
 
@@ -120,19 +123,19 @@ namespace SUSModder.Core.Utilities
                 }
             }
 
-            await CleanupAsync(target, busySet, reserved, counted);
+            await CleanupAsync(target, key, busySet, reserved, counted);
 
             if (error != null)
             {
-                _log($"[Operation {target.Key}] {error}");
-                await SafeAsync(target, "OnError", options.OnError == null ? null : () => options.OnError(error));
+                _log($"[Operation {key}] {error}");
+                await SafeAsync(key, "OnError", options.OnError == null ? null : () => options.OnError(error));
             }
 
-            await SafeAsync(target, "After", options.After == null ? null : () => options.After(outcome));
+            await SafeAsync(key, "After", options.After == null ? null : () => options.After(outcome));
             return outcome;
         }
 
-        private async Task CleanupAsync(IOperationTarget target, bool busySet, bool reserved, bool counted)
+        private async Task CleanupAsync(IOperationTarget target, string key, bool busySet, bool reserved, bool counted)
         {
             try
             {
@@ -141,13 +144,13 @@ namespace SUSModder.Core.Utilities
             }
             catch (Exception ex)
             {
-                _log($"[Operation {target.Key}] Reset karty: {ex}");
+                _log($"[Operation {key}] Reset karty: {ex}");
             }
             finally
             {
                 // Rezerwacja i licznik zwalniane nawet gdy dispatcher nie przyjmie resetu (zamykanie aplikacji).
                 if (reserved)
-                    _reservations.Release(target.Key);
+                    _reservations.Release(key);
                 if (counted)
                 {
                     try
@@ -156,13 +159,13 @@ namespace SUSModder.Core.Utilities
                     }
                     catch (Exception ex)
                     {
-                        _log($"[Operation {target.Key}] Zwolnienie licznika: {ex}");
+                        _log($"[Operation {key}] Zwolnienie licznika: {ex}");
                     }
                 }
             }
         }
 
-        private async Task SafeAsync(IOperationTarget target, string stage, Func<Task>? action)
+        private async Task SafeAsync(string key, string stage, Func<Task>? action)
         {
             if (action == null)
                 return;
@@ -172,7 +175,7 @@ namespace SUSModder.Core.Utilities
             }
             catch (Exception ex)
             {
-                _log($"[Operation {target.Key}] {stage}: {ex}");
+                _log($"[Operation {key}] {stage}: {ex}");
             }
         }
     }

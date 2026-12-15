@@ -1259,11 +1259,11 @@ namespace SUSModder.ViewModels
 
             var currentSelectedMod = SelectedMod;
 
-            // SUS-49: rezerwacja moda (jak instalacja, aktualizacja i odinstalowanie zbiorcze, C1), blokada karty
-            // na czas decyzji i licznik pracy w toku (C10: FAB, odświeżenie listy czeka) idą przez wspólny runner.
+            // SUS-49: rezerwacja moda (jak instalacja, aktualizacja i odinstalowanie zbiorcze, C1) i blokada karty
+            // na czas decyzji idą przez wspólny runner. Bez licznika instalacji: odświeżenie katalogu pominięte przy
+            // liczniku > 0 przepada (StatusBar), a odłożone dialogi DLL czekałyby na następną instalację.
             await Operations.RunAsync(new ModItemOperationTarget(currentSelectedMod), new OperationOptions
             {
-                CountsAsInstallation = true,
                 OnBusy = () =>
                 {
                     ToastService.ShowWarning(_localizationService.Get("ModOperations.ModBusy"));
@@ -1272,12 +1272,8 @@ namespace SUSModder.ViewModels
                 OnError = _ => ShowErrorDialogAsync(
                     _localizationService.GetFormatted("ModOperations.UninstallFailed", currentSelectedMod.Name),
                     _localizationService.Get("Dialogs.Error.Title")),
-                // Jak po instalacji: dialogi DLL odłożone na czas licznika > 0 nie mogą czekać do następnej instalacji.
-                After = async _ =>
-                {
-                    await ShowPendingDllDialogsIfNeeded();
-                    await RefreshStatusBarAsync();
-                }
+                // Odśwież statystyki status bara
+                After = _ => RefreshStatusBarAsync()
             }, async () =>
             {
                 if (string.IsNullOrEmpty(currentSelectedMod.InstallPath))

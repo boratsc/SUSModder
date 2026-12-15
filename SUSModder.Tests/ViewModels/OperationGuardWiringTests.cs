@@ -29,7 +29,7 @@ public sealed class OperationGuardWiringTests
     // SUS-49: rezerwacja, blokada karty i zwolnienie przy każdym wyjściu robi OperationRunner (testy zachowania w
     // SUSModder.Core.Tests/Utilities/OperationRunnerTests); tu sprawdzamy, że operacja idzie przez niego z kartą moda.
     [Fact]
-    public void SingleUninstallRunsThroughTheRunnerWithModCardCountedAndBusyToast()
+    public void SingleUninstallRunsThroughTheRunnerWithModCardAndBusyToast()
     {
         var uninstall = Method(Source("ModOperations"), "private async Task UninstallAsync()");
 
@@ -38,7 +38,8 @@ public sealed class OperationGuardWiringTests
         // Ścieżka i dialog potwierdzenia dopiero w operacji (pod rezerwacją).
         Assert.True(run < uninstall.IndexOf("ModsInstallPathGuard.IsSafeToDelete", StringComparison.Ordinal));
         Assert.True(run < uninstall.IndexOf("SafeDeleteDirectoryAsync", StringComparison.Ordinal));
-        Assert.Contains("CountsAsInstallation = true", uninstall);
+        // Bez licznika instalacji (review #106): pominięte odświeżenie katalogu i dialogi DLL nie mogą przepaść.
+        Assert.DoesNotContain("CountsAsInstallation", uninstall);
         Assert.Contains("ModOperations.ModBusy", uninstall);
         Assert.Contains("ModOperations.UninstallFailed", uninstall);
         // Ręczne zarządzanie flagą i rezerwacją zniknęło (jedno miejsce: runner).
@@ -102,6 +103,31 @@ public sealed class OperationGuardWiringTests
         var method = Method(Source("ModInstances"), signature);
         Assert.Contains("await Operations.RunAsync(new PackOperationTarget(pack)", method);
         Assert.DoesNotContain("pack.IsBusy = ", method);
+    }
+
+    // Review #106: naprawa i start zestawu z zasobnika bez wiersza biorą tę samą rezerwację co pozostałe operacje.
+    [Theory]
+    [InlineData("ModPackRepair", "private async Task RepairSelectedPackInstanceAsync()", "PackOperationTarget.KeyFor(item.InstanceId)")]
+    [InlineData("ModInstances", "private async Task LaunchPackInstanceByIdCoreAsync(", "PackOperationTarget.KeyFor(instanceId)")]
+    public void RepairAndTrayFallbackTakeThePackReservation(string part, string signature, string key)
+    {
+        var method = Method(Source(part), signature);
+        Assert.Contains($"await Operations.RunAsync(new ReservationOnlyTarget({key})", method);
+    }
+
+    [Fact]
+    public void TrayPackLaunchReportsExceptionsInsteadOfCrashing()
+    {
+        var method = Method(Source("ModInstances"), "public async Task LaunchPackInstanceByIdAsync(");
+        Assert.Contains("HandleCommandError(ex);", method);
+    }
+
+    [Fact]
+    public void InstallingFlagIsComputedOnTheUiThreadFromTheCurrentCounter()
+    {
+        var sync = Method(Source("cs"), "private void SyncIsAnyModInstalling()");
+        Assert.Contains("Volatile.Read(ref _activeInstallationsCount) > 0", sync);
+        Assert.Contains("Dispatcher.UIThread.Post(Apply)", sync);
     }
 
     [Fact]

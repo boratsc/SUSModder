@@ -798,10 +798,10 @@ namespace SUSModder.ViewModels
                 return false;
 
             // Metoda działa na wątku puli (kolejka bulk), a IsInstalling jest bindowane do UI: rezerwacja (ta sama co
-            // instalacja i aktualizacja, SUS-66), blokada karty, licznik pracy w toku (C10) i sprzątanie robi
-            // OperationRunner na wątku UI. Odmowa i wyjątek = false (kolejka pokaże zbiorczą listę porażek).
+            // instalacja i aktualizacja, SUS-66), blokada karty i sprzątanie robi OperationRunner na wątku UI (bez
+            // licznika instalacji, jak pojedyncze odinstalowanie). Odmowa i wyjątek = false (zbiorcza lista porażek).
             var outcome = await Operations.RunAsync(new ModItemOperationTarget(currentSelectedMod),
-                new OperationOptions { CountsAsInstallation = true },
+                new OperationOptions(),
                 async () =>
                 {
                     await Dispatcher.UIThread.InvokeAsync(() =>

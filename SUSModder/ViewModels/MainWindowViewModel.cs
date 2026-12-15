@@ -113,7 +113,13 @@ namespace SUSModder.ViewModels
         /// </summary>
         private void SyncIsAnyModInstalling()
         {
-            IsAnyModInstalling = _activeInstallationsCount > 0;
+            // Licznik czytany i flaga ustawiana razem na wątku UI: spóźniony zapis z wątku puli (kolejka, aktualizacja
+            // w tle) nie nadpisze nowszej wartości, bo każde Post czyta licznik dopiero w chwili wykonania.
+            void Apply() => IsAnyModInstalling = System.Threading.Volatile.Read(ref _activeInstallationsCount) > 0;
+            if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+                Apply();
+            else
+                Avalonia.Threading.Dispatcher.UIThread.Post(Apply);
         }
 
         /// <summary>

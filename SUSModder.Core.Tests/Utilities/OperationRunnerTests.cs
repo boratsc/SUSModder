@@ -207,6 +207,32 @@ public class OperationRunnerTests
         Assert.Empty(h.Events);
     }
 
+    // Klucz z mutowalnego źródła (ModItem.Name): zwalniamy ten, który zarezerwowaliśmy.
+    [Fact]
+    public async Task ReleasesTheKeyTakenAtEntryEvenWhenTheTargetKeyChanges()
+    {
+        var h = new Harness();
+        var card = new Card { Key = "Stara nazwa" };
+        var renamed = new Card { Key = "Nowa nazwa" };
+
+        await h.Runner.RunAsync(new RenamingCard(card, renamed), new OperationOptions(), () => Task.CompletedTask);
+
+        Assert.False(h.IsReserved("Stara nazwa"));
+        Assert.False(h.IsReserved("Nowa nazwa"));
+    }
+
+    private sealed class RenamingCard(Card before, Card after) : IOperationTarget
+    {
+        private bool _entered;
+        public string Key => _entered ? after.Key : before.Key;
+        public bool IsBusy => before.IsBusy;
+        public void SetBusy(bool busy, bool showProgress)
+        {
+            _entered = true;
+            before.SetBusy(busy, showProgress);
+        }
+    }
+
     // Odświeżenie listy pomija pracę przy liczniku > 0, więc After musi widzieć wszystko zwolnione.
     [Fact]
     public async Task AfterRunsOnlyOnceFlagReservationAndCounterAreReleased()

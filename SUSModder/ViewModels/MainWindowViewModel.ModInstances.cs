@@ -364,6 +364,20 @@ namespace SUSModder.ViewModels
 
         public async Task LaunchPackInstanceByIdAsync(string instanceId)
         {
+            // SUS-49 (review #106): zasobnik woła to z Dispatcher.Post(async ...) = async void; wyjątek (np. odczyt
+            // bazy przed runnerem) to dialog, nie zamknięcie aplikacji. Jak LaunchModById.
+            try
+            {
+                await LaunchPackInstanceByIdCoreAsync(instanceId);
+            }
+            catch (Exception ex)
+            {
+                HandleCommandError(ex);
+            }
+        }
+
+        private async Task LaunchPackInstanceByIdCoreAsync(string instanceId)
+        {
             if (string.IsNullOrWhiteSpace(instanceId))
                 return;
 
@@ -418,7 +432,10 @@ namespace SUSModder.ViewModels
                 PngFileName = catalogMod.PngFileName
             };
 
-            await LaunchPackInstanceCoreAsync(pseudoItem, modConfig, instanceId);
+            // Wiersza nie ma na liście, ale rezerwacja zestawu obowiązuje tak samo (aktualizacja, naprawa, usunięcie).
+            await Operations.RunAsync(new ReservationOnlyTarget(PackOperationTarget.KeyFor(instanceId)),
+                PackOperation(_localizationService.Get("UI.Buttons.Launch")),
+                () => LaunchPackInstanceCoreAsync(pseudoItem, modConfig, instanceId));
         }
 
         public async Task RefreshPackInstancesAsync()
