@@ -43,7 +43,7 @@ public class VelopackUpdateDialogLocalizationTests
     [Fact]
     public void VelopackUpdateDialogWiresLocalizedTextOnEveryVisibleBranch()
     {
-        var path = Path.Combine(RepoRoot(), "SUSModder", "Views", "VelopackUpdateDialog.axaml.cs");
+        var path = Path.Combine(RepoRoot(), "SUSModder", "Views", "VelopackUpdateDialog.cs");
         var source = File.ReadAllText(path);
 
         // Dialog resolves the DI localization service the same way the rest of the app does

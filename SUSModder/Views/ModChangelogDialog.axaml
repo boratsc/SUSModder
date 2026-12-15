@@ -13,56 +13,14 @@
         CanResize="True"
         Background="{DynamicResource WindowBackgroundBrush}"
         TransparencyLevelHint="AcrylicBlur"
-        ExtendClientAreaToDecorationsHint="True">
+        ExtendClientAreaToDecorationsHint="True"
+        Classes="modal-fade">
 
 	<Window.Styles>
 		<FluentTheme />
 
-		<!-- Fade-in -->
-		<Style Selector="Window">
-			<Style.Animations>
-				<Animation Duration="0:0:0.3" FillMode="Forward">
-					<KeyFrame Cue="0%">
-						<Setter Property="Opacity" Value="0"/>
-					</KeyFrame>
-					<KeyFrame Cue="100%">
-						<Setter Property="Opacity" Value="1"/>
-					</KeyFrame>
-				</Animation>
-			</Style.Animations>
-		</Style>
-
-		<!-- Animacja ikony headera -->
-		<Style Selector="Border.mod-changelog-header-icon">
-			<Style.Animations>
-				<Animation Duration="0:0:0.5" FillMode="Forward" Delay="0:0:0.1">
-					<KeyFrame Cue="0%">
-						<Setter Property="Opacity" Value="0"/>
-						<Setter Property="(TranslateTransform.Y)" Value="-20"/>
-					</KeyFrame>
-					<KeyFrame Cue="100%">
-						<Setter Property="Opacity" Value="1"/>
-						<Setter Property="(TranslateTransform.Y)" Value="0"/>
-					</KeyFrame>
-				</Animation>
-			</Style.Animations>
-		</Style>
-
-		<!-- Animacja contentu -->
-		<Style Selector="StackPanel.content-panel">
-			<Style.Animations>
-				<Animation Duration="0:0:0.4" FillMode="Forward" Delay="0:0:0.2">
-					<KeyFrame Cue="0%">
-						<Setter Property="Opacity" Value="0"/>
-						<Setter Property="(TranslateTransform.Y)" Value="10"/>
-					</KeyFrame>
-					<KeyFrame Cue="100%">
-						<Setter Property="Opacity" Value="1"/>
-						<Setter Property="(TranslateTransform.Y)" Value="0"/>
-					</KeyFrame>
-				</Animation>
-			</Style.Animations>
-		</Style>
+		<!-- Fade-in okna, wjazd ikony i treści, karta wpisu (wspólne: /Styles/ModalDialogStyle.axaml) -->
+		<StyleInclude Source="/Styles/ModalDialogStyle.axaml"/>
 	</Window.Styles>
 
 	<Border Margin="0,30,0,0">
@@ -70,7 +28,7 @@
 
 			<!-- Ikona headera (E6) -->
 			<Border Grid.Row="0"
-			        Classes="modal-icon mod-changelog-header-icon"
+			        Classes="modal-icon modal-icon-anim"
 			        Margin="0,0,0,16">
 				<Border.RenderTransform>
 					<TranslateTransform/>

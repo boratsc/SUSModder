@@ -138,16 +138,10 @@ public partial class ModChangelogDialog : Window
             stack.Children.Add(linkBtn);
         }
 
-        return new Border
-        {
-            Background = Res("ModCardBackgroundBrush") ?? Brushes.Transparent,
-            BorderBrush = Res("ModCardBorderBrush") ?? Brushes.Transparent,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(14, 10),
-            Margin = new Thickness(0, 0, 0, 8),
-            Child = stack
-        };
+        // Wygląd karty: styl Border.changelog-section (ModalDialogStyle.axaml), wspólny z ChangelogDialog.
+        var card = new Border { Child = stack };
+        card.Classes.Add("changelog-section");
+        return card;
     }
 
     /// <summary>
