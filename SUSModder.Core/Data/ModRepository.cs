@@ -128,6 +128,8 @@ namespace SUSModder.Core.Data
                     LastUpdated = @LastUpdated,
                     Description = @Description,
                     HasRoles = @HasRoles,
+                    LobbyRegionBaseUrl = @LobbyRegionBaseUrl,
+                    SupportsLobbySharing = @SupportsLobbySharing,
                     IsBeta = @IsBeta,
                     LatestStableVersion = @LatestStableVersion,
                     LatestBetaVersion = @LatestBetaVersion,
@@ -674,9 +676,23 @@ namespace SUSModder.Core.Data
                 if (!bById.TryGetValue(mod.Id, out var other))
                     return false;
 
+                // Wszystkie pola zapisywane z katalogu (SaveAllModsInternal), żeby sama zmiana
+                // nazwy, opisu, linków czy wersji Among Us też trafiała do bazy (SUS-68).
                 if (mod.ModVersion != other.ModVersion ||
                     mod.InstallPath != other.InstallPath ||
                     mod.PngFileName != other.PngFileName ||
+                    mod.ModName != other.ModName ||
+                    mod.Description != other.Description ||
+                    mod.GitHubRepoOrLink != other.GitHubRepoOrLink ||
+                    mod.EpicGitHubRepoOrLink != other.EpicGitHubRepoOrLink ||
+                    mod.ModType != other.ModType ||
+                    mod.DllInstallPath != other.DllInstallPath ||
+                    mod.AmongVersion != other.AmongVersion ||
+                    mod.HasRoles != other.HasRoles ||
+                    mod.LobbyRegionBaseUrl != other.LobbyRegionBaseUrl ||
+                    mod.SupportsLobbySharing != other.SupportsLobbySharing ||
+                    // Baza zwraca czas po DateTime.Parse (Local), API zwykle UTC: porównujemy po normalizacji.
+                    mod.LastUpdated?.ToUniversalTime() != other.LastUpdated?.ToUniversalTime() ||
                     mod.IsBeta != other.IsBeta ||
                     mod.LatestStableVersion != other.LatestStableVersion ||
                     mod.LatestBetaVersion != other.LatestBetaVersion ||

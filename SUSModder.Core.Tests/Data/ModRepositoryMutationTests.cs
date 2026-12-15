@@ -88,10 +88,9 @@ public class ModRepositoryMutationTests : ModRepositoryTestBase
     }
 
     [Fact]
-    public void UpdateMod_DoesNotPersistLobbyRegionUrlOrLobbySharing()
+    public void UpdateMod_PersistsLobbyRegionUrlAndLobbySharing()
     {
-        // BUG? (SUS-72): UPDATE w UpdateMod pomija LobbyRegionBaseUrl i SupportsLobbySharing,
-        // choć SaveAllMods je zapisuje. Obecnie UpdateMod nie ma wywołań produkcyjnych poza interfejsem.
+        // SUS-68: UpdateMod zapisuje te same pola katalogu co SaveAllMods.
         Repo.SaveAllMods([Full(1)]);
         var changed = Full(1);
         changed.LobbyRegionBaseUrl = "https://lobby.example.test";
@@ -99,8 +98,8 @@ public class ModRepositoryMutationTests : ModRepositoryTestBase
 
         Repo.UpdateMod(changed);
 
-        Assert.Null(Column<string>(1, "LobbyRegionBaseUrl"));
-        Assert.Equal(0, Column<int>(1, "SupportsLobbySharing"));
+        Assert.Equal("https://lobby.example.test", Column<string>(1, "LobbyRegionBaseUrl"));
+        Assert.Equal(1, Column<int>(1, "SupportsLobbySharing"));
     }
 
     // ---- DeleteMod ----

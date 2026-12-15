@@ -468,22 +468,26 @@ public class ModRepositoryCatalogMergeTests : ModRepositoryTestBase
         Assert.Equal(2, stored.AvailableReleases.Count);
     }
 
-    // ---- SM-CAT-075/076 (charakteryzacja): pola poza porównaniem ----
+    // ---- SM-CAT-075/076 (SUS-68): sama zmiana pola katalogu trafia do bazy ----
 
-    public static IEnumerable<object[]> IgnoredFields() =>
+    public static IEnumerable<object[]> ApiOnlyChangedFields() =>
     [
         ["ModName", (Action<ModConfiguration>)(m => m.ModName = "Zmieniona nazwa")],
         ["Description", (Action<ModConfiguration>)(m => m.Description = "Nowy opis")],
         ["GitHubRepoOrLink", (Action<ModConfiguration>)(m => m.GitHubRepoOrLink = "https://example.test/nowy")],
         ["AmongVersion", (Action<ModConfiguration>)(m => m.AmongVersion = "2027.1.1")],
+        ["EpicGitHubRepoOrLink", (Action<ModConfiguration>)(m => m.EpicGitHubRepoOrLink = "https://example.test/epic")],
+        ["ModType", (Action<ModConfiguration>)(m => m.ModType = "dll")],
+        ["DllInstallPath", (Action<ModConfiguration>)(m => m.DllInstallPath = "BepInEx/plugins")],
+        ["HasRoles", (Action<ModConfiguration>)(m => m.HasRoles = true)],
+        ["LobbyRegionBaseUrl", (Action<ModConfiguration>)(m => m.LobbyRegionBaseUrl = "https://lobby.example.test")],
+        ["SupportsLobbySharing", (Action<ModConfiguration>)(m => m.SupportsLobbySharing = true)],
     ];
 
     [Theory]
-    [MemberData(nameof(IgnoredFields))]
-    public async Task Apply_ChangeOnlyInFieldOutsideTheComparison_IsNotPersisted(string field, Action<ModConfiguration> change)
+    [MemberData(nameof(ApiOnlyChangedFields))]
+    public async Task Apply_ChangeOnlyInCatalogField_IsPersisted(string field, Action<ModConfiguration> change)
     {
-        // BUG? (SUS-72): AreConfigsEquivalent nie porównuje tych pól, więc sama zmiana nazwy, opisu,
-        // linku albo wersji Among Us w katalogu nie trafia do bazy aż do zmiany wersji moda.
         Seed(Full(1));
         MarkRowsAsOld();
         var remote = Full(1);
@@ -491,8 +495,24 @@ public class ModRepositoryCatalogMergeTests : ModRepositoryTestBase
 
         var changed = await Repo.ApplyRemoteCatalogAsync([remote]);
 
-        Assert.False(changed, field);
-        Assert.Equal("2000-01-01 00:00:00", UpdatedAt(1));
+        Assert.True(changed, field);
+        Assert.NotEqual("2000-01-01 00:00:00", UpdatedAt(1));
+    }
+
+    [Fact]
+    public async Task Apply_ChangedCatalogField_KeepsLocalInstallPath()
+    {
+        var local = Full(1);
+        local.InstallPath = "/mods/tou";
+        Seed(local);
+        var remote = Full(1);
+        remote.Description = "Nowy opis";
+
+        await Repo.ApplyRemoteCatalogAsync([remote]);
+
+        var stored = Assert.Single(Reopen().GetAllMods());
+        Assert.Equal("Nowy opis", stored.Description);
+        Assert.Equal("/mods/tou", stored.InstallPath);
     }
 
     // ---- SM-CAT-077: duplikaty Id ----
