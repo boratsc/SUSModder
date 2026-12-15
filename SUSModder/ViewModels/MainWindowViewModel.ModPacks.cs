@@ -432,7 +432,7 @@ private async Task ShowModPackCreatorDialogAsync(ModPackCreatorMode mode)
 
         {
 
-            if (progressDialog != null && progressDialog.IsVisible)
+            if (progressDialog != null && progressDialog.IsOpen)
 
             {
 

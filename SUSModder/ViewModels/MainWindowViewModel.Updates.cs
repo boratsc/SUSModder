@@ -442,7 +442,7 @@ namespace SUSModder.ViewModels
                             approvedTarget: approvedTarget);
 
                         // Zamknij dialog postępu
-                        if (progressDialog != null && progressDialog.IsVisible)
+                        if (progressDialog != null && progressDialog.IsOpen)
                         {
                             await Dispatcher.UIThread.InvokeAsync(() =>
                             {
@@ -1010,7 +1010,7 @@ namespace SUSModder.ViewModels
                         var result = await UpdateDllWithProgressAsync(dllUpdateManager, updateInfo, platform, progressDialog);
 
                         // Zamknij dialog postępu
-                        if (progressDialog != null && progressDialog.IsVisible)
+                        if (progressDialog != null && progressDialog.IsOpen)
                         {
                             await Task.Delay(1000); // Krótka pauza żeby użytkownik zobaczył "100%"
                             await Dispatcher.UIThread.InvokeAsync(() =>

@@ -163,6 +163,11 @@ namespace SUSModder.Views
         private const string StylesUri = "avares://SUSModder/Styles/ModalDialogStyle.axaml";
 
         private ModalDialogOptions _options = new();
+
+        // Klasy animacji wejścia dodawane dopiero przy pokazaniu jako okno. Dodane w Build uruchamiały animacje
+        // od razu (okno jest korzeniem drzewa także przed Show) na zegarze okna, które w nakładce nigdy nie rusza:
+        // treść zostawała na klatce 0% (Opacity 0) także po przeniesieniu do nakładki i zdjęciu klas.
+        private readonly List<(StyledElement Element, string Class)> _animationClasses = new();
         private TextBlock? _bigPercentText;
         private TextBlock? _percentText;
         private Border? _progressFill;
@@ -175,6 +180,101 @@ namespace SUSModder.Views
         public ModalDialog(ModalDialogOptions options)
         {
             Build(options);
+        }
+
+        /// <summary>Nakładka okna głównego, w której dialog jest pokazany (albo czeka w kolejce); null = zwykłe okno.</summary>
+        private ModalOverlayHost? _overlayHost;
+
+        /// <summary>Dialog jest otwarty: w nakładce okna głównego albo jako widoczne okno (zamiast IsVisible).</summary>
+        public bool IsOpen => _overlayHost != null || IsVisible;
+
+        /// <summary>Dialog pokazany w nakładce okna głównego, nie jako osobne okno.</summary>
+        public bool IsInOverlay => _overlayHost != null;
+
+        // ---------- pokazywanie: nakładka w oknie głównym, a bez niej zwykłe okno ----------
+        // Metody ukrywają te z Window (new), więc wywołania na typie dialogu (dialog.ShowDialog(owner), Close())
+        // trafiają tutaj bez zmian w kodzie wywołującym. Nakładka jest wtedy, gdy właściciel ma ModalOverlayHost
+        // (MainWindow) i jest widoczny albo gdy właścicielem jest dialog z nakładki (dialog zagnieżdżony).
+        // W pozostałych przypadkach (splash, inne okna, testy bez MainWindow) dialog jest oknem jak dotąd.
+
+        public new Task ShowDialog(Window owner) => ShowDialog<object?>(owner);
+
+        public new async Task<TResult> ShowDialog<TResult>(Window owner)
+        {
+            var host = OverlayFor(owner, out var nested);
+            if (host == null)
+            {
+                EnableWindowAnimations();
+                return await base.ShowDialog<TResult>(owner);
+            }
+
+            var result = await OpenInOverlay(host, modal: true, nested);
+            return result is TResult typed ? typed : default!;
+        }
+
+        /// <summary>Bez czekania na zamknięcie (okna postępu). W nakładce nie blokuje kolejki dialogów.</summary>
+        public new void Show(Window owner)
+        {
+            var host = OverlayFor(owner, out var nested);
+            if (host == null)
+            {
+                EnableWindowAnimations();
+                base.Show(owner);
+                return;
+            }
+
+            _ = OpenInOverlay(host, modal: false, nested);
+        }
+
+        public new void Close()
+        {
+            if (_overlayHost != null)
+                _overlayHost.Close(this, null);
+            else
+                base.Close();
+        }
+
+        public new void Close(object? dialogResult)
+        {
+            if (_overlayHost != null)
+                _overlayHost.Close(this, dialogResult);
+            else
+                base.Close(dialogResult);
+        }
+
+        private static ModalOverlayHost? OverlayFor(Window owner, out bool nested)
+        {
+            nested = owner is ModalDialog { _overlayHost: not null };
+            return nested ? ((ModalDialog)owner)._overlayHost : ModalOverlayHost.For(owner);
+        }
+
+        private Task<object?> OpenInOverlay(ModalOverlayHost host, bool modal, bool nested)
+        {
+            if (_overlayHost != null || IsVisible)
+                throw new InvalidOperationException("Dialog jest już otwarty.");
+
+            // Treść przechodzi z okna do karty nakładki; nazwy (FindControl) zostają w zakresie nazw okna.
+            // W nakładce wejście jak panel sukcesu (sam fade-in-panel): klas animacji okna nie dodajemy wcale.
+            var content = (Control)Content!;
+            Content = null;
+
+            _overlayHost = host;
+            return host.Open(this, content, modal, nested);
+        }
+
+        private void EnableWindowAnimations()
+        {
+            foreach (var (element, cssClass) in _animationClasses)
+                element.Classes.Add(cssClass);
+            _animationClasses.Clear();
+        }
+
+        internal void OnOverlayOpened() => OnOpened(EventArgs.Empty);
+
+        internal void OnOverlayClosed()
+        {
+            _overlayHost = null;
+            OnClosed(EventArgs.Empty);
         }
 
         /// <summary>Wynik klikniętego przycisku (<see cref="ModalDialogButton.Result"/>); null, gdy okno zamknięto bez wyboru.</summary>
@@ -206,7 +306,7 @@ namespace SUSModder.Views
             if (options.Animation != ModalDialogAnimation.None)
             {
                 Styles.Add(new StyleInclude(new Uri(StylesUri)) { Source = new Uri(StylesUri) });
-                Classes.Add(options.Animation == ModalDialogAnimation.Full ? "modal-fade" : "modal-fade-quick");
+                _animationClasses.Add((this, options.Animation == ModalDialogAnimation.Full ? "modal-fade" : "modal-fade-quick"));
             }
 
             var animated = options.Animation == ModalDialogAnimation.Full;
@@ -227,7 +327,7 @@ namespace SUSModder.Views
                 : new StackPanel { Spacing = options.ContentSpacing };
             if (animated)
             {
-                content.Classes.Add("content-panel");
+                _animationClasses.Add((content, "content-panel"));
                 content.RenderTransform = new TranslateTransform();
             }
 
@@ -432,7 +532,7 @@ namespace SUSModder.Views
                 border.Classes.Add("danger");
             if (animated)
             {
-                border.Classes.Add("modal-icon-anim");
+                _animationClasses.Add((border, "modal-icon-anim"));
                 border.RenderTransform = new TranslateTransform();
             }
 
