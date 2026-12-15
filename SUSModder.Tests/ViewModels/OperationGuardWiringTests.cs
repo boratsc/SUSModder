@@ -68,15 +68,24 @@ public sealed class OperationGuardWiringTests
         Assert.True(run < update.IndexOf("await UpdateModCoreAsync(currentSelectedMod, null,", StringComparison.Ordinal));
         Assert.Contains("checkedUpdate: updatedModConfig", update);
         Assert.DoesNotContain("UpdateSingleModWithDialogAsync(", update);
-        Assert.Contains("CountsAsInstallation = true", update);
+        // Review #107: licznik instalacji tylko wokół rdzenia, nie w czasie sprawdzania katalogu (synchronizacja
+        // katalogu pomija przeładowanie listy przy liczniku > 0, a „Dodaj DLL" idzie do kolejki).
+        Assert.DoesNotContain("CountsAsInstallation", update);
+        int check = update.IndexOf("CheckSingleModUpdateAsync(", StringComparison.Ordinal);
+        int enter = update.IndexOf("EnterInstallation();", StringComparison.Ordinal);
+        int core = update.IndexOf("await UpdateModCoreAsync(currentSelectedMod, null,", StringComparison.Ordinal);
+        int exit = update.IndexOf("ExitInstallation();", StringComparison.Ordinal);
+        Assert.True(check < enter && enter < core && core < exit);
+        Assert.Contains("finally", update[core..exit]);
         Assert.Contains("ModOperations.ModBusy", update);
         Assert.Contains("ModOperations.UpdateError", update);
         // Odświeżenia po operacji w After (po zwolnieniu licznika, wyjątek do logu); komunikat sukcesu po nich.
         var after = update.IndexOf("After = ", StringComparison.Ordinal);
         Assert.True(after > run && after < update.IndexOf("CheckForModUpdatesForStatusBarAsync(force: true)", StringComparison.Ordinal));
+        // Kolejka dialogów DLL opróżniana po każdym wyniku (także „brak aktualizacji").
+        Assert.Contains("await ShowPendingDllDialogsIfNeeded();", update[after..update.IndexOf("}, async () =>", after, StringComparison.Ordinal)]);
         Assert.True(update.LastIndexOf("ModOperations.SuccessTitle", StringComparison.Ordinal) > update.IndexOf("});", after, StringComparison.Ordinal));
         Assert.DoesNotContain("IsInstalling = true", update);
-        Assert.DoesNotContain("finally", update);
     }
 
     [Fact]

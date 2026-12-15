@@ -331,11 +331,14 @@ namespace SUSModder.ViewModels
 
             var updateManager = new ModUpdateManager();
             var check = await updateManager.CheckForUpdatesAsync();
-            if (!check.Success)
+            if (!check.Success || check.CatalogUnavailable)
             {
                 // SUS-49 C7: ten sam komunikat co „Sprawdź aktualizacje"; wcześniej przycisk kończył się bez reakcji.
+                // Niedostępny katalog (np. HTTP 503) daje Success=true z pustą listą, więc sprawdzamy go osobno.
                 await ShowErrorDialogAsync(
-                    _localizationService.GetFormatted("Updates.CheckFailed", check.ErrorMessage ?? string.Empty),
+                    check.Success
+                        ? _localizationService.Get("Updates.CheckFailedWithoutDetails")
+                        : _localizationService.GetFormatted("Updates.CheckFailed", check.ErrorMessage ?? string.Empty),
                     _localizationService.Get("Dialogs.Error.Title"));
                 return;
             }

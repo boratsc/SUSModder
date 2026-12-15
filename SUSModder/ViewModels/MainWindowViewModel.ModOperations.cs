@@ -1178,12 +1178,13 @@ namespace SUSModder.ViewModels
             bool showNoUpdateMessage = false;
             string? successMessage = null;
 
-            // SUS-49 etap 4: rezerwacja moda, blokada karty i licznik od sprawdzenia katalogu do końca aktualizacji
+            // SUS-49 etap 4: rezerwacja moda i blokada karty od sprawdzenia katalogu do końca aktualizacji
             // (wcześniej rezerwacja dopiero w rdzeniu, więc aktualizacja w tle mogła wejść między sprawdzenie a start).
             // Rdzeń wołany bezpośrednio: rezerwację trzyma ten runner, a cofnięcie konfiguracji biegnie w jej trakcie.
+            // Licznik instalacji dopiero od faktycznej aktualizacji (review #107): przy liczniku > 0 synchronizacja
+            // katalogu pomija przeładowanie listy na stałe, a „Dodaj DLL" trafia do kolejki.
             await Operations.RunAsync(new ModItemOperationTarget(currentSelectedMod), new OperationOptions
             {
-                CountsAsInstallation = true,
                 OnBusy = () =>
                 {
                     ToastService.ShowWarning(_localizationService.Get("ModOperations.ModBusy"));
@@ -1194,6 +1195,7 @@ namespace SUSModder.ViewModels
                     _localizationService.Get("ModOperations.UpdateConfigError")),
                 After = async _ =>
                 {
+                    await ShowPendingDllDialogsIfNeeded();
                     await RefreshStatusBarAsync();
                     AvailableUpdatesCount = 0;
                     await CheckForModUpdatesForStatusBarAsync(force: true);
@@ -1216,7 +1218,18 @@ namespace SUSModder.ViewModels
                 }
 
                 string? failureMessage = null;
-                if (!await UpdateModCoreAsync(currentSelectedMod, null, onFailure: message => failureMessage = message, checkedUpdate: updatedModConfig))
+                bool updated;
+                try
+                {
+                    EnterInstallation(); // podbija licznik jako pierwsze, więc Exit w finally jest zawsze sparowane
+                    updated = await UpdateModCoreAsync(currentSelectedMod, null, onFailure: message => failureMessage = message, checkedUpdate: updatedModConfig);
+                }
+                finally
+                {
+                    ExitInstallation();
+                }
+
+                if (!updated)
                 {
                     // Dialog błędu, gdy karta jest jeszcze zablokowana (jak przed migracją).
                     if (failureMessage != null)

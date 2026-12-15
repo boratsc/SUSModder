@@ -102,6 +102,7 @@ public sealed class InstallationConcurrencyWiringTests
         Assert.Contains("ShowProgress = progressDialog == null", envelope);
         Assert.Contains("OnBusy = () => RecordFailure(\"Updates.ModBusy\")", envelope);
         Assert.Contains("UpdateModCoreAsync(modItem, progressDialog,", envelope);
+        Assert.Contains("After = _ => ShowPendingDllDialogsIfNeeded()", envelope);
 
         var core = Method(source, "private async Task<bool> UpdateModCoreAsync(", "private void UpdateModProgress(");
         Assert.Contains("await FailAsync(_localizationService.Get(\"Updates.TransactionNotStarted\"));", core);

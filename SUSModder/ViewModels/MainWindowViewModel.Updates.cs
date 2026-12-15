@@ -607,7 +607,9 @@ namespace SUSModder.ViewModels
                 IgnoreTargetBusy = true,
                 ShowProgress = progressDialog == null,
                 OnBusy = () => RecordFailure("Updates.ModBusy"),
-                OnError = _ => RecordFailure("Updates.TransactionNotStarted")
+                OnError = _ => RecordFailure("Updates.TransactionNotStarted"),
+                // „Dodaj DLL" kliknięte w trakcie trafia do kolejki (licznik > 0); opróżniamy ją po zejściu licznika.
+                After = _ => ShowPendingDllDialogsIfNeeded()
             }, async () => await UpdateModCoreAsync(modItem, progressDialog, approvedTarget, onTargetDrift, onFailure)
                 ? OperationOutcome.Succeeded
                 : OperationOutcome.Failed);
