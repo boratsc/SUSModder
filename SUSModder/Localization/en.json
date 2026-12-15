@@ -54,7 +54,7 @@
       "Category": {
         "ModInstallations": "Mod installations", "VanillaArchive": "Vanilla archives (cache)",
         "VanillaExtractedCache": "Extracted vanilla cache", "InstallWorkspace": "Installer working folders",
-        "Unclassified": "Unclassified data", "Unknown": "Other"
+        "VanillaCacheLeftover": "Vanilla download leftovers", "Unclassified": "Unclassified data", "Unknown": "Other"
       },
       "Eligibility": { "MeasurementOnly": "measurement only" },
       "Reason": {
@@ -64,7 +64,8 @@
         "mod_installation": "Mod installation data — protected.", "protected_data": "Protected data — outside cleanup scope.",
         "unclassified_data": "No owner or classification — treated as protected.",
         "linked_entry_not_followed": "Link (junction/symlink) — target never followed.",
-        "safety_not_proven": "Removal safety not proven — item stays measurement-only."
+        "safety_not_proven": "Removal safety not proven — item stays measurement-only.",
+        "vanilla_cache_leftover": "Leftover of an interrupted or failed vanilla download - old folders are removed automatically on the next download."
       },
       "Open": "Disk space overview",
       "StatusUnavailable": "Size unavailable",
