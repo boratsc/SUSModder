@@ -547,6 +547,9 @@ namespace SUSModder.ViewModels
         // Wstrzymany zestaw nie jest gotowy do gry - zbiorcze uruchamianie i aktualizacja go pomijają.
         public bool IsBulkEligible => !IsBusy && !IsRepairPaused;
 
+        /// <summary>Trwa operacja na plikach zestawu (aktualizacja, naprawa, uruchomienie): usuwanie i klonowanie czekają (SUS-49).</summary>
+        public bool IsFileOperationRunning => IsBusy || IsRepairing || IsRepairActionRunning;
+
         public bool IsCheckedForBulk
         {
             get => _isCheckedForBulk;
