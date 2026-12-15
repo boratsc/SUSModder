@@ -34,3 +34,12 @@ klikaj `button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent))`, po akcjach a
 wewnętrznego API (`TestIntrospectionHelper.GetTestCaseDetails`). Z xunit.v3 4.0.x discovery kończy się
 `MissingMethodException`, dlatego `SUSModder.Tests` ma `xunit.v3.mtp-off` 3.2.2 (reszta repo zostaje na 4.0.2).
 Przy podbijaniu xunit.v3 sprawdź nuspec nowej wersji Avalonia.Headless.XUnit.
+
+## Uruchomienie na Linuksie (bez vm201)
+
+Testy headless da się uruchomić na Linuksie bez zmian w repo: zbuduj `SUSModder.Tests` (komenda wyżej), skopiuj
+`bin/Debug/net10.0-windows/win-x64` do katalogu tymczasowego, w `SUSModder.Tests.runtimeconfig.json` usuń framework
+`Microsoft.WindowsDesktop.App`, dołóż natywne `libSkiaSharp.so`, `libHarfBuzzSharp.so` i `libe_sqlite3.so` z cache NuGet
+(`runtimes/linux-x64/native`) i uruchom `dotnet SUSModder.Tests.dll -namespace SUSModder.Tests.Headless`
+(w `systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0`). Testy źródłowe (Wiring, `RepoRoot()`) potrzebują
+uruchomienia z katalogu repo i na Linuksie są poza zakresem.
