@@ -1,10 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using FluentIcons.Common;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services.Localization;
 
@@ -23,18 +24,18 @@ namespace SUSModder.Views
     }
 
     /// <summary>
-    /// Wspólne podsumowanie zbiorczej aktualizacji — jeden dialog dla całej paczki.
+    /// Wspólne podsumowanie zbiorczej aktualizacji: jeden dialog dla całej paczki (ModalDialog, SUS-50).
     ///
     /// Zasada 3.1-06: jedno podsumowanie dla operacji zbiorczej (bez modala na mod),
     /// a po zatwierdzeniu każda pozycja jest instalowana z przypiętą parą
     /// (wersja moda, wersja gry). Brak danych o dodatkach oznaczany jest jako
     /// „brak danych”, nigdy jako potwierdzona zgodność.
     /// </summary>
-    public partial class BulkUpdateSummaryDialog : Window
+    public class BulkUpdateSummaryDialog : ModalDialog
     {
         /// <summary>
         /// Klucze podsumowania dodatków. Bez nich dialog pokazuje wyłącznie
-        /// mody i wersje — bez tekstu nieprzetłumaczonego.
+        /// mody i wersje, bez tekstu nieprzetłumaczonego.
         /// </summary>
         private static readonly string[] RequiredAddonKeys =
         {
@@ -46,71 +47,74 @@ namespace SUSModder.Views
             "Dialogs.UpdateMod.Preview.Addon.Unknown"
         };
 
-        public bool Result { get; private set; }
+        /// <summary>true = „Aktualizuj” (Enter); false = „Anuluj” (Escape) albo zamknięcie okna.</summary>
+        public bool Result => ResultValue is true;
 
         private readonly ILocalizationService _localizationService;
 
-        public BulkUpdateSummaryDialog()
+        public BulkUpdateSummaryDialog() : this(Array.Empty<BulkUpdateSummaryEntry>())
         {
-            InitializeComponent();
-            _localizationService = App.GetService<ILocalizationService>();
         }
 
         public BulkUpdateSummaryDialog(IReadOnlyList<BulkUpdateSummaryEntry> entries)
         {
-            InitializeComponent();
             _localizationService = App.GetService<ILocalizationService>();
 
             var items = entries?.Where(e => e != null).ToList() ?? new List<BulkUpdateSummaryEntry>();
 
-            Title = _localizationService.Get("Dialogs.BulkUpdate.Title");
-
-            TitleText.Text = Title;
-            HeaderText.Text = _localizationService.GetFormatted("UI.Bulk.UpdateSelected", items.Count);
-
             bool hasWarnings = false;
-
+            var modsList = new StackPanel { Name = "ModsList", Spacing = 12 };
             foreach (var entry in items)
-            {
-                ModsList.Children.Add(CreateModBlock(entry, ref hasWarnings));
-            }
+                modsList.Children.Add(CreateModBlock(entry, ref hasWarnings));
 
-            if (hasWarnings)
-            {
-                WarningText.Text = _localizationService.Get("Dialogs.BulkUpdate.Warning");
-                WarningText.IsVisible = true;
-            }
+            var warning = CreateText(_localizationService.Get("Dialogs.BulkUpdate.Warning"), 12, "DangerBrush", name: "WarningText");
+            warning.HorizontalAlignment = HorizontalAlignment.Center;
+            warning.TextAlignment = TextAlignment.Center;
+            warning.TextWrapping = TextWrapping.Wrap;
+            warning.IsVisible = hasWarnings;
 
-            CancelButton.Content = _localizationService.Get("Dialogs.UpdateMod.CancelButton");
-            ConfirmButton.Content = _localizationService.Get("Dialogs.UpdateMod.UpdateButton");
+            var list = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+                MaxHeight = 300,
+                Content = modsList
+            };
+
+            var title = _localizationService.Get("Dialogs.BulkUpdate.Title");
+            Width = 620;
+            Height = 640;
+            Build(new ModalDialogOptions
+            {
+                WindowTitle = title,
+                Icon = Symbol.ArrowSync,
+                Title = title,
+                Message = _localizationService.GetFormatted("UI.Bulk.UpdateSelected", items.Count),
+                MessageMaxWidth = 540,
+                Body = new StackPanel { Spacing = 12, Children = { warning, list } },
+                Buttons = new[]
+                {
+                    new ModalDialogButton("ConfirmButton", _localizationService.Get("Dialogs.UpdateMod.UpdateButton"), ModalButtonRole.Primary) { Result = true, IsDefault = true },
+                    new ModalDialogButton("CancelButton", _localizationService.Get("Dialogs.UpdateMod.CancelButton"), ModalButtonRole.Secondary) { Result = false, IsCancel = true }
+                }
+            });
         }
 
         private Control CreateModBlock(BulkUpdateSummaryEntry entry, ref bool hasWarnings)
         {
-            this.TryFindResource("ModCardBackgroundBrush", out var backgroundResource);
-            this.TryFindResource("ModCardBorderBrush", out var borderResource);
-
             var border = new Border
             {
-                Background = backgroundResource as IBrush,
-                BorderBrush = borderResource as IBrush,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(6),
                 Padding = new Thickness(12, 10)
             };
+            border.Bind(Border.BackgroundProperty, border.GetResourceObservable("ModCardBackgroundBrush"));
+            border.Bind(Border.BorderBrushProperty, border.GetResourceObservable("ModCardBorderBrush"));
 
             var panel = new StackPanel { Spacing = 4 };
 
-            var nameBlock = new TextBlock { Text = entry.ModName };
-            nameBlock.Classes.Add("bulk-mod-name");
-            panel.Children.Add(nameBlock);
-
-            var versionBlock = new TextBlock
-            {
-                Text = $"{entry.CurrentVersion} → {entry.TargetVersion}"
-            };
-            versionBlock.Classes.Add("bulk-mod-version");
-            panel.Children.Add(versionBlock);
+            panel.Children.Add(CreateText(entry.ModName, 13, "TextPrimaryBrush", FontWeight.SemiBold));
+            panel.Children.Add(CreateText($"{entry.CurrentVersion} → {entry.TargetVersion}", 12, "TextSecondaryBrush"));
 
             panel.Children.Add(new TextBlock
             {
@@ -142,15 +146,8 @@ namespace SUSModder.Views
                     if (addon.RequiresAttention)
                         hasWarnings = true;
 
-                    var addonBlock = new TextBlock
-                    {
-                        Text = FormatAddonStatus(addon),
-                        TextWrapping = TextWrapping.Wrap
-                    };
-                    addonBlock.Classes.Add("bulk-addon");
-                    if (addon.RequiresAttention)
-                        addonBlock.Classes.Add("attention");
-
+                    var addonBlock = CreateText(FormatAddonStatus(addon), 12, addon.RequiresAttention ? "DangerBrush" : "TextSecondaryBrush");
+                    addonBlock.TextWrapping = TextWrapping.Wrap;
                     panel.Children.Add(addonBlock);
                 }
             }
@@ -189,18 +186,6 @@ namespace SUSModder.Views
         {
             value = _localizationService.Get(key);
             return !string.IsNullOrWhiteSpace(value) && !string.Equals(value, $"[{key}]", StringComparison.Ordinal);
-        }
-
-        private void ConfirmButton_Click(object? sender, RoutedEventArgs e)
-        {
-            Result = true;
-            Close();
-        }
-
-        private void CancelButton_Click(object? sender, RoutedEventArgs e)
-        {
-            Result = false;
-            Close();
         }
     }
 }
