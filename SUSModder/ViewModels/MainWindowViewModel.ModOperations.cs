@@ -1285,6 +1285,14 @@ namespace SUSModder.ViewModels
 
             var currentSelectedMod = SelectedMod;
 
+            // Ta sama rezerwacja co przy instalacji, aktualizacji i odinstalowaniu zbiorczym (SUS-49 C1):
+            // aktualizacja z oknem postępu nie ustawia IsInstalling, a auto-aktualizacja go nie sprawdza.
+            if (!_modReservations.TryBegin(currentSelectedMod.Name, currentSelectedMod.IsInstalling))
+            {
+                ToastService.ShowWarning(_localizationService.Get("ModOperations.ModBusy"));
+                return;
+            }
+
             try
             {
                 if (string.IsNullOrEmpty(currentSelectedMod.InstallPath))
@@ -1420,6 +1428,7 @@ namespace SUSModder.ViewModels
                 currentSelectedMod.InstallProgress = 0;
                 currentSelectedMod.InstallStatusMessage = string.Empty;
                 currentSelectedMod.IsInstalling = false;
+                ReleaseModOperation(currentSelectedMod.Name);
 
                 // Odśwież statystyki status bara
                 await RefreshStatusBarAsync();

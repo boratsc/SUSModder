@@ -1,3 +1,4 @@
+using SUSModder.Core.Utilities;
 using SUSModder.Core.Diagnostics;
 using System;
 using System.Collections.Generic;
@@ -830,18 +831,14 @@ namespace SUSModder.ViewModels
 
         private async Task LaunchPackInstanceCoreAsync(ModItem uiItem, ModConfiguration modConfig, string instanceId)
         {
+            // SUS-49 C4: anulowanie dialogu SUStats nie może kasować ApiSet.ini (jak przy uruchomieniu moda).
             var statsChoice = await HandleSUStatsChoice(modConfig);
-            await RemoveApiSetFileIfExists(modConfig);
-            if (statsChoice == null)
+            if (!await SUStatsLaunchChoice.ApplyAsync(
+                    statsChoice,
+                    () => RemoveApiSetFileIfExists(modConfig),
+                    () => CreateApiSetFileIfNeeded(modConfig),
+                    ClearSUStatsSelection))
                 return;
-
-            if (statsChoice.Value)
-                await CreateApiSetFileIfNeeded(modConfig);
-            else
-            {
-                await RemoveApiSetFileIfExists(modConfig);
-                ClearSUStatsSelection();
-            }
 
             uiItem.ShowProgress = true;
             uiItem.IsInstalling = true;
@@ -993,6 +990,13 @@ namespace SUSModder.ViewModels
             if (pack == null)
                 return;
 
+            // SUS-49 C3: klon z katalogu w trakcie aktualizacji byłby połowiczny.
+            if (pack.IsFileOperationRunning)
+            {
+                ToastService.ShowWarning(_localizationService.Get("ModPacks.PackOperationBusy"));
+                return;
+            }
+
             var mainWindow = GetMainWindow();
             if (mainWindow == null)
                 return;
@@ -1002,6 +1006,13 @@ namespace SUSModder.ViewModels
             var options = await dialog.ShowDialog<ModInstanceCloneOptions?>(mainWindow);
             if (options == null)
                 return;
+
+            // Dialog był otwarty: w tym czasie mogła ruszyć aktualizacja.
+            if (pack.IsFileOperationRunning)
+            {
+                ToastService.ShowWarning(_localizationService.Get("ModPacks.PackOperationBusy"));
+                return;
+            }
 
             pack.IsBusy = true;
             try
@@ -1034,6 +1045,13 @@ namespace SUSModder.ViewModels
             if (pack == null)
                 return;
 
+            // SUS-49 C3: usunięcie katalogu w trakcie aktualizacji kasowałoby pliki spod transakcji.
+            if (pack.IsFileOperationRunning)
+            {
+                ToastService.ShowWarning(_localizationService.Get("ModPacks.PackOperationBusy"));
+                return;
+            }
+
             var title = _localizationService.Get("UI.Packs.DeleteTitle");
             var message = _localizationService.GetFormatted("UI.Packs.DeleteConfirmation", pack.DisplayName, pack.InstallPath);
             if (!await ShowConfirmDialogAsync(message, title))
@@ -1043,6 +1061,14 @@ namespace SUSModder.ViewModels
                 _localizationService.Get("UI.Packs.DeleteFilesConfirmation"),
                 title);
 
+            // Dialogi były otwarte: w tym czasie mogła ruszyć aktualizacja. IsBusy blokuje też ją na czas usuwania.
+            if (pack.IsFileOperationRunning)
+            {
+                ToastService.ShowWarning(_localizationService.Get("ModPacks.PackOperationBusy"));
+                return;
+            }
+
+            pack.IsBusy = true;
             try
             {
                 await App.GetService<ModInstanceInstaller>()
@@ -1054,6 +1080,10 @@ namespace SUSModder.ViewModels
             {
                 AppDiagnostics.Write($"[DeleteSelectedPackInstanceAsync] {ex}");
                 await ShowErrorDialogAsync(FormatPackInstanceError(ex), title);
+            }
+            finally
+            {
+                pack.IsBusy = false;
             }
         }
 

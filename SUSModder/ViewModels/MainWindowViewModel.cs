@@ -136,19 +136,17 @@ namespace SUSModder.ViewModels
 
         // SUS-66: jedna instalacja/aktualizacja na mod naraz. IsInstalling tego nie zapewnia: ścieżka
         // automatyczna go nie sprawdza, a ręczna ustawia go przed wejściem do wspólnej aktualizacji.
-        private readonly HashSet<string> _modsInOperation = new(StringComparer.OrdinalIgnoreCase);
+        private readonly SUSModder.Core.Utilities.ModOperationReservations _modReservations = new();
 
         /// <summary>Rezerwuje mod na czas całej operacji, łącznie z cofnięciem konfiguracji po błędzie.</summary>
         internal bool TryReserveModOperation(string modName)
         {
-            lock (_installationLock)
-                return _modsInOperation.Add(modName ?? string.Empty);
+            return _modReservations.TryReserve(modName);
         }
 
         internal void ReleaseModOperation(string modName)
         {
-            lock (_installationLock)
-                _modsInOperation.Remove(modName ?? string.Empty);
+            _modReservations.Release(modName);
         }
 
         // Velopack update service - musi być jako pole aby móc reinicjalizować po zmianie kanału

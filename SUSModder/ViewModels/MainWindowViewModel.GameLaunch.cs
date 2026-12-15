@@ -140,39 +140,44 @@ namespace SUSModder.ViewModels
         /// </summary>
         private async Task ContinueLaunchAsync(ModItem currentSelectedMod, ModConfiguration modConfig, string mode)
         {
+            // SUS-49 C2: ta sama rezerwacja co instalacja/aktualizacja/odinstalowanie. Bez niej uruchomienie z
+            // zasobnika startowało grę z katalogu w trakcie podmiany, a na końcu gasiło cudzą flagę zajętości.
+            if (!_modReservations.TryBegin(currentSelectedMod.Name, currentSelectedMod.IsInstalling))
+            {
+                ToastService.ShowWarning(_localizationService.Get("ModOperations.ModBusy"));
+                return;
+            }
+
             // 2) Włączamy UI „busy"
             currentSelectedMod.ShowProgress = true;
             currentSelectedMod.IsInstalling = true; // Używamy tej flagi do wyłączenia przycisków
 
-            var statsChoice = await HandleSUStatsChoice(modConfig);
-
-            if (statsChoice == null)
-            {
-                // Użytkownik anulował - przerwij uruchamianie
-                currentSelectedMod.ShowProgress = false;
-                currentSelectedMod.InstallProgress = 0;
-                currentSelectedMod.InstallStatusMessage = string.Empty;
-                currentSelectedMod.IsInstalling = false;
-                return;
-            }
-
-            // Dopiero po decyzji: anulowanie nie może kasować istniejącego ApiSet.ini.
-            await RemoveApiSetFileIfExists(modConfig);
-
-            if (statsChoice.Value)
-            {
-                // Użytkownik chce statystyki - utwórz plik
-                await CreateApiSetFileIfNeeded(modConfig);
-            }
-            else
-            {
-                // Użytkownik nie chce statystyk - usuń plik i wyczyść wybór
-                await RemoveApiSetFileIfExists(modConfig);
-                ClearSUStatsSelection();
-            }
-
+            // try obejmuje też decyzję SUStats: rezerwacja i flaga muszą zostać zwolnione przy każdym wyjściu.
             try
             {
+                var statsChoice = await HandleSUStatsChoice(modConfig);
+
+                if (statsChoice == null)
+                {
+                    // Użytkownik anulował - przerwij uruchamianie (finally zdejmuje stan „busy")
+                    return;
+                }
+
+                // Dopiero po decyzji: anulowanie nie może kasować istniejącego ApiSet.ini.
+                await RemoveApiSetFileIfExists(modConfig);
+
+                if (statsChoice.Value)
+                {
+                    // Użytkownik chce statystyk - utwórz plik
+                    await CreateApiSetFileIfNeeded(modConfig);
+                }
+                else
+                {
+                    // Użytkownik nie chce statystyk - usuń plik i wyczyść wybór
+                    await RemoveApiSetFileIfExists(modConfig);
+                    ClearSUStatsSelection();
+                }
+
                 // 3) Ustalamy tryb uruchomienia
                 if (mode.Equals("epic", StringComparison.OrdinalIgnoreCase))
                 {
@@ -198,6 +203,7 @@ namespace SUSModder.ViewModels
                 currentSelectedMod.InstallStatusMessage = string.Empty;
                 currentSelectedMod.DownloadSpeed = null;
                 currentSelectedMod.IsInstalling = false;
+                ReleaseModOperation(currentSelectedMod.Name);
             }
         }
 
