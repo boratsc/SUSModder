@@ -332,7 +332,13 @@ namespace SUSModder.ViewModels
             var updateManager = new ModUpdateManager();
             var check = await updateManager.CheckForUpdatesAsync();
             if (!check.Success)
+            {
+                // SUS-49 C7: ten sam komunikat co „Sprawdź aktualizacje"; wcześniej przycisk kończył się bez reakcji.
+                await ShowErrorDialogAsync(
+                    _localizationService.GetFormatted("Updates.CheckFailed", check.ErrorMessage ?? string.Empty),
+                    _localizationService.Get("Dialogs.Error.Title"));
                 return;
+            }
 
             var updatesByName = check.InstalledModUpdates
                 .ToDictionary(u => u.ModName, StringComparer.OrdinalIgnoreCase);

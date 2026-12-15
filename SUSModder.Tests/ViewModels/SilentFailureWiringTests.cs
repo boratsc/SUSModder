@@ -26,6 +26,19 @@ public sealed class SilentFailureWiringTests
         Assert.Contains("ShowBulkFailuresAsync(failed, \"UI.Bulk.Packs.UpdateFailed\"", bulk);
     }
 
+    // SUS-49 C7: zbiorcza aktualizacja przy niedostępnym katalogu mówi to samo co „Sprawdź aktualizacje".
+    [Fact]
+    public void BulkUpdateReportsCatalogFailureLikeTheInteractiveCheck()
+    {
+        var source = File.ReadAllText(Path.Combine(RepoRoot(), "SUSModder", "ViewModels", "MainWindowViewModel.BulkOperations.cs"));
+        var start = source.IndexOf("private async Task BulkUpdateSelectedAsync()", StringComparison.Ordinal);
+        var end = source.IndexOf("var updatesByName", start, StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start);
+        Assert.Matches(@"if \(!check\.Success\)\s*\{\s*(//[^\n]*\s*)?await ShowErrorDialogAsync\(\s*_localizationService\.GetFormatted\(""Updates\.CheckFailed"", check\.ErrorMessage", source[start..end]);
+        var interactive = File.ReadAllText(Path.Combine(RepoRoot(), "SUSModder", "ViewModels", "MainWindowViewModel.Updates.cs"));
+        Assert.Contains("GetFormatted(\"Updates.CheckFailed\", result.ErrorMessage", interactive);
+    }
+
     [Fact]
     public void PackQueueRecordsExceptionsAndSkipsMissingUpdates()
     {
