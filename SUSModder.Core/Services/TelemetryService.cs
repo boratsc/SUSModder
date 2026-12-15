@@ -24,6 +24,7 @@ namespace SUSModder.Core.Services
         private readonly SessionTracker _sessionTracker;
         private readonly UserSettingsService _userSettingsService;
         private readonly string _userHash;
+        private readonly IDiagnosticsOutput? _diagnostics;
         private readonly string _appVersion;
         private bool _isEnabled;
         private readonly object _heartbeatLock = new();
@@ -31,8 +32,9 @@ namespace SUSModder.Core.Services
         private DateTimeOffset _nextAllowedHeartbeatUtc = DateTimeOffset.MinValue;
         private static readonly TimeSpan MinHeartbeatInterval = TimeSpan.FromSeconds(30);
 
-        public TelemetryService(IConfiguration configuration, ISUSModderApiClient? apiClient = null)
+        public TelemetryService(IConfiguration configuration, ISUSModderApiClient? apiClient = null, IDiagnosticsOutput? diagnostics = null)
         {
+            _diagnostics = diagnostics;
             _apiClient = apiClient ?? SUSModderApiClientProvider.TryGetDefault()
                 ?? new SUSModderApiClient(configuration, new NullDiagnosticsOutput());
             _sessionTracker = new SessionTracker();
@@ -105,7 +107,7 @@ namespace SUSModder.Core.Services
                 _ = _apiClient.SendHeartbeatAsync(data).ContinueWith(task =>
                 {
                     if (task.IsFaulted)
-                        System.Diagnostics.Debug.WriteLine($"Telemetry heartbeat failed: {task.Exception?.GetBaseException().Message}");
+                        _diagnostics.TryWrite($"Telemetry heartbeat failed: {task.Exception?.GetBaseException().Message}");
                 }, TaskScheduler.Default);
 
                 await Task.CompletedTask;
@@ -113,7 +115,7 @@ namespace SUSModder.Core.Services
             catch (Exception ex)
             {
                 // Ignoruj błędy telemetrii - nie przerywamy działania aplikacji
-                System.Diagnostics.Debug.WriteLine($"Telemetry error: {ex.Message}");
+                _diagnostics.TryWrite($"Telemetry error: {ex.Message}");
             }
         }
 
@@ -138,7 +140,7 @@ namespace SUSModder.Core.Services
                 
                 if (string.IsNullOrEmpty(modsBasePath) || !Directory.Exists(modsBasePath))
                 {
-                    System.Diagnostics.Debug.WriteLine($"[Telemetry] ModsBasePath nie istnieje: {modsBasePath}");
+                    AppDiagnostics.Write($"[Telemetry] ModsBasePath nie istnieje: {modsBasePath}");
                     return new List<int>();
                 }
 
@@ -157,7 +159,7 @@ namespace SUSModder.Core.Services
                         {
                             var json = File.ReadAllText(mapPath);
                             var map = System.Text.Json.JsonSerializer.Deserialize<Models.InstallationMap>(json, 
-                                new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                                JsonPresets.CaseInsensitive);
                             
                             if (map?.FullMod != null)
                             {
@@ -166,7 +168,7 @@ namespace SUSModder.Core.Services
                         }
                         catch (Exception ex)
                         {
-                            System.Diagnostics.Debug.WriteLine($"[Telemetry] Failed to read map from {mapPath}: {ex.Message}");
+                            _diagnostics.TryWrite($"[Telemetry] Failed to read map from {mapPath}: {ex.Message}");
                         }
                     }
                     else
@@ -185,7 +187,7 @@ namespace SUSModder.Core.Services
                                     {
                                         var json = File.ReadAllText(subMapPath);
                                         var map = System.Text.Json.JsonSerializer.Deserialize<Models.InstallationMap>(json,
-                                            new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                                            JsonPresets.CaseInsensitive);
                                         
                                         if (map?.FullMod != null)
                                         {
@@ -194,7 +196,7 @@ namespace SUSModder.Core.Services
                                     }
                                     catch (Exception ex)
                                     {
-                                        System.Diagnostics.Debug.WriteLine($"[Telemetry] Failed to read map from {subMapPath}: {ex.Message}");
+                                        _diagnostics.TryWrite($"[Telemetry] Failed to read map from {subMapPath}: {ex.Message}");
                                     }
                                 }
                             }
@@ -207,7 +209,7 @@ namespace SUSModder.Core.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Telemetry] Failed to get installed mod IDs: {ex.Message}");
+                _diagnostics.TryWrite($"[Telemetry] Failed to get installed mod IDs: {ex.Message}");
                 return new List<int>();
             }
         }

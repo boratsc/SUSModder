@@ -1,5 +1,5 @@
+using SUSModder.Core.Diagnostics;
 using System;
-using System.Diagnostics;
 using System.Runtime.Versioning;
 using System.Text;
 using System.Threading;
@@ -20,28 +20,32 @@ internal static class Program
     {
         Console.OutputEncoding = Encoding.UTF8;
 
+        // SUS-68: sink przed pierwszym wpisem (App.Initialize ustawia go dopiero po starcie Avalonii, więc wpisy Main przepadały).
+        AppDiagnostics.Current = DebugDiagnosticsOutput.Instance;
+
         // Loguj argumenty startowe dla diagnostyki deep linków
         if (args.Length > 0)
         {
-            Debug.WriteLine($"[Program] Argumenty startowe ({args.Length}): {string.Join(" | ", args)}");
+            AppDiagnostics.Write($"[Program] Argumenty startowe ({args.Length}): {string.Join(" | ", args)}");
         }
 
         // Handle Velopack activation hooks before any other startup logic
         VelopackApp.Build().Run();
 
-        _instanceMutex = DeepLinkIpc.TryAcquirePrimaryInstanceMutex();
+        _instanceMutex = DeepLinkIpc.TryAcquirePrimaryInstanceMutex(
+            Array.IndexOf(args, Services.Desktop.RestartedArg) >= 0 ? TimeSpan.FromSeconds(10) : default);
         if (_instanceMutex == null)
         {
             // Główna instancja już działa — ponów IPC (pipe mógł nie być jeszcze gotowy przy starcie).
             // Bez deep linka wysyłamy aktywację, aby przywrócić okno z tray lub nadać mu focus.
             var forwarded = DeepLinkIpc.TryForwardToRunningInstance(args, maxAttempts: 50);
-            Debug.WriteLine(forwarded
+            AppDiagnostics.Write(forwarded
                 ? "[Program] IPC: przekazano do działającej instancji."
                 : "[Program] IPC: nie udało się przekazać do działającej instancji (fallback zapisany jeśli był pack code).");
             return;
         }
 
-        Debug.WriteLine("[Program] Uzyskano mutex — start jako główna instancja.");
+        AppDiagnostics.Write("[Program] Uzyskano mutex - start jako główna instancja.");
         ParseStartupDeepLink(args);
 
         try
@@ -67,7 +71,7 @@ internal static class Program
             {
                 App.PendingModPackCode = parsed.PackCode;
                 App.PendingModPackAutoInstall = parsed.AutoInstall;
-                Debug.WriteLine($"[Program] Deep link wykryty: {parsed.PackCode} (autoInstall={parsed.AutoInstall})");
+                AppDiagnostics.Write($"[Program] Deep link wykryty: {parsed.PackCode} (autoInstall={parsed.AutoInstall})");
                 break;
             }
         }

@@ -363,7 +363,7 @@
 
 		<!-- Potwierdzenie zamknięcia niezapisanego kreatora (w obrębie tego samego modalu) -->
 		<Border x:Name="CloseConfirmOverlay"
-		        Background="#AA000000"
+		        Background="{DynamicResource ScrimStrongBrush}"
 		        IsVisible="False"
 		        ZIndex="100">
 			<Border Classes="step-card"

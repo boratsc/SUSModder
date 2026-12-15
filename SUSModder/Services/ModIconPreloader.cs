@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
@@ -184,7 +185,7 @@ public class ModIconPreloader
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-        { System.Diagnostics.Debug.WriteLine("ICON_INVALID_IMAGE"); return false; }
+        { AppDiagnostics.Write("ICON_INVALID_IMAGE"); return false; }
         finally { DecodeSlots.Release(); }
     }
 
@@ -380,7 +381,7 @@ public sealed class VersionedIconRetryState
                     loaded = await _attempt(entry.Request, token).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
-                catch (Exception) { System.Diagnostics.Debug.WriteLine("ICON_FETCH_FAILED"); }
+                catch (Exception) { AppDiagnostics.Write("ICON_FETCH_FAILED"); }
                 finally { _slots.Release(); }
                 entry.NextAttempt = loaded ? DateTimeOffset.MinValue : _clock.GetUtcNow().AddMinutes(1);
                 completion.TrySetResult();

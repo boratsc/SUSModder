@@ -34,7 +34,7 @@ public static class AppVersionResolver
         if (!string.IsNullOrWhiteSpace(assemblyVersion))
             return assemblyVersion;
 
-        Debug.WriteLine($"[AppVersion] Version could not be resolved - using {UnknownVersion} fallback");
+        SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[AppVersion] Version could not be resolved - using {UnknownVersion} fallback");
         return UnknownVersion;
     }
 
@@ -49,7 +49,7 @@ public static class AppVersionResolver
             var version = TryReadVersionFile(versionFilePath);
             if (!string.IsNullOrWhiteSpace(version))
             {
-                Debug.WriteLine($"[AppVersion] Loaded version from {versionFilePath}: {version}");
+                SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[AppVersion] Loaded version from {versionFilePath}: {version}");
                 return version;
             }
         }
@@ -67,13 +67,13 @@ public static class AppVersionResolver
             var appVersion = userSettingsService.LoadAppVersion();
             if (!string.IsNullOrWhiteSpace(appVersion.CurrentVersion))
             {
-                Debug.WriteLine($"[AppVersion] Loaded version from UserSettingsService: {appVersion.CurrentVersion}");
+                SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[AppVersion] Loaded version from UserSettingsService: {appVersion.CurrentVersion}");
                 return appVersion.CurrentVersion;
             }
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[AppVersion] Failed to load version from UserSettingsService: {ex.Message}");
+            SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[AppVersion] Failed to load version from UserSettingsService: {ex.Message}");
         }
 
         return null;
@@ -90,14 +90,14 @@ public static class AppVersionResolver
 
         if (IsUsefulAssemblyVersion(informationalVersion))
         {
-            Debug.WriteLine($"[AppVersion] Loaded version from entry assembly informational version: {informationalVersion}");
+            SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[AppVersion] Loaded version from entry assembly informational version: {informationalVersion}");
             return informationalVersion;
         }
 
         var assemblyVersion = entryAssembly.GetName().Version?.ToString(3);
         if (IsUsefulAssemblyVersion(assemblyVersion))
         {
-            Debug.WriteLine($"[AppVersion] Loaded version from entry assembly version: {assemblyVersion}");
+            SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[AppVersion] Loaded version from entry assembly version: {assemblyVersion}");
             return assemblyVersion;
         }
 
@@ -125,7 +125,7 @@ public static class AppVersionResolver
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[AppVersion] Failed to read {versionFilePath}: {ex.Message}");
+            SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[AppVersion] Failed to read {versionFilePath}: {ex.Message}");
             return null;
         }
     }

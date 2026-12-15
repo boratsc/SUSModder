@@ -76,47 +76,29 @@ namespace SUSModder.Core.GameIntegration
                     return ModInstallResult.Failed("mod_pack_full_mod_download_failed");
 
                 if (!string.IsNullOrWhiteSpace(resolution.ExpectedSha256))
-                {
                     progress.Report(50, "Weryfikacja sumy kontrolnej...");
-                    var actualHash = await Sha256Verifier.ComputeFileHexAsync(modFile, ct);
-                    if (!string.Equals(actualHash, resolution.ExpectedSha256, StringComparison.OrdinalIgnoreCase))
-                    {
-                        log.Write($"[EpicModInstaller] SHA256 mismatch: expected {resolution.ExpectedSha256}, got {actualHash}");
-                        return ModInstallResult.Failed("mod_pack_full_mod_sha256_mismatch");
-                    }
+                var (shaCheck, actualHash) = await FullModArchive.VerifySha256Async(modFile, resolution.ExpectedSha256, ct);
+                if (shaCheck is FullModArchive.ShaCheck.Mismatch or FullModArchive.ShaCheck.Malformed)
+                {
+                    log.Write($"[EpicModInstaller] SHA256 mismatch: expected {resolution.ExpectedSha256}, got {actualHash ?? "(niepoprawny format oczekiwanego hasha)"}");
+                    return ModInstallResult.Failed("mod_pack_full_mod_sha256_mismatch");
                 }
 
                 progress.Report(55, "Rozpakowywanie archiwum...");
-                var tempExtractPath = Path.Combine(tempDirectory, "extractMod");
-
-                try
-                {
-                    await InstallPathWriteHelper.PrepareExtractionDirectoryAsync(tempExtractPath, log, ct);
-                }
-                catch (Exception ex) when (InstallPathWriteHelper.IsAccessDeniedException(ex))
-                {
-                    log.Write($"[EpicModInstaller] Prepare extract failed: {ex.Message}");
-                    return ModInstallResult.Failed(
-                        InstallPathWriteHelper.FormatExtractionAccessDeniedMessage(tempExtractPath, modsInstallPath));
-                }
-
-                try
-                {
-                    var extractor = new SharpCompressExtractor();
-                    await extractor.ExtractAsync(modFile, tempExtractPath, progress: null, ct: ct);
-                }
-                catch (Exception ex) when (InstallPathWriteHelper.IsAccessDeniedException(ex))
-                {
-                    log.Write($"[EpicModInstaller] Extract failed: {ex.Message}");
-                    var blockedPath = InstallPathWriteHelper.TryGetBlockedPathFromException(ex);
-                    return ModInstallResult.Failed(
-                        InstallPathWriteHelper.FormatExtractionAccessDeniedMessage(blockedPath, modsInstallPath));
-                }
-
                 // Dawne reguły tej ścieżki: układ wieloznaczny to błąd, nie pierwszy katalog.
-                var sourcePath = ModOverlayLayout.ResolveSourcePathStrict(tempExtractPath);
-                if (string.IsNullOrWhiteSpace(sourcePath))
-                    return ModInstallResult.Failed("mod_pack_full_mod_no_files");
+                var extracted = await FullModArchive.ExtractOverlayAsync(
+                    modFile, tempDirectory, modsInstallPath, strictLayout: true, log, progress: null, ct);
+                switch (extracted.Failure)
+                {
+                    case FullModArchive.ExtractFailure.AccessDenied:
+                        return ModInstallResult.Failed(extracted.Message!);
+                    case FullModArchive.ExtractFailure.Failed:
+                        return ModInstallResult.Failed("mod_pack_epic_install_failed");
+                    case FullModArchive.ExtractFailure.NoFiles:
+                        return ModInstallResult.Failed("mod_pack_full_mod_no_files");
+                }
+
+                var sourcePath = extracted.SourcePath!;
 
                 progress.Report(80, "Kopiowanie plików...");
                 var targetGamePath = ResolveTargetGamePath(targetInstallPath);
@@ -163,39 +145,26 @@ namespace SUSModder.Core.GameIntegration
         {
             try
             {
-                using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
-                if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                // Instancje: bez tokenu pobierania i bez ponowienia; anulowanie przechodzi przez całe pobieranie.
+                using var response = await FullModDownload.GetAsync(_httpClient, url, authorization: null, ct);
+                if (response == null)
                 {
                     log.Write($"[EpicModInstaller] 404 for {url}");
                     return false;
                 }
 
-                response.EnsureSuccessStatusCode();
-
                 var totalBytes = response.Content.Headers.ContentLength ?? -1L;
                 var canReportProgress = totalBytes > 0;
 
                 await using var contentStream = await response.Content.ReadAsStreamAsync(ct);
-                await using var fs = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None, 8192, true);
-
-                var buffer = new byte[8192];
-                long totalBytesRead = 0L;
-                int bytesRead;
-                var lastProgressReport = DateTime.Now;
-
-                while ((bytesRead = await contentStream.ReadAsync(buffer, 0, buffer.Length, ct)) != 0)
+                await FullModDownload.CopyToFileAsync(contentStream, filePath, TimeSpan.FromMilliseconds(500), totalBytesRead =>
                 {
-                    await fs.WriteAsync(buffer, 0, bytesRead, ct);
-                    totalBytesRead += bytesRead;
-
-                    if (canReportProgress && DateTime.Now - lastProgressReport > TimeSpan.FromMilliseconds(500))
-                    {
-                        var rawPercent = (int)((totalBytesRead * 100L) / totalBytes);
-                        var mapped = progressMin + (rawPercent * (progressMax - progressMin) / 100);
-                        progress.Report(mapped, $"Pobieranie: {totalBytesRead / (1024.0 * 1024.0):F1} MB / {totalBytes / (1024.0 * 1024.0):F1} MB");
-                        lastProgressReport = DateTime.Now;
-                    }
-                }
+                    if (!canReportProgress)
+                        return;
+                    var rawPercent = (int)((totalBytesRead * 100L) / totalBytes);
+                    var mapped = progressMin + (rawPercent * (progressMax - progressMin) / 100);
+                    progress.Report(mapped, $"Pobieranie: {totalBytesRead / (1024.0 * 1024.0):F1} MB / {totalBytes / (1024.0 * 1024.0):F1} MB");
+                }, ct);
 
                 return true;
             }

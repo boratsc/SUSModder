@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.IO;
 using SUSModder.Core.GameIntegration;
@@ -98,7 +99,7 @@ namespace SUSModder.Core.Utilities
             if (validation.IsValid)
                 return validation.Message;
 
-            System.Diagnostics.Debug.WriteLine(
+            AppDiagnostics.Write(
                 $"[ModsInstallPathGuard] Odrzucono ścieżkę '{configuredPath}' ({validation.ErrorCode}): {validation.Message}");
 
             return defaultPath;

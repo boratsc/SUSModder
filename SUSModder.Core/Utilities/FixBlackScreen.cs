@@ -9,8 +9,7 @@ namespace SUSModder.Core.Utilities
         // Synchroniczna wersja tylko do operacji na plikach
         public static void ExecuteFixCore()
         {
-            string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            string targetDirectory = Path.Combine(userProfile, @"AppData\LocalLow\Innersloth\Among Us");
+            string targetDirectory = AppPaths.AmongUsData();
 
             if (!Directory.Exists(targetDirectory))
             {

@@ -295,6 +295,15 @@ namespace SUSModder.Core.Utilities
             Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script));
 
         /// <summary>
+        /// Skrypt PowerShell importujący certyfikaty z pliku SST do Cert:\LocalMachine\Root (naprawa
+        /// certyfikatów). -LiteralPath + escapowany literał: '[' to wildcard dla -Path, apostrof zamknąłby literał.
+        /// </summary>
+        public static string BuildCertificateImportScript(string sstFilePath) => $@"
+                    $sstStore = Get-ChildItem -LiteralPath '{EscapePowerShellSingleQuoted(sstFilePath)}'
+                    $sstStore | Import-Certificate -CertStoreLocation Cert:\LocalMachine\Root
+                ";
+
+        /// <summary>
         /// Czy ścieżkę można bezpiecznie wstawić w cudzysłowie do linii "cmd.exe /c". '%' rozwija się
         /// w cmd nawet w cudzysłowie (i nie da się go tam escapować), a '"' zamknąłby argument.
         /// </summary>

@@ -19,7 +19,6 @@ public sealed class SupportAssistantClient : IDisposable
     private readonly string _baseUrl;
     private readonly IDiagnosticsOutput _log;
     private readonly TimeSpan _queryTimeout = TimeSpan.FromSeconds(15);
-    private readonly bool _ownsHttpClient;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -36,15 +35,7 @@ public sealed class SupportAssistantClient : IDisposable
         _baseUrl = baseUrl.TrimEnd('/');
         _log = log ?? throw new ArgumentNullException(nameof(log));
 
-        if (httpClient is null)
-        {
-            _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-            _ownsHttpClient = true;
-        }
-        else
-        {
-            _httpClient = httpClient;
-        }
+        _httpClient = httpClient ?? SUSModderApiClient.SharedHttpClient;
     }
 
     /// <summary>
@@ -144,8 +135,7 @@ public sealed class SupportAssistantClient : IDisposable
 
     public void Dispose()
     {
-        if (_ownsHttpClient)
-            _httpClient?.Dispose();
+        // Klient wspólny albo wstrzyknięty: nie zwalniamy.
     }
 
     // Internal envelope types for deserialization

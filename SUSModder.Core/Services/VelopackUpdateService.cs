@@ -54,18 +54,20 @@ namespace SUSModder.Core.Services
 
                 _apiSource = new VelopackApiSource(updateFeedUri);
 
-                var updateOptions = new UpdateOptions
-                {
-                    ExplicitChannel = updateChannel,
-                    AllowVersionDowngrade = true  // Pozwól na downgrade przy zmianie kanału
-                };
-
-                _updateManager = new UpdateManager(_apiSource, updateOptions);
+                _updateManager = new UpdateManager(_apiSource, BuildUpdateOptions(updateChannel));
                 _updateChannel = updateChannel;
             }
 
             await Task.CompletedTask;
         }
+
+        // Bez AllowVersionDowngrade: starsza wersja na tym samym kanale (np. feed cofnięty po wycofaniu wydania)
+        // nie jest ofertą aktualizacji. Zmianę kanału obsługuje TryGetChannelSwitchUpdateAsync.
+        internal static UpdateOptions BuildUpdateOptions(string channel) => new()
+        {
+            ExplicitChannel = channel,
+            AllowVersionDowngrade = false
+        };
 
         public async Task<VelopackUpdateCheckResult> CheckForUpdateAsync(CancellationToken cancellationToken = default)
         {

@@ -5,7 +5,6 @@ using System.Reactive;
 using System.Threading.Tasks;
 using System;
 using System.Linq;
-using System.Diagnostics;
 using System.Net;
 using SUSModder.Core.Models;
 using SUSModder.Core.Diagnostics;
@@ -42,7 +41,7 @@ namespace SUSModder.ViewModels
         public static void ClearGlobalSelection()
         {
             GlobalSelectedServer = null;
-            Debug.WriteLine("[SUStats] GlobalSelectedServer został wyczyszczony");
+            AppDiagnostics.Write("[SUStats] GlobalSelectedServer został wyczyszczony");
         }
 
         /// <summary>
@@ -52,7 +51,7 @@ namespace SUSModder.ViewModels
         {
             try
             {
-                Debug.WriteLine("[SUStats] TryAutoLoginOnStartupAsync: odtwarzanie z SQLite...");
+                AppDiagnostics.Write("[SUStats] TryAutoLoginOnStartupAsync: odtwarzanie z SQLite...");
                 var repo = App.GetService<ISustatsCredentialsRepository>();
                 var active = await repo.GetActiveAsync();
                 if (active != null)
@@ -65,12 +64,12 @@ namespace SUSModder.ViewModels
                         Secret = active.Secret,
                         Endpoint = active.Endpoint,
                     };
-                    Debug.WriteLine($"[SUStats] Przywrócono aktywną guildę: {active.ServerName}");
+                    AppDiagnostics.Write($"[SUStats] Przywrócono aktywną guildę: {active.ServerName}");
                 }
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[SUStats] Błąd auto-logowania: {ex.Message}");
+                AppDiagnostics.Write($"[SUStats] Błąd auto-logowania: {ex.Message}");
             }
         }
 
@@ -232,6 +231,14 @@ namespace SUSModder.ViewModels
             _ = RestoreSessionAsync();
         }
 
+        // Kody błędów listenera zamieniane na zlokalizowany tekst; inne wartości (np. access_denied z Discorda) idą dalej bez zmian.
+        private string MapListenerError(string error, int port) => error switch
+        {
+            OAuthLoopbackListener.StartFailedError => _localizationService?.GetFormatted("DiscordAuth.ListenerStartFailed", port) ?? error,
+            OAuthLoopbackListener.MissingCodeError => _localizationService?.Get("DiscordAuth.CallbackMissingCode") ?? error,
+            _ => error
+        };
+
         // =====================================================================
         // OAuth Flow
         // =====================================================================
@@ -304,7 +311,7 @@ namespace SUSModder.ViewModels
                 if (errorTcs.Task.IsCompleted)
                 {
                     var startupError = await errorTcs.Task;
-                    ErrorMessage = startupError;
+                    ErrorMessage = MapListenerError(startupError, startResult.Port);
                     IsLoginInProgress = false;
                     return;
                 }
@@ -334,7 +341,7 @@ namespace SUSModder.ViewModels
                 if (completedTask == errorTcs.Task || errorTcs.Task.IsCompleted)
                 {
                     var err = await errorTcs.Task;
-                    ErrorMessage = _localizationService?.GetFormatted("DiscordAuth.LoginError", err)
+                    ErrorMessage = _localizationService?.GetFormatted("DiscordAuth.LoginError", MapListenerError(err, startResult.Port))
                         ?? $"Błąd autoryzacji: {err}";
                     IsLoginInProgress = false;
                     return;
@@ -599,7 +606,7 @@ namespace SUSModder.ViewModels
         private void LogDiagnostics(string message)
         {
             _diagnosticsOutput?.Write(message);
-            Debug.WriteLine(message);
+            AppDiagnostics.Write(message);
         }
     }
 }

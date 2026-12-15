@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Collections.ObjectModel;
 using System.Collections.Generic;
@@ -352,7 +353,7 @@ namespace SUSModder.ViewModels
 
                     var options = new FilePickerOpenOptions
                     {
-                        Title = "Wybierz plik Among Us.exe",
+                        Title = _localizationService.Get("Dialogs.AmongUsNotFound.PickerTitle"),
                         AllowMultiple = false,
                         FileTypeFilter = fileTypeFilters
                     };
@@ -373,7 +374,7 @@ namespace SUSModder.ViewModels
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Error in file dialog: {ex.Message}");
+                    AppDiagnostics.Write($"Error in file dialog: {ex.Message}");
                     return null;
                 }
             });

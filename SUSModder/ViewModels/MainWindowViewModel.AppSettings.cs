@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Threading.Tasks;
 using Avalonia;
@@ -30,16 +31,16 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error opening app settings panel: {ex.Message}");
+                AppDiagnostics.Write($"Error opening app settings panel: {ex.Message}");
                 await ShowErrorDialogAsync(
-                    _localizationService.GetFormatted("Settings.Main.OpenFailed", ex.Message),
+                    _localizationService.Get("Settings.Main.OpenFailed"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
         }
 
         private void OnSettingsSaved()
         {
-            System.Diagnostics.Debug.WriteLine("Settings were saved - refreshing application state");
+            AppDiagnostics.Write("Settings were saved - refreshing application state");
 
             Dispatcher.UIThread.InvokeAsync(async () =>
             {
@@ -56,18 +57,18 @@ namespace SUSModder.ViewModels
                     await RefreshModsListAsync();
                     this.RaisePropertyChanged(nameof(IsDeveloperMode));
 
-                    System.Diagnostics.Debug.WriteLine($"Application refreshed with new settings - ModsInstallPath: {PathSettings.ModsInstallPath}, DeveloperMode: {DeveloperModeSettings.IsEnabled}");
+                    AppDiagnostics.Write($"Application refreshed with new settings - ModsInstallPath: {PathSettings.ModsInstallPath}, DeveloperMode: {DeveloperModeSettings.IsEnabled}");
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Error refreshing after settings change: {ex.Message}");
+                    AppDiagnostics.Write($"Error refreshing after settings change: {ex.Message}");
                 }
             });
         }
         
         private async void OnUpdateChannelChanged(string newChannel)
         {
-            System.Diagnostics.Debug.WriteLine($"Update channel changed to: {newChannel}");
+            AppDiagnostics.Write($"Update channel changed to: {newChannel}");
 
             try
             {
@@ -86,13 +87,13 @@ namespace SUSModder.ViewModels
             catch (Exception ex)
             {
                 // async void: wyjątek nie wraca do wołającego, więc go logujemy zamiast zrywać proces
-                System.Diagnostics.Debug.WriteLine($"Error handling update channel change: {ex}");
+                AppDiagnostics.Write($"Error handling update channel change: {ex}");
             }
         }
         
         public void HandleUpdateChannelChange(string newChannel)
         {
-            System.Diagnostics.Debug.WriteLine($"[MainWindowVM] Update channel changed to: {newChannel}");
+            AppDiagnostics.Write($"[MainWindowVM] Update channel changed to: {newChannel}");
             OnUpdateChannelChanged(newChannel);
         }
 

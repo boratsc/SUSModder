@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using Microsoft.Data.Sqlite;
 using SUSModder.Core.Configuration;
@@ -28,23 +29,28 @@ namespace SUSModder.Core.Data
                     return _cachedSettings.Copy();
 
                 var conn = _db.GetConnection();
-                using (var ensureRow = conn.CreateCommand())
+                // SqliteConnection nie jest wątkowo-bezpieczny (lista komend), więc cały cykl
+                // komenda/reader jest pod lockiem połączenia (SUS-76).
+                lock (conn)
                 {
-                    ensureRow.CommandText = "INSERT OR IGNORE INTO user_settings (id) VALUES (1);";
-                    ensureRow.ExecuteNonQuery();
+                    using (var ensureRow = conn.CreateCommand())
+                    {
+                        ensureRow.CommandText = "INSERT OR IGNORE INTO user_settings (id) VALUES (1);";
+                        ensureRow.ExecuteNonQuery();
+                    }
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = "SELECT * FROM user_settings WHERE id = 1;";
+
+                    using var reader = cmd.ExecuteReader();
+                    if (!reader.Read())
+                        throw new InvalidOperationException("User settings row is missing.");
+
+                    var settings = MapFromReader(reader);
+                    settings.SqliteBaseline = Capture(settings);
+                    settings.SqliteRawBaseline = Fields.ToDictionary(field => field.Column, field => ReadRaw(reader, field.Column));
+                    _cachedSettings = settings;
+                    return settings.Copy();
                 }
-                using var cmd = conn.CreateCommand();
-                cmd.CommandText = "SELECT * FROM user_settings WHERE id = 1;";
-
-                using var reader = cmd.ExecuteReader();
-                if (!reader.Read())
-                    throw new InvalidOperationException("User settings row is missing.");
-
-                var settings = MapFromReader(reader);
-                settings.SqliteBaseline = Capture(settings);
-                settings.SqliteRawBaseline = Fields.ToDictionary(field => field.Column, field => ReadRaw(reader, field.Column));
-                _cachedSettings = settings;
-                return settings.Copy();
             }
         }
 
@@ -154,18 +160,27 @@ namespace SUSModder.Core.Data
                 return;
             }
 
-            using var cmd = _db.GetConnection().CreateCommand();
-            cmd.CommandText = "UPDATE user_settings SET " +
-                string.Join(", ", affected.Select((field, i) => $"{field.Column} = @value{i}")) +
-                " WHERE id = 1 AND " +
-                string.Join(" AND ", affected.Select((field, i) => $"{field.Column} IS @baseline{i}"));
-            for (int i = 0; i < affected.Length; i++)
+            var conn = _db.GetConnection();
+            int changedRows;
+            // Wspólne połączenie: Microsoft.Data.Sqlite liczy zmienione wiersze różnicą sqlite3_total_changes,
+            // więc równoległy UPDATE z innego wątku zafałszowałby wynik i dał fałszywy konflikt. Także lista komend
+            // połączenia nie jest wątkowo-bezpieczna, więc tworzenie i zwalnianie komendy też jest pod lockiem.
+            lock (conn)
             {
-                var column = affected[i].Column;
-                cmd.Parameters.AddWithValue($"@value{i}", current[column] ?? DBNull.Value);
-                cmd.Parameters.AddWithValue($"@baseline{i}", raw[column] ?? DBNull.Value);
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "UPDATE user_settings SET " +
+                    string.Join(", ", affected.Select((field, i) => $"{field.Column} = @value{i}")) +
+                    " WHERE id = 1 AND " +
+                    string.Join(" AND ", affected.Select((field, i) => $"{field.Column} IS @baseline{i}"));
+                for (int i = 0; i < affected.Length; i++)
+                {
+                    var column = affected[i].Column;
+                    cmd.Parameters.AddWithValue($"@value{i}", current[column] ?? DBNull.Value);
+                    cmd.Parameters.AddWithValue($"@baseline{i}", raw[column] ?? DBNull.Value);
+                }
+                changedRows = cmd.ExecuteNonQuery();
             }
-            if (cmd.ExecuteNonQuery() != 1)
+            if (changedRows != 1)
                 throw new UserSettingsConflictException();
 
             foreach (var field in affected)
@@ -185,10 +200,13 @@ namespace SUSModder.Core.Data
                 throw new ArgumentException($"Nieprawidłowa nazwa kolumny: {columnName}", nameof(columnName));
 
             var conn = _db.GetConnection();
-            using var cmd = conn.CreateCommand();
-            cmd.CommandText = $"UPDATE user_settings SET {columnName} = @value WHERE id = 1;";
-            cmd.Parameters.AddWithValue("@value", value);
-            cmd.ExecuteNonQuery();
+            lock (conn)
+            {
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = $"UPDATE user_settings SET {columnName} = @value WHERE id = 1;";
+                cmd.Parameters.AddWithValue("@value", value);
+                cmd.ExecuteNonQuery();
+            }
 
             // Unieważnij cache
             lock (_cacheLock)
@@ -196,7 +214,7 @@ namespace SUSModder.Core.Data
                 _cachedSettings = null;
             }
 
-            System.Diagnostics.Debug.WriteLine($"[UserSettingsRepository] Zaktualizowano {columnName} = {value}");
+            AppDiagnostics.Write($"[UserSettingsRepository] Zaktualizowano {columnName} = {value}");
         }
 
         /// <inheritdoc/>
@@ -213,7 +231,7 @@ namespace SUSModder.Core.Data
             {
                 _cachedSettings = null;
             }
-            System.Diagnostics.Debug.WriteLine("[UserSettingsRepository] Cache wyczyszczony.");
+            AppDiagnostics.Write("[UserSettingsRepository] Cache wyczyszczony.");
         }
 
         /// <summary>

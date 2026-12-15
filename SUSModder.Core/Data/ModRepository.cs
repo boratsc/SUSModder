@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using SUSModder.Core.Api;
 using SUSModder.Core.Configuration;
+using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
 using SUSModder.Core.Utilities;
@@ -26,9 +27,11 @@ namespace SUSModder.Core.Data
         private readonly object _cacheLock = new();
         private readonly object _catalogLock = new();
         private readonly SemaphoreSlim _refreshLock = new(1, 1);
+        private readonly IDiagnosticsOutput? _diagnostics;
 
-        public ModRepository(DatabaseService db, ISUSModderApiClient apiClient)
+        public ModRepository(DatabaseService db, ISUSModderApiClient apiClient, IDiagnosticsOutput? diagnostics = null)
         {
+            _diagnostics = diagnostics;
             _db = db ?? throw new ArgumentNullException(nameof(db));
             _apiClient = apiClient ?? throw new ArgumentNullException(nameof(apiClient));
         }
@@ -81,6 +84,7 @@ namespace SUSModder.Core.Data
                 lock (_cacheLock)
                 {
                     _cachedMods = ReadAllModsFromDb();
+                    NormalizeIconReferences(_cachedMods);
                 }
             }
         }
@@ -124,6 +128,8 @@ namespace SUSModder.Core.Data
                     LastUpdated = @LastUpdated,
                     Description = @Description,
                     HasRoles = @HasRoles,
+                    LobbyRegionBaseUrl = @LobbyRegionBaseUrl,
+                    SupportsLobbySharing = @SupportsLobbySharing,
                     IsBeta = @IsBeta,
                     LatestStableVersion = @LatestStableVersion,
                     LatestBetaVersion = @LatestBetaVersion,
@@ -197,7 +203,7 @@ namespace SUSModder.Core.Data
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[ModRepository] RefreshFromApiAsync failed: {ex.Message}");
+                _diagnostics.TryWrite($"[ModRepository] RefreshFromApiAsync failed: {ex.Message}");
                 return false;
             }
             finally
@@ -257,6 +263,7 @@ namespace SUSModder.Core.Data
             lock (_cacheLock)
             {
                 _cachedMods = ReadAllModsFromDb();
+                NormalizeIconReferences(_cachedMods);
             }
 
             return true;
@@ -339,7 +346,7 @@ namespace SUSModder.Core.Data
                 }
 
                 transaction.Commit();
-                System.Diagnostics.Debug.WriteLine($"[ModRepository] Zaktualizowano {mods.Count} modów (upsert).");
+                AppDiagnostics.Write($"[ModRepository] Zaktualizowano {mods.Count} modów (upsert).");
             }
             catch
             {
@@ -369,12 +376,12 @@ namespace SUSModder.Core.Data
             try
             {
                 var mods = await _apiClient.GetCatalogAsModConfigurationsAsync();
-                System.Diagnostics.Debug.WriteLine($"[ModRepository] API returned {mods.Count} mods.");
+                AppDiagnostics.Write($"[ModRepository] API returned {mods.Count} mods.");
                 return mods;
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[ModRepository] API fetch failed: {ex.Message}");
+                _diagnostics.TryWrite($"[ModRepository] API fetch failed: {ex.Message}");
                 return new List<ModConfiguration>();
             }
         }
@@ -462,7 +469,7 @@ namespace SUSModder.Core.Data
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[ModRepository] Nie udało się zapisać wydań: {ex.Message}");
+                AppDiagnostics.Write($"[ModRepository] Nie udało się zapisać wydań: {ex.Message}");
                 return "[]";
             }
         }
@@ -479,7 +486,7 @@ namespace SUSModder.Core.Data
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[ModRepository] Nieprawidłowy JSON wydań: {ex.Message}");
+                AppDiagnostics.Write($"[ModRepository] Nieprawidłowy JSON wydań: {ex.Message}");
                 return new List<ModRelease>();
             }
         }
@@ -573,7 +580,7 @@ namespace SUSModder.Core.Data
             {
                 if (!seen.Add(mod.Id))
                 {
-                    System.Diagnostics.Debug.WriteLine(
+                    AppDiagnostics.Write(
                         $"[ModRepository] Pomijam duplikat moda Id={mod.Id} ({mod.ModName}) podczas zapisu.");
                     continue;
                 }
@@ -669,9 +676,23 @@ namespace SUSModder.Core.Data
                 if (!bById.TryGetValue(mod.Id, out var other))
                     return false;
 
+                // Wszystkie pola zapisywane z katalogu (SaveAllModsInternal), żeby sama zmiana
+                // nazwy, opisu, linków czy wersji Among Us też trafiała do bazy (SUS-68).
                 if (mod.ModVersion != other.ModVersion ||
                     mod.InstallPath != other.InstallPath ||
                     mod.PngFileName != other.PngFileName ||
+                    mod.ModName != other.ModName ||
+                    mod.Description != other.Description ||
+                    mod.GitHubRepoOrLink != other.GitHubRepoOrLink ||
+                    mod.EpicGitHubRepoOrLink != other.EpicGitHubRepoOrLink ||
+                    mod.ModType != other.ModType ||
+                    mod.DllInstallPath != other.DllInstallPath ||
+                    mod.AmongVersion != other.AmongVersion ||
+                    mod.HasRoles != other.HasRoles ||
+                    mod.LobbyRegionBaseUrl != other.LobbyRegionBaseUrl ||
+                    mod.SupportsLobbySharing != other.SupportsLobbySharing ||
+                    // Baza zwraca czas po DateTime.Parse (Local), API zwykle UTC: porównujemy po normalizacji.
+                    mod.LastUpdated?.ToUniversalTime() != other.LastUpdated?.ToUniversalTime() ||
                     mod.IsBeta != other.IsBeta ||
                     mod.LatestStableVersion != other.LatestStableVersion ||
                     mod.LatestBetaVersion != other.LatestBetaVersion ||

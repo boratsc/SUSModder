@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using ReactiveUI;
 using System.Reactive;
 using System.Reactive.Linq;
@@ -25,7 +26,6 @@ using LegendarySwitchResult = SUSModder.Core.GameIntegration.LegendarySwitchResu
 using LegendaryErrorCodes = SUSModder.Core.GameIntegration.LegendaryErrorCodes;
 using ILegendaryVersionProvider = SUSModder.Core.GameIntegration.ILegendaryVersionProvider;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Threading;
 
 namespace SUSModder.ViewModels
@@ -101,21 +101,21 @@ namespace SUSModder.ViewModels
             {
                 var currentCulture = _localizationService?.CurrentCulture ?? "pl";
 
-                Console.WriteLine($"[AppSettingsViewModel] CurrentCulture z serwisu: {currentCulture}");
-                Console.WriteLine($"[AppSettingsViewModel] Dostępne języki: {string.Join(", ", AvailableLanguages.Select(l => $"{l.DisplayName}({l.Code})"))}");
+                AppDiagnostics.Write($"[AppSettingsViewModel] CurrentCulture z serwisu: {currentCulture}");
+                AppDiagnostics.Write($"[AppSettingsViewModel] Dostępne języki: {string.Join(", ", AvailableLanguages.Select(l => $"{l.DisplayName}({l.Code})"))}");
 
                 _selectedLanguage = AvailableLanguages.FirstOrDefault(l => l.Code == currentCulture);
 
                 if (_selectedLanguage == null)
                 {
-                    Console.WriteLine($"[AppSettingsViewModel] Nie znaleziono języka dla kodu: {currentCulture}, ustawiam domyślny");
+                    AppDiagnostics.Write($"[AppSettingsViewModel] Nie znaleziono języka dla kodu: {currentCulture}, ustawiam domyślny");
                     _selectedLanguage = AvailableLanguages[0];
                 }
 
                 _originalLanguage = currentCulture;
 
-                Console.WriteLine($"[AppSettingsViewModel] Ustawiono SelectedLanguage: {_selectedLanguage?.DisplayName} ({_selectedLanguage?.Code})");
-                Console.WriteLine($"[AppSettingsViewModel] SelectedLanguage == null? {_selectedLanguage == null}");
+                AppDiagnostics.Write($"[AppSettingsViewModel] Ustawiono SelectedLanguage: {_selectedLanguage?.DisplayName} ({_selectedLanguage?.Code})");
+                AppDiagnostics.Write($"[AppSettingsViewModel] SelectedLanguage == null? {_selectedLanguage == null}");
 
                 // Ważne: powiadom UI o ustawieniu początkowej wartości
                 this.RaisePropertyChanged(nameof(SelectedLanguage));
@@ -123,8 +123,8 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[AppSettingsViewModel] BŁĄD przy inicjalizacji języka: {ex.Message}");
-                Console.WriteLine($"[AppSettingsViewModel] Stack trace: {ex.StackTrace}");
+                AppDiagnostics.Write($"[AppSettingsViewModel] BŁĄD przy inicjalizacji języka: {ex.Message}");
+                AppDiagnostics.Write($"[AppSettingsViewModel] Stack trace: {ex.StackTrace}");
                 _selectedLanguage = AvailableLanguages[0];
                 this.RaisePropertyChanged(nameof(SelectedLanguage));
                 this.RaisePropertyChanged(nameof(AvailableLanguages));
@@ -264,7 +264,6 @@ namespace SUSModder.ViewModels
             set
             {
                 this.RaiseAndSetIfChanged(ref _telemetryEnabled, value);
-                OnTelemetryEnabledChanged(value);
                 CheckForChanges();
             }
         }
@@ -481,7 +480,7 @@ namespace SUSModder.ViewModels
             catch (Exception ex)
             {
                 // Brak stanu = brak zgadywania trybu — sekcja zostaje zablokowana, użytkownik widzi błąd i retry.
-                Debug.WriteLine($"[LegendaryVersion] Nie udało się wczytać stanu: {ex.Message}");
+                AppDiagnostics.Write($"[LegendaryVersion] Nie udało się wczytać stanu: {ex.Message}");
                 HasLegendaryStateError = true;
             }
             finally
@@ -625,9 +624,10 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
+                AppDiagnostics.Write($"[LegendaryVersion] {ex}");
                 await ShowErrorAsync(
                     L("Dialogs.Error.Title"),
-                    LF("Settings.LegendaryVersion.Errors.Unknown", ex.Message));
+                    LF("Settings.LegendaryVersion.Errors.Unknown", "unknown"));
                 RaiseLegendaryMode();
             }
             finally
@@ -677,17 +677,17 @@ namespace SUSModder.ViewModels
         {
             get
             {
-                Console.WriteLine($"[AppSettingsViewModel] SelectedLanguage GET: {_selectedLanguage?.DisplayName} ({_selectedLanguage?.Code})");
+                AppDiagnostics.Write($"[AppSettingsViewModel] SelectedLanguage GET: {_selectedLanguage?.DisplayName} ({_selectedLanguage?.Code})");
                 return _selectedLanguage;
             }
             set
             {
-                Console.WriteLine($"[AppSettingsViewModel] SelectedLanguage SET: {value?.DisplayName} ({value?.Code})");
+                AppDiagnostics.Write($"[AppSettingsViewModel] SelectedLanguage SET: {value?.DisplayName} ({value?.Code})");
                 var oldValue = _selectedLanguage;
                 this.RaiseAndSetIfChanged(ref _selectedLanguage, value);
                 if (oldValue != value && value != null)
                 {
-                    Console.WriteLine($"[AppSettingsViewModel] Język zmieniony z {oldValue?.Code} na {value.Code}");
+                    AppDiagnostics.Write($"[AppSettingsViewModel] Język zmieniony z {oldValue?.Code} na {value.Code}");
                     OnLanguageChanged();
                     CheckForChanges();
                 }
@@ -710,7 +710,7 @@ namespace SUSModder.ViewModels
             this.RaisePropertyChanged(nameof(LegendarySwitchStatus));
             this.RaisePropertyChanged(nameof(LegendaryStateError));
 
-            System.Diagnostics.Debug.WriteLine($"Język zmieniony na: {_selectedLanguage.Code}");
+            AppDiagnostics.Write($"Język zmieniony na: {_selectedLanguage.Code}");
         }
 
         public bool HasUnsavedChanges
@@ -775,11 +775,11 @@ namespace SUSModder.ViewModels
                 _updateChannel = userSettings.UpdateChannel;
                 _originalUpdateChannel = _updateChannel;
 
-                System.Diagnostics.Debug.WriteLine($"Loaded current settings - ModsInstallPath: {_modsInstallPath}, DeveloperMode: {_developerMode}, GameMode: {_gameMode}");
+                AppDiagnostics.Write($"Loaded current settings - ModsInstallPath: {_modsInstallPath}, DeveloperMode: {_developerMode}, GameMode: {_gameMode}");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error loading settings: {ex.Message}");
+                AppDiagnostics.Write($"Error loading settings: {ex.Message}");
                 _settingsLoadFailed = true;
                 _modsInstallPath = PathSettings.DefaultModsPath;
                 _originalModsInstallPath = _modsInstallPath;
@@ -822,64 +822,10 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Failed to load telemetry settings: {ex.Message}");
+                AppDiagnostics.Write($"Failed to load telemetry settings: {ex.Message}");
                 _settingsLoadFailed = true;
                 _telemetryEnabled = true;
                 _originalTelemetryEnabled = true;
-            }
-        }
-
-        private void OnTelemetryEnabledChanged(bool enabled)
-        {
-            try
-            {
-                var exeDir = Path.GetDirectoryName(Environment.ProcessPath) ?? Environment.CurrentDirectory;
-                var appSettingsPath = Path.Combine(exeDir, "appsettings.json");
-
-                if (File.Exists(appSettingsPath))
-                {
-                    var jsonContent = File.ReadAllText(appSettingsPath);
-                    var jsonDocument = JsonDocument.Parse(jsonContent);
-                    var root = jsonDocument.RootElement;
-
-                    var updatedSettings = new Dictionary<string, object>();
-
-                    foreach (var property in root.EnumerateObject())
-                    {
-                        if (property.Name == "Configuration")
-                        {
-                            var configuration = new Dictionary<string, object>();
-
-                            foreach (var configProperty in property.Value.EnumerateObject())
-                            {
-                                if (configProperty.Name == "TelemetryEnabled")
-                                {
-                                    configuration[configProperty.Name] = enabled;
-                                }
-                                else
-                                {
-                                    configuration[configProperty.Name] = GetJsonValue(configProperty.Value);
-                                }
-                            }
-
-                            updatedSettings[property.Name] = configuration;
-                        }
-                        else
-                        {
-                            updatedSettings[property.Name] = GetJsonValue(property.Value);
-                        }
-                    }
-
-                    var options = new JsonSerializerOptions { WriteIndented = true };
-                    var updatedJson = JsonSerializer.Serialize(updatedSettings, options);
-                    File.WriteAllText(appSettingsPath, updatedJson);
-
-                    System.Diagnostics.Debug.WriteLine($"Telemetry {(enabled ? "enabled" : "disabled")}");
-                }
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Failed to save telemetry setting: {ex.Message}");
             }
         }
 
@@ -912,13 +858,13 @@ namespace SUSModder.ViewModels
                 if (result?.Count > 0)
                 {
                     ModsInstallPath = result[0].Path.LocalPath;
-                    System.Diagnostics.Debug.WriteLine($"Selected folder: {ModsInstallPath}");
+                    AppDiagnostics.Write($"Selected folder: {ModsInstallPath}");
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error in folder picker: {ex.Message}");
-                await ShowErrorAsync(_localizationService?.Get("Settings.Paths.ModsInstallPath.PickerErrorTitle") ?? "Błąd podczas wybierania folderu", ex.Message);
+                AppDiagnostics.Write($"Error in folder picker: {ex}");
+                await ShowErrorAsync(_localizationService?.Get("Settings.Paths.ModsInstallPath.PickerErrorTitle") ?? "Błąd podczas wybierania folderu", _localizationService?.Get("Errors.OperationFailed") ?? "Operacja nie powiodła się. Szczegóły zapisano w logu.");
             }
         }
 
@@ -971,8 +917,9 @@ namespace SUSModder.ViewModels
                 catch (Exception ex)
                 {
                     var title = _localizationService?.Get("AppSettings.AccessError") ?? "Błąd dostępu";
-                    var messageTemplate = _localizationService?.Get("AppSettings.CannotAccessDirectory") ?? "Nie można utworzyć lub uzyskać dostępu do katalogu:\n{0}\n\nBłąd: {1}";
-                    var message = string.Format(messageTemplate, ModsInstallPath, ex.Message);
+                    AppDiagnostics.Write($"Cannot access mods directory: {ex}");
+                    var messageTemplate = _localizationService?.Get("AppSettings.CannotAccessDirectory") ?? "Nie można utworzyć lub uzyskać dostępu do katalogu:\n{0}\n\nSzczegóły zapisano w logu.";
+                    var message = string.Format(messageTemplate, ModsInstallPath);
                     await ShowErrorAsync(title, message);
                     return;
                 }
@@ -1049,7 +996,7 @@ namespace SUSModder.ViewModels
                             ?? "Twoje zmiany zostały zapisane.");
                 }
 
-                System.Diagnostics.Debug.WriteLine($"Settings saved successfully. ModsInstallPath: {ModsInstallPath}, DeveloperMode: {DeveloperMode}, GameMode: {GameMode}");
+                AppDiagnostics.Write($"Settings saved successfully. ModsInstallPath: {ModsInstallPath}, DeveloperMode: {DeveloperMode}, GameMode: {GameMode}");
             }
             catch (SUSModder.Core.Data.UserSettingsConflictException)
             {
@@ -1060,10 +1007,10 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error saving settings: {ex.Message}");
+                AppDiagnostics.Write($"Error saving settings: {ex}");
                 var title = _localizationService?.Get("AppSettings.SaveError") ?? "Błąd zapisu";
-                var message = _localizationService?.Get("AppSettings.SaveErrorMessage") ?? "Nie udało się zapisać ustawień:\n{0}";
-                await ShowErrorAsync(title, string.Format(message, ex.Message));
+                var message = _localizationService?.Get("AppSettings.SaveErrorMessage") ?? "Nie udało się zapisać ustawień. Szczegóły zapisano w logu.";
+                await ShowErrorAsync(title, message);
             }
         }
 
@@ -1089,20 +1036,6 @@ namespace SUSModder.ViewModels
             string.IsNullOrWhiteSpace(localized) || localized == "[Settings.Paths.ModsInstallPath.Unknown]"
                 ? "Nie udało się sprawdzić folderu."
                 : localized;
-
-        private object GetJsonValue(JsonElement element)
-        {
-            return element.ValueKind switch
-            {
-                JsonValueKind.String => element.GetString() ?? string.Empty,
-                JsonValueKind.Number => element.TryGetInt32(out int intValue) ? intValue : element.GetDouble(),
-                JsonValueKind.True => true,
-                JsonValueKind.False => false,
-                JsonValueKind.Object => element.EnumerateObject().ToDictionary(p => p.Name, p => GetJsonValue(p.Value)),
-                JsonValueKind.Array => element.EnumerateArray().Select(GetJsonValue).ToArray(),
-                _ => element.ToString()
-            };
-        }
 
         private void ResetToDefault()
         {
@@ -1131,7 +1064,7 @@ namespace SUSModder.ViewModels
             if (mainWindowViewModel != null)
                 return await mainWindowViewModel.ShowInlineConfirmAsync(title, message);
 
-            Debug.WriteLine($"[AppSettingsViewModel] Brak MainWindow do pokazania potwierdzenia: {message}");
+            AppDiagnostics.Write($"[AppSettingsViewModel] Brak MainWindow do pokazania potwierdzenia: {message}");
             return false;
         }
 
@@ -1147,7 +1080,6 @@ namespace SUSModder.ViewModels
         {
             try
             {
-                string appSettingsPath = ApplicationPaths.AppSettingsPath;
                 var factoryResetService = new ApplicationFactoryResetService();
                 var directoriesToDelete = factoryResetService.CollectDataPathsToDelete();
 
@@ -1171,63 +1103,15 @@ namespace SUSModder.ViewModels
                 factoryResetService.DeleteRuntimeConfigFile();
                 factoryResetService.ScheduleApplicationDataResetOnNextStartup();
 
-                // Wyczyść Configuration:Mode z appsettings.json - dzięki temu migracja
-                // przy starcie nie odczyta starego trybu i wymusi dialog wyboru platformy
-                if (File.Exists(appSettingsPath))
-                {
-                    try
-                    {
-                        var json = await File.ReadAllTextAsync(appSettingsPath);
-                        using var doc = JsonDocument.Parse(json);
-                        using var stream = new System.IO.MemoryStream();
-                        using var writer = new System.Text.Json.Utf8JsonWriter(stream, new System.Text.Json.JsonWriterOptions { Indented = true });
-
-                        writer.WriteStartObject();
-                        foreach (var section in doc.RootElement.EnumerateObject())
-                        {
-                            if (section.Name == "Configuration")
-                            {
-                                writer.WritePropertyName("Configuration");
-                                writer.WriteStartObject();
-                                foreach (var prop in section.Value.EnumerateObject())
-                                {
-                                    if (prop.Name == "Mode")
-                                    {
-                                        writer.WriteString("Mode", string.Empty);
-                                    }
-                                    else
-                                    {
-                                        prop.WriteTo(writer);
-                                    }
-                                }
-                                writer.WriteEndObject();
-                            }
-                            else
-                            {
-                                section.WriteTo(writer);
-                            }
-                        }
-                        writer.WriteEndObject();
-                        writer.Flush();
-
-                        await File.WriteAllBytesAsync(appSettingsPath, stream.ToArray());
-                    }
-                    catch
-                    {
-                        // Nie blokuj resetu jeśli nie udało się wyczyścić Mode z appsettings.json
-                    }
-                }
-
                 // Restart aplikacji
                 Services.Desktop.RestartApp();
             }
             catch (Exception ex)
             {
+                AppDiagnostics.Write($"[FactoryReset] {ex}");
                 await ShowErrorAsync(
                     _localizationService?.Get("Tools.FactoryReset.ErrorTitle") ?? "Reset nie zakończył się",
-                    _localizationService?.GetFormatted(
-                        "Tools.FactoryReset.ErrorMessage",
-                        ex.Message) ?? $"Reset aplikacji nie zakończył się prawidłowo. Niektóre pliki mogły zostać już usunięte. Szczegóły: {ex.Message}");
+                    _localizationService?.Get("Tools.FactoryReset.ErrorMessage") ?? "Reset aplikacji nie zakończył się prawidłowo. Niektóre pliki mogły zostać już usunięte. Szczegóły zapisano w logu.");
             }
         }
     }

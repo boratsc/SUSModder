@@ -55,6 +55,13 @@ public sealed class UpdatePreviewService
     private readonly IUpdateCompatibilityLookup? _compatibilityLookup;
     private readonly IDiagnosticsOutput _log;
 
+    /// <summary>Diagnostyka best-effort: awaria sinka nie może zmienić wyniku ani zablokować podglądu zastępczego.</summary>
+    private static void TryWrite(IDiagnosticsOutput? log, string line)
+    {
+        try { log?.Write(line); }
+        catch { /* sink nie wpływa na podgląd */ }
+    }
+
     public UpdatePreviewService(
         Func<List<ModConfiguration>> loadCatalog,
         IUpdateCompatibilityLookup? compatibilityLookup = null,
@@ -82,7 +89,7 @@ public sealed class UpdatePreviewService
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine(
+            AppDiagnostics.Write(
                 $"[UpdatePreview] Serwis kompatybilności niedostępny: {ex.Message}");
         }
 
@@ -153,7 +160,7 @@ public sealed class UpdatePreviewService
                 }
                 catch (Exception ex)
                 {
-                    _log.Write($"[UpdatePreview] Nie udało się przygotować podsumowania: {ex.Message}");
+                    TryWrite(_log, $"[UpdatePreview] Nie udało się przygotować podsumowania: {ex.Message}");
                     previews[index] = BuildUnavailablePreview(item, platform);
                 }
                 finally
@@ -248,7 +255,7 @@ public sealed class UpdatePreviewService
         }
         catch (Exception ex)
         {
-            _log.Write($"[UpdatePreview] Nie udało się odczytać mapy instalacji: {ex.Message}");
+            TryWrite(_log, $"[UpdatePreview] Nie udało się odczytać mapy instalacji: {ex.Message}");
         }
 
         // Match the replay service: a copied/foreign map cannot promise addon restoration.
@@ -327,7 +334,7 @@ public sealed class UpdatePreviewService
         }
         catch (Exception ex)
         {
-            _log.Write($"[UpdatePreview] Nie udało się wczytać katalogu modów: {ex.Message}");
+            TryWrite(_log, $"[UpdatePreview] Nie udało się wczytać katalogu modów: {ex.Message}");
             return catalog;
         }
 
@@ -415,7 +422,7 @@ public sealed class UpdatePreviewService
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            _log.Write("[UpdatePreview] Przekroczono limit odczytu zgodności — status pozostaje nieznany.");
+            TryWrite(_log, "[UpdatePreview] Przekroczono limit odczytu zgodności — status pozostaje nieznany.");
             return null;
         }
         catch (OperationCanceledException)
@@ -424,7 +431,7 @@ public sealed class UpdatePreviewService
         }
         catch (Exception ex)
         {
-            _log.Write($"[UpdatePreview] Błąd odczytu zgodności: {ex.Message}");
+            TryWrite(_log, $"[UpdatePreview] Błąd odczytu zgodności: {ex.Message}");
             return null;
         }
     }
@@ -486,7 +493,7 @@ public sealed class UpdatePreviewService
         }
         catch (Exception ex)
         {
-            log?.Write($"[UpdatePreview] Skanowanie plików DLL nie powiodło się: {ex.Message}");
+            TryWrite(log, $"[UpdatePreview] Skanowanie plików DLL nie powiodło się: {ex.Message}");
         }
 
         results.Sort(StringComparer.OrdinalIgnoreCase);

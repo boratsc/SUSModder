@@ -1,5 +1,6 @@
-using System;
 using System.Diagnostics;
+using SUSModder.Core.Diagnostics;
+using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -28,7 +29,7 @@ public static class Desktop
         catch (Exception ex)
         {
             errorMessage = ex.Message;
-            Debug.WriteLine($"[Desktop] Nie udało się otworzyć URL: {ex.Message}");
+            AppDiagnostics.Write($"[Desktop] Nie udało się otworzyć URL: {ex.Message}");
             return false;
         }
     }
@@ -42,7 +43,7 @@ public static class Desktop
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Desktop] Nie udało się otworzyć folderu: {ex.Message}");
+            AppDiagnostics.Write($"[Desktop] Nie udało się otworzyć folderu: {ex.Message}");
             return false;
         }
     }
@@ -56,18 +57,33 @@ public static class Desktop
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Desktop] Nie udało się pokazać pliku w Eksploratorze: {ex.Message}");
+            AppDiagnostics.Write($"[Desktop] Nie udało się pokazać pliku w Eksploratorze: {ex.Message}");
             return false;
         }
     }
 
-    public static void RestartApp()
+    /// <summary>Uruchamia nową instancję i kończy tę. Gdy start się nie uda, aplikacja zostaje otwarta (zwraca false).</summary>
+    public static bool RestartApp()
     {
-        Process.Start(new ProcessStartInfo
+        try
         {
-            FileName = Environment.ProcessPath!,
-            UseShellExecute = true
-        });
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = Environment.ProcessPath!,
+                Arguments = RestartedArg,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.Write($"[Desktop] Restart aplikacji nie powiódł się: {ex.Message}");
+            return false;
+        }
+
         Environment.Exit(0);
+        return true;
     }
+
+    /// <summary>Argument nowej instancji po restarcie: czeka na zwolnienie mutexu przez zamykającą się instancję.</summary>
+    public const string RestartedArg = "--restarted";
 }

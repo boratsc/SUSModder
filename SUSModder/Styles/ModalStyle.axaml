@@ -121,7 +121,7 @@
 	</Style>
 	<Style Selector="Button.modal-secondary:pointerover">
 		<Setter Property="Background" Value="{DynamicResource ButtonBackgroundPointerOver}"/>
-		<Setter Property="BorderBrush" Value="#43454A"/>
+		<Setter Property="BorderBrush" Value="{DynamicResource BorderHoverBrush}"/>
 	</Style>
 	<Style Selector="Button.modal-secondary:pressed">
 		<Setter Property="Background" Value="{DynamicResource BorderBrush}"/>

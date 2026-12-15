@@ -84,22 +84,37 @@ namespace SUSModder.Core.Services
             userCallbacks ??= new ModManagerUserCallbacks();
 
             var installPath = ResolveInstallPath(displayName, requestedInstallPath);
+            // Równoległa instalacja do tego samego katalogu odpada od razu, inaczej jej sprzątanie skasowałoby cudze pliki.
+            using var pathClaim = ClaimInstallPath(installPath);
             EnsurePathCanBeUsedForNewInstance(installPath);
 
-            log.Write($"[ModInstanceInstaller] Instaluję instancję '{displayName}' do: {installPath}");
-            var installResult = await _fullModInstaller.InstallAsync(
-                fullMod,
-                installPath,
-                platform,
-                progress,
-                log,
-                userCallbacks,
-                onSpeedUpdate);
+            // Naprawa sprząta własnymi siłami (potrzebuje plików do wznowienia), reszta nie zostawia osieroconego katalogu.
+            var cleanupOnFailure = !ModInstanceOrigins.IsRepairInProgress(string.IsNullOrWhiteSpace(origin) ? "manual" : origin.Trim());
+            var targetExisted = Directory.Exists(installPath);
 
-            if (!installResult.Success)
+            log.Write($"[ModInstanceInstaller] Instaluję instancję '{displayName}' do: {installPath}");
+            try
             {
-                throw new InvalidOperationException(
-                    installResult.ErrorMessage ?? "mod_instance_install_failed");
+                var installResult = await _fullModInstaller.InstallAsync(
+                    fullMod,
+                    installPath,
+                    platform,
+                    progress,
+                    log,
+                    userCallbacks,
+                    onSpeedUpdate);
+
+                if (!installResult.Success)
+                {
+                    throw new InvalidOperationException(
+                        installResult.ErrorMessage ?? "mod_instance_install_failed");
+                }
+            }
+            catch
+            {
+                if (cleanupOnFailure)
+                    CleanupFailedNewInstall(installPath, targetExisted, log);
+                throw;
             }
 
             var now = DateTime.UtcNow.ToString("O");
@@ -122,26 +137,36 @@ namespace SUSModder.Core.Services
                 UpdatedAt = now
             };
 
-            _instances.AddInstance(instance);
+            try
+            {
+                _instances.AddInstance(instance);
+            }
+            catch
+            {
+                // Pliki są już na dysku, a wpisu nie ma: bez sprzątania ponowna próba trafiłaby na mod_instance_target_not_empty.
+                if (cleanupOnFailure)
+                    CleanupFailedNewInstall(installPath, targetExisted, log);
+                throw;
+            }
             try
             {
                 await SaveInstallationMapV2Async(instance, fullMod, log);
             }
             catch (Exception ex)
             {
-                // Naprawa tworzy tymczasowy nowy wpis; bez mapy nie może być gotowym zestawem ani osieroconym duplikatem.
-                if (ModInstanceOrigins.IsRepairInProgress(instance.Origin))
+                // Bez mapy wpis nie ma dowodu własności (aktualizacje odmówią), a wołający i tak traktują wyjątek jako
+                // porażkę instalacji: wpis nie może zostać w bazie. Naprawa tworzy tymczasowy wpis, który też znika.
+                try
                 {
-                    try
-                    {
-                        _instances.DeleteInstance(instance.InstanceId);
-                    }
-                    catch (Exception rollbackEx)
-                    {
-                        log.Write($"[ModInstanceInstaller] Nie udało się cofnąć wpisu naprawy {instance.InstanceId}: {rollbackEx.Message}");
-                    }
-                    throw new RepairInstallationMapSaveException(instance, ex);
+                    _instances.DeleteInstance(instance.InstanceId);
                 }
+                catch (Exception rollbackEx)
+                {
+                    log.Write($"[ModInstanceInstaller] Nie udało się cofnąć wpisu {instance.InstanceId}: {rollbackEx.Message}");
+                }
+                if (ModInstanceOrigins.IsRepairInProgress(instance.Origin))
+                    throw new RepairInstallationMapSaveException(instance, ex);
+                CleanupFailedNewInstall(installPath, targetExisted, log);
                 throw;
             }
 
@@ -221,19 +246,9 @@ namespace SUSModder.Core.Services
                 }
             }
 
-            var pending = new Stack<string>();
-            pending.Push(path);
-            while (pending.Count > 0)
-            {
-                foreach (var entry in Directory.EnumerateFileSystemEntries(pending.Pop()))
-                {
-                    if (FileSystemUtilities.IsReparsePoint(entry))
-                        throw new InvalidOperationException("mod_pack_repair_path_is_link");
-                    var attributes = File.GetAttributes(entry);
-                    if (attributes.HasFlag(FileAttributes.Directory))
-                        pending.Push(entry);
-                }
-            }
+            // Wspólny skan o semantyce kanonu (błąd IO = "jest link", fail-closed).
+            if (RepairSessionCopyGuard.HasAnyReparsePoint(path))
+                throw new InvalidOperationException("mod_pack_repair_path_is_link");
         }
 
         public async Task<ModInstanceDll> InstallDllToInstanceAsync(
@@ -555,6 +570,9 @@ namespace SUSModder.Core.Services
                     onSpeedUpdate);
                 if (!result.Success)
                     throw new InvalidOperationException(result.ErrorMessage ?? "mod_instance_install_failed");
+                // Jak w ModInstallTransaction: sukces bez żadnych plików to porażka, kopia jest wtedy jedyną kopią danych.
+                if (!(Directory.Exists(installPath) && Directory.EnumerateFileSystemEntries(installPath).Any()))
+                    throw new InvalidOperationException("mod_instance_install_empty");
 
                 instance.FullModVersion = updatedFullMod.ModVersion ?? instance.FullModVersion;
                 instance.AmongVersion = updatedFullMod.AmongVersion ?? instance.AmongVersion;
@@ -707,27 +725,6 @@ namespace SUSModder.Core.Services
             });
         }
 
-        private static void CopyDirectoryRecursive(string sourceDir, string targetDir)
-        {
-            var sourceFull = Path.GetFullPath(sourceDir);
-            var targetFull = Path.GetFullPath(targetDir);
-            Directory.CreateDirectory(targetFull);
-
-            foreach (var dir in Directory.GetDirectories(sourceFull, "*", SearchOption.AllDirectories))
-            {
-                var relative = Path.GetRelativePath(sourceFull, dir);
-                Directory.CreateDirectory(Path.Combine(targetFull, relative));
-            }
-
-            foreach (var file in Directory.GetFiles(sourceFull, "*", SearchOption.AllDirectories))
-            {
-                var relative = Path.GetRelativePath(sourceFull, file);
-                var dest = Path.Combine(targetFull, relative);
-                Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-                File.Copy(file, dest, overwrite: true);
-            }
-        }
-
         private static void TryDeleteDllFile(string installPath, string? relativePath)
         {
             if (string.IsNullOrWhiteSpace(relativePath))
@@ -802,6 +799,49 @@ namespace SUSModder.Core.Services
                 .ToArray();
             var sanitized = new string(chars).Trim();
             return string.IsNullOrWhiteSpace(sanitized) ? "Modpack" : sanitized;
+        }
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> ActiveInstallPaths =
+            new(StringComparer.OrdinalIgnoreCase);
+
+        // shortcut: blokada tylko w obrębie procesu (dwa uruchomienia aplikacji nadal mogłyby się ścigać), do ewentualnego pliku-blokady.
+        private static IDisposable ClaimInstallPath(string installPath)
+        {
+            var key = Path.TrimEndingDirectorySeparator(Path.GetFullPath(installPath));
+            if (!ActiveInstallPaths.TryAdd(key, 0))
+                throw new IOException("mod_instance_target_not_empty");
+            return new PathClaim(key);
+        }
+
+        private sealed class PathClaim(string key) : IDisposable
+        {
+            public void Dispose() => ActiveInstallPaths.TryRemove(key, out _);
+        }
+
+        /// <summary>Usuwa to, co stworzyła nieudana próba: cały katalog, a jeśli istniał (pusty) przed próbą, tylko jego zawartość.</summary>
+        private static void CleanupFailedNewInstall(string installPath, bool targetExisted, IDiagnosticsOutput log)
+        {
+            try
+            {
+                if (!Directory.Exists(installPath))
+                    return;
+                if (!targetExisted)
+                {
+                    Directory.Delete(installPath, recursive: true);
+                    return;
+                }
+                foreach (var entry in Directory.EnumerateFileSystemEntries(installPath).ToList())
+                {
+                    if (Directory.Exists(entry) && !FileSystemUtilities.IsReparsePoint(entry))
+                        Directory.Delete(entry, recursive: true);
+                    else
+                        File.Delete(entry);
+                }
+            }
+            catch (Exception ex)
+            {
+                log.Write($"[ModInstanceInstaller] Nie udało się posprzątać po nieudanej instalacji {installPath}: {ex.Message}");
+            }
         }
 
         private static void EnsurePathCanBeUsedForNewInstance(string installPath)

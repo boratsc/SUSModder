@@ -37,7 +37,7 @@ namespace SUSModder.Core.Configuration
 
         public static void SaveLocalConfig(string? configName = null)
         {
-            string sourceDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\LocalLow\Innersloth\Among Us");
+            string sourceDir = AppPaths.AmongUsData();
             string configDir = Path.Combine(PathSettings.ModsInstallPath, "Konfiguracje");
 
             if (!Directory.Exists(configDir))
@@ -108,7 +108,7 @@ namespace SUSModder.Core.Configuration
             if (_userInteraction == null)
                 throw new InvalidOperationException("UserInteraction has not been initialized. Call Initialize() method first.");
 
-            string sourceDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\LocalLow\Innersloth\Among Us");
+            string sourceDir = AppPaths.AmongUsData();
             string tempDir = Path.Combine(Path.GetTempPath(), "AmongUsMods");
 
             return await SaveServerConfigAsync(
@@ -193,10 +193,10 @@ namespace SUSModder.Core.Configuration
 
                 string serverUrl = $"{baseUrl.TrimEnd('/')}/{uploadEndpoint.TrimStart('/')}";
 
-                System.Diagnostics.Debug.WriteLine($"[SaveServerConfig] Próba połączenia z: {serverUrl}");
-                System.Diagnostics.Debug.WriteLine($"[SaveServerConfig] BaseUrl: {baseUrl}");
-                System.Diagnostics.Debug.WriteLine($"[SaveServerConfig] ApiPort: {apiPort}");
-                System.Diagnostics.Debug.WriteLine($"[SaveServerConfig] UploadEndpoint: {uploadEndpoint}");
+                SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[SaveServerConfig] Próba połączenia z: {serverUrl}");
+                SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[SaveServerConfig] BaseUrl: {baseUrl}");
+                SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[SaveServerConfig] ApiPort: {apiPort}");
+                SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[SaveServerConfig] UploadEndpoint: {uploadEndpoint}");
 
                 var handler = new HttpClientHandler();
 
@@ -213,28 +213,27 @@ namespace SUSModder.Core.Configuration
                 using var fs = File.OpenRead(tempFilePath);
                 content.Add(new StreamContent(fs), "file", Path.GetFileName(tempFilePath));
 
-                System.Diagnostics.Debug.WriteLine($"[SaveServerConfig] Wysyłanie pliku: {tempFilePath}");
-                System.Diagnostics.Debug.WriteLine($"[SaveServerConfig] Rozmiar pliku: {new FileInfo(tempFilePath).Length} bytes");
-                System.Diagnostics.Debug.WriteLine("[SaveServerConfig] Authorization header configured.");
+                SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[SaveServerConfig] Wysyłanie pliku: {tempFilePath}");
+                SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[SaveServerConfig] Rozmiar pliku: {new FileInfo(tempFilePath).Length} bytes");
+                SUSModder.Core.Diagnostics.AppDiagnostics.Write("[SaveServerConfig] Authorization header configured.");
 
                 try
                 {
-                    System.Diagnostics.Debug.WriteLine($"[SaveServerConfig] Rozpoczynam POST request...");
+                    SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[SaveServerConfig] Rozpoczynam POST request...");
                     var response = await client.PostAsync(serverUrl, content);
 
-                    System.Diagnostics.Debug.WriteLine($"[SaveServerConfig] Otrzymano odpowiedź: {response.StatusCode}");
-                    System.Diagnostics.Debug.WriteLine($"[SaveServerConfig] Response headers: {string.Join(", ", response.Headers.Select(h => $"{h.Key}={string.Join(",", h.Value)}"))}");
+                    SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[SaveServerConfig] Otrzymano odpowiedź: {response.StatusCode}");
 
                     if (response.IsSuccessStatusCode)
                     {
                         AddConfigToJSON(hash);
-                        System.Diagnostics.Debug.WriteLine($"[SaveServerConfig] Sukces! Hash: {hash}");
+                        SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[SaveServerConfig] Sukces! Hash: {hash}");
                         return hash;
                     }
                     else
                     {
                         var responseContent = await response.Content.ReadAsStringAsync();
-                        System.Diagnostics.Debug.WriteLine($"[SaveServerConfig] Błąd serwera - Response content: {responseContent}");
+                        SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[SaveServerConfig] Błąd serwera - Response content: {responseContent}");
                         throw new HttpRequestException($"Błąd serwera: {response.StatusCode}. Szczegóły: {responseContent}");
                     }
                 }
@@ -242,21 +241,21 @@ namespace SUSModder.Core.Configuration
                 {
                     string errorMessage = $"Błąd HTTP podczas zapisywania konfiguracji: {ex.Message}";
                     TryLogErrorToFile(errorMessage, errorLogPathProvider);
-                    System.Diagnostics.Debug.WriteLine($"[SaveServerConfig] HttpRequestException: {ex}");
+                    SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[SaveServerConfig] HttpRequestException: {ex}");
                     throw new HttpRequestException(errorMessage, ex);
                 }
                 catch (TaskCanceledException ex)
                 {
                     string errorMessage = $"Przekroczono limit czasu podczas zapisywania konfiguracji: {ex.Message}";
                     TryLogErrorToFile(errorMessage, errorLogPathProvider);
-                    System.Diagnostics.Debug.WriteLine($"[SaveServerConfig] TaskCanceledException: {ex}");
+                    SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[SaveServerConfig] TaskCanceledException: {ex}");
                     throw new TimeoutException(errorMessage, ex);
                 }
                 catch (Exception ex)
                 {
                     string errorMessage = $"Nieoczekiwany błąd podczas zapisywania konfiguracji: {ex.Message}";
                     TryLogErrorToFile(errorMessage, errorLogPathProvider);
-                    System.Diagnostics.Debug.WriteLine($"[SaveServerConfig] Exception: {ex}");
+                    SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[SaveServerConfig] Exception: {ex}");
                     throw;
                 }
             }
@@ -270,7 +269,7 @@ namespace SUSModder.Core.Configuration
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"[SaveServerConfig] Nie udało się usunąć temp dir: {ex.Message}");
+                        SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[SaveServerConfig] Nie udało się usunąć temp dir: {ex.Message}");
                     }
                 }
             }
@@ -332,13 +331,13 @@ namespace SUSModder.Core.Configuration
             string serverUrl = $"{baseUrl.TrimEnd('/')}/{downloadEndpoint.TrimStart('/')}/{hash}.zip";
             string? tempFilePath = null;
 
-            System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] Próba pobrania z: {serverUrl}");
-            System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] Hash: {hash}");
-            System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] Temp file: {tempFilePath}");
+            SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[LoadServerConfig] Próba pobrania z: {serverUrl}");
+            SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[LoadServerConfig] Hash: {hash}");
+            SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[LoadServerConfig] Temp file: {tempFilePath}");
 
             // Sprawdź czy URL używa HTTPS
             bool isHttps = serverUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
-            System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] Używa HTTPS: {isHttps}");
+            SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[LoadServerConfig] Używa HTTPS: {isHttps}");
 
             var handler = new HttpClientHandler();
 
@@ -346,7 +345,7 @@ namespace SUSModder.Core.Configuration
             {
                 // Konfiguracja SSL tylko dla HTTPS
                 handler.SslProtocols = System.Security.Authentication.SslProtocols.Tls12 | System.Security.Authentication.SslProtocols.Tls13;
-                System.Diagnostics.Debug.WriteLine($"[SSL] Ustawiono protokoły: TLS 1.2 i TLS 1.3");
+                SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[SSL] Ustawiono protokoły: TLS 1.2 i TLS 1.3");
             }
 
             try
@@ -358,16 +357,16 @@ namespace SUSModder.Core.Configuration
                 client.DefaultRequestHeaders.Add("Authorization", downloadToken);
                 client.DefaultRequestHeaders.Add("User-Agent", "SUSModder/1.0");
 
-                System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] Rozpoczynam GET request...");
-                System.Diagnostics.Debug.WriteLine("[LoadServerConfig] Authorization header configured.");
+                SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[LoadServerConfig] Rozpoczynam GET request...");
+                SUSModder.Core.Diagnostics.AppDiagnostics.Write("[LoadServerConfig] Authorization header configured.");
 
                 var response = await client.GetAsync(serverUrl);
 
-                System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] Otrzymano odpowiedź: {response.StatusCode}");
+                SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[LoadServerConfig] Otrzymano odpowiedź: {response.StatusCode}");
 
                 if (response.IsSuccessStatusCode)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] Pobieranie pliku...");
+                    SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[LoadServerConfig] Pobieranie pliku...");
                     string candidate = Path.Combine(tempDir, Path.GetRandomFileName());
                     using (var fs = new FileStream(candidate, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                     {
@@ -375,17 +374,17 @@ namespace SUSModder.Core.Configuration
                         await response.Content.CopyToAsync(fs);
                     }
 
-                    System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] Plik pobrany, rozmiar: {new FileInfo(tempFilePath).Length} bytes");
+                    SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[LoadServerConfig] Plik pobrany, rozmiar: {new FileInfo(tempFilePath).Length} bytes");
 
                     // Wczytaj konfigurację z pobranego pliku
                     LoadConfigFromFile(tempFilePath);
 
-                    System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] Konfiguracja wczytana pomyślnie");
+                    SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[LoadServerConfig] Konfiguracja wczytana pomyślnie");
                 }
                 else
                 {
                     var responseContent = await response.Content.ReadAsStringAsync();
-                    System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] Błąd serwera - Response content: {responseContent}");
+                    SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[LoadServerConfig] Błąd serwera - Response content: {responseContent}");
                     throw new HttpRequestException($"Nie udało się pobrać konfiguracji z serwera. Kod statusu: {response.StatusCode}. Szczegóły: {responseContent}");
                 }
             }
@@ -393,21 +392,21 @@ namespace SUSModder.Core.Configuration
             {
                 string errorMessage = $"Błąd HTTP podczas pobierania konfiguracji: {ex.Message}";
                 TryLogErrorToFile(errorMessage, errorLogPathProvider);
-                System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] HttpRequestException: {ex}");
+                SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[LoadServerConfig] HttpRequestException: {ex}");
                 throw new HttpRequestException(errorMessage, ex);
             }
             catch (TaskCanceledException ex)
             {
                 string errorMessage = $"Przekroczono limit czasu podczas pobierania konfiguracji: {ex.Message}";
                 TryLogErrorToFile(errorMessage, errorLogPathProvider);
-                System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] TaskCanceledException: {ex}");
+                SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[LoadServerConfig] TaskCanceledException: {ex}");
                 throw new TimeoutException(errorMessage, ex);
             }
             catch (Exception ex)
             {
                 string errorMessage = $"Nieoczekiwany błąd podczas pobierania konfiguracji: {ex.Message}";
                 TryLogErrorToFile(errorMessage, errorLogPathProvider);
-                System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] Exception: {ex}");
+                SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[LoadServerConfig] Exception: {ex}");
                 throw;
             }
             finally
@@ -418,11 +417,11 @@ namespace SUSModder.Core.Configuration
                     try
                     {
                         File.Delete(tempFilePath);
-                        System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] Usunięto tymczasowy plik: {tempFilePath}");
+                        SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[LoadServerConfig] Usunięto tymczasowy plik: {tempFilePath}");
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"[LoadServerConfig] Nie udało się usunąć temp file: {ex.Message}");
+                        SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[LoadServerConfig] Nie udało się usunąć temp file: {ex.Message}");
                     }
                 }
             }
@@ -446,7 +445,7 @@ namespace SUSModder.Core.Configuration
                 (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'));
 
         private static void LoadConfigFromFile(string filePath) =>
-            ExtractConfig(filePath, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\LocalLow\Innersloth\Among Us"));
+            ExtractConfig(filePath, AppPaths.AmongUsData());
 
         internal static void ExtractConfig(string filePath, string destinationDir)
         {
@@ -482,35 +481,83 @@ namespace SUSModder.Core.Configuration
                 }
             }
 
-            foreach (var (entry, target) in files)
+            if (files.Count == 0)
+                return;
+
+            // Atomowość między plikami: najpierw całe archiwum do katalogu roboczego w tym samym katalogu (ta sama
+            // partycja), dopiero po pełnym sukcesie podmiana celów. Uszkodzony wpis przerywa przed pierwszą podmianą.
+            Directory.CreateDirectory(root);
+            RemoveStaleStagingDirectories(root);
+            string staging = Path.Combine(root, ".susmodder-extract-" + Path.GetRandomFileName());
+            Directory.CreateDirectory(staging);
+            try
             {
-                EnsureNoLinks(target, root);
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                EnsureNoLinks(target, root);
-                string temporary = Path.Combine(Path.GetDirectoryName(target)!, Path.GetRandomFileName());
-                bool created = false;
+                var staged = new List<(string Temporary, string Target)>();
+                for (int i = 0; i < files.Count; i++)
+                {
+                    string temporary = Path.Combine(staging, i.ToString());
+                    using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    using (var input = files[i].Entry.Open())
+                        input.CopyTo(output);
+                    staged.Add((temporary, files[i].Path));
+                }
+
+                // Podmiana wszystko albo nic: stary plik celu jest kopiowany do katalogu roboczego, a przy błędzie
+                // (np. zablokowany drugi plik) już podmienione cele wracają do stanu sprzed importu.
+                var replaced = new List<(string Target, string? Backup)>();
                 try
                 {
-                    using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    foreach (var (temporary, target) in staged)
                     {
-                        created = true;
-                        using var input = entry.Open();
-                        input.CopyTo(output);
+                        EnsureNoLinks(target, root);
+                        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                        EnsureNoLinks(target, root);
+                        string? backup = null;
+                        if (File.Exists(target))
+                        {
+                            backup = Path.Combine(staging, "backup-" + replaced.Count);
+                            File.Copy(target, backup);
+                        }
+                        File.Move(temporary, target, true);
+                        replaced.Add((target, backup));
                     }
-                    EnsureNoLinks(target, root);
-                    File.Move(temporary, target, true);
-                    created = false;
                 }
-                finally
+                catch
                 {
-                    // Sprzątanie best-effort: błąd usuwania nie może przesłonić błędu ekstrakcji.
-                    if (created)
+                    for (int i = replaced.Count - 1; i >= 0; i--)
                     {
-                        try { File.Delete(temporary); }
-                        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[ModConfigHandler] Nie usunięto pliku roboczego {temporary}: {ex.Message}"); }
+                        try
+                        {
+                            if (replaced[i].Backup != null)
+                                File.Move(replaced[i].Backup!, replaced[i].Target, true);
+                            else
+                                File.Delete(replaced[i].Target);
+                        }
+                        catch (Exception ex) { SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[ModConfigHandler] Nie przywrócono {replaced[i].Target}: {ex.Message}"); }
                     }
+                    throw;
                 }
             }
+            finally
+            {
+                // Sprzątanie best-effort: błąd usuwania nie może przesłonić błędu ekstrakcji.
+                try { Directory.Delete(staging, recursive: true); }
+                catch (Exception ex) { SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[ModConfigHandler] Nie usunięto katalogu roboczego {staging}: {ex.Message}"); }
+            }
+        }
+
+        // Katalog roboczy zostaje po ubiciu procesu w trakcie importu; stare (starsze niż doba) usuwamy przy kolejnym.
+        private static void RemoveStaleStagingDirectories(string root)
+        {
+            try
+            {
+                foreach (var directory in Directory.EnumerateDirectories(root, ".susmodder-extract-*"))
+                {
+                    if (DateTime.UtcNow - Directory.GetLastWriteTimeUtc(directory) > TimeSpan.FromDays(1))
+                        Directory.Delete(directory, recursive: true);
+                }
+            }
+            catch (Exception ex) { SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[ModConfigHandler] Nie usunięto starych katalogów roboczych: {ex.Message}"); }
         }
 
         // Sprawdza dowiązania/reparse points tylko w łańcuchu od `path` w górę do `root` (włącznie).
@@ -574,7 +621,7 @@ namespace SUSModder.Core.Configuration
                 throw new ArgumentException("Nie wybrano pliku do wczytania.");
             }
 
-            string targetDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\LocalLow\Innersloth\Among Us");
+            string targetDir = AppPaths.AmongUsData();
             string destinationFilePath = Path.Combine(targetDir, Path.GetFileName(selectedFilePath));
             File.Copy(selectedFilePath, destinationFilePath, overwrite: true);
         }
@@ -594,7 +641,7 @@ namespace SUSModder.Core.Configuration
         {
             // Ta metoda jest teraz obsługiwana przez UI w AdditionalActionsPanel
             // Logika została przeniesiona do ChangePresetNamesDialog
-            System.Diagnostics.Debug.WriteLine("[ModConfigHandler] ChangePresetNames wywołane - obsługa w UI");
+            SUSModder.Core.Diagnostics.AppDiagnostics.Write("[ModConfigHandler] ChangePresetNames wywołane - obsługa w UI");
         }
     }
 }

@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -47,7 +48,7 @@ namespace SUSModder.ViewModels
                 catch (Exception ex)
                 {
                     // Zapis ustawienia nie może wywrócić UI — sortowanie działa dalej w pamięci.
-                    System.Diagnostics.Debug.WriteLine($"[BrowserSort] Nie udało się zapisać sortowania: {ex.Message}");
+                    AppDiagnostics.Write($"[BrowserSort] Nie udało się zapisać sortowania: {ex.Message}");
                 }
                 // Zachowaj zaznaczony mod i otwarty panel — ten sam guarded path co odświeżenie po operacjach.
                 ResortCatalogKeepSelection(SelectedMod);

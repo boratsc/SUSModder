@@ -677,33 +677,11 @@
 										<Border Classes="catalog-row"
 												Classes.bulk-checked="{Binding IsCheckedForBulk}">
 											<Panel>
-												<Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
-													<Border Grid.Column="0" Classes="catalog-row-icon">
-														<Image Source="{Binding IconSourceKey, Converter={StaticResource StringToBitmapConverter}}"
-															   Width="44" Height="44" Stretch="UniformToFill"/>
-													</Border>
-													<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-														<TextBlock Classes="catalog-row-title" Text="{Binding DisplayName}"/>
-														<TextBlock Classes="catalog-row-subtitle" Text="{Binding PackRowSubtitle}"/>
-													</StackPanel>
-													<StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-														<Panel Width="8" Height="8" VerticalAlignment="Center">
-															<Ellipse Width="8" Height="8"
-																	 Fill="{DynamicResource StatusBusyBrush}"
-																	 IsVisible="{Binding ShowStatusBusy}"/>
-															<Ellipse Width="8" Height="8"
-																	 Fill="{DynamicResource StatusUpdateBrush}"
-																	 IsVisible="{Binding ShowStatusUpdate}"/>
-															<Ellipse Width="8" Height="8"
-																	 Fill="{DynamicResource StatusInstalledBrush}"
-																	 IsVisible="{Binding ShowStatusInstalled}"/>
-														</Panel>
-														<Border Classes="catalog-row-badge">
-															<TextBlock Classes="catalog-row-badge-text"
-																	   Text="{Binding PackStatusBadge}"/>
-														</Border>
-													</StackPanel>
-													<CheckBox Grid.Column="3"
+												<Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+													<controls:CatalogRowSummary Title="{Binding DisplayName}"
+													                            Subtitle="{Binding PackRowSubtitle}"
+													                            Badge="{Binding PackStatusBadge}"/>
+													<CheckBox Grid.Column="1"
 															  IsChecked="{Binding IsCheckedForBulk}"
 															  IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsBulkSelectionMode}"
 															  IsEnabled="{Binding IsBulkEligible}"
@@ -749,62 +727,12 @@
 									</i:Interaction.Behaviors>
 									<Border Classes="catalog-row"
 											Classes.bulk-checked="{Binding IsCheckedForBulk}">
-										<Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
-											<Border Grid.Column="0" Classes="catalog-row-icon">
-												<Image Source="{Binding IconSourceKey, Converter={StaticResource StringToBitmapConverter}}"
-													   Width="44" Height="44" Stretch="UniformToFill"/>
-											</Border>
-											<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-												<TextBlock Classes="catalog-row-title" Text="{Binding Name}"/>
-												<TextBlock Classes="catalog-row-subtitle" Text="{Binding CatalogRowSubtitle}"/>
-											</StackPanel>
-											<StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-												<Panel Width="8" Height="8" VerticalAlignment="Center">
-													<Ellipse Width="8" Height="8"
-															 Fill="{DynamicResource StatusBusyBrush}"
-															 IsVisible="{Binding ShowStatusBusy}"/>
-													<Ellipse Width="8" Height="8"
-															 Fill="{DynamicResource StatusUpdateBrush}"
-															 IsVisible="{Binding ShowStatusUpdate}"/>
-													<Ellipse Width="8" Height="8"
-															 Fill="{DynamicResource StatusInstalledBrush}"
-															 IsVisible="{Binding ShowStatusInstalled}"/>
-													<Ellipse Width="8" Height="8"
-															 Fill="{DynamicResource StatusNotInstalledBrush}"
-															 IsVisible="{Binding ShowStatusNotInstalled}"/>
-												</Panel>
-												<Border Classes="catalog-row-badge">
-													<TextBlock Classes="catalog-row-badge-text"
-															   Text="{Binding CatalogTypeBadge}"/>
-												</Border>
-											</StackPanel>
-											<StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-												<!-- Gwiazdka: hover/focus wiersza lub gdy ulubiony (stały slot 28px). -->
-												<Panel Width="28" Height="28">
-													<ToggleButton Classes="catalog-row-star"
-																  IsChecked="{Binding IsFavorite, Mode=OneWay}"
-																  Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ToggleFavoriteCommand}"
-																  CommandParameter="{Binding}"
-																  ToolTip.Tip="{loc:Localize UI.Favorites.Toggle}"
-																  AutomationProperties.Name="{loc:Localize UI.Favorites.Toggle}">
-														<ToggleButton.IsVisible>
-															<MultiBinding Converter="{x:Static BoolConverters.And}">
-																<Binding Path="CanFavorite"/>
-																<MultiBinding Converter="{x:Static BoolConverters.Or}">
-																	<Binding Path="IsFavorite"/>
-																	<Binding Path="$parent[ListBoxItem].IsPointerOver"/>
-																	<Binding Path="$parent[ListBoxItem].IsKeyboardFocusWithin"/>
-																</MultiBinding>
-															</MultiBinding>
-														</ToggleButton.IsVisible>
-														<Panel>
-															<TextBlock Text="★" IsVisible="{Binding IsFavorite}"
-																	   HorizontalAlignment="Center" VerticalAlignment="Center"/>
-															<TextBlock Text="☆" IsVisible="{Binding IsFavorite, Converter={x:Static BoolConverters.Not}}"
-																	   HorizontalAlignment="Center" VerticalAlignment="Center"/>
-														</Panel>
-													</ToggleButton>
-												</Panel>
+										<Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+											<controls:CatalogRowSummary Title="{Binding Name}"
+											                            Subtitle="{Binding CatalogRowSubtitle}"
+											                            Badge="{Binding CatalogTypeBadge}"/>
+											<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+												<controls:CatalogRowFavoriteStar/>
 												<CheckBox IsChecked="{Binding IsCheckedForBulk}"
 														  IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsBulkSelectionMode}"
 														  IsEnabled="{Binding IsDllBulkEligible}"
@@ -916,36 +844,11 @@
 									<Border Classes="catalog-row"
 											Classes.bulk-checked="{Binding IsCheckedForBulk}">
 										<Panel>
-											<Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
-												<Border Grid.Column="0" Classes="catalog-row-icon">
-													<Image Source="{Binding IconSourceKey, Converter={StaticResource StringToBitmapConverter}}"
-														   Width="44" Height="44" Stretch="UniformToFill"/>
-												</Border>
-												<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-													<TextBlock Classes="catalog-row-title" Text="{Binding Name}"/>
-													<TextBlock Classes="catalog-row-subtitle" Text="{Binding CatalogRowSubtitle}"/>
-												</StackPanel>
-												<StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-													<Panel Width="8" Height="8" VerticalAlignment="Center">
-														<Ellipse Width="8" Height="8"
-																 Fill="{DynamicResource StatusBusyBrush}"
-																 IsVisible="{Binding ShowStatusBusy}"/>
-														<Ellipse Width="8" Height="8"
-																 Fill="{DynamicResource StatusUpdateBrush}"
-																 IsVisible="{Binding ShowStatusUpdate}"/>
-														<Ellipse Width="8" Height="8"
-																 Fill="{DynamicResource StatusInstalledBrush}"
-																 IsVisible="{Binding ShowStatusInstalled}"/>
-														<Ellipse Width="8" Height="8"
-																 Fill="{DynamicResource StatusNotInstalledBrush}"
-																 IsVisible="{Binding ShowStatusNotInstalled}"/>
-													</Panel>
-													<Border Classes="catalog-row-badge">
-														<TextBlock Classes="catalog-row-badge-text"
-																   Text="{Binding CatalogTypeBadge}"/>
-													</Border>
-												</StackPanel>
-												<StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+											<Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+												<controls:CatalogRowSummary Title="{Binding Name}"
+												                            Subtitle="{Binding CatalogRowSubtitle}"
+												                            Badge="{Binding CatalogTypeBadge}"/>
+												<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
 													<!-- Szybkie akcje wiersza: tylko gdy ten mod NIE jest zaznaczony
 													     (panel szczegółów ma już swoje akcje) i poza trybem wyboru wielu modów. -->
 													<StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
@@ -1009,32 +912,7 @@
 															</Button.IsVisible>
 														</Button>
 													</StackPanel>
-													<!-- Gwiazdka: hover/focus wiersza lub gdy ulubiony (stały slot 28px). -->
-													<Panel Width="28" Height="28">
-														<ToggleButton Classes="catalog-row-star"
-																	  IsChecked="{Binding IsFavorite, Mode=OneWay}"
-																	  Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ToggleFavoriteCommand}"
-																	  CommandParameter="{Binding}"
-																	  ToolTip.Tip="{loc:Localize UI.Favorites.Toggle}"
-																	  AutomationProperties.Name="{loc:Localize UI.Favorites.Toggle}">
-															<ToggleButton.IsVisible>
-																<MultiBinding Converter="{x:Static BoolConverters.And}">
-																	<Binding Path="CanFavorite"/>
-																	<MultiBinding Converter="{x:Static BoolConverters.Or}">
-																		<Binding Path="IsFavorite"/>
-																		<Binding Path="$parent[ListBoxItem].IsPointerOver"/>
-																		<Binding Path="$parent[ListBoxItem].IsKeyboardFocusWithin"/>
-																	</MultiBinding>
-																</MultiBinding>
-															</ToggleButton.IsVisible>
-															<Panel>
-																<TextBlock Text="★" IsVisible="{Binding IsFavorite}"
-																		   HorizontalAlignment="Center" VerticalAlignment="Center"/>
-																<TextBlock Text="☆" IsVisible="{Binding IsFavorite, Converter={x:Static BoolConverters.Not}}"
-																		   HorizontalAlignment="Center" VerticalAlignment="Center"/>
-															</Panel>
-														</ToggleButton>
-													</Panel>
+													<controls:CatalogRowFavoriteStar/>
 													<CheckBox IsChecked="{Binding IsCheckedForBulk}"
 															  IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsBulkSelectionMode}"
 															  IsEnabled="{Binding IsBulkEligible}"
@@ -1163,6 +1041,7 @@
 		<Border Grid.Row="0"
 				Grid.RowSpan="3"
 				Classes="tool-modal-overlay"
+				KeyboardNavigation.TabNavigation="Cycle"
 				IsVisible="{Binding IsAnyToolModalOpen}"
 				PointerPressed="OnToolModalOverlayPressed">
 			<Border Classes="tool-modal-card"
@@ -1386,6 +1265,7 @@
 		<Border Grid.Row="0"
 				Grid.RowSpan="3"
 				Classes="tool-modal-overlay"
+				KeyboardNavigation.TabNavigation="Cycle"
 				IsVisible="{Binding IsInlineDialogVisible}"
 				PointerPressed="OnInlineDialogOverlayPressed">
 			<Border Classes="tool-modal-card"
@@ -1467,6 +1347,7 @@
 		<Border Grid.Row="0"
 				Grid.RowSpan="3"
 				Classes="tool-modal-overlay"
+				KeyboardNavigation.TabNavigation="Cycle"
 				IsVisible="{Binding IsAntivirusWarningVisible}">
 			<Border Classes="tool-modal-card"
 					Width="620"
@@ -1786,8 +1667,11 @@
 			</ScrollViewer>
 		</Border>
 
+		<!-- SUS-50: dialogi ModalDialog jako nakładka w oknie (nad menu „Więcej” i modalami, pod toastami) -->
+		<local:ModalOverlayHost x:Name="ModalOverlay" Grid.Row="0" Grid.RowSpan="3" ZIndex="200"/>
+
 		<!-- Toast notification overlay – na samej górze z-order, nad modalami -->
-		<local:ToastHost Grid.Row="0" Grid.RowSpan="3"/>
+		<local:ToastHost Grid.Row="0" Grid.RowSpan="3" ZIndex="300"/>
 
 	</Grid>
 </Window>

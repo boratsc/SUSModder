@@ -72,9 +72,9 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error during update check: {ex.Message}");
+                AppDiagnostics.Write($"Error during update check: {ex.Message}");
                 await ShowErrorDialogAsync(
-                    _localizationService.GetFormatted("Updates.CheckFailed", ex.Message),
+                    _localizationService.Get("Updates.CheckFailedWithoutDetails"),
                     _localizationService.Get("Dialogs.Error.Title"));
             }
         }
@@ -105,7 +105,7 @@ namespace SUSModder.ViewModels
 
                         if (!isAutoUpdateEnabled)
                         {
-                            System.Diagnostics.Debug.WriteLine($"[AutoUpdate] {modUpdate.ModName}: auto-aktualizacja wyłączona - pomijam");
+                            AppDiagnostics.Write($"[AutoUpdate] {modUpdate.ModName}: auto-aktualizacja wyłączona - pomijam");
                             continue;
                         }
 
@@ -113,14 +113,14 @@ namespace SUSModder.ViewModels
                         var modItem = Mods.FirstOrDefault(m => m.Name == modUpdate.ModName);
                         if (modItem == null)
                         {
-                            System.Diagnostics.Debug.WriteLine($"[AutoUpdate] {modUpdate.ModName}: ModItem nie znaleziony w kolekcji - pomijam");
+                            AppDiagnostics.Write($"[AutoUpdate] {modUpdate.ModName}: ModItem nie znaleziony w kolekcji - pomijam");
                             continue;
                         }
 
                         // Cicha aktualizacja — bez żadnych dialogów.
                         // 3.1-06: cel jest przypięty do wersji ogłoszonej w tym przebiegu;
                         // przy dryfcie pozycja jest pomijana (bez nowego okna).
-                        System.Diagnostics.Debug.WriteLine($"[AutoUpdate] {modUpdate.ModName}: rozpoczynam cichą aktualizację ({modUpdate.CurrentVersion} → {modUpdate.NewVersion})");
+                        AppDiagnostics.Write($"[AutoUpdate] {modUpdate.ModName}: rozpoczynam cichą aktualizację ({modUpdate.CurrentVersion} → {modUpdate.NewVersion})");
 
                         // Toast informacyjny na start (użytkownik widzi co się dzieje)
                         await Dispatcher.UIThread.InvokeAsync(() =>
@@ -141,16 +141,16 @@ namespace SUSModder.ViewModels
                                     _localizationService.GetFormatted("Toast.ModUpdated", modUpdate.ModName, modUpdate.NewVersion));
                             });
 
-                            System.Diagnostics.Debug.WriteLine($"[AutoUpdate] {modUpdate.ModName}: aktualizacja zakończona sukcesem");
+                            AppDiagnostics.Write($"[AutoUpdate] {modUpdate.ModName}: aktualizacja zakończona sukcesem");
                         }
                         else
                         {
-                            System.Diagnostics.Debug.WriteLine($"[AutoUpdate] {modUpdate.ModName}: aktualizacja nie powiodła się");
+                            AppDiagnostics.Write($"[AutoUpdate] {modUpdate.ModName}: aktualizacja nie powiodła się");
                         }
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"[AutoUpdate] Błąd auto-aktualizacji {modUpdate.ModName}: {ex.Message}");
+                        AppDiagnostics.Write($"[AutoUpdate] Błąd auto-aktualizacji {modUpdate.ModName}: {ex.Message}");
                     }
                 }
 
@@ -164,7 +164,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[AutoUpdate] Błąd w ProcessAutoUpdatesSilentlyAsync: {ex.Message}");
+                AppDiagnostics.Write($"[AutoUpdate] Błąd w ProcessAutoUpdatesSilentlyAsync: {ex.Message}");
             }
         }
 
@@ -190,7 +190,7 @@ namespace SUSModder.ViewModels
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[AutoUpdate] Błąd ładowania Installation Map dla {modName}: {ex.Message}");
+                    AppDiagnostics.Write($"[AutoUpdate] Błąd ładowania Installation Map dla {modName}: {ex.Message}");
                 }
             }
 
@@ -306,7 +306,7 @@ namespace SUSModder.ViewModels
 
                 if (UpdateTargetApproval.Decide(validation) != UpdateTargetApproval.Decision.Approved)
                 {
-                    System.Diagnostics.Debug.WriteLine(
+                    AppDiagnostics.Write(
                         $"[AutoUpdate] {modUpdate.ModName}: wersja docelowa zmieniła się " +
                         $"({pinnedVersion} → {validation.AvailableVersion}) — pomijam pozycję.");
                     ShowUpdateTargetUnavailable(modUpdate.ModName, validation);
@@ -337,7 +337,7 @@ namespace SUSModder.ViewModels
                     "Toast.ModUpdateTargetUnavailable",
                     modName);
 
-            System.Diagnostics.Debug.WriteLine($"[Update] {message}");
+            AppDiagnostics.Write($"[Update] {message}");
 
             Dispatcher.UIThread.Post(() => ToastService.ShowWarning(message));
         }
@@ -442,7 +442,7 @@ namespace SUSModder.ViewModels
                             approvedTarget: approvedTarget);
 
                         // Zamknij dialog postępu
-                        if (progressDialog != null && progressDialog.IsVisible)
+                        if (progressDialog != null && progressDialog.IsOpen)
                         {
                             await Dispatcher.UIThread.InvokeAsync(() =>
                             {
@@ -466,7 +466,7 @@ namespace SUSModder.ViewModels
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Error updating {modUpdate.ModName}: {ex.Message}");
+                    AppDiagnostics.Write($"Error updating {modUpdate.ModName}: {ex.Message}");
                     failedUpdates.Add(modUpdate.ModName);
                 }
             }
@@ -578,7 +578,49 @@ namespace SUSModder.ViewModels
             return existingModItem;
         }
 
+        /// <summary>
+        /// Aktualizacja moda przez wspólny runner (SUS-49 etap 4): rezerwacja moda i blokada karty razem, licznik
+        /// instalacji, sprzątanie zawsze. Wejście tylko po rezerwacji (IgnoreTargetBusy): flaga karty nie decyduje
+        /// o odmowie, a cudzej flagi runner nie zdejmuje. Z oknem postępu karta jest zablokowana bez paska (C1).
+        /// Wołający, który sam trzyma rezerwację moda (ręczne „Aktualizuj"), woła <see cref="UpdateModCoreAsync"/>.
+        /// </summary>
         private async Task<bool> UpdateSingleModWithDialogAsync(
+            ModItem modItem,
+            UpdateProgressDialog? progressDialog,
+            ApprovedUpdateTarget? approvedTarget = null,
+            Action? onTargetDrift = null,
+            Action<string>? onFailure = null)
+        {
+            // Odmowa i wyjątek spoza rdzenia idą tym samym kanałem co błąd aktualizacji (podsumowanie, onFailure),
+            // bez cofania konfiguracji: nic jeszcze nie zostało zapisane.
+            Task RecordFailure(string key)
+            {
+                var message = _localizationService.Get(key);
+                _updateFailureDetails[modItem.Name] = message;
+                onFailure?.Invoke(message);
+                return Task.CompletedTask;
+            }
+
+            var outcome = await Operations.RunAsync(new ModItemOperationTarget(modItem), new OperationOptions
+            {
+                CountsAsInstallation = true,
+                IgnoreTargetBusy = true,
+                ShowProgress = progressDialog == null,
+                OnBusy = () => RecordFailure("Updates.ModBusy"),
+                OnError = _ => RecordFailure("Updates.TransactionNotStarted"),
+                // „Dodaj DLL" kliknięte w trakcie trafia do kolejki (licznik > 0); opróżniamy ją po zejściu licznika.
+                After = _ => ShowPendingDllDialogsIfNeeded()
+            }, async () => await UpdateModCoreAsync(modItem, progressDialog, approvedTarget, onTargetDrift, onFailure)
+                ? OperationOutcome.Succeeded
+                : OperationOutcome.Failed);
+            return outcome == OperationOutcome.Succeeded;
+        }
+
+        /// <summary>
+        /// Rdzeń aktualizacji moda: transakcja, kopia zapasowa, cofnięcie konfiguracji i karty po błędzie.
+        /// Wołający musi trzymać rezerwację moda i licznik instalacji (runner), bo cofnięcie biegnie w jej trakcie.
+        /// </summary>
+        private async Task<bool> UpdateModCoreAsync(
             ModItem modItem,
             UpdateProgressDialog? progressDialog,
             ApprovedUpdateTarget? approvedTarget = null,
@@ -586,10 +628,9 @@ namespace SUSModder.ViewModels
             Action<string>? onFailure = null,
             ModConfiguration? checkedUpdate = null)
         {
-            bool counted = false;
             var configService = new ConfigService();
             var diagnosticsOutput = new UIDiagnosticsOutput(message =>
-                System.Diagnostics.Debug.WriteLine($"[Update-{modItem.Name}] {message}"));
+                AppDiagnostics.Write($"[Update-{modItem.Name}] {message}"));
             ModConfiguration? previousEntry = null;
             ModConfiguration? updatedModConfig = null;
             var previousCard = (modItem.ModVersion, modItem.AmongVersion, modItem.Description,
@@ -613,7 +654,7 @@ namespace SUSModder.ViewModels
                     catch (Exception ex)
                     {
                         restoreFailed = true;
-                        System.Diagnostics.Debug.WriteLine($"[Update] Config restore failed: {ex}");
+                        AppDiagnostics.Write($"[Update] Config restore failed: {ex}");
                     }
                     try
                     {
@@ -632,7 +673,7 @@ namespace SUSModder.ViewModels
                     catch (Exception ex)
                     {
                         restoreFailed = true;
-                        System.Diagnostics.Debug.WriteLine($"[Update] Card restore failed: {ex}");
+                        AppDiagnostics.Write($"[Update] Card restore failed: {ex}");
                     }
                 }
                 if (restoreFailed)
@@ -643,27 +684,8 @@ namespace SUSModder.ViewModels
                 onFailure?.Invoke(message);
             }
 
-            // Rezerwacja przed jakąkolwiek zmianą karty: przy odmowie finally nie może zgasić
-            // postępu operacji, która trzyma ten mod.
-            if (!TryReserveModOperation(modItem.Name))
-            {
-                await FailAsync(_localizationService.Get("Updates.ModBusy"));
-                return false;
-            }
-
             try
             {
-                EnterInstallation();
-                counted = true;
-                if (progressDialog == null)
-                    await Dispatcher.UIThread.InvokeAsync(() =>
-                    {
-                        modItem.IsInstalling = true;
-                        modItem.ShowProgress = true;
-                        modItem.InstallStatusMessage = _localizationService.Get("Updates.CheckingUpdate");
-                        modItem.InstallProgress = 5;
-                    });
-
                 previousEntry = configService.LoadConfig().FirstOrDefault(c => c.ModName == modItem.Name)?.Copy();
                 UpdateModProgress(modItem, progressDialog, 10, _localizationService.Get("Updates.CheckingUpdate"));
                 // Ścieżka ręczna przekazuje wynik swojego sprawdzenia: drugie pobranie katalogu mogłoby
@@ -699,7 +721,7 @@ namespace SUSModder.ViewModels
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[Update] Platform settings read failed: {ex}");
+                    AppDiagnostics.Write($"[Update] Platform settings read failed: {ex}");
                     // configTouched == false: FailAsync nic nie przywraca, tylko zapisuje powód dla
                     // podsumowania i woła onFailure. Bez własnego modala — w przepływie zbiorczym/cichym
                     // modal byłby doklejony do każdego moda (SUS-44).
@@ -744,12 +766,12 @@ namespace SUSModder.ViewModels
                 }
                 catch (FileNotFoundException ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[Update] Installation map not found: {ex.Message}");
+                    AppDiagnostics.Write($"[Update] Installation map not found: {ex.Message}");
                     addonSnapshot = FullModAddonSnapshot.Empty(modItem.Id, modItem.Name, snapshotPath);
                 }
                 catch (DirectoryNotFoundException ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[Update] Installation directory not found: {ex.Message}");
+                    AppDiagnostics.Write($"[Update] Installation directory not found: {ex.Message}");
                     addonSnapshot = FullModAddonSnapshot.Empty(modItem.Id, modItem.Name, snapshotPath);
                 }
                 ModConfiguration? installedConfig = null;
@@ -826,27 +848,9 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error updating single mod {modItem.Name}: {ex}");
+                AppDiagnostics.Write($"Error updating single mod {modItem.Name}: {ex}");
                 await FailAsync(_localizationService.Get("Updates.TransactionNotStarted"));
                 return false;
-            }
-            finally
-            {
-                ReleaseModOperation(modItem.Name);
-                if (counted)
-                {
-                    ExitInstallation();
-                }
-                if (progressDialog == null)
-                {
-                    Dispatcher.UIThread.Post(() =>
-                    {
-                        modItem.ShowProgress = false;
-                        modItem.IsInstalling = false;
-                        modItem.InstallStatusMessage = string.Empty;
-                        modItem.InstallProgress = 0;
-                    });
-                }
             }
         }
 
@@ -874,7 +878,7 @@ namespace SUSModder.ViewModels
         {
             var diagnosticsOutput = new UIDiagnosticsOutput((message) =>
             {
-                System.Diagnostics.Debug.WriteLine($"[Delete] {message}");
+                AppDiagnostics.Write($"[Delete] {message}");
             });
 
             // Używamy nowego FileSystemUtilities z Core
@@ -1006,7 +1010,7 @@ namespace SUSModder.ViewModels
                         var result = await UpdateDllWithProgressAsync(dllUpdateManager, updateInfo, platform, progressDialog);
 
                         // Zamknij dialog postępu
-                        if (progressDialog != null && progressDialog.IsVisible)
+                        if (progressDialog != null && progressDialog.IsOpen)
                         {
                             await Task.Delay(1000); // Krótka pauza żeby użytkownik zobaczył "100%"
                             await Dispatcher.UIThread.InvokeAsync(() =>
@@ -1048,8 +1052,7 @@ namespace SUSModder.ViewModels
                         await ShowErrorDialogAsync(
                             _localizationService.GetFormatted(
                                 "Updates.DllUpdateError",
-                                updateInfo.DllMod.ModName,
-                                ex.Message),
+                                updateInfo.DllMod.ModName),
                             _localizationService.Get("Updates.DllUpdateFailedTitle"));
                     }
                 }
@@ -1062,7 +1065,7 @@ namespace SUSModder.ViewModels
             {
                 _diagnosticsOutput?.Write($"[CheckDllUpdates ERROR] {ex.Message}");
                 await ShowErrorDialogAsync(
-                    _localizationService.GetFormatted("Updates.DllCheckError", ex.Message),
+                    _localizationService.Get("Updates.DllCheckError"),
                     _localizationService.Get("Updates.DllUpdateFailedTitle"));
             }
         }
@@ -1146,7 +1149,7 @@ namespace SUSModder.ViewModels
             DllUpdateProgressDialog? progressDialog)
         {
             progressDialog?.UpdateProgress(0, updateInfo.SelectedLocations.Count,
-                updateInfo.DllMod.ModName, "Pobieranie i instalacja...");
+                updateInfo.DllMod.ModName, _localizationService.Get("Updates.DllUpdateInstalling"));
             var result = await manager.UpdateDllInLocationsAsync(updateInfo, platform);
 
             progressDialog?.SetCompleted();

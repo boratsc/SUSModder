@@ -252,14 +252,15 @@ public class ChangePresetNamesLocalizationTests
         var loc = new LocalizationService();
         Assert.Equal("Plik o nazwie 'lobby.txt' już istnieje. Wybierz inną nazwę.",
             loc.GetFormatted("ChangePresetNames.ErrorFileExists", "lobby.txt"));
-        Assert.Equal("Nie udało się zmienić nazwy pliku 'stary'. Szczegóły: brak dostępu",
-            loc.GetFormatted("ChangePresetNames.ErrorRenameFailed", "stary", "brak dostępu"));
+        // SUS-50: bez treści wyjątku w tekście dla użytkownika (szczegóły tylko w logu).
+        Assert.Equal("Nie udało się zmienić nazwy pliku 'stary'. Sprawdź, czy plik nie jest otwarty w innym programie.",
+            loc.GetFormatted("ChangePresetNames.ErrorRenameFailed", "stary"));
 
         loc.ChangeCulture("en");
         Assert.Equal("A file named 'lobby.txt' already exists. Choose a different name.",
             loc.GetFormatted("ChangePresetNames.ErrorFileExists", "lobby.txt"));
-        Assert.Equal("Could not rename the file 'stary'. Details: brak dostępu",
-            loc.GetFormatted("ChangePresetNames.ErrorRenameFailed", "stary", "brak dostępu"));
+        Assert.Equal("Could not rename the file 'stary'. Check that the file is not open in another program.",
+            loc.GetFormatted("ChangePresetNames.ErrorRenameFailed", "stary"));
     }
 
     [Fact]
@@ -286,6 +287,6 @@ public class ChangePresetNamesLocalizationTests
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "SUSModder.sln")))
             dir = dir.Parent;
         Assert.NotNull(dir);
-        return Path.Combine(dir!.FullName, "SUSModder", "Views", "ChangePresetNamesDialog.axaml.cs");
+        return Path.Combine(dir!.FullName, "SUSModder", "Views", "ChangePresetNamesDialog.cs");
     }
 }

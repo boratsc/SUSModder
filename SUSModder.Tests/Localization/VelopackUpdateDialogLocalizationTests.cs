@@ -37,13 +37,13 @@ public class VelopackUpdateDialogLocalizationTests
 
         Assert.Equal(new[] { "0" }, Placeholders(pl["Updates.DownloadProgress"]));
         Assert.Equal(new[] { "0" }, Placeholders(pl["Updates.DownloadFailed"]));
-        Assert.Equal(new[] { "0" }, Placeholders(pl["Updates.UnexpectedUpdateError"]));
+        Assert.Empty(Placeholders(pl["Updates.UnexpectedUpdateError"]));
     }
 
     [Fact]
     public void VelopackUpdateDialogWiresLocalizedTextOnEveryVisibleBranch()
     {
-        var path = Path.Combine(RepoRoot(), "SUSModder", "Views", "VelopackUpdateDialog.axaml.cs");
+        var path = Path.Combine(RepoRoot(), "SUSModder", "Views", "VelopackUpdateDialog.cs");
         var source = File.ReadAllText(path);
 
         // Dialog resolves the DI localization service the same way the rest of the app does
@@ -70,7 +70,7 @@ public class VelopackUpdateDialogLocalizationTests
 
         Assert.Contains("GetFormatted(\"Updates.DownloadProgress\", percentage)", source);
         Assert.Contains("GetFormatted(\"Updates.DownloadFailed\", downloadResult.ErrorMessage ?? string.Empty)", source);
-        Assert.Contains("GetFormatted(\"Updates.UnexpectedUpdateError\", ex.Message)", source);
+        Assert.Contains("Get(\"Updates.UnexpectedUpdateError\")", source);
 
         // Update process itself is untouched.
         Assert.Contains("await _updateService.DownloadUpdateAsync(updateInfo, progress);", source);

@@ -29,22 +29,30 @@ namespace SUSModder.Core.Services
         internal static string FallbackFilePath =>
             Path.Combine(Path.GetTempPath(), "susmodder_pending_deeplink.txt");
 
-        public static Mutex? TryAcquirePrimaryInstanceMutex()
+        /// <summary>
+        /// <paramref name="wait"/> > 0: po restarcie aplikacji poprzednia instancja może jeszcze trzymać mutex,
+        /// więc ponawiamy próbę zamiast uznać nową instancję za drugą i się zamknąć.
+        /// </summary>
+        public static Mutex? TryAcquirePrimaryInstanceMutex(TimeSpan wait = default)
         {
-            try
+            var deadline = DateTime.UtcNow + wait;
+            while (true)
             {
-                var mutex = new Mutex(true, MutexName, out var createdNew);
-                if (!createdNew)
+                try
                 {
+                    var mutex = new Mutex(true, MutexName, out var createdNew);
+                    if (createdNew)
+                        return mutex;
                     mutex.Dispose();
+                }
+                catch
+                {
                     return null;
                 }
 
-                return mutex;
-            }
-            catch
-            {
-                return null;
+                if (DateTime.UtcNow >= deadline)
+                    return null;
+                Thread.Sleep(100);
             }
         }
 
@@ -88,11 +96,11 @@ namespace SUSModder.Core.Services
                 var normalized = ModPackCodeValidator.Normalize(packCode);
                 var line = autoInstall ? $"{normalized}|1" : normalized;
                 File.WriteAllText(FallbackFilePath, line, Encoding.UTF8);
-                System.Diagnostics.Debug.WriteLine($"[DeepLinkIpc] Zapisano fallback: {line} -> {FallbackFilePath}");
+                SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[DeepLinkIpc] Zapisano fallback: {line} -> {FallbackFilePath}");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[DeepLinkIpc] Błąd zapisu fallback: {ex.Message}");
+                SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[DeepLinkIpc] Błąd zapisu fallback: {ex.Message}");
             }
         }
 
@@ -118,16 +126,16 @@ namespace SUSModder.Core.Services
 
                 if (ModPackCodeValidator.IsValid(code))
                 {
-                    System.Diagnostics.Debug.WriteLine($"[DeepLinkIpc] Odczytano fallback: {code} (auto={auto})");
+                    SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[DeepLinkIpc] Odczytano fallback: {code} (auto={auto})");
                     return (ModPackCodeValidator.Normalize(code), auto);
                 }
 
-                System.Diagnostics.Debug.WriteLine($"[DeepLinkIpc] Fallback zawiera nieprawidłowy kod: {code}");
+                SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[DeepLinkIpc] Fallback zawiera nieprawidłowy kod: {code}");
                 return (null, false);
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[DeepLinkIpc] Błąd odczytu fallback: {ex.Message}");
+                SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[DeepLinkIpc] Błąd odczytu fallback: {ex.Message}");
                 return (null, false);
             }
         }
@@ -248,7 +256,7 @@ namespace SUSModder.Core.Services
             var (fallbackCode, fallbackAuto) = ReadAndClearFallbackFile();
             if (!string.IsNullOrEmpty(fallbackCode))
             {
-                System.Diagnostics.Debug.WriteLine($"[DeepLinkIpc] Przetwarzam fallback: {fallbackCode} (auto={fallbackAuto})");
+                SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[DeepLinkIpc] Przetwarzam fallback: {fallbackCode} (auto={fallbackAuto})");
                 onDeepLinkReceived(fallbackCode, fallbackAuto);
             }
         }

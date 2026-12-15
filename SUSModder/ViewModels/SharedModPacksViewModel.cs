@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -139,6 +140,8 @@ public sealed class SharedModPacksViewModel : ViewModelBase
         {
             this.RaiseAndSetIfChanged(ref _isLoading, value);
             this.RaisePropertyChanged(nameof(IsNotLoading));
+            this.RaisePropertyChanged(nameof(IsSharedPacksGridVisible));
+            this.RaisePropertyChanged(nameof(ShowSharedPacksEmptyState));
         }
     }
 
@@ -154,6 +157,7 @@ public sealed class SharedModPacksViewModel : ViewModelBase
             this.RaisePropertyChanged(nameof(HeaderText));
             this.RaisePropertyChanged(nameof(ShowSharedPacksEmptyState));
             this.RaisePropertyChanged(nameof(IsSharedPacksGridVisible));
+            this.RaisePropertyChanged(nameof(IsAtLimit));
         }
     }
 
@@ -165,6 +169,7 @@ public sealed class SharedModPacksViewModel : ViewModelBase
         {
             this.RaiseAndSetIfChanged(ref _maxAllowed, value);
             this.RaisePropertyChanged(nameof(HeaderText));
+            this.RaisePropertyChanged(nameof(IsAtLimit));
         }
     }
 
@@ -242,9 +247,10 @@ public sealed class SharedModPacksViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
+            AppDiagnostics.Write($"[SharedModPacks] {ex}");
             _runOnUi(() =>
             {
-                ErrorText = string.Format(_loc.Get("ModPacks.Shared.LoadFailed"), ex.Message);
+                ErrorText = string.Format(_loc.Get("ModPacks.Shared.LoadFailed"), _loc.Get("Errors.OperationFailed"));
             });
         }
         finally
@@ -305,7 +311,8 @@ public sealed class SharedModPacksViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            await _showErrorAsync(ex.Message, title);
+            AppDiagnostics.Write($"[SharedModPacks] {ex}");
+            await _showErrorAsync(_loc.Get("Errors.OperationFailed"), title);
         }
         finally
         {

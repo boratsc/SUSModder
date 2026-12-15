@@ -52,6 +52,13 @@ namespace SUSModder.Services
             ConsoleWindow.WriteLog(message, level);
         }
 
+        /// <summary>
+        /// Wpis z AppDiagnostics do okna konsoli (poziom wg treści, jak dla Console.WriteLine).
+        /// WriteLog buforuje wpisy i dispatchuje na UI thread, więc jest bezpieczne przed Initialize i z wątków w tle.
+        /// </summary>
+        internal static void WriteDiagnostic(string message) =>
+            ConsoleWindow.WriteLog(message, ConsoleTextWriter.DetermineLogLevel(message));
+
         public static void WriteInfo(string message) => WriteLine(message, LogLevel.Info);
         public static void WriteWarning(string message) => WriteLine(message, LogLevel.Warning);
         public static void WriteError(string message) => WriteLine(message, LogLevel.Error);
@@ -123,7 +130,7 @@ namespace SUSModder.Services
             }
         }
 
-        private static LogLevel DetermineLogLevel(string message)
+        internal static LogLevel DetermineLogLevel(string message)
         {
             var lowerMessage = message.ToLower();
 

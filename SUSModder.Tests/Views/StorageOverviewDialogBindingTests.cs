@@ -9,7 +9,7 @@ namespace SUSModder.Tests.Views;
 public sealed class StorageOverviewDialogBindingTests
 {
     private static readonly string DialogPath = Path.Combine(
-        RepoRoot(), "SUSModder", "Views", "StorageOverviewDialog.axaml");
+        RepoRoot(), "SUSModder", "Views", "StorageOverviewView.axaml");
 
     private const string RowDataType = "<DataTemplate x:DataType=\"vm:StorageOverviewCategoryRow\">";
 

@@ -70,7 +70,7 @@ namespace SUSModder.Core.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[FactoryReset] Nie udało się odczytać ścieżek modów: {ex.Message}");
+                AppDiagnostics.Write($"[FactoryReset] Nie udało się odczytać ścieżek modów: {ex.Message}");
             }
 
             return paths.OrderByDescending(p => p.Length).ToList();
@@ -182,13 +182,13 @@ namespace SUSModder.Core.Services
                 }
                 catch (Exception ex) when (attempt < 8)
                 {
-                    System.Diagnostics.Debug.WriteLine(
+                    AppDiagnostics.Write(
                         $"[FactoryReset] Próba {attempt}/8 czyszczenia app data nie powiodła się: {ex.Message}");
                     Thread.Sleep(400);
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine(
+                    AppDiagnostics.Write(
                         $"[FactoryReset] Nie udało się wyczyścić app data po restarcie: {ex.Message}");
                     return false;
                 }

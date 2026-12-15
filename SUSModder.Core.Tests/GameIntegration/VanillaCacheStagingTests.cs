@@ -329,6 +329,37 @@ public sealed class VanillaCacheStagingTests : IDisposable
     }
 
     [Fact]
+    public void CreateStaging_RemovesOnlyStaleLeftovers_AndKeepsFreshForeignAndValidCache()
+    {
+        var parent = Path.GetDirectoryName(Extracted())!;
+        Directory.CreateDirectory(Path.Combine(parent, "v0"));
+        File.WriteAllText(Path.Combine(parent, "v0", "keep.txt"), "cache");
+        var staleStaging = MakeLeftover(parent, ".staging-v1-old", VanillaCacheService.StagingMaxAge + TimeSpan.FromHours(1));
+        var freshStaging = MakeLeftover(parent, ".staging-v1-new", TimeSpan.FromHours(1));
+        var staleInvalid = MakeLeftover(parent, ".invalid-v1-old", VanillaCacheService.InvalidMaxAge + TimeSpan.FromDays(1));
+        var youngInvalid = MakeLeftover(parent, ".invalid-v1-young", TimeSpan.FromDays(3));
+        var foreign = MakeLeftover(parent, "not-ours-old", TimeSpan.FromDays(60));
+
+        _cache.CreateStaging(_root, "v1");
+
+        Assert.False(Directory.Exists(staleStaging));
+        Assert.False(Directory.Exists(staleInvalid));
+        Assert.True(Directory.Exists(freshStaging));
+        Assert.True(Directory.Exists(youngInvalid));
+        Assert.True(Directory.Exists(foreign));
+        Assert.Equal("cache", File.ReadAllText(Path.Combine(parent, "v0", "keep.txt")));
+    }
+
+    private static string MakeLeftover(string parent, string name, TimeSpan age)
+    {
+        var path = Path.Combine(parent, name);
+        Directory.CreateDirectory(Path.Combine(path, "payload"));
+        File.WriteAllText(Path.Combine(path, "payload", "Among Us.exe"), "game");
+        Directory.SetLastWriteTimeUtc(path, DateTime.UtcNow - age);
+        return path;
+    }
+
+    [Fact]
     public async Task Fallback_ExtractionError_RemovesOwnStaging_AndKeepsArchive()
     {
         var archive = VanillaCacheService.GetArchivePath(_root, "v1");

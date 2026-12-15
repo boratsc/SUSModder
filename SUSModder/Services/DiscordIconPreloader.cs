@@ -1,4 +1,5 @@
 ﻿using SUSModder.Core.Models;
+using SUSModder.ViewModels.Helpers;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Diagnostics;
 using SUSModder.ViewModels;
@@ -26,14 +27,14 @@ namespace SUSModder.Services
 
             try
             {
-                System.Diagnostics.Debug.WriteLine("[DiscordIconPreloader] Starting preload of Discord icons...");
+                AppDiagnostics.Write("[DiscordIconPreloader] Starting preload of Discord icons...");
 
                 // Użyj cache'owanej konfiguracji z DI zamiast budowania nowej
                 var configuration = App.GetService<IConfiguration>();
 
                 var diagnosticsOutput = new UIDiagnosticsOutput((message) =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"[Discord Preloader] {message}");
+                    AppDiagnostics.Write($"[Discord Preloader] {message}");
                 });
 
                 var discordService = new DiscordFavoritesService(configuration, diagnosticsOutput);
@@ -51,12 +52,12 @@ namespace SUSModder.Services
 
                 _preloadedServers = (await Task.WhenAll(loadTasks)).ToList();
 
-                System.Diagnostics.Debug.WriteLine($"[DiscordIconPreloader] Preloaded {_preloadedServers.Count} Discord servers with icons");
+                AppDiagnostics.Write($"[DiscordIconPreloader] Preloaded {_preloadedServers.Count} Discord servers with icons");
                 _preloadCompleted = true;
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[DiscordIconPreloader] Error during preload: {ex.Message}");
+                AppDiagnostics.Write($"[DiscordIconPreloader] Error during preload: {ex.Message}");
                 _preloadedServers = null;
             }
             finally

@@ -141,9 +141,7 @@ namespace SUSModder.Core.Services
 
         private static string ComputeSha256(string path)
         {
-            using var stream = File.OpenRead(path);
-            var hash = SHA256.HashData(stream);
-            return Convert.ToHexString(hash).ToLowerInvariant();
+            return Sha256Verifier.ComputeFileHex(path);
         }
     }
 }

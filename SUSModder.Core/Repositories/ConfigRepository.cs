@@ -35,13 +35,7 @@ namespace SUSModder.Core.Repositories
             return null;
         }
 
-        public void SaveAppSettings(Dictionary<string, object> settings)
-        {
-            var json = JsonSerializer.Serialize(settings, JsonPresets.Indented);
-            File.WriteAllText(appSettingsFilePath, json);
-        }
-
-        public async Task<List<ModConfiguration>?> LoadConfigFromApiAsync(IDiagnosticsOutput? log = null)
+        public virtual async Task<List<ModConfiguration>?> LoadConfigFromApiAsync(IDiagnosticsOutput? log = null)
         {
             try
             {

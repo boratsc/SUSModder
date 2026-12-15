@@ -203,7 +203,7 @@ namespace SUSModder.Core.Services
             {
                 // Błąd diagnostyki nie może przerwać zwrócenia macierzy z SQLite.
                 try { _log.Write($"[CompatibilityService] Error: {ex.Message}"); }
-                catch (Exception logEx) { System.Diagnostics.Debug.WriteLine($"[CompatibilityService] Log error: {logEx.Message}"); }
+                catch (Exception logEx) { AppDiagnostics.Write($"[CompatibilityService] Log error: {logEx.Message}"); }
                 return sqliteMatrix;
             }
         }

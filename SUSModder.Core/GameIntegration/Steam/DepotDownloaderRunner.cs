@@ -475,11 +475,7 @@ public sealed partial class DepotDownloaderRunner
                 await downloadStream.CopyToAsync(fileStream, ct);
             }
 
-            using var sha = SHA256.Create();
-            byte[] hash;
-            await using (var verifyStream = File.OpenRead(tmpPath))
-                hash = await sha.ComputeHashAsync(verifyStream, ct);
-            var actualHex = Convert.ToHexString(hash).ToLowerInvariant();
+            var actualHex = await Sha256Verifier.ComputeFileHexAsync(tmpPath, ct);
             if (!string.Equals(actualHex, expectedSha256, StringComparison.OrdinalIgnoreCase))
             {
                 try { File.Delete(tmpPath); }

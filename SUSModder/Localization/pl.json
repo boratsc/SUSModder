@@ -54,7 +54,7 @@
       "Category": {
         "ModInstallations": "Instalacje modów", "VanillaArchive": "Archiwa vanilla (cache)",
         "VanillaExtractedCache": "Rozpakowany cache vanilla", "InstallWorkspace": "Katalogi robocze instalacji",
-        "Unclassified": "Dane nieklasyfikowane", "Unknown": "Inne"
+        "VanillaCacheLeftover": "Pozostałości po pobieraniu vanilla", "Unclassified": "Dane nieklasyfikowane", "Unknown": "Inne"
       },
       "Eligibility": { "MeasurementOnly": "tylko pomiar" },
       "Reason": {
@@ -64,7 +64,8 @@
         "mod_installation": "Dane instalacji moda — chronione.", "protected_data": "Dane chronione — poza zakresem sprzątania.",
         "unclassified_data": "Brak właściciela i klasyfikacji — traktowane jako chronione.",
         "linked_entry_not_followed": "Dowiązanie (junction/symlink) — cel nie jest śledzony.",
-        "safety_not_proven": "Bezpieczeństwo usunięcia nieudowodnione — pozycja tylko do pomiaru."
+        "safety_not_proven": "Bezpieczeństwo usunięcia nieudowodnione — pozycja tylko do pomiaru.",
+        "vanilla_cache_leftover": "Pozostałość po przerwanym lub nieudanym pobraniu vanilla - stare katalogi są usuwane automatycznie przy następnym pobieraniu."
       },
       "Open": "Podsumowanie miejsca na dysku",
       "StatusUnavailable": "Rozmiar niedostępny",
@@ -498,11 +499,11 @@
       "InstalledInCount": "Zainstalowany w {0} zestawach",
       "InstallTitle": "Instalacja DLL",
       "InstallFailed": "Nie udało się zainstalować modyfikacji DLL.",
-      "InstallError": "Błąd podczas instalacji: {0}",
+      "InstallError": "Błąd podczas instalacji. Szczegóły zapisano w logu.",
       "UninstallTitle": "Usuwanie DLL",
       "UninstallConfirm": "Czy na pewno chcesz usunąć „{0}” z „{1}”?",
       "UninstallFailed": "Nie udało się usunąć modyfikacji DLL.",
-      "UninstallError": "Błąd podczas usuwania: {0}",
+      "UninstallError": "Błąd podczas usuwania. Szczegóły zapisano w logu.",
       "InstallBlockedIncompatible": "Nie można zainstalować w „{0}” — ten dodatek DLL jest oznaczony jako niekompatybilny (nie działa).",
       "AutoUpdateEnable": "Włącz auto-update",
       "AutoUpdateEnabled": "✓ Auto-update: ON",
@@ -523,7 +524,7 @@
         "Description": "Importuje certyfikaty Windows Update do magazynu systemowego. Może pomóc przy problemach z połączeniem.",
         "ConfirmMessage": "Ta operacja wymaga uprawnień administratora. Czy chcesz kontynuować?",
         "Success": "Certyfikaty zostały zaimportowane pomyślnie.",
-        "Error": "Błąd podczas naprawy certyfikatów:\n\n{0}",
+        "Error": "Błąd podczas naprawy certyfikatów. Szczegóły zapisano w logu.",
         "ProcessError": "Nie udało się uruchomić procesu.",
         "CertutilError": "Nie udało się pobrać certyfikatów z Windows Update.\n\n{0}\n\nKod: {1} ({2})",
         "ImportError": "Nie udało się zaimportować certyfikatów do magazynu systemowego.\n\nKod: {0}",
@@ -575,7 +576,7 @@
         "LogoutSuccess": "Pomyślnie wylogowano z konta Epic Games.",
         "LogoutError": "Nie udało się wylogować z konta Epic Games.",
         "LoginSuccess": "Pomyślnie zalogowano do konta Epic Games.",
-        "Error": "Wystąpił błąd podczas operacji Epic Games: {0}"
+        "Error": "Wystąpił błąd podczas operacji Epic Games. Szczegóły zapisano w logu."
       },
       "SteamLoginCheck": {
         "Title": "Napraw logowanie Steam",
@@ -604,7 +605,7 @@
         "Description": "Sprawdza ustawienia Windows i Steam, które mogą przeszkadzać modom. Nic nie zmienia."
       },
       "Cancelled": "Operacja anulowana przez użytkownika.",
-      "Error": "Wystąpił błąd podczas naprawy: {0}"
+      "Error": "Wystąpił błąd podczas naprawy. Szczegóły zapisano w logu."
     },
     "EnvironmentCheck": {
       "Title": "Czy mody będą działać?",
@@ -778,7 +779,7 @@
     "Error": {
       "Title": "Błąd",
       "InstallFailed": "Nie udało się zainstalować moda",
-      "CommandMessage": "Wystąpił błąd: {0}"
+      "CommandMessage": "Wystąpił błąd. Szczegóły zapisano w logu."
     },
     "Confirm": {
       "Title": "Potwierdzenie",
@@ -872,6 +873,7 @@
       "Step3Desc": "Wybierz go z katalogu i kliknij Zainstaluj.",
       "Message": "SUSModder nie znalazł instalacji gry Among Us w systemie.\n\nAby wskazać grę ręcznie, kliknij „Przeglądaj” i wybierz plik Among Us.exe z folderu gry Steam (zwykle: …\\steamapps\\common\\Among Us\\Among Us.exe).\n\nUpewnij się, że Among Us jest zainstalowany w bibliotece Steam.",
       "BrowseButton": "Wybierz folder gry",
+      "PickerTitle": "Wybierz plik Among Us.exe",
       "CloseButton": "Pomiń na teraz",
       "InvalidFileTitle": "Nieprawidłowy plik",
       "InvalidFileMessage": "Wybrany plik musi nazywać się „Among Us.exe” i pochodzić z folderu instalacji gry Among Us w Steam."
@@ -902,6 +904,7 @@
       "StatusScanCode": "Zeskanuj kod w aplikacji Steam na telefonie.",
       "StatusWaitingForQr": "Oczekiwanie na kod QR ze Steam...",
       "StatusFailed": "Logowanie nie powiodło się.",
+      "ErrorDetails": "Nie udało się pobrać gry ze Steam. Sprawdź połączenie z internetem i spróbuj ponownie albo użyj kopii zapasowej (7z).",
       "FallbackButton": "Użyj kopii zapasowej (7z)",
       "CancelButton": "Anuluj"
     },
@@ -962,7 +965,7 @@
         "Browse": "Wybierz folder"
       },
       "Advanced": "Zaawansowane",
-      "OpenFailed": "Nie udało się otworzyć ustawień: {0}"
+      "OpenFailed": "Nie udało się otworzyć ustawień. Szczegóły zapisano w logu."
     },
     "ChatAnchor": {
       "Title": "Zakotwiczenie czatu",
@@ -1097,6 +1100,7 @@
     "StartupPartialWithLog": "Niektóre kroki uruchamiania nie powiodły się, ale SUSModder działa. Poproś o pomoc i prześlij plik ze szczegółami: {0}",
     "StartupPartialNoLog": "Niektóre kroki uruchamiania nie powiodły się, ale SUSModder działa. Poproś o pomoc.",
     "StartupFailedNoLog": "Nie udało się uruchomić SUSModder ani zapisać szczegółów. Poproś o pomoc.",
+    "OperationFailed": "Operacja nie powiodła się. Szczegóły zapisano w logu.",
     "FileNotFound": "Nie znaleziono pliku: {0}",
     "EpicLaunchError": {
       "Title": "Błąd uruchamiania gry Epic",
@@ -1151,13 +1155,13 @@
     "InvalidConfigCode": "Nieprawidłowy kod konfiguracji.",
     "UnsafeConfigArchive": "Ten plik konfiguracji jest nieprawidłowy i nie został wczytany. Twoje pliki są bezpieczne. Spróbuj użyć innego pliku lub wpisz kod ponownie.",
     "CorruptConfigArchive": "Nie udało się odczytać tego pliku konfiguracji. Może być uszkodzony lub niekompletny. Nic nie zostało zmienione. Spróbuj pobrać go ponownie.",
-    "NetworkError": "Błąd połączenia z serwerem: {0}",
+    "NetworkError": "Błąd połączenia z serwerem. Szczegóły zapisano w logu.",
     "TimeoutError": "Przekroczono limit czasu połączenia z serwerem.",
-    "UnexpectedError": "Wystąpił nieoczekiwany błąd: {0}",
-    "SaveLocalError": "Błąd podczas zapisywania lokalnej konfiguracji: {0}",
-    "LoadLocalError": "Błąd podczas ładowania lokalnej konfiguracji: {0}",
-    "LoadTxtError": "Błąd podczas ładowania konfiguracji z pliku txt: {0}",
-    "LobbySetError": "Błąd podczas ustawiania lobby: {0}",
+    "UnexpectedError": "Wystąpił nieoczekiwany błąd. Szczegóły zapisano w logu.",
+    "SaveLocalError": "Błąd podczas zapisywania lokalnej konfiguracji. Szczegóły zapisano w logu.",
+    "LoadLocalError": "Błąd podczas ładowania lokalnej konfiguracji. Szczegóły zapisano w logu.",
+    "LoadTxtError": "Błąd podczas ładowania konfiguracji z pliku txt. Szczegóły zapisano w logu.",
+    "LobbySetError": "Błąd podczas ustawiania lobby. Szczegóły zapisano w logu.",
     "SelectFileTitle": "Wybierz plik",
     "SaveConfigLocally": "Zapisz konfiguracje lokalnie",
     "LoadConfigLocally": "Wczytaj konfiguracje lokalne",
@@ -1200,7 +1204,7 @@
     },
     "FactoryReset": {
       "ErrorTitle": "Reset nie zakończył się",
-      "ErrorMessage": "Reset aplikacji nie zakończył się prawidłowo. Niektóre pliki mogły zostać już usunięte. Szczegóły: {0}",
+      "ErrorMessage": "Reset aplikacji nie zakończył się prawidłowo. Niektóre pliki mogły zostać już usunięte. Szczegóły zapisano w logu.",
       "WindowTitle": "Potwierdzenie resetu fabrycznego",
       "Title": "Reset do ustawień fabrycznych",
       "Message": "Ta operacja usunie WSZYSTKIE mody oraz przywróci ustawienia fabryczne aplikacji. Kontynuować?",
@@ -1257,8 +1261,8 @@
     "PartialMessage": "{0}.\n{1}.\n\nCo poszło nie tak:\n{2}",
     "ErrorFileExists": "Plik o nazwie '{0}' już istnieje. Wybierz inną nazwę.",
     "ErrorInvalidChars": "Nazwa '{0}' ma znaki, których nie można użyć. Użyj liter, cyfr i spacji.",
-    "ErrorRenameFailed": "Nie udało się zmienić nazwy pliku '{0}'. Szczegóły: {1}",
-    "SaveFailed": "Coś nie wyszło przy zapisywaniu zmian. Szczegóły: {0}"
+    "ErrorRenameFailed": "Nie udało się zmienić nazwy pliku '{0}'. Sprawdź, czy plik nie jest otwarty w innym programie.",
+    "SaveFailed": "Coś nie wyszło przy zapisywaniu zmian. Szczegóły zapisano w logu."
   },
   "SUStatsConfirm": {
     "WindowTitle": "Statystyki SUStats",
@@ -1300,7 +1304,7 @@
   },
   "SUStatsConfig": {
     "CloseButton": "Zamknij",
-    "OpenFailed": "Nie udało się otworzyć ustawień SUStats: {0}"
+    "OpenFailed": "Nie udało się otworzyć ustawień SUStats. Szczegóły zapisano w logu."
     },
   "DiscordAuth": {
     "LoginButton": "Zaloguj przez Discord",
@@ -1310,6 +1314,10 @@
     "NoGuilds": "Brak serwerów z aktywnym SUStats",
     "LoadingGuilds": "Pobieranie serwerów...",
     "LoginError": "Błąd logowania: {0}",
+    "CallbackTitle": "Autoryzacja zakończona",
+    "CallbackBody": "Możesz zamknąć to okno i wrócić do aplikacji SUSModder.",
+    "ListenerStartFailed": "Nie można uruchomić nasłuchiwania na porcie {0}.",
+    "CallbackMissingCode": "Odpowiedź z Discorda nie zawiera kodu autoryzacyjnego.",
     "SessionExpired": "Sesja Discord wygasła. Zaloguj się ponownie.",
     "BrowserOpenFailed": "Nie udało się otworzyć przeglądarki systemowej.",
     "LoginPrompt": "Aby korzystać ze statystyk, zaloguj się przez Discord.",
@@ -1321,6 +1329,10 @@
     "DpapiUnprotectFailed": "Nie udało się odczytać zapisanych danych logowania (DPAPI). Wyloguj się i zaloguj ponownie przez Discord."
   },
   "RecommendedDiscords": {
+    "SampleDescPolska": "Największa polska społeczność Among Us. Znajdziesz tu graczy, turnieje i najnowsze informacje o grze.",
+    "SampleDescTownOfUs": "Oficjalny serwer moda Town of Us. Wsparcie techniczne, aktualizacje i społeczność.",
+    "SampleDescOtherRoles": "Społeczność moda The Other Roles. Dyskusje o nowych rolach i strategiach gry.",
+    "SampleDescSupport": "Oficjalny serwer wsparcia dla SUSModder. Pomoc techniczna i zgłaszanie błędów.",
     "Header": "Polecane Discordy",
     "Subtitle": "Dołącz do społeczności Among Us i modów",
     "JoinButton": "Dołącz",
@@ -1364,11 +1376,11 @@
     "InstallInProgress": "Trwa instalacja lub aktualizacja. Poczekaj na jej zakończenie, a potem zmień folder.",
     "ValidationError": "Błąd walidacji",
     "AccessError": "Błąd dostępu",
-    "CannotAccessDirectory": "Nie można utworzyć lub uzyskać dostępu do katalogu:\n{0}\n\nBłąd: {1}",
+    "CannotAccessDirectory": "Nie można utworzyć lub uzyskać dostępu do katalogu:\n{0}\n\nSzczegóły zapisano w logu.",
     "SaveError": "Błąd zapisu",
     "SettingsConflict": "Ustawienia zmieniły się w innym miejscu. Uruchom aplikację ponownie, a następnie wprowadź zmianę jeszcze raz.",
     "LoadFailed": "Nie udało się wczytać ustawień, więc zapis jest wstrzymany, żeby nie zastąpić ich wartościami domyślnymi. Uruchom aplikację ponownie.",
-    "SaveErrorMessage": "Nie udało się zapisać ustawień:\n{0}",
+    "SaveErrorMessage": "Nie udało się zapisać ustawień. Szczegóły zapisano w logu.",
     "ModeRestartTitle": "Trzeba uruchomić aplikację ponownie",
     "ModeRestartMessage": "Zmieniono platformę gry. Aplikacja uruchomi się ponownie, aby zastosować zmianę.",
     "SaveSuccessTitle": "Ustawienia zapisane",
@@ -1384,7 +1396,7 @@
       "BootConfigNotFound": "Nie znaleziono pliku boot.config w ścieżce:\n{0}",
       "NoLineFound": "Nie znaleziono linijki 'single-instance=' w pliku boot.config.\nMod prawdopodobnie już nie ma ograniczenia SingleInstance.",
       "Removed": "Pomyślnie usunięto ograniczenie SingleInstance z moda '{0}'.\n\nTeraz możesz uruchomić wiele kopii tego moda jednocześnie.",
-      "RemoveFailed": "Nie udało się usunąć SingleInstance:\n{0}"
+      "RemoveFailed": "Nie udało się usunąć SingleInstance. Szczegóły zapisano w logu."
     },
     "MultipleInstances": {
       "InstanceCountTitle": "Ilość instancji",
@@ -1398,7 +1410,7 @@
       "SomeLaunched": "Uruchomiono {0} z {1} instancji moda '{2}'.",
       "NoneLaunched": "Nie udało się uruchomić żadnej instancji moda '{0}'.",
       "PartialTitle": "Częściowy sukces",
-      "Failed": "Nie udało się uruchomić wielu instancji:\n{0}"
+      "Failed": "Nie udało się uruchomić wielu instancji. Szczegóły zapisano w logu."
     },
     "DeveloperMenu": {
       "RemoveSingleInstance": "Usuń SingleInstance",
@@ -1429,16 +1441,17 @@
   "ModOperations": {
     "ConfigNotFound": "Nie znaleziono konfiguracji moda.",
     "UninstallFailed": "Nie udało się odinstalować moda {0}. Zamknij grę i spróbuj ponownie. Jeśli problem wróci, napisz do wsparcia.",
-    "InstallError": "Błąd podczas instalacji: {0}",
+    "InstallError": "Błąd podczas instalacji. Szczegóły zapisano w logu.",
     "NoUpdatesAvailable": "Brak dostępnych aktualizacji",
     "UpdateConfigError": "Błąd aktualizacji",
     "UpdateComplete": "Aktualizacja zakończona",
     "VersionChangeAddonsKept": "Wersja zmieniona, ale nie wszystkie dodatki DLL udało się odtworzyć. Poprzedni folder zestawu został zachowany: {0}",
     "ModUpdatedSuccess": "Mod '{0}' został pomyślnie zaktualizowany do wersji {1}.",
-    "UpdateError": "Błąd podczas aktualizacji: {0}",
+    "UpdateError": "Błąd podczas aktualizacji. Szczegóły zapisano w logu.",
     "InfoTitle": "Informacja",
     "AlreadyLatestVersion": "Mod '{0}' jest już w najnowszej wersji.",
     "SuccessTitle": "Sukces",
+    "ModBusy": "Ten mod ma teraz trwającą operację (instalacja, aktualizacja, odinstalowanie lub uruchomienie). Poczekaj na zakończenie i spróbuj ponownie.",
     "StartingUninstall": "Rozpoczynanie odinstalowywania...",
     "DeletingFiles": "Usuwanie plików...",
     "IncompleteUninstall": "Nie udało się całkowicie usunąć katalogu moda '{0}'.\n\nKatalog: {1}\n\nNiektóre pliki mogą nadal istnieć. Spróbuj usunąć je ręcznie lub zrestartować komputer i spróbować ponownie.",
@@ -1451,7 +1464,7 @@
     "NoModSelected": "Nie wybrano wersji gry do uruchomienia.",
     "NoVersionSelected": "Brak wybranej wersji do uruchomienia.",
     "ModNotInstalled": "Wybrany mod nie jest zainstalowany.",
-    "LaunchError": "Błąd podczas uruchamiania gry: {0}",
+    "LaunchError": "Błąd podczas uruchamiania gry. Szczegóły zapisano w logu.",
     "LaunchingEpic": "Uruchamianie Epic...",
     "LaunchingSteam": "Uruchamiam Steam...",
     "LaunchingGame": "Uruchamiam grę...",
@@ -1460,7 +1473,7 @@
     "LaunchingViaSteamUri": "Uruchamiam przez Steam URI...",
     "LaunchedViaSteam": "Uruchomiono przez Steam",
     "SteamUriLaunchFailed": "Nie udało się uruchomić gry przez Steam URI: {0}",
-    "EpicLaunchError": "Błąd uruchamiania gry Epic: {0}\n\nLog:\n{1}",
+    "EpicLaunchError": "Błąd uruchamiania gry Epic. Szczegóły zapisano w logu.\n\nLog:\n{0}",
     "EpicErrorTitle": "Błąd Epic Games"
   },
   "Updates": {
@@ -1488,8 +1501,9 @@
     "DllUpdateSuccess": "✅ Pomyślnie zaktualizowano {0} w {1} lokalizacjach",
     "DllUpdateFailed": "Nie udało się zaktualizować {0} w żadnej lokalizacji.\n\nNieudane lokalizacje:\n• {1}",
     "DllUpdateFailedTitle": "Błąd aktualizacji",
-    "DllUpdateError": "Błąd podczas aktualizacji {0}: {1}",
-    "DllCheckError": "Błąd podczas sprawdzania aktualizacji DLL: {0}",
+    "DllUpdateError": "Błąd podczas aktualizacji {0}. Szczegóły zapisano w logu.",
+    "DllUpdateInstalling": "Pobieranie i instalacja...",
+    "DllCheckError": "Błąd podczas sprawdzania aktualizacji DLL. Szczegóły zapisano w logu.",
     "FullMod": {
       "RestoringDllAddons": "Przywracanie {0} addonów DLL...",
       "DllRestorePartialSuccess": "Mod zaktualizowany, ale część addonów DLL wymaga uwagi: przywrócono {0}, pominięto {1}, błędy {2}."
@@ -1509,7 +1523,7 @@
     "DownloadProgress": "Pobieranie aktualizacji... {0}%",
     "DownloadFailed": "Nie udało się pobrać aktualizacji: {0}",
     "ApplyingUpdate": "Kończę instalowanie aktualizacji...",
-    "UnexpectedUpdateError": "Nie udało się zaktualizować aplikacji. Spróbuj ponownie później: {0}"
+    "UnexpectedUpdateError": "Nie udało się zaktualizować aplikacji. Spróbuj ponownie później. Szczegóły zapisano w logu."
   },
   "PromptDialog": {
     "EnterNamePlaceholder": "Wpisz nazwę..."
@@ -1525,6 +1539,7 @@
     "UnreadOverlay": "{0} nowych wiadomości",
     "ContextMenu": {
       "Restore": "Przywróć SUSModder",
+      "LaunchMod": "Uruchom {0}",
       "Exit": "Zamknij"
     },
     "FirstMinimize": {
@@ -1631,6 +1646,7 @@
     "CodeEntryTitle": "Kod zestawu modów",
     "CodeEntryPrompt": "Wklej kod otrzymany od znajomego:",
     "CodeEntryPlaceholder": "XXXX-XXXX-XXXX",
+    "PackOperationBusy": "Ten zestaw jest teraz aktualizowany, naprawiany lub uruchamiany. Poczekaj na zakończenie i spróbuj ponownie.",
     "PackNotFound": "Zestaw nie istnieje lub wygasł",
     "InstallSuccess": "Zestaw zainstalowany pomyślnie!",
     "InstallPartial": "Zestaw zainstalowany częściowo (niektóre elementy pominięte)",
@@ -1781,7 +1797,7 @@
     "Empty": "Brak changeloga dla tego moda.",
     "Error": "Nie udało się pobrać changeloga. Spróbuj ponownie później.",
     "OpenRelease": "Otwórz release na GitHub",
-    "FallbackLanguageNotice": "Tłumaczenie po polsku nie jest jeszcze gotowe — pokazujemy wersję angielską."
+    "FallbackLanguageNotice": "Tłumaczenie po polsku nie jest jeszcze gotowe, pokazujemy wersję angielską."
   },
   "LaunchDiagnostics": {
     "TitleSuccess": "Diagnostyka uruchomienia",

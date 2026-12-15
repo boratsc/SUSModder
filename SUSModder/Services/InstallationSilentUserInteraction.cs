@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using SUSModder.Core.Diagnostics;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using SUSModder.Core.Models;
 using SUSModder.Core.Utilities;
@@ -15,7 +16,7 @@ namespace SUSModder.Services
 
         public bool Confirm(string message, string title = "")
         {
-            System.Diagnostics.Debug.WriteLine($"[Installation] Confirm request: {message}");
+            AppDiagnostics.Write($"[Installation] Confirm request: {message}");
 
             // Sprawdź czy to pytanie o retry
             if (message.Contains("spróbować ponownie") || message.Contains("Czy chcesz spróbować"))
@@ -30,12 +31,12 @@ namespace SUSModder.Services
 
                 if (_retryCounters[errorKey] <= MAX_RETRIES)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[Installation] Auto-retry {_retryCounters[errorKey]}/{MAX_RETRIES} for: {errorKey}");
+                    AppDiagnostics.Write($"[Installation] Auto-retry {_retryCounters[errorKey]}/{MAX_RETRIES} for: {errorKey}");
                     return true; // Spróbuj ponownie
                 }
                 else
                 {
-                    System.Diagnostics.Debug.WriteLine($"[Installation] Max retries reached for: {errorKey}");
+                    AppDiagnostics.Write($"[Installation] Max retries reached for: {errorKey}");
                     // Rzuć wyjątek żeby przerwać instalację i pokazać błąd użytkownikowi
                     throw new System.InvalidOperationException($"Przekroczono maksymalną liczbę prób ({MAX_RETRIES}) dla: {GetUserFriendlyError(message)}");
                 }
@@ -63,12 +64,12 @@ namespace SUSModder.Services
 
         public void ShowInfo(string message, string title = "")
         {
-            System.Diagnostics.Debug.WriteLine($"[Installation] Info: {message}");
+            AppDiagnostics.Write($"[Installation] Info: {message}");
         }
 
         public void ShowError(string message, string title = "")
         {
-            System.Diagnostics.Debug.WriteLine($"[Installation] Error: {message}");
+            AppDiagnostics.Write($"[Installation] Error: {message}");
             // Rzuć wyjątek żeby błąd został obsłużony w głównym try/catch
             throw new System.InvalidOperationException(message);
         }

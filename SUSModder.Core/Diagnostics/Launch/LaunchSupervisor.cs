@@ -1,6 +1,7 @@
+using System.Diagnostics;
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -220,7 +221,7 @@ public abstract class LaunchSupervisor
                 t =>
                 {
                     if (t.IsFaulted && t.Exception != null)
-                        Debug.WriteLine($"[LaunchSupervisor] Background launch faulted: {t.Exception.GetBaseException().Message}");
+                        AppDiagnostics.Write($"[LaunchSupervisor] Background launch faulted: {t.Exception.GetBaseException().Message}");
                 },
                 TaskScheduler.Default);
         }

@@ -13,6 +13,17 @@ namespace SUSModder.Core.Services
 {
     public class ConfigService
     {
+        private readonly IDiagnosticsOutput? _diagnostics;
+
+        public ConfigService()
+        {
+        }
+
+        public ConfigService(IDiagnosticsOutput? diagnostics)
+        {
+            _diagnostics = diagnostics;
+        }
+
         /// <summary>
         /// Ładuje konfigurację modów z pliku config.json lub z API.
         /// </summary>
@@ -76,7 +87,7 @@ namespace SUSModder.Core.Services
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine(
+                        AppDiagnostics.Write(
                             $"[ConfigService] Nie udało się odczytać InstallationMap dla instancji {instance.InstanceId}: {ex.Message}");
                     }
                 }
@@ -84,13 +95,13 @@ namespace SUSModder.Core.Services
                 if (!IsNewerVersion(latestMod.ModVersion, installedVersion))
                     return null;
 
-                System.Diagnostics.Debug.WriteLine(
+                AppDiagnostics.Write(
                     $"[ConfigService] ✓ Aktualizacja instancji {instance.DisplayName}: {installedVersion} → {latestMod.ModVersion}");
                 return latestMod;
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine(
+                AppDiagnostics.Write(
                     $"[ConfigService] Błąd sprawdzania aktualizacji instancji {instance.InstanceId}: {ex.Message}");
                 return null;
             }
@@ -124,12 +135,12 @@ namespace SUSModder.Core.Services
                         if (installMap?.FullMod != null && !string.IsNullOrEmpty(installMap.FullMod.ModVersion))
                         {
                             installedVersion = installMap.FullMod.ModVersion;
-                            System.Diagnostics.Debug.WriteLine($"[ConfigService] {modName} - rzeczywista wersja z InstallationMap: {installedVersion}");
+                            AppDiagnostics.Write($"[ConfigService] {modName} - rzeczywista wersja z InstallationMap: {installedVersion}");
                         }
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"[ConfigService] Nie udało się odczytać InstallationMap dla {modName}: {ex.Message}");
+                        _diagnostics.TryWrite($"[ConfigService] Nie udało się odczytać InstallationMap dla {modName}: {ex.Message}");
                         // Fallback do config.json
                     }
                 }
@@ -141,16 +152,16 @@ namespace SUSModder.Core.Services
                     latestMod.InstallPath = currentMod.InstallPath;
                     latestMod.LastUpdated = currentMod.LastUpdated;
 
-                    System.Diagnostics.Debug.WriteLine($"[ConfigService] ✓ Wykryto aktualizację: {modName} ({installedVersion} → {latestMod.ModVersion})");
+                    AppDiagnostics.Write($"[ConfigService] ✓ Wykryto aktualizację: {modName} ({installedVersion} → {latestMod.ModVersion})");
                     return latestMod;
                 }
 
-                System.Diagnostics.Debug.WriteLine($"[ConfigService] Brak aktualizacji dla {modName} (zainstalowana: {installedVersion}, najnowsza: {latestMod.ModVersion})");
+                AppDiagnostics.Write($"[ConfigService] Brak aktualizacji dla {modName} (zainstalowana: {installedVersion}, najnowsza: {latestMod.ModVersion})");
                 return null; // Brak aktualizacji
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error checking update for {modName}: {ex.Message}");
+                _diagnostics.TryWrite($"Error checking update for {modName}: {ex.Message}");
                 return null;
             }
         }
@@ -171,7 +182,7 @@ namespace SUSModder.Core.Services
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Error updating config for {updatedMod.ModName}: {ex.Message}");
+                    _diagnostics.TryWrite($"Error updating config for {updatedMod.ModName}: {ex.Message}");
                     return false;
                 }
             });
@@ -181,7 +192,7 @@ namespace SUSModder.Core.Services
         {
             return VersionComparison.IsNewer(newVersion, currentVersion);
         }
-        public async Task<List<ModConfiguration>?> LoadConfigFromApiAsync(IDiagnosticsOutput? log = null)
+        public virtual async Task<List<ModConfiguration>?> LoadConfigFromApiAsync(IDiagnosticsOutput? log = null)
         {
             try
             {
@@ -192,7 +203,7 @@ namespace SUSModder.Core.Services
             }
             catch (Exception ex)
             {
-                log?.Write($"Error loading config from API: {ex.Message}");
+                log.TryWrite($"Error loading config from API: {ex.Message}");
                 return null;
             }
         }
