@@ -408,7 +408,6 @@ namespace SUSModder.Core.GameIntegration
         {
             // Jeden odczyt URL-a na całe pobieranie (nagłówek i żądanie korzystają z tej samej wartości).
             string url = resolution.Url;
-            const int bufferSize = 8192; // 8KB buffer
             const long maxMemoryThreshold = 50 * 1024 * 1024; // 50MB threshold dla GC
             const long speedUpdateInterval = 512 * 1024; // Aktualizuj prędkość co ~512KB
 
@@ -418,15 +417,11 @@ namespace SUSModder.Core.GameIntegration
                 client.Timeout = TimeSpan.FromMinutes(30); // Timeout dla dużych plików
 
                 // Token tylko do originu skonfigurowanego backendu przez HTTPS.
-                // HttpClient czyści Authorization przy automatycznym przekierowaniu.
-                if (resolution.AllowsDownloadToken())
-                {
-                    string downloadToken = SecretProvider.GetDownloadToken();
-                    client.DefaultRequestHeaders.Add("Authorization", downloadToken);
-                }
+                string? downloadToken = resolution.AllowsDownloadToken() ? SecretProvider.GetDownloadToken() : null;
 
-                using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
-                response.EnsureSuccessStatusCode();
+                // 404 to tu zwykły błąd pobierania (dialog ponowienia), jak każdy inny kod spoza 2xx.
+                using var response = await FullModDownload.GetAsync(client, url, downloadToken)
+                    ?? throw new HttpRequestException("404 (Not Found)", null, System.Net.HttpStatusCode.NotFound);
 
                 var headerSha256 = response.Headers.TryGetValues("X-SUSModder-SHA256", out var shaValues)
                     ? shaValues.FirstOrDefault()?.Trim().ToLowerInvariant()
@@ -436,45 +431,36 @@ namespace SUSModder.Core.GameIntegration
                     : headerSha256;
 
                 var totalBytes = response.Content.Headers.ContentLength ?? 0;
-                var downloadedBytes = 0L;
                 var lastGcBytes = 0L;
                 var lastSpeedBytes = 0L;
                 var stopwatch = Stopwatch.StartNew();
 
+                long downloadedBytes;
                 using (var contentStream = await response.Content.ReadAsStreamAsync())
-                using (var fileStream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize))
                 {
-                    var buffer = new byte[bufferSize];
-                    int bytesRead;
-
-                    while ((bytesRead = await contentStream.ReadAsync(buffer, 0, buffer.Length)) > 0)
+                    downloadedBytes = await FullModDownload.CopyToFileAsync(contentStream, filePath, TimeSpan.Zero, downloaded =>
                     {
-                        await fileStream.WriteAsync(buffer, 0, bytesRead);
-                        downloadedBytes += bytesRead;
-
                         if (totalBytes > 0)
                         {
-                            var percentage = (int)((downloadedBytes * 100) / totalBytes);
+                            var percentage = (int)((downloaded * 100) / totalBytes);
                             progress?.Report(percentage, $"Pobieranie {fileDescription}...");
                         }
 
-                        if (onSpeedUpdate != null && downloadedBytes - lastSpeedBytes > speedUpdateInterval)
+                        if (onSpeedUpdate != null && downloaded - lastSpeedBytes > speedUpdateInterval)
                         {
-                            lastSpeedBytes = downloadedBytes;
-                            var speed = CalculateDownloadSpeed(downloadedBytes, stopwatch);
+                            lastSpeedBytes = downloaded;
+                            var speed = CalculateDownloadSpeed(downloaded, stopwatch);
                             if (speed != null)
                                 onSpeedUpdate(speed);
                         }
 
-                        if (downloadedBytes - lastGcBytes > maxMemoryThreshold)
+                        if (downloaded - lastGcBytes > maxMemoryThreshold)
                         {
-                            lastGcBytes = downloadedBytes;
+                            lastGcBytes = downloaded;
                             GC.Collect(0, GCCollectionMode.Optimized);
                             GC.WaitForPendingFinalizers();
                         }
-                    }
-
-                    await fileStream.FlushAsync();
+                    });
                 }
 
                 if (onSpeedUpdate != null)

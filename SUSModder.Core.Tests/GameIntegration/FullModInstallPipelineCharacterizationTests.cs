@@ -22,7 +22,7 @@ namespace SUSModder.Core.Tests.GameIntegration;
 /// potokami (SHA, układ archiwum, kody błędów, zapis w bazie i mapie). Bez sieci i bez prawdziwej gry:
 /// archiwa z lokalnego serwera albo podstawionego transportu, vanilla Steam z cache'a w katalogu tymczasowym.
 /// </summary>
-public sealed class FullModInstallPipelineCharacterizationTests : IDisposable
+public sealed partial class FullModInstallPipelineCharacterizationTests : IDisposable
 {
     private const string AmongVersion = "2026.9.29";
     private const string WrongSha = "0000000000000000000000000000000000000000000000000000000000000000";

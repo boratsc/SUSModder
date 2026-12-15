@@ -145,39 +145,26 @@ namespace SUSModder.Core.GameIntegration
         {
             try
             {
-                using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
-                if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                // Instancje: bez tokenu pobierania i bez ponowienia; anulowanie przechodzi przez całe pobieranie.
+                using var response = await FullModDownload.GetAsync(_httpClient, url, authorization: null, ct);
+                if (response == null)
                 {
                     log.Write($"[EpicModInstaller] 404 for {url}");
                     return false;
                 }
 
-                response.EnsureSuccessStatusCode();
-
                 var totalBytes = response.Content.Headers.ContentLength ?? -1L;
                 var canReportProgress = totalBytes > 0;
 
                 await using var contentStream = await response.Content.ReadAsStreamAsync(ct);
-                await using var fs = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None, 8192, true);
-
-                var buffer = new byte[8192];
-                long totalBytesRead = 0L;
-                int bytesRead;
-                var lastProgressReport = DateTime.Now;
-
-                while ((bytesRead = await contentStream.ReadAsync(buffer, 0, buffer.Length, ct)) != 0)
+                await FullModDownload.CopyToFileAsync(contentStream, filePath, TimeSpan.FromMilliseconds(500), totalBytesRead =>
                 {
-                    await fs.WriteAsync(buffer, 0, bytesRead, ct);
-                    totalBytesRead += bytesRead;
-
-                    if (canReportProgress && DateTime.Now - lastProgressReport > TimeSpan.FromMilliseconds(500))
-                    {
-                        var rawPercent = (int)((totalBytesRead * 100L) / totalBytes);
-                        var mapped = progressMin + (rawPercent * (progressMax - progressMin) / 100);
-                        progress.Report(mapped, $"Pobieranie: {totalBytesRead / (1024.0 * 1024.0):F1} MB / {totalBytes / (1024.0 * 1024.0):F1} MB");
-                        lastProgressReport = DateTime.Now;
-                    }
-                }
+                    if (!canReportProgress)
+                        return;
+                    var rawPercent = (int)((totalBytesRead * 100L) / totalBytes);
+                    var mapped = progressMin + (rawPercent * (progressMax - progressMin) / 100);
+                    progress.Report(mapped, $"Pobieranie: {totalBytesRead / (1024.0 * 1024.0):F1} MB / {totalBytes / (1024.0 * 1024.0):F1} MB");
+                }, ct);
 
                 return true;
             }
