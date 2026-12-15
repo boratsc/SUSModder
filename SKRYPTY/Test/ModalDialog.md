@@ -88,9 +88,20 @@ nad `ResultValue`. Wzory: `MessageDialog`, `ConfirmDialog`, `PromptDialog` (ogó
 Testy headless: `SUSModder.Tests/Headless/ModalDialogHeadlessTests.cs` (sam `ModalDialog`),
 `ModalDialogsCharacterizationTests.cs` (zachowanie dawnych okien) i `ModalOverlayHeadlessTests.cs` (nakładka: wynik,
 Enter/Escape, kolejka, dialog zagnieżdżony, postęp, zamknięcie właściciela, fallback do okna) oraz
-`ModalOverlayRenderTests.cs`: render Skia karty w nakładce ze stylami aplikacji (Opacity 1, niezerowe Bounds ikony
-i tytułu, jasne piksele nad przyciskami; klatki `sus50-overlay-<dialog>.png` w katalogu tymczasowym). Testy struktury
-nie wykryją niewidocznej treści: nowy sposób pokazywania sprawdzaj renderem.
+`ModalOverlayRenderTests.cs`: render Skia KAŻDEGO dialogu na `ModalDialog` w nakładce prawdziwego `MainWindow`
+(1270x960) i jako zwykłe okno (fallback), ze stylami i zasobami czytanymi z `App.axaml`. Sprawdza Opacity treści,
+rozmiar ikony i tytułu oraz render obszaru nad przyciskami (odsetek pikseli różnych od tła, jasne piksele tekstu).
+Klatki: katalog tymczasowy, `sus50-overlay-<dialog>.png` i `sus50-window-<dialog>.png`.
+Testy struktury nie wykryją niewidocznej treści: nowy sposób pokazywania sprawdzaj renderem.
+
+**Reguła: nowy dialog = nowa fabryka w teście renderu.** Klasa pochodna `ModalDialog` wymaga wpisu w
+`ModalOverlayRenderTests.Factories` (z danymi przykładowymi), a `new ModalDialog(...)` w kodzie produkcyjnym wpisu w
+`DirectUses` (klucz: ścieżka pliku). Testy `EveryModalDialogSubclassHasRenderFactory` i `EveryDirectNewModalDialogIsListed`
+padają z nazwą brakującego dialogu.
+
+W trybie okna animacje wejścia w headless potrafią stanąć w połowie (zegar animacji przestaje tykać; dzieje się też
+na kodzie sprzed nakładki), dlatego tam test wymaga tylko Opacity > 0 i pikseli treści, a pełną widoczność (Opacity 1,
+jasny tekst) sprawdza w nakładce.
 
 Klasy animacji wejścia (`modal-fade`, `modal-icon-anim`, `content-panel`) `ModalDialog` dodaje dopiero przy pokazaniu
 jako okno. Dodane wcześniej startowały na zegarze niepokazanego okna i w nakładce treść zostawała z Opacity 0. Uruchomienie: `Headless-vm201.md`.
