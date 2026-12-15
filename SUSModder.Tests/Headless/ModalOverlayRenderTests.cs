@@ -76,6 +76,17 @@ public sealed class ModalOverlayRenderTests : HeadlessViewTestBase
             Date = "2026-12-15",
             Sections = { new ChangelogSection { Title = "Nowe", Items = { "a", "b" } } }
         }, new FakeLocalizationService()),
+        [typeof(EnvironmentCheckProposalDialog)] = () => new EnvironmentCheckProposalDialog(),
+        [typeof(EpicLoginRequiredDialog)] = () => new EpicLoginRequiredDialog(),
+        [typeof(HashDisplayDialog)] = () => new HashDisplayDialog("ABCD1234EF"),
+        [typeof(LobbySetDialog)] = () => new LobbySetDialog(),
+        [typeof(PackInstanceCloneDialog)] = () => new PackInstanceCloneDialog(new FakeLocalizationService(), "Kopia moda"),
+        [typeof(BulkUpdateSummaryDialog)] = () => new BulkUpdateSummaryDialog(new[]
+        {
+            new BulkUpdateSummaryEntry { ModName = "ModA", CurrentVersion = "1.0", TargetVersion = "2.0", TargetAmongVersion = "2025.1",
+                Preview = new UpdatePreview { ConfigStatus = UpdateConfigStatus.NotGuaranteed } },
+            new BulkUpdateSummaryEntry { ModName = "ModB", CurrentVersion = "3.1", TargetVersion = "3.2" }
+        }),
     };
 
     /// <summary>Pliki z <c>new ModalDialog(...)</c> w kodzie produkcyjnym -> dialog z tymi samymi opcjami. Dziś brak.</summary>

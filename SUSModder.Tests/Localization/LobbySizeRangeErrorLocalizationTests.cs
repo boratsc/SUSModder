@@ -27,7 +27,7 @@ public class LobbySizeRangeErrorLocalizationTests
     [Fact]
     public void GuardUsesLocalizedKeyWithoutChangingLogic()
     {
-        var source = File.ReadAllText(Path.Combine(RepoRoot(), "SUSModder", "Views", "LobbySetDialog.axaml.cs"));
+        var source = File.ReadAllText(Path.Combine(RepoRoot(), "SUSModder", "Views", "LobbySetDialog.cs"));
         var start = source.IndexOf("private void OkButton_Click(", StringComparison.Ordinal);
         Assert.True(start >= 0, "OkButton_Click not found");
         var method = source[start..];
