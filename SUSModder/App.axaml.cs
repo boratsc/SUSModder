@@ -556,7 +556,7 @@ public partial class App : Application
                 await Dispatcher.UIThread.InvokeAsync(async () =>
                 {
                     var languageDialog = new LanguageSelectionDialog();
-                    selectedLanguage = await languageDialog.ShowDialog<string>(_splashWindow);
+                    selectedLanguage = await languageDialog.ShowDialog<string>(_splashWindow!);
                 });
 
                 // Jeśli użytkownik zamknął dialog bez wyboru, użyj polskiego jako domyślnego
@@ -590,7 +590,7 @@ public partial class App : Application
                 await Dispatcher.UIThread.InvokeAsync(async () =>
                 {
                     var platformDialog = new PlatformSelectionDialog();
-                    await platformDialog.ShowDialog<string>(_splashWindow);
+                    await platformDialog.ShowDialog<string>(_splashWindow!);
                 });
 
                 // Dialog platformy zapisuje ustawienia przez inny UserSettingsService (inna instancja).
