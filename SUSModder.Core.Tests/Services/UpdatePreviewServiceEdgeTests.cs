@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.GameIntegration;
 using SUSModder.Core.Models;
@@ -262,6 +263,28 @@ public sealed class UpdatePreviewServiceEdgeTests : IDisposable
         var preview = await service.BuildPreviewAsync(Local(dir), Target(), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(UpdateAddonStatus.NotRestoredMissingCatalog, Assert.Single(preview.Addons).Status);
+    }
+
+    [Fact]
+    public async Task ThrowingLogSink_DoesNotBreakPreview_OnCatalogFailureAndCorruptMap()
+    {
+        var dir = ModDir();
+        await InstallationMapManager.SaveInstallationMapAsync(dir, Map(dir, dlls: Dll(30)));
+        var service = new UpdatePreviewService(
+            () => throw new InvalidOperationException("db locked"), log: new ThrowingLog());
+
+        var preview = await service.BuildPreviewAsync(Local(dir), Target(), cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(UpdateAddonStatus.NotRestoredMissingCatalog, Assert.Single(preview.Addons).Status);
+
+        var corrupt = ModDir();
+        File.WriteAllText(Path.Combine(corrupt, ".susmodder-install.json"), "{oops");
+        var degraded = await service.BuildPreviewAsync(Local(corrupt, "1.0.0"), Target(), cancellationToken: TestContext.Current.CancellationToken);
+        Assert.False(degraded.HasInstallationMap);
+    }
+
+    private sealed class ThrowingLog : IDiagnosticsOutput
+    {
+        public void Write(string line) => throw new InvalidOperationException("sink failure");
     }
 
     [Fact]

@@ -21,6 +21,9 @@ public class StartupMigrationCoordinatorTests : IDisposable
     public void Dispose()
     {
         UserSettingsService.ResetDefaultRepositoryForTests();
+        // Windows: pula połączeń trzyma uchwyt pliku, a TempDirectory.Dispose połyka IOException.
+        // Czyścimy pule wszystkich baz testu (DatabaseService i osobne połączenia SeedAtVersion).
+        SqliteConnection.ClearAllPools();
         _tempDir.Dispose();
     }
 
@@ -125,12 +128,13 @@ public class StartupMigrationCoordinatorTests : IDisposable
     {
         await using var db = new DatabaseService(Path.Combine(_tempDir.Path, "any-pl.db"));
         var thrown = new InvalidOperationException("baza bez języka");
-        string? prepared = null;
+        string? prepared = "nie wywołano"; // odróżnia wywołanie z null od braku wywołania
+        var status = new RecordingStatusLog(new List<string>());
 
         var ex = await CaptureAsync(() =>
             StartupMigrationCoordinator.RunAsyncForTests(
                 db,
-                new RecordingStatusLog(new List<string>()),
+                status,
                 () => Throw(thrown),
                 getLanguage: () => throw new InvalidOperationException("profil nie istnieje"),
                 prepareLocalization: language =>
@@ -144,6 +148,7 @@ public class StartupMigrationCoordinatorTests : IDisposable
 
         Assert.Same(thrown, ex);
         Assert.Null(prepared); // brak języka → serwis zostaje w domyślnym polskim
+        Assert.Equal(new[] { "pl" }, status.FlushCultures); // flush dokładnie raz, po polsku
     }
 
     [Fact]
@@ -301,6 +306,7 @@ public class StartupMigrationCoordinatorTests : IDisposable
     {
         private readonly object _gate = new();
         public List<string> Lines { get; } = new();
+        public List<string> FlushCultures { get; } = new();
 
         public virtual void Write(string line)
         {
@@ -313,7 +319,11 @@ public class StartupMigrationCoordinatorTests : IDisposable
 
         public virtual void Flush(ILocalizationService localization)
         {
-            lock (_gate) events.Add("flush");
+            lock (_gate)
+            {
+                FlushCultures.Add(localization.CurrentCulture);
+                events.Add("flush");
+            }
         }
     }
 
