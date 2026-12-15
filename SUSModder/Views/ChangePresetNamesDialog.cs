@@ -1,6 +1,6 @@
-﻿using SUSModder.Core.Diagnostics;
-using Avalonia.Controls;
-using Avalonia.Interactivity;
+using SUSModder.Core.Diagnostics;
+using Avalonia;
+using FluentIcons.Common;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
@@ -14,7 +14,13 @@ using System.Collections.Generic;
 
 namespace SUSModder.Views
 {
-    public partial class ChangePresetNamesDialog : Window, INotifyPropertyChanged
+    /// <summary>
+    /// Zmiana nazw plików presetów .txt w katalogu danych Among Us (ModalDialog, SUS-50).
+    /// „Resetuj” przywraca nazwy (okno zostaje), „Zapisz” (Enter) zmienia nazwy, pokazuje podsumowanie i zamyka
+    /// z <see cref="DialogResult"/> true; „Anuluj” (Escape) i zamknięcie = false.
+    /// Treść (<see cref="ChangePresetNamesView"/>) binduje się do <see cref="PresetFiles"/> tego dialogu.
+    /// </summary>
+    public class ChangePresetNamesDialog : ModalDialog
     {
         private readonly ILocalizationService _loc;
 
@@ -23,20 +29,49 @@ namespace SUSModder.Views
         public bool DialogResult { get; private set; }
 
 
-        public ChangePresetNamesDialog()
+        public ChangePresetNamesDialog() : this(AppPaths.AmongUsData())
         {
-            InitializeComponent();
-            _loc = App.GetService<ILocalizationService>();
-            DataContext = this;
-            LoadPresetFiles();
         }
 
-        private void LoadPresetFiles()
+        /// <summary>Pliki z podanego katalogu (testy i podgląd).</summary>
+        internal ChangePresetNamesDialog(string targetDir)
+        {
+            _loc = App.GetService<ILocalizationService>();
+            DataContext = this;
+            LoadPresetFiles(targetDir);
+
+            Width = 600;
+            Height = 700;
+            Build(new ModalDialogOptions
+            {
+                WindowTitle = _loc.Get("ChangePresetNames.WindowTitle"),
+                Icon = Symbol.Edit,
+                Title = _loc.Get("ChangePresetNames.Header"),
+                Message = _loc.Get("ChangePresetNames.Subtitle"),
+                Body = new ChangePresetNamesView(),
+                StretchBody = true,
+                Padding = new Thickness(24, 32, 24, 20),
+                Buttons = new[]
+                {
+                    new ModalDialogButton("ResetButton", _loc.Get("ChangePresetNames.ResetButton"), ModalButtonRole.Secondary) { OnClick = _ => Reset() },
+                    new ModalDialogButton("SaveButton", _loc.Get("ChangePresetNames.SaveButton"), ModalButtonRole.Primary) { IsDefault = true, OnClick = _ => SaveAsync() },
+                    new ModalDialogButton("CancelButton", _loc.Get("ChangePresetNames.CancelButton"), ModalButtonRole.Secondary) { IsCancel = true, Result = false }
+                }
+            });
+            GetButton("ResetButton").MinWidth = 100;
+            GetButton("SaveButton").MinWidth = 140;
+            GetButton("CancelButton").MinWidth = 100;
+
+            CanResize = true;
+            MinWidth = 500;
+            MinHeight = 500;
+            MaxHeight = 800;
+        }
+
+        private void LoadPresetFiles(string targetDir)
         {
             try
             {
-                string targetDir = AppPaths.AmongUsData();
-
                 if (!Directory.Exists(targetDir))
                 {
                     AppDiagnostics.Write($"[ChangePresetNames] Katalog nie istnieje: {targetDir}");
@@ -69,7 +104,7 @@ namespace SUSModder.Views
             }
         }
 
-        private async void OnSaveClick(object? sender, RoutedEventArgs e)
+        private async Task SaveAsync()
         {
             try
             {
@@ -79,7 +114,7 @@ namespace SUSModder.Views
                 {
                     // Brak zmian - po prostu zamknij
                     DialogResult = true;
-                    Close();
+                    Close(true);
                     return;
                 }
 
@@ -119,7 +154,8 @@ namespace SUSModder.Views
                     }
                     catch (Exception ex)
                     {
-                        errors.Add(_loc.GetFormatted("ChangePresetNames.ErrorRenameFailed", fileItem.OriginalName, ex.Message));
+                        // Treść wyjątku tylko w logu; użytkownik dostaje nazwę pliku i wskazówkę.
+                        errors.Add(_loc.GetFormatted("ChangePresetNames.ErrorRenameFailed", fileItem.OriginalName));
                         errorCount++;
                         AppDiagnostics.Write($"[ChangePresetNames] Błąd zmiany nazwy {fileItem.OriginalName}: {ex.Message}");
                     }
@@ -129,7 +165,7 @@ namespace SUSModder.Views
                 await ShowResultSummary(successCount, errorCount, errors);
 
                 DialogResult = true;
-                Close();
+                Close(true);
             }
             catch (Exception ex)
             {
@@ -188,19 +224,14 @@ namespace SUSModder.Views
             await dialog.ShowDialog(this);
         }
 
-        private void OnCancelClick(object? sender, RoutedEventArgs e)
-        {
-            DialogResult = false;
-            Close();
-        }
-
-        private void OnResetClick(object? sender, RoutedEventArgs e)
+        private Task Reset()
         {
             // Resetuj wszystkie nazwy do oryginalnych
             foreach (var file in PresetFiles)
             {
                 file.NewName = file.OriginalName;
             }
+            return Task.CompletedTask;
         }
     }
 }

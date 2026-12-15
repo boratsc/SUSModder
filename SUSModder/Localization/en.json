@@ -903,6 +903,7 @@
       "StatusScanCode": "Scan the code in the Steam app on your phone.",
       "StatusWaitingForQr": "Waiting for the Steam QR code...",
       "StatusFailed": "Login failed.",
+      "ErrorDetails": "Could not download the game from Steam. Check your internet connection and try again, or use the backup copy (7z).",
       "FallbackButton": "Use backup copy (7z)",
       "CancelButton": "Cancel"
     },
@@ -1259,7 +1260,7 @@
     "PartialMessage": "{0}.\n{1}.\n\nWhat went wrong:\n{2}",
     "ErrorFileExists": "A file named '{0}' already exists. Choose a different name.",
     "ErrorInvalidChars": "The name '{0}' has characters that are not allowed. Use letters, numbers and spaces.",
-    "ErrorRenameFailed": "Could not rename the file '{0}'. Details: {1}",
+    "ErrorRenameFailed": "Could not rename the file '{0}'. Check that the file is not open in another program.",
     "SaveFailed": "Something went wrong while saving the changes. Details were saved to the log."
   },
   "SUStatsConfirm": {
@@ -1794,7 +1795,7 @@
     "Empty": "No changelog available for this mod.",
     "Error": "Failed to load changelog. Please try again later.",
     "OpenRelease": "Open release on GitHub",
-    "FallbackLanguageNotice": "Polish translation is not ready yet — showing English."
+    "FallbackLanguageNotice": "Polish translation is not ready yet, showing English."
   },
   "LaunchDiagnostics": {
     "TitleSuccess": "Launch Diagnostics",

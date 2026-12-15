@@ -11,27 +11,28 @@ using SUSModder.ViewModels;
 
 namespace SUSModder.Views;
 
-public partial class ModChangelogDialog : Window
+/// <summary>
+/// Treść <see cref="ModChangelogDialog"/> (SUS-50): stany ładowania i wpisy changeloga z Markdownem.
+/// DataContext (ModChangelogViewModel) dziedziczy z dialogu albo karty nakładki.
+/// </summary>
+public partial class ModChangelogView : UserControl
 {
-    private readonly ModChangelogViewModel _viewModel;
+    private ModChangelogViewModel? _viewModel;
 
-    public ModChangelogDialog() : this(null!)
-    {
-    }
-
-    public ModChangelogDialog(ModChangelogViewModel viewModel)
+    public ModChangelogView()
     {
         InitializeComponent();
+    }
 
-        _viewModel = viewModel ?? new ModChangelogViewModel(
-            null!, null!, 0, string.Empty, "pl");
-
-        DataContext = _viewModel;
-
-        _viewModel.CloseRequested += (_, _) => Close();
-        _viewModel.Entries.CollectionChanged += OnEntriesChanged;
-
-        Loaded += async (_, _) => await _viewModel.LoadChangelogAsync();
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (_viewModel != null)
+            _viewModel.Entries.CollectionChanged -= OnEntriesChanged;
+        _viewModel = DataContext as ModChangelogViewModel;
+        if (_viewModel != null)
+            _viewModel.Entries.CollectionChanged += OnEntriesChanged;
+        PopulateEntries();
     }
 
     private static bool TryRes(object key, out IBrush? brush)
@@ -58,6 +59,8 @@ public partial class ModChangelogDialog : Window
     private void PopulateEntries()
     {
         EntriesPanel.Children.Clear();
+        if (_viewModel == null)
+            return;
 
         foreach (var entry in _viewModel.Entries)
         {
@@ -120,7 +123,7 @@ public partial class ModChangelogDialog : Window
         {
             var linkBtn = new Button
             {
-                Content = _viewModel.OpenReleaseText,
+                Content = _viewModel!.OpenReleaseText,
                 FontSize = 12,
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),

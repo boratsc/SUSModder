@@ -903,6 +903,7 @@
       "StatusScanCode": "Zeskanuj kod w aplikacji Steam na telefonie.",
       "StatusWaitingForQr": "Oczekiwanie na kod QR ze Steam...",
       "StatusFailed": "Logowanie nie powiodło się.",
+      "ErrorDetails": "Nie udało się pobrać gry ze Steam. Sprawdź połączenie z internetem i spróbuj ponownie albo użyj kopii zapasowej (7z).",
       "FallbackButton": "Użyj kopii zapasowej (7z)",
       "CancelButton": "Anuluj"
     },
@@ -1259,7 +1260,7 @@
     "PartialMessage": "{0}.\n{1}.\n\nCo poszło nie tak:\n{2}",
     "ErrorFileExists": "Plik o nazwie '{0}' już istnieje. Wybierz inną nazwę.",
     "ErrorInvalidChars": "Nazwa '{0}' ma znaki, których nie można użyć. Użyj liter, cyfr i spacji.",
-    "ErrorRenameFailed": "Nie udało się zmienić nazwy pliku '{0}'. Szczegóły: {1}",
+    "ErrorRenameFailed": "Nie udało się zmienić nazwy pliku '{0}'. Sprawdź, czy plik nie jest otwarty w innym programie.",
     "SaveFailed": "Coś nie wyszło przy zapisywaniu zmian. Szczegóły zapisano w logu."
   },
   "SUStatsConfirm": {
@@ -1795,7 +1796,7 @@
     "Empty": "Brak changeloga dla tego moda.",
     "Error": "Nie udało się pobrać changeloga. Spróbuj ponownie później.",
     "OpenRelease": "Otwórz release na GitHub",
-    "FallbackLanguageNotice": "Tłumaczenie po polsku nie jest jeszcze gotowe — pokazujemy wersję angielską."
+    "FallbackLanguageNotice": "Tłumaczenie po polsku nie jest jeszcze gotowe, pokazujemy wersję angielską."
   },
   "LaunchDiagnostics": {
     "TitleSuccess": "Diagnostyka uruchomienia",
