@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SUSModder.ViewModels"
+             xmlns:converters="using:SUSModder.Converters"
+             x:Class="SUSModder.Controls.CatalogRowSummary"
+             x:DataType="vm:CatalogRowItem"
+             x:Name="Root">
+	<!-- SUS-51: wspólna część wiersza katalogu (mody, DLL, zestawy): ikona, tytuł z podtytułem, kropka statusu
+	     i plakietka. Tekst tytułu, podtytułu i plakietki podaje lista (każda ma własne źródło). -->
+	<UserControl.Resources>
+		<converters:StringToBitmapConverter x:Key="StringToBitmapConverter"/>
+	</UserControl.Resources>
+	<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+		<Border Grid.Column="0" Classes="catalog-row-icon">
+			<Image Source="{Binding IconSourceKey, Converter={StaticResource StringToBitmapConverter}}"
+				   Width="44" Height="44" Stretch="UniformToFill"/>
+		</Border>
+		<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+			<TextBlock Classes="catalog-row-title" Text="{Binding Title, ElementName=Root}"/>
+			<TextBlock Classes="catalog-row-subtitle" Text="{Binding Subtitle, ElementName=Root}"/>
+		</StackPanel>
+		<StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+			<Panel Width="8" Height="8" VerticalAlignment="Center">
+				<Ellipse Width="8" Height="8"
+						 Fill="{DynamicResource StatusBusyBrush}"
+						 IsVisible="{Binding ShowStatusBusy}"/>
+				<Ellipse Width="8" Height="8"
+						 Fill="{DynamicResource StatusUpdateBrush}"
+						 IsVisible="{Binding ShowStatusUpdate}"/>
+				<Ellipse Width="8" Height="8"
+						 Fill="{DynamicResource StatusInstalledBrush}"
+						 IsVisible="{Binding ShowStatusInstalled}"/>
+				<Ellipse Width="8" Height="8"
+						 Fill="{DynamicResource StatusNotInstalledBrush}"
+						 IsVisible="{Binding ShowStatusNotInstalled}"/>
+			</Panel>
+			<Border Classes="catalog-row-badge">
+				<TextBlock Classes="catalog-row-badge-text"
+						   Text="{Binding Badge, ElementName=Root}"/>
+			</Border>
+		</StackPanel>
+	</Grid>
+</UserControl>
