@@ -35,7 +35,7 @@ namespace SUSModder.Core.Repositories
             return null;
         }
 
-        public async Task<List<ModConfiguration>?> LoadConfigFromApiAsync(IDiagnosticsOutput? log = null)
+        public virtual async Task<List<ModConfiguration>?> LoadConfigFromApiAsync(IDiagnosticsOutput? log = null)
         {
             try
             {

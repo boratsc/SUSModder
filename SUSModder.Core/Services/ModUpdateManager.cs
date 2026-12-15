@@ -24,6 +24,13 @@ namespace SUSModder.Core.Services
             _configRepository = new ConfigRepository();
         }
 
+        /// <summary>Wyłącznie dla testów: wstrzyknięcie źródła katalogu (bez sięgania do API).</summary>
+        internal ModUpdateManager(ConfigService configService, ConfigRepository configRepository)
+        {
+            _configService = configService;
+            _configRepository = configRepository;
+        }
+
         public async Task<ModUpdateResult> CheckForUpdatesAsync()
         {
             try

@@ -192,7 +192,7 @@ namespace SUSModder.Core.Services
         {
             return VersionComparison.IsNewer(newVersion, currentVersion);
         }
-        public async Task<List<ModConfiguration>?> LoadConfigFromApiAsync(IDiagnosticsOutput? log = null)
+        public virtual async Task<List<ModConfiguration>?> LoadConfigFromApiAsync(IDiagnosticsOutput? log = null)
         {
             try
             {
