@@ -504,6 +504,30 @@ public class UserSettingsConcurrencyTests
     }
 
     [Fact]
+    public async Task ConcurrentUpdates_OnSharedConnection_LeaveConnectionConsistentForClose()
+    {
+        // SqliteConnection trzyma listę komend bez synchronizacji: CreateCommand/Dispose spoza locka
+        // psuły ją, a Close() rzucał NullReferenceException (SUS-76). Stąd wiele szybkich iteracji.
+        var path = Path.Combine(Path.GetTempPath(), $"sus-settings-{Guid.NewGuid():N}.db");
+        try
+        {
+            await using var db = new DatabaseService(path);
+            await db.InitializeAsync();
+            var repo = new UserSettingsRepository(db);
+            var workers = Enumerable.Range(0, 8).Select(_ => Task.Factory.StartNew(() =>
+            {
+                for (var i = 0; i < 2000; i++)
+                    repo.UpdateSetting("language", i % 2 == 0 ? "en" : "pl");
+            }, TaskCreationOptions.LongRunning)).ToArray();
+            await Task.WhenAll(workers);
+        }
+        finally
+        {
+            try { File.Delete(path); } catch (IOException) { }
+        }
+    }
+
+    [Fact]
     public async Task DirectFieldUpdate_ConflictsWithStaleChangeToSameField()
     {
         var path = Path.Combine(Path.GetTempPath(), $"sus-settings-{Guid.NewGuid():N}.db");
