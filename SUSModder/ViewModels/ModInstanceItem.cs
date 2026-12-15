@@ -13,7 +13,7 @@ namespace SUSModder.ViewModels
     /// <summary>
     /// Prezentacja lokalnej instancji modpacka w UI (Moje zestawy).
     /// </summary>
-    public class ModInstanceItem : ReactiveObject
+    public class ModInstanceItem : CatalogRowItem
     {
         // ── Statyczny dostęp do lokalizacji (jak w ModItem) ──
         private static ILocalizationService? _loc;
@@ -33,27 +33,15 @@ namespace SUSModder.ViewModels
         private int _progress;
         private string _statusMessage = string.Empty;
         private bool _hasUpdateAvailable;
-        private bool _isCheckedForBulk;
         private ModPackUpdateInfo? _packUpdateInfo;
         private ModPackRepairCheckResult? _repairCheck;
         private bool _isCheckingRepair;
         private bool _isRepairing;
         private bool _repairPaused;
         private bool _isRepairActionRunning;
-        private string? _versionedIconKey;
         private readonly ModConfiguration? _catalogMod;
 
-        public string? VersionedIconKey
-        {
-            get => _versionedIconKey;
-            set
-            {
-                this.RaiseAndSetIfChanged(ref _versionedIconKey, value);
-                this.RaisePropertyChanged(nameof(IconSourceKey));
-            }
-        }
-
-        public string IconSourceKey => VersionedIconKey is { } key ? "susmodder-icon:" + key : PngFileName;
+        protected override string IconFallbackKey => PngFileName;
 
         public ModInstanceItem(
             ModInstance instance,
@@ -108,10 +96,9 @@ namespace SUSModder.ViewModels
         /// Wersja zapisana przy zestawie, ale tylko gdy nie koliduje z przypiętą wersją.
         /// Nie poprawiamy danych istniejącej instancji w UI.
         /// </summary>
-        public string? DisplayVersion =>
+        public override string? DisplayVersion =>
             HasPinnedVersionConflict ? null : NormalizeVersion(FullModVersion);
 
-        public bool HasDisplayVersion => DisplayVersion != null;
         public bool ShowPinnedVersionInfo => IsPinned;
 
         private ModRelease? CatalogRelease
@@ -136,23 +123,18 @@ namespace SUSModder.ViewModels
 
         public string? RequiredAmongVersion => NormalizeGameVersion(CatalogRelease?.AmongVersion);
 
-        public bool HasGameVersionMismatch =>
+        public override bool HasGameVersionMismatch =>
             InstalledAmongVersion != null &&
             RequiredAmongVersion != null &&
             !SameGameVersion(InstalledAmongVersion, RequiredAmongVersion);
 
-        public bool ShowInstalledGameVersionDetails => HasGameVersionMismatch;
-        public bool ShowRequiredGameVersionDetails => HasGameVersionMismatch;
-
         /// <summary>
         /// Wersję gry pokazujemy tylko po rzeczywistym porównaniu z wydaniem o tej samej wersji moda.
         /// </summary>
-        public string? DisplayAmongVersion =>
+        public override string? DisplayAmongVersion =>
             RequiredAmongVersion != null && SameGameVersion(Instance.AmongVersion, RequiredAmongVersion)
                 ? RequiredAmongVersion
                 : null;
-
-        public bool ShowGameVersionDetails => !string.IsNullOrWhiteSpace(DisplayAmongVersion);
 
         public string Subtitle =>
             DisplayVersion == null
@@ -537,11 +519,11 @@ namespace SUSModder.ViewModels
             set => this.RaiseAndSetIfChanged(ref _packUpdateChangesText, value);
         }
 
-        public bool ShowStatusBusy => IsBusy;
-        public bool ShowStatusInstalled => !IsBusy && !ShowStatusUpdate && !IsRepairPaused;
-        public bool ShowStatusNotInstalled => false;
+        public override bool ShowStatusBusy => IsBusy;
+        public override bool ShowStatusInstalled => !IsBusy && !ShowStatusUpdate && !IsRepairPaused;
+        public override bool ShowStatusNotInstalled => false;
         // Stan wstrzymany ma własną akcję (Ponów naprawę); aktualizacja nie jest dla niego prawdziwym stanem.
-        public bool ShowStatusUpdate => (HasUpdateAvailable || HasManifestPackUpdate) && !IsBusy && !IsRepairPaused;
+        public override bool ShowStatusUpdate => (HasUpdateAvailable || HasManifestPackUpdate) && !IsBusy && !IsRepairPaused;
         public bool IsInstalled => true;
 
         // Wstrzymany zestaw nie jest gotowy do gry - zbiorcze uruchamianie i aktualizacja go pomijają.
@@ -549,11 +531,5 @@ namespace SUSModder.ViewModels
 
         /// <summary>Trwa operacja na plikach zestawu (aktualizacja, naprawa, uruchomienie): usuwanie i klonowanie czekają (SUS-49).</summary>
         public bool IsFileOperationRunning => IsBusy || IsRepairing || IsRepairActionRunning;
-
-        public bool IsCheckedForBulk
-        {
-            get => _isCheckedForBulk;
-            set => this.RaiseAndSetIfChanged(ref _isCheckedForBulk, value);
-        }
     }
 }
