@@ -159,7 +159,8 @@ public sealed class BulkInstallSummaryFlowTests
         Task<IReadOnlyList<ModInstallQueueItemResult>> QueueAsync()
         {
             events.Add("queue:start");
-            // Ostatni mod się nie udał: realny InstallModItemAsync zostawia panel (ModOperations.cs:254).
+            // Panel otwarty przed podsumowaniem (np. z wcześniejszej pojedynczej instalacji): flow go nie dotyka.
+            // Sama kolejka od SUS-49 (C6) nie otwiera już panelu dla nieudanych pozycji.
             panel.Show("Mod A", "BOOM-SECRET-XYZ at C:\\secret");
             events.Add("queue:done");
             queueDone.SetResult();

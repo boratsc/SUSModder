@@ -15,7 +15,8 @@ namespace SUSModder.Tests.ViewModels;
 public sealed class OperationGuardWiringTests
 {
     private static string Source(string part) =>
-        File.ReadAllText(Path.Combine(RepoRoot(), "SUSModder", "ViewModels", $"MainWindowViewModel.{part}.cs"));
+        File.ReadAllText(Path.Combine(RepoRoot(), "SUSModder", "ViewModels",
+            part == "cs" ? "MainWindowViewModel.cs" : $"MainWindowViewModel.{part}.cs"));
 
     private static string Method(string source, string signature)
     {
@@ -25,31 +26,56 @@ public sealed class OperationGuardWiringTests
         return next < 0 ? source[start..] : source[start..next];
     }
 
+    // SUS-49: rezerwacja, blokada karty i zwolnienie przy każdym wyjściu robi OperationRunner (testy zachowania w
+    // SUSModder.Core.Tests/Utilities/OperationRunnerTests); tu sprawdzamy, że operacja idzie przez niego z kartą moda.
     [Fact]
-    public void SingleUninstallTakesTheModReservationBeforeAnyWork()
+    public void SingleUninstallRunsThroughTheRunnerWithModCardAndBusyToast()
     {
-        var uninstall = Method(Source("ModOperations"), "private async void Uninstall()");
+        var uninstall = Method(Source("ModOperations"), "private async Task UninstallAsync()");
 
-        var begin = uninstall.IndexOf("_modReservations.TryBegin(currentSelectedMod.Name, currentSelectedMod.IsInstalling)", StringComparison.Ordinal);
-        Assert.True(begin >= 0);
-        Assert.True(begin < uninstall.IndexOf("try\n", StringComparison.Ordinal) || begin < uninstall.IndexOf("try\r\n", StringComparison.Ordinal));
-        Assert.Contains("ModOperations.ModBusy", uninstall[begin..]);
-        Assert.True(uninstall.LastIndexOf("ReleaseModOperation(currentSelectedMod.Name);", StringComparison.Ordinal) > uninstall.IndexOf("finally", StringComparison.Ordinal));
+        var run = uninstall.IndexOf("await Operations.RunAsync(new ModItemOperationTarget(currentSelectedMod)", StringComparison.Ordinal);
+        Assert.True(run >= 0);
+        // Ścieżka i dialog potwierdzenia dopiero w operacji (pod rezerwacją).
+        Assert.True(run < uninstall.IndexOf("ModsInstallPathGuard.IsSafeToDelete", StringComparison.Ordinal));
+        Assert.True(run < uninstall.IndexOf("SafeDeleteDirectoryAsync", StringComparison.Ordinal));
+        // Bez licznika instalacji (review #106): pominięte odświeżenie katalogu i dialogi DLL nie mogą przepaść.
+        Assert.DoesNotContain("CountsAsInstallation", uninstall);
+        Assert.Contains("ModOperations.ModBusy", uninstall);
+        Assert.Contains("ModOperations.UninstallFailed", uninstall);
+        // Ręczne zarządzanie flagą i rezerwacją zniknęło (jedno miejsce: runner).
+        Assert.DoesNotContain("IsInstalling = true", uninstall);
+        Assert.DoesNotContain("ReleaseModOperation(", uninstall);
     }
 
     [Fact]
-    public void LaunchTakesTheReservationAndReleasesItOnEveryExit()
+    public void UninstallCommandIsTaskBasedWithErrorHandler()
+    {
+        var vm = Source("cs");
+        Assert.Contains("UninstallCommand = ReactiveCommand.CreateFromTask(UninstallAsync);", vm);
+        Assert.Contains("UninstallCommand.ThrownExceptions.Subscribe(HandleCommandError);", vm);
+    }
+
+    [Fact]
+    public void LaunchRunsThroughTheRunnerSoSUStatsDecisionIsUnderTheReservation()
     {
         var launch = Method(Source("GameLaunch"), "private async Task ContinueLaunchAsync");
 
-        var begin = launch.IndexOf("_modReservations.TryBegin(currentSelectedMod.Name, currentSelectedMod.IsInstalling)", StringComparison.Ordinal);
-        Assert.True(begin >= 0);
-        // Odmowa przed jakąkolwiek zmianą flag karty: finally nie zgasi cudzej flagi.
-        Assert.True(begin < launch.IndexOf("currentSelectedMod.IsInstalling = true;", StringComparison.Ordinal));
-        // Decyzja SUStats jest wewnątrz try, więc wyjątek ani anulowanie nie zostawią rezerwacji.
-        Assert.True(launch.IndexOf("try\n", StringComparison.Ordinal) < launch.IndexOf("HandleSUStatsChoice(modConfig)", StringComparison.Ordinal));
-        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(launch, @"ReleaseModOperation\(").Count);
-        Assert.True(launch.IndexOf("ReleaseModOperation(", StringComparison.Ordinal) > launch.IndexOf("finally", StringComparison.Ordinal));
+        var run = launch.IndexOf("await Operations.RunAsync(new ModItemOperationTarget(currentSelectedMod)", StringComparison.Ordinal);
+        Assert.True(run >= 0);
+        Assert.True(run < launch.IndexOf("HandleSUStatsChoice(modConfig)", StringComparison.Ordinal));
+        Assert.Contains("ModOperations.ModBusy", launch);
+        Assert.DoesNotContain("CountsAsInstallation", launch); // uruchomienie nie wstrzymuje odświeżeń listy
+        Assert.DoesNotContain("IsInstalling = true", launch);
+        Assert.DoesNotContain("ReleaseModOperation(", launch);
+    }
+
+    [Fact]
+    public void LaunchEntryPointsDoNotLoseOrCrashOnExceptions()
+    {
+        var source = Source("GameLaunch");
+        Assert.DoesNotContain("_ = LaunchModItemAsync", source);
+        foreach (var signature in new[] { "public async void LaunchModById(int modId)", "private async void Launch()" })
+            Assert.Contains("HandleCommandError(ex);", Method(source, signature));
     }
 
     [Theory]
@@ -64,9 +90,97 @@ public sealed class OperationGuardWiringTests
         Assert.Contains("ModPacks.PackOperationBusy", method);
         // Pierwsze sprawdzenie przed jakimkolwiek dialogiem i operacją na plikach.
         Assert.True(check < method.IndexOf("Dialog", StringComparison.Ordinal) || check < method.IndexOf("ShowConfirmDialogAsync", StringComparison.Ordinal));
-        // Zajętość ustawiana na czas operacji, więc aktualizacja też ją widzi.
-        Assert.Contains("pack.IsBusy = true;", method);
-        Assert.Contains("pack.IsBusy = false;", method);
+        // Po dialogach operacja idzie przez runner: ponowne sprawdzenie zajętości + rezerwacja zestawu na czas operacji.
+        Assert.Contains("await Operations.RunAsync(new PackOperationTarget(pack)", method);
+        Assert.DoesNotContain("pack.IsBusy = ", method);
+    }
+
+    [Theory]
+    [InlineData("private async Task UpdateSelectedPackInstanceAsync()")]
+    [InlineData("private async Task LaunchSelectedPackInstanceAsync()")]
+    public void PackUpdateAndLaunchRunThroughTheRunner(string signature)
+    {
+        var method = Method(Source("ModInstances"), signature);
+        Assert.Contains("await Operations.RunAsync(new PackOperationTarget(pack)", method);
+        Assert.DoesNotContain("pack.IsBusy = ", method);
+    }
+
+    // Review #106: naprawa i start zestawu z zasobnika bez wiersza biorą tę samą rezerwację co pozostałe operacje.
+    [Theory]
+    [InlineData("ModPackRepair", "private async Task RepairSelectedPackInstanceAsync()", "PackOperationTarget.KeyFor(item.InstanceId)")]
+    [InlineData("ModInstances", "private async Task LaunchPackInstanceByIdCoreAsync(", "PackOperationTarget.KeyFor(instanceId)")]
+    public void RepairAndTrayFallbackTakeThePackReservation(string part, string signature, string key)
+    {
+        var method = Method(Source(part), signature);
+        Assert.Contains($"await Operations.RunAsync(new ReservationOnlyTarget({key})", method);
+    }
+
+    [Fact]
+    public void TrayPackLaunchReportsExceptionsInsteadOfCrashing()
+    {
+        var method = Method(Source("ModInstances"), "public async Task LaunchPackInstanceByIdAsync(");
+        Assert.Contains("HandleCommandError(ex);", method);
+    }
+
+    [Fact]
+    public void InstallingFlagIsComputedOnTheUiThreadFromTheCurrentCounter()
+    {
+        var sync = Method(Source("cs"), "private void SyncIsAnyModInstalling()");
+        Assert.Contains("Volatile.Read(ref _activeInstallationsCount) > 0", sync);
+        Assert.Contains("Dispatcher.UIThread.Post(Apply)", sync);
+    }
+
+    [Fact]
+    public void PackAdapterKeysByInstanceIdAndTreatsRepairAsBusy()
+    {
+        var item = new ModInstanceItem(
+            new ModInstance { InstanceId = "i", DisplayName = "P", FullModVersion = "1", AmongVersion = "2026.11.20" },
+            null, 0, false);
+        var refreshedRow = new ModInstanceItem(
+            new ModInstance { InstanceId = "i", DisplayName = "P", FullModVersion = "1", AmongVersion = "2026.11.20" },
+            null, 0, false);
+        var target = new SUSModder.ViewModels.Helpers.PackOperationTarget(item);
+
+        // Ten sam klucz dla wiersza podmienionego przez odświeżenie listy: rezerwacja dalej blokuje.
+        Assert.Equal(target.Key, new SUSModder.ViewModels.Helpers.PackOperationTarget(refreshedRow).Key);
+        Assert.StartsWith("pack:", target.Key);
+
+        item.IsRepairing = true;
+        Assert.True(target.IsBusy);
+        item.IsRepairing = false;
+
+        item.Progress = 40;
+        item.StatusMessage = "x";
+        target.SetBusy(true, true);
+        Assert.True(item.IsBusy);
+        target.SetBusy(false, false);
+        Assert.False(item.IsBusy);
+        Assert.Equal(0, item.Progress);
+        Assert.Equal(string.Empty, item.StatusMessage);
+    }
+
+    [Fact]
+    public void ModAdapterUsesTheSameKeyAsUpdateReservationAndResetsProgress()
+    {
+        var mod = new ModItem { Name = "Town of Us" };
+        var target = new SUSModder.ViewModels.Helpers.ModItemOperationTarget(mod);
+
+        Assert.Equal("Town of Us", target.Key); // TryReserveModOperation(modItem.Name) w aktualizacji
+
+        target.SetBusy(true, false);
+        Assert.True(mod.IsInstalling);
+        Assert.False(mod.ShowProgress);
+
+        mod.ShowProgress = true;
+        mod.InstallProgress = 50;
+        mod.InstallStatusMessage = "x";
+        mod.DownloadSpeed = "1 MB/s";
+        target.SetBusy(false, false);
+        Assert.False(mod.IsInstalling);
+        Assert.False(mod.ShowProgress);
+        Assert.Equal(0, mod.InstallProgress);
+        Assert.Equal(string.Empty, mod.InstallStatusMessage);
+        Assert.Null(mod.DownloadSpeed);
     }
 
     [Fact]

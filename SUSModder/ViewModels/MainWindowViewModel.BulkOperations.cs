@@ -153,6 +153,11 @@ namespace SUSModder.ViewModels
             BulkInstallSelectedCommand = ReactiveCommand.CreateFromTask(BulkInstallSelectedAsync);
             BulkUpdateSelectedCommand = ReactiveCommand.CreateFromTask(BulkUpdateSelectedAsync);
             BulkUninstallSelectedCommand = ReactiveCommand.CreateFromTask(BulkUninstallSelectedAsync);
+
+            // SUS-49 C5: wyjątek z prologu albo odświeżenia po kolejce to dialog, nie zamknięcie aplikacji.
+            BulkInstallSelectedCommand.ThrownExceptions.Subscribe(HandleCommandError);
+            BulkUpdateSelectedCommand.ThrownExceptions.Subscribe(HandleCommandError);
+            BulkUninstallSelectedCommand.ThrownExceptions.Subscribe(HandleCommandError);
         }
 
         private void ToggleBulkSelectionMode()
@@ -724,22 +729,14 @@ namespace SUSModder.ViewModels
                         packs.Count,
                         pack.DisplayName);
 
-                    pack.IsBusy = true;
-                    try
-                    {
-                        if (!await processAsync(pack, CancellationToken.None))
-                            failed.Add(pack.DisplayName);
-                    }
-                    catch (Exception ex)
-                    {
-                        AppDiagnostics.Write($"[BulkPacks] {ex}");
+                    // SUS-49: ta sama rezerwacja zestawu co pojedyncze operacje: zestaw w trakcie aktualizacji,
+                    // naprawy albo uruchomienia trafia na listę porażek zamiast działać równolegle.
+                    var outcome = await Operations.RunAsync(new PackOperationTarget(pack), new OperationOptions(),
+                        async () => await processAsync(pack, CancellationToken.None)
+                            ? OperationOutcome.Succeeded
+                            : OperationOutcome.Failed);
+                    if (outcome != OperationOutcome.Succeeded)
                         failed.Add(pack.DisplayName);
-                    }
-                    finally
-                    {
-                        pack.IsBusy = false;
-                        pack.Progress = 0;
-                    }
                 }
             }
             finally
@@ -800,68 +797,42 @@ namespace SUSModder.ViewModels
             if (!ModsInstallPathGuard.IsSafeToDelete(currentSelectedMod.InstallPath, PathSettings.ModsInstallPath))
                 return false;
 
-            // Metoda działa na wątku puli (kolejka bulk), a IsInstalling jest bindowane do UI: atomowy
-            // check-then-set na wątku UI, z tą samą rezerwacją moda co instalacja i aktualizacja (SUS-66).
-            if (!await Dispatcher.UIThread.InvokeAsync(() =>
-                {
-                    if (currentSelectedMod.IsInstalling || !TryReserveModOperation(currentSelectedMod.Name))
-                        return false;
-                    currentSelectedMod.ShowProgress = true;
-                    currentSelectedMod.IsInstalling = true;
-                    currentSelectedMod.InstallStatusMessage = _localizationService.Get("ModOperations.DeletingFiles");
-                    return true;
-                }))
-                return false;
-
-            try
-            {
-
-                var diagnosticsOutput = new UIDiagnosticsOutput(msg =>
-                    AppDiagnostics.Write($"[BulkUninstall] {msg}"));
-
-                bool deleteSuccess = await FileSystemUtilities.SafeDeleteDirectoryAsync(
-                    currentSelectedMod.InstallPath,
-                    currentSelectedMod.Name,
-                    diagnosticsOutput,
-                    ShowConfirmDialogAsync);
-
-                if (!deleteSuccess)
-                    return false;
-
-                var configService = new ConfigService();
-                var configs = configService.LoadConfig();
-                var modConfig = configs.FirstOrDefault(c => c.ModName == currentSelectedMod.Name);
-                if (modConfig != null)
-                {
-                    modConfig.InstallPath = string.Empty;
-                    ConfigManager.SaveConfig(configs);
-                }
-
-                currentSelectedMod.InstallPath = string.Empty;
-                return true;
-            }
-            catch (Exception ex)
-            {
-                AppDiagnostics.Write($"[BulkUninstall] {ex.Message}");
-                return false;
-            }
-            finally
-            {
-                try
+            // Metoda działa na wątku puli (kolejka bulk), a IsInstalling jest bindowane do UI: rezerwacja (ta sama co
+            // instalacja i aktualizacja, SUS-66), blokada karty i sprzątanie robi OperationRunner na wątku UI (bez
+            // licznika instalacji, jak pojedyncze odinstalowanie). Odmowa i wyjątek = false (zbiorcza lista porażek).
+            var outcome = await Operations.RunAsync(new ModItemOperationTarget(currentSelectedMod),
+                new OperationOptions(),
+                async () =>
                 {
                     await Dispatcher.UIThread.InvokeAsync(() =>
+                        currentSelectedMod.InstallStatusMessage = _localizationService.Get("ModOperations.DeletingFiles"));
+
+                    var diagnosticsOutput = new UIDiagnosticsOutput(msg =>
+                        AppDiagnostics.Write($"[BulkUninstall] {msg}"));
+
+                    bool deleteSuccess = await FileSystemUtilities.SafeDeleteDirectoryAsync(
+                        currentSelectedMod.InstallPath,
+                        currentSelectedMod.Name,
+                        diagnosticsOutput,
+                        ShowConfirmDialogAsync);
+
+                    if (!deleteSuccess)
+                        return OperationOutcome.Failed;
+
+                    var configService = new ConfigService();
+                    var configs = configService.LoadConfig();
+                    var modConfig = configs.FirstOrDefault(c => c.ModName == currentSelectedMod.Name);
+                    if (modConfig != null)
                     {
-                        currentSelectedMod.ShowProgress = false;
-                        currentSelectedMod.IsInstalling = false;
-                        currentSelectedMod.InstallProgress = 0;
-                        currentSelectedMod.InstallStatusMessage = string.Empty;
-                    });
-                }
-                finally
-                {
-                    ReleaseModOperation(currentSelectedMod.Name);
-                }
-            }
+                        modConfig.InstallPath = string.Empty;
+                        ConfigManager.SaveConfig(configs);
+                    }
+
+                    currentSelectedMod.InstallPath = string.Empty;
+                    return OperationOutcome.Succeeded;
+                });
+
+            return outcome == OperationOutcome.Succeeded;
         }
 
         /// <summary>

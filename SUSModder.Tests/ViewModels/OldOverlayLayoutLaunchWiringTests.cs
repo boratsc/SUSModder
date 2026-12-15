@@ -46,7 +46,8 @@ public sealed class OldOverlayLayoutLaunchWiringTests
         var source = Source();
         var continueLaunch = Method(source, "private async Task ContinueLaunchAsync");
 
-        Assert.Contains("ShowProgress = true", continueLaunch);
+        // Karta „busy" (ShowProgress + IsInstalling) ustawia runner przed decyzją i startem gry (SUS-49).
+        Assert.Contains("new ModItemOperationTarget(currentSelectedMod)", continueLaunch);
         Assert.Contains("HandleSUStatsChoice(modConfig)", continueLaunch);
         Assert.Contains("CreateApiSetFileIfNeeded(modConfig)", continueLaunch);
         Assert.Contains("LaunchSteamGameAsync(currentSelectedMod, modConfig)", continueLaunch);
