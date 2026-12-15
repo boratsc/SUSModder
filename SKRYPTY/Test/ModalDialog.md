@@ -99,9 +99,10 @@ Testy struktury nie wykryją niewidocznej treści: nowy sposób pokazywania spra
 `DirectUses` (klucz: ścieżka pliku). Testy `EveryModalDialogSubclassHasRenderFactory` i `EveryDirectNewModalDialogIsListed`
 padają z nazwą brakującego dialogu.
 
-W trybie okna animacje wejścia w headless potrafią stanąć w połowie (zegar animacji przestaje tykać; dzieje się też
-na kodzie sprzed nakładki), dlatego tam test wymaga tylko Opacity > 0 i pikseli treści, a pełną widoczność (Opacity 1,
-jasny tekst) sprawdza w nakładce.
+Test nie zależy od zegara animacji: w nakładce kończy przejście `fade-in-panel` od razu (warstwa bez `Transitions`),
+a w trybie okna usuwa z dialogu `ModalDialogStyle.axaml` przed `ShowDialog` (klasy animacji są dodawane jak w aplikacji,
+ale nic ich nie animuje). W obu trybach wymaga Opacity 1 i jasnego tekstu nad przyciskami. Animacje wejścia okna
+w headless potrafią stanąć w połowie, więc czekanie na nie dawało niestabilne wyniki.
 
 Klasy animacji wejścia (`modal-fade`, `modal-icon-anim`, `content-panel`) `ModalDialog` dodaje dopiero przy pokazaniu
 jako okno. Dodane wcześniej startowały na zegarze niepokazanego okna i w nakładce treść zostawała z Opacity 0. Uruchomienie: `Headless-vm201.md`.

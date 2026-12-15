@@ -172,22 +172,13 @@ public sealed class ModalOverlayRenderTests : HeadlessViewTestBase
     private static IEnumerable<Control> VisibleParts(Control card) =>
         card.GetLogicalDescendants().OfType<Control>().Prepend(card).Where(c => c.IsEffectivelyVisible);
 
-    /// <summary>
-    /// Pcha zegar renderu (czas rzeczywisty), aż przez 0,8 s wszystko ma Opacity 1 (dłużej niż najdłuższe wejście:
-    /// opóźnienie 0,2 s + 0,4 s; w czasie opóźnienia Opacity jest jeszcze 1, a pierwsze okno w procesie startuje
-    /// animacje z poślizgiem), najwyżej 8 s. Gdy treść zostaje niewidoczna, asercje niżej to zgłoszą.
-    /// </summary>
-    private static void LetAnimationsRun(Control card, Window? window)
+    /// <summary>Kilka klatek bez czekania na czas: układ i render stanu bez animacji.</summary>
+    private static void RenderFrames()
     {
-        var deadline = DateTime.UtcNow.AddSeconds(8);
-        var stableSince = DateTime.UtcNow;
-        while (DateTime.UtcNow < deadline && DateTime.UtcNow - stableSince < TimeSpan.FromMilliseconds(800))
+        for (var i = 0; i < 3; i++)
         {
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             Dispatcher.UIThread.RunJobs();
-            Thread.Sleep(16);
-            if (window?.Opacity < 1 || VisibleParts(card).Any(c => c.Opacity < 1))
-                stableSince = DateTime.UtcNow;
         }
     }
 
@@ -227,12 +218,8 @@ public sealed class ModalOverlayRenderTests : HeadlessViewTestBase
 
     private static void AssertContentVisible(string name, Control card, Visual root, WriteableBitmap frame, string mode)
     {
-        // Nakładka nie ma animacji poza fade-in-panel: wszystko ma być w pełni widoczne. W oknie animacje wejścia
-        // w headless potrafią stanąć w połowie (zegar animacji przestaje tykać, także na kodzie sprzed SUS-50),
-        // więc tam wymagamy tylko, żeby nic nie zostało na klatce 0% (Opacity 0), a resztę sprawdza render.
         foreach (var control in VisibleParts(card))
-            Assert.True(mode == "overlay" ? control.Opacity == 1 : control.Opacity > 0,
-                $"{name} ({mode}): {control.GetType().Name} {control.Name} Opacity={control.Opacity}");
+            Assert.True(control.Opacity == 1, $"{name} ({mode}): {control.GetType().Name} {control.Name} Opacity={control.Opacity}");
         var title = card.GetLogicalDescendants().OfType<TextBlock>().First(t => t.Classes.Contains("modal-title"));
         Assert.True(title.Bounds.Width > 0 && title.Bounds.Height > 0, $"{name} ({mode}): tytuł bez rozmiaru");
         var icon = card.GetLogicalDescendants().OfType<Border>().First(b => b.Classes.Contains("modal-icon"));
@@ -240,8 +227,7 @@ public sealed class ModalOverlayRenderTests : HeadlessViewTestBase
 
         var area = ContentArea(card, root);
         var (inkRatio, bright) = Measure(frame, area);
-        // Jasne piksele (pełny kontrast tekstu) tylko w nakładce; w oknie zatrzymana w połowie animacja przygasza tekst.
-        Assert.True(inkRatio > 0.01 && (mode != "overlay" || bright > 150),
+        Assert.True(inkRatio > 0.01 && bright > 150,
             $"{name} ({mode}): pusty obszar treści nad przyciskami (piksele różne od tła {inkRatio:P2}, jasne {bright})");
     }
 
@@ -264,20 +250,31 @@ public sealed class ModalOverlayRenderTests : HeadlessViewTestBase
             Assert.True(dialog.IsInOverlay);
             shot = main;
             card = main.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("modal-card"));
-            LetAnimationsRun(card, null);
+            // Bez zegara: przejście fade-in-panel warstwy kończymy od razu (bez Transitions Opacity idzie wprost do 1).
+            var layer = card.GetVisualAncestors().OfType<Panel>().First(p => p.Classes.Contains("fade-in-panel"));
+            layer.Transitions = null;
+            layer.IsVisible = false;
+            layer.IsVisible = true;
+            RenderFrames();
+            Assert.True(layer.Opacity == 1, $"{name} (overlay): warstwa Opacity={layer.Opacity}");
         }
         else
         {
             var owner = new Window();
             host = owner;
             owner.Show();
+            // Bez zegara: animacje wejścia okna (ModalDialogStyle.axaml) w headless potrafią stanąć w połowie,
+            // więc test okna sprawdza stan końcowy bez nich. Klasy animacji nadal są dodawane (ścieżka jak w aplikacji),
+            // tylko bez stylu, który je animuje.
+            foreach (var include in dialog.Styles.OfType<StyleInclude>().Where(i => i.Source!.ToString().EndsWith("ModalDialogStyle.axaml")).ToList())
+                dialog.Styles.Remove(include);
             _ = dialog.ShowDialog(owner);
             Assert.False(dialog.IsInOverlay);
             Assert.True(dialog.IsVisible);
             shot = dialog;
             card = (Control)dialog.Content!;
-            LetAnimationsRun(card, dialog);
-            Assert.True(dialog.Opacity > 0, $"{name} (window): okno Opacity={dialog.Opacity}");
+            RenderFrames();
+            Assert.True(dialog.Opacity == 1, $"{name} (window): okno Opacity={dialog.Opacity}");
         }
 
         var frame = shot.CaptureRenderedFrame()!;
