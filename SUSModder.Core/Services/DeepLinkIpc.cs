@@ -29,22 +29,30 @@ namespace SUSModder.Core.Services
         internal static string FallbackFilePath =>
             Path.Combine(Path.GetTempPath(), "susmodder_pending_deeplink.txt");
 
-        public static Mutex? TryAcquirePrimaryInstanceMutex()
+        /// <summary>
+        /// <paramref name="wait"/> > 0: po restarcie aplikacji poprzednia instancja może jeszcze trzymać mutex,
+        /// więc ponawiamy próbę zamiast uznać nową instancję za drugą i się zamknąć.
+        /// </summary>
+        public static Mutex? TryAcquirePrimaryInstanceMutex(TimeSpan wait = default)
         {
-            try
+            var deadline = DateTime.UtcNow + wait;
+            while (true)
             {
-                var mutex = new Mutex(true, MutexName, out var createdNew);
-                if (!createdNew)
+                try
                 {
+                    var mutex = new Mutex(true, MutexName, out var createdNew);
+                    if (createdNew)
+                        return mutex;
                     mutex.Dispose();
+                }
+                catch
+                {
                     return null;
                 }
 
-                return mutex;
-            }
-            catch
-            {
-                return null;
+                if (DateTime.UtcNow >= deadline)
+                    return null;
+                Thread.Sleep(100);
             }
         }
 
