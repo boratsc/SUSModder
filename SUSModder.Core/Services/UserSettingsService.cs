@@ -82,8 +82,11 @@ namespace SUSModder.Core.Services
             {
                 if (UseSqlite)
                 {
-                    _cachedSettings = _repository!.LoadSettings().Copy();
-                    RunMigrations(_cachedSettings);
+                    var loaded = _repository!.LoadSettings().Copy();
+                    _cachedSettings = loaded;
+                    RunMigrations(loaded);
+                    // Nieudany zapis migracji (np. konflikt) czyści cache; ustawienia z bazy nadal obowiązują.
+                    _cachedSettings ??= loaded;
                     if (SanitizeModsInstallPathIfNeeded(_cachedSettings))
                         SaveUserSettings(_cachedSettings);
                 }
@@ -253,6 +256,8 @@ namespace SUSModder.Core.Services
         /// <summary>
         /// Uruchamia migracje konfiguracji użytkownika po aktualizacji aplikacji.
         /// Każda migracja jest identyfikowana przez SettingsVersion.
+        /// Błąd zapisu jest tylko logowany (fail-safe): aplikacja działa na wczytanych ustawieniach z zastosowaną
+        /// migracją w pamięci, a w bazie zostaje stara SettingsVersion, więc migracja powtórzy się przy kolejnym starcie.
         /// </summary>
         private void RunMigrations(UserSettings settings)
         {
@@ -290,8 +295,7 @@ namespace SUSModder.Core.Services
             }
             catch (Exception ex)
             {
-                AppDiagnostics.Write($"[UserSettingsService] Błąd migracji ustawień: {ex.Message}");
-                throw;
+                AppDiagnostics.Write($"[UserSettingsService] Błąd migracji ustawień (zostanie ponowiona przy następnym starcie): {ex.Message}");
             }
         }
 

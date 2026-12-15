@@ -297,7 +297,11 @@ public class UserSettingsConcurrencyTests
             await using var db = new DatabaseService(path);
             await db.InitializeAsync();
             var repository = new UserSettingsRepository(db);
-            var settings = repository.LoadSettings();
+            var seeded = repository.LoadSettings();
+            seeded.ModListSort = "NameAsc"; // wartość niedomyślna, żeby reset był widoczny
+            repository.SaveSettings(seeded);
+            var settings = new UserSettingsRepository(db).LoadSettings();
+            Assert.Equal("NameAsc", settings.ModListSort);
             settings.ModListSort = "   ";
             repository.SaveSettings(settings);
             Assert.Equal("PopularityDesc", new UserSettingsRepository(db).LoadSettings().ModListSort);
@@ -317,7 +321,11 @@ public class UserSettingsConcurrencyTests
             await using var db = new DatabaseService(path);
             await db.InitializeAsync();
             var repository = new UserSettingsRepository(db);
-            var settings = repository.LoadSettings();
+            var seeded = repository.LoadSettings();
+            seeded.Theme = "light"; // wartość niedomyślna, żeby reset był widoczny
+            repository.SaveSettings(seeded);
+            var settings = new UserSettingsRepository(db).LoadSettings();
+            Assert.Equal("light", settings.Theme);
             settings.Theme = null!;
             settings.Language = "en";
             repository.SaveSettings(settings);
@@ -340,7 +348,11 @@ public class UserSettingsConcurrencyTests
             await using var db = new DatabaseService(path);
             await db.InitializeAsync();
             var repository = new UserSettingsRepository(db);
-            var settings = repository.LoadSettings();
+            var seeded = repository.LoadSettings();
+            seeded.UpdateChannel = "beta"; // wartość niedomyślna, żeby reset był widoczny
+            repository.SaveSettings(seeded);
+            var settings = new UserSettingsRepository(db).LoadSettings();
+            Assert.Equal("beta", settings.UpdateChannel);
             settings.UpdateChannel = null!;
             settings.Language = "en";
             repository.SaveSettings(settings);
@@ -363,7 +375,14 @@ public class UserSettingsConcurrencyTests
             await using var db = new DatabaseService(path);
             await db.InitializeAsync();
             var repository = new UserSettingsRepository(db);
-            var settings = repository.LoadSettings();
+            var seeded = repository.LoadSettings();
+            seeded.Language = "en";
+            seeded.Mode = "Full";
+            seeded.ModsInstallPath = "mods-seed";
+            seeded.LegendaryReleaseTag = "tag-seed";
+            repository.SaveSettings(seeded);
+            var settings = new UserSettingsRepository(db).LoadSettings();
+            Assert.Equal("en", settings.Language);
             settings.Language = null!;
             settings.Mode = null!;
             settings.ModsInstallPath = null!;
