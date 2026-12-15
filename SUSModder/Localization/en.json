@@ -872,6 +872,7 @@
       "Step3Desc": "Pick one from the catalog and click Install.",
       "Message": "SUSModder could not find an Among Us installation on your system.\n\nTo point to the game manually, click Browse and select the Among Us.exe file from your Steam game folder (usually: …\\steamapps\\common\\Among Us\\Among Us.exe).\n\nMake sure Among Us is installed in your Steam library.",
       "BrowseButton": "Choose game folder",
+      "PickerTitle": "Select Among Us.exe",
       "CloseButton": "Skip for now",
       "InvalidFileTitle": "Invalid file",
       "InvalidFileMessage": "The selected file must be named Among Us.exe and come from the Among Us Steam installation folder."
@@ -1311,6 +1312,10 @@
     "NoGuilds": "No servers with active SUStats",
     "LoadingGuilds": "Loading servers...",
     "LoginError": "Login error: {0}",
+    "CallbackTitle": "Authorization complete",
+    "CallbackBody": "You can close this window and return to SUSModder.",
+    "ListenerStartFailed": "Could not start listening on port {0}.",
+    "CallbackMissingCode": "The Discord response does not contain an authorization code.",
     "SessionExpired": "Discord session expired. Please sign in again.",
     "BrowserOpenFailed": "Could not open the system browser.",
     "LoginPrompt": "To use statistics, sign in with Discord.",
@@ -1495,6 +1500,7 @@
     "DllUpdateFailed": "Failed to update {0} in any location.\n\nFailed locations:\n• {1}",
     "DllUpdateFailedTitle": "Update error",
     "DllUpdateError": "Error updating {0}. Details were saved to the log.",
+    "DllUpdateInstalling": "Downloading and installing...",
     "DllCheckError": "Error checking DLL updates. Details were saved to the log.",
     "FullMod": {
       "RestoringDllAddons": "Restoring {0} DLL addons...",
@@ -1531,6 +1537,7 @@
     "UnreadOverlay": "{0} new messages",
     "ContextMenu": {
       "Restore": "Restore SUSModder",
+      "LaunchMod": "Launch {0}",
       "Exit": "Exit"
     },
     "FirstMinimize": {

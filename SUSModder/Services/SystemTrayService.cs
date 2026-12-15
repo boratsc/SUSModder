@@ -331,7 +331,7 @@ namespace SUSModder.Services
                 {
                     var modItem = new ToolStripMenuItem($"🚀 {mod.Name}")
                     {
-                        ToolTipText = $"Uruchom {mod.Name}"
+                        ToolTipText = _localizationService?.GetFormatted("SystemTray.ContextMenu.LaunchMod", mod.Name) ?? $"Launch {mod.Name}"
                     };
                     var capturedId = mod.Id;
                     var capturedInstanceId = mod.InstanceId;

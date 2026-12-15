@@ -78,6 +78,73 @@ public class UiHardcodedTextAndColorTests
         Assert.Empty(offenders);
     }
 
+    // Polski literał (ze znakiem diakrytycznym) w łańcuchu znaków kodu aplikacji.
+    private static readonly Regex PolishLiteral = new("\"[^\"]*[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ][^\"]*\"", RegexOptions.Compiled);
+    // Linie, które nie trafiają do użytkownika: diagnostyka i logi, komunikaty wyjątków dla dewelopera,
+    // początek wpisu logu "[Tag] ..." (kontynuacje wywołań wielolinijkowych) oraz zapasowy tekst po `??`
+    // (używany tylko, gdy serwis lokalizacji jest null).
+    private static readonly Regex NotUserVisible = new(
+        @"AppDiagnostics|_diagnosticsOutput|LogDiagnostics|\.Log\.Write|[Tt]ransactionLog|Console\.Write|throw new |^\s*\$?""\[|\?\? \$?""",
+        RegexOptions.Compiled);
+
+    // Celowe polskie literały poza lokalizacją (plik -> fragmenty linii).
+    private static readonly Dictionary<string, string[]> AllowedPolishLiterals = new(StringComparer.OrdinalIgnoreCase)
+    {
+        // Dopasowanie po treści komunikatów Core (po polsku): logika, nie wyświetlany tekst.
+        ["Services/InstallationSilentUserInteraction.cs"] = ["spróbować ponownie", "Czy chcesz spróbować", "nieznanego błędu", "Przekroczono maksymalną"],
+        // Wykrywanie poziomu logu po słowach kluczowych (PL i EN).
+        ["Services/ConsoleLogger.cs"] = ["błąd", "wyjątek", "ostrzeżenie"],
+        // Tekst zapasowy splasha, zanim serwis lokalizacji jest gotowy.
+        ["App.axaml.cs"] = ["SplashText("],
+        // Zapasowy tekst sprawdzony testem AppSettingsValidationFallbackLocalizationTests (klucz niezaładowany).
+        ["ViewModels/AppSettingsViewModel.cs"] = ["Nie udało się sprawdzić folderu."],
+        // Kontynuacje wielolinijkowych wpisów diagnostyki (początek wywołania jest w poprzedniej linii).
+        ["Program.cs"] = ["[Program]"],
+        ["ViewModels/MainWindowViewModel.BulkOperations.cs"] = ["pozycja pominięta"],
+        ["ViewModels/MainWindowViewModel.Updates.cs"] = ["pomijam pozycję"],
+        ["ViewModels/MainWindowViewModel.SteamHeadlessCheck.cs"] = ["zamknięto:"],
+    };
+
+    [Fact]
+    public void CodeHasNoHardcodedPolishUserText()
+    {
+        var root = Path.Combine(RepoRoot(), "SUSModder");
+        var offenders = new List<string>();
+        foreach (var path in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+        {
+            var rel = Path.GetRelativePath(root, path).Replace('\\', '/');
+            if (rel.StartsWith("obj/", StringComparison.Ordinal) || rel.StartsWith("bin/", StringComparison.Ordinal)) continue;
+            AllowedPolishLiterals.TryGetValue(rel, out var allowed);
+            var lines = File.ReadAllLines(path);
+            for (var i = 0; i < lines.Length; i++)
+            {
+                var line = lines[i];
+                if (line.TrimStart().StartsWith("//", StringComparison.Ordinal) || !PolishLiteral.IsMatch(line) || NotUserVisible.IsMatch(line)) continue;
+                if (allowed is not null && allowed.Any(a => line.Contains(a, StringComparison.Ordinal))) continue;
+                offenders.Add($"{rel}:{i + 1}: {line.Trim()}");
+            }
+        }
+        Assert.Empty(offenders);
+    }
+
+    private static readonly Regex PolishAxamlText = new("(?:Text|Content|Header|Title|Watermark|ToolTip\\.Tip)=\"[^\"{]*[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ][^\"]*\"", RegexOptions.Compiled);
+
+    [Fact]
+    public void AxamlHasNoHardcodedPolishText()
+    {
+        var root = Path.Combine(RepoRoot(), "SUSModder");
+        var offenders = new List<string>();
+        foreach (var path in Directory.EnumerateFiles(root, "*.axaml", SearchOption.AllDirectories))
+        {
+            var rel = Path.GetRelativePath(root, path).Replace('\\', '/');
+            // Wybór języka jest dwujęzyczny z założenia (pokazywany, zanim język zostanie wybrany).
+            if (rel.StartsWith("obj/", StringComparison.Ordinal) || rel.StartsWith("bin/", StringComparison.Ordinal)
+                || rel == "Views/LanguageSelectionDialog.axaml") continue;
+            offenders.AddRange(PolishAxamlText.Matches(XmlComment.Replace(File.ReadAllText(path), "")).Select(m => $"{rel}: {m.Value}"));
+        }
+        Assert.Empty(offenders);
+    }
+
     private static string RepoRoot()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)

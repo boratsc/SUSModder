@@ -1088,7 +1088,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         // Przycisk Anuluj z motywami
         var cancelButton = new Button
         {
-            Content = "Anuluj",
+            Content = L("UI.Buttons.Cancel"),
             Width = 90,
             Height = 32,
             Background = this.FindResource("SecondaryBackgroundBrush") as IBrush,
