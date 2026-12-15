@@ -806,6 +806,7 @@ public ReactiveCommand<Unit, Unit> CreateLocalPackCommand { get; } = null!;
             CheckForAppUpdatesCommand.ThrownExceptions.Subscribe(HandleCommandError);
             // SUS-49 C5: wyjątek spoza runnera to dialog, nie zamknięcie aplikacji przez domyślny handler ReactiveUI.
             UninstallCommand.ThrownExceptions.Subscribe(HandleCommandError);
+            UpdateCommand.ThrownExceptions.Subscribe(HandleCommandError);
 
             AppDiagnostics.Write("[MainWindowViewModel] Starting Discord icon preloader...");
             _ = Task.Run(async () =>

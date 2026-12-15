@@ -55,6 +55,38 @@ public sealed class OperationGuardWiringTests
         Assert.Contains("UninstallCommand.ThrownExceptions.Subscribe(HandleCommandError);", vm);
     }
 
+    // SUS-49 etap 4: ręczne „Aktualizuj" trzyma rezerwację od sprawdzenia katalogu do końca aktualizacji
+    // i woła rdzeń bezpośrednio (obwiednia UpdateSingleModWithDialogAsync dostałaby odmowę od własnej rezerwacji).
+    [Fact]
+    public void ManualUpdateRunsThroughTheRunnerAndCallsTheCoreUnderItsReservation()
+    {
+        var update = Method(Source("ModOperations"), "private async Task UpdateSelectedModAsync()");
+
+        var run = update.IndexOf("await Operations.RunAsync(new ModItemOperationTarget(currentSelectedMod)", StringComparison.Ordinal);
+        Assert.True(run >= 0);
+        Assert.True(run < update.IndexOf("CheckSingleModUpdateAsync(", StringComparison.Ordinal));
+        Assert.True(run < update.IndexOf("await UpdateModCoreAsync(currentSelectedMod, null,", StringComparison.Ordinal));
+        Assert.Contains("checkedUpdate: updatedModConfig", update);
+        Assert.DoesNotContain("UpdateSingleModWithDialogAsync(", update);
+        Assert.Contains("CountsAsInstallation = true", update);
+        Assert.Contains("ModOperations.ModBusy", update);
+        Assert.Contains("ModOperations.UpdateError", update);
+        // Odświeżenia po operacji w After (po zwolnieniu licznika, wyjątek do logu); komunikat sukcesu po nich.
+        var after = update.IndexOf("After = ", StringComparison.Ordinal);
+        Assert.True(after > run && after < update.IndexOf("CheckForModUpdatesForStatusBarAsync(force: true)", StringComparison.Ordinal));
+        Assert.True(update.LastIndexOf("ModOperations.SuccessTitle", StringComparison.Ordinal) > update.IndexOf("});", after, StringComparison.Ordinal));
+        Assert.DoesNotContain("IsInstalling = true", update);
+        Assert.DoesNotContain("finally", update);
+    }
+
+    [Fact]
+    public void ManualUpdateCommandIsTaskBasedWithErrorHandler()
+    {
+        var vm = Source("cs");
+        Assert.Contains("UpdateCommand = ReactiveCommand.CreateFromTask(UpdateSelectedModAsync);", vm);
+        Assert.Contains("UpdateCommand.ThrownExceptions.Subscribe(HandleCommandError);", vm);
+    }
+
     [Fact]
     public void LaunchRunsThroughTheRunnerSoSUStatsDecisionIsUnderTheReservation()
     {

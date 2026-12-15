@@ -589,8 +589,7 @@ namespace SUSModder.ViewModels
             UpdateProgressDialog? progressDialog,
             ApprovedUpdateTarget? approvedTarget = null,
             Action? onTargetDrift = null,
-            Action<string>? onFailure = null,
-            ModConfiguration? checkedUpdate = null)
+            Action<string>? onFailure = null)
         {
             // Odmowa i wyjątek spoza rdzenia idą tym samym kanałem co błąd aktualizacji (podsumowanie, onFailure),
             // bez cofania konfiguracji: nic jeszcze nie zostało zapisane.
@@ -609,7 +608,7 @@ namespace SUSModder.ViewModels
                 ShowProgress = progressDialog == null,
                 OnBusy = () => RecordFailure("Updates.ModBusy"),
                 OnError = _ => RecordFailure("Updates.TransactionNotStarted")
-            }, async () => await UpdateModCoreAsync(modItem, progressDialog, approvedTarget, onTargetDrift, onFailure, checkedUpdate)
+            }, async () => await UpdateModCoreAsync(modItem, progressDialog, approvedTarget, onTargetDrift, onFailure)
                 ? OperationOutcome.Succeeded
                 : OperationOutcome.Failed);
             return outcome == OperationOutcome.Succeeded;
