@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SUSModder.ViewModels"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:fic="using:FluentIcons.Common"
+             x:Class="SUSModder.Views.ModChangelogView"
+             x:DataType="vm:ModChangelogViewModel">
+
+	<!-- Treść ModChangelogDialog (SUS-50): informacja o fallbacku języka, stany i przewijana lista wpisów. -->
+	<Grid RowDefinitions="Auto,*">
+		<TextBlock Grid.Row="0"
+		           Text="{Binding FallbackLanguageNotice}"
+		           FontSize="12"
+		           Foreground="{DynamicResource WarningTextBrush}"
+		           HorizontalAlignment="Center"
+		           TextAlignment="Center"
+		           TextWrapping="Wrap"
+		           Margin="0,0,0,10"
+		           IsVisible="{Binding ShowFallbackNotice}"/>
+
+		<ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+			<StackPanel Spacing="12">
+				<!-- Loading -->
+				<StackPanel IsVisible="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:ModChangelogState.Loading}}"
+				            HorizontalAlignment="Center" Margin="0,40">
+					<TextBlock Text="{Binding StatusMessage}"
+					           FontSize="14"
+					           Foreground="{DynamicResource TextSecondaryBrush}"
+					           HorizontalAlignment="Center"/>
+				</StackPanel>
+
+				<!-- Empty -->
+				<StackPanel IsVisible="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:ModChangelogState.Empty}}"
+				            HorizontalAlignment="Center" Margin="0,40">
+					<ic:SymbolIcon Symbol="{x:Static fic:Symbol.Info}" FontSize="32"
+					               Foreground="{DynamicResource TextMutedBrush}"
+					               HorizontalAlignment="Center"/>
+					<TextBlock Text="{Binding StatusMessage}"
+					           FontSize="14"
+					           Foreground="{DynamicResource TextSecondaryBrush}"
+					           Margin="0,8,0,0"
+					           HorizontalAlignment="Center"
+					           TextAlignment="Center"/>
+				</StackPanel>
+
+				<!-- Error -->
+				<StackPanel IsVisible="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:ModChangelogState.Error}}"
+				            HorizontalAlignment="Center" Margin="0,40">
+					<ic:SymbolIcon Symbol="{x:Static fic:Symbol.Warning}" FontSize="32"
+					               Foreground="{DynamicResource DangerBrush}"
+					               HorizontalAlignment="Center"/>
+					<TextBlock Text="{Binding StatusMessage}"
+					           FontSize="14"
+					           Foreground="{DynamicResource TextSecondaryBrush}"
+					           Margin="0,8,0,0"
+					           HorizontalAlignment="Center"
+					           TextAlignment="Center"
+					           TextWrapping="Wrap"/>
+				</StackPanel>
+
+				<!-- Entries (code-behind populates with Markdown-rendered content) -->
+				<StackPanel x:Name="EntriesPanel"
+				            IsVisible="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:ModChangelogState.Success}}"/>
+			</StackPanel>
+		</ScrollViewer>
+	</Grid>
+</UserControl>

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Themes.Fluent;
+using ReactiveUI.Avalonia.Reactive;
 using SUSModder.Tests.Headless;
 
 // Rejestracja dotyczy tylko testów z [AvaloniaFact]/[AvaloniaTheory]; pozostałe testy w assembly
@@ -23,5 +24,9 @@ public static class HeadlessTestAppBuilder
 {
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<HeadlessTestApp>()
-            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = true });
+            // Skia zamiast atrapy rysowania: testy widoczności mogą wyrenderować klatkę (CaptureRenderedFrame).
+            .UseSkia()
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+            // Jak Program.cs: aktywacja widoków ReactiveUI (MainWindow jest ReactiveWindow i woła WhenActivated).
+            .UseReactiveUI(_ => { });
 }

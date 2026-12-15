@@ -285,7 +285,8 @@ public sealed class VersionChangeTransactionTests : IDisposable
         Assert.True(fail > read && fail < touched,
             "Odmowa platformy musi iść przez FailAsync przed zapisem konfiguracji");
         Assert.DoesNotContain("ShowPostInstallFailureFlowAsync", method);
-        Assert.Contains("finally", method);
+        // Sprzątanie (rezerwacja, licznik, karta) przy każdym wyjściu robi runner (SUS-49 etap 4).
+        Assert.Contains("await Operations.RunAsync(new ModItemOperationTarget(modItem)", method);
         // Platforma czytana bezpośrednio z ustawień, wzorem ścieżki aktualizacji: DeterminePlatform
         // połyka błąd odczytu i zwraca steam, więc nie wolno go tu użyć (SUS-44).
         Assert.Contains("_userSettingsService.LoadUserSettings().Mode", method);
@@ -304,15 +305,16 @@ public sealed class VersionChangeTransactionTests : IDisposable
         var read = method.IndexOf("ModInstallTargetResolver.ReadPlatform(", StringComparison.Ordinal);
         int resolve = method.IndexOf("ModInstallTargetResolver.Resolve(platform, tempModConfig)", StringComparison.Ordinal);
         int run = method.IndexOf(".RunAsync(target,", StringComparison.Ordinal);
-        int finallyIndex = method.IndexOf("finally", StringComparison.Ordinal);
+        // SUS-49: sprzątanie (flaga, rezerwacja, licznik) robi OperationRunner; flow błędu idzie po jego powrocie.
+        int finallyIndex = method.IndexOf("if (outcome == OperationOutcome.Busy)", StringComparison.Ordinal);
         int failureFlow = method.IndexOf("await ShowPostInstallFailureFlowAsync(modItem, installResult,", StringComparison.Ordinal);
 
         Assert.True(read >= 0, "Zmiana wersji musi sprawdzić platformę");
         Assert.True(read < resolve, "Sprawdzenie platformy przed wyliczeniem celu");
         Assert.True(resolve < run, "Cel przed transakcją");
         Assert.Contains("Updates.PlatformUnknown", method);
-        Assert.Contains("finally", method);
-        Assert.Contains("ExitInstallation();", method);
+        Assert.Contains("await Operations.RunAsync(new ModItemOperationTarget(modItem)", method);
+        Assert.Contains("CountsAsInstallation = true", method);
         // Czytamy ustawienia bezpośrednio (nie przez DeterminePlatform, który maskuje błąd jako steam)
         // i tylko raz — dokładnie ta sprawdzona wartość trafia dalej.
         Assert.Contains("_userSettingsService.LoadUserSettings().Mode", method);
@@ -354,7 +356,8 @@ public sealed class VersionChangeTransactionTests : IDisposable
         int epic = method.IndexOf("await InstallEpicModAsync(currentSelectedMod", StringComparison.Ordinal);
         int steam = method.IndexOf("await InstallSteamModAsync(currentSelectedMod", StringComparison.Ordinal);
         int vt = method.IndexOf("currentSelectedMod.IsVtRisky", StringComparison.Ordinal);
-        int finallyIndex = method.IndexOf("finally", StringComparison.Ordinal);
+        // SUS-49: sprzątanie robi OperationRunner; flow błędu idzie po jego powrocie.
+        int finallyIndex = method.IndexOf("if (outcome is OperationOutcome.Busy or OperationOutcome.Cancelled)", StringComparison.Ordinal);
         int failureFlow = method.IndexOf("await ShowPostInstallFailureFlowAsync(currentSelectedMod, installResult,", StringComparison.Ordinal);
 
         // Platforma czytana dokładnie raz, względem ustawień sprawdzanych tą samą walidacją co aktualizacja.
@@ -381,8 +384,8 @@ public sealed class VersionChangeTransactionTests : IDisposable
         Assert.Contains("ModInstallResult.Failed(", catchBlock);
 
         // Istniejące sprzątanie i komunikacja porażki nietknięte, a komunikat idzie PO finally.
-        Assert.True(failureFlow > finallyIndex, "Flow błędu musi być PO finally, nie w catch");
-        Assert.Contains("ExitInstallation();", method);
+        Assert.True(finallyIndex > 0 && failureFlow > finallyIndex, "Flow błędu musi być PO sprzątaniu, nie w catch");
+        Assert.Contains("CountsAsInstallation = true", method);
         Assert.DoesNotContain("ShowPostInstallFailureFlowAsync(str", method);
     }
 

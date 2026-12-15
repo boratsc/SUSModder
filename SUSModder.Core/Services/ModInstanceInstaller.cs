@@ -84,6 +84,8 @@ namespace SUSModder.Core.Services
             userCallbacks ??= new ModManagerUserCallbacks();
 
             var installPath = ResolveInstallPath(displayName, requestedInstallPath);
+            // Równoległa instalacja do tego samego katalogu odpada od razu, inaczej jej sprzątanie skasowałoby cudze pliki.
+            using var pathClaim = ClaimInstallPath(installPath);
             EnsurePathCanBeUsedForNewInstance(installPath);
 
             // Naprawa sprząta własnymi siłami (potrzebuje plików do wznowienia), reszta nie zostawia osieroconego katalogu.
@@ -135,7 +137,17 @@ namespace SUSModder.Core.Services
                 UpdatedAt = now
             };
 
-            _instances.AddInstance(instance);
+            try
+            {
+                _instances.AddInstance(instance);
+            }
+            catch
+            {
+                // Pliki są już na dysku, a wpisu nie ma: bez sprzątania ponowna próba trafiłaby na mod_instance_target_not_empty.
+                if (cleanupOnFailure)
+                    CleanupFailedNewInstall(installPath, targetExisted, log);
+                throw;
+            }
             try
             {
                 await SaveInstallationMapV2Async(instance, fullMod, log);
@@ -787,6 +799,23 @@ namespace SUSModder.Core.Services
                 .ToArray();
             var sanitized = new string(chars).Trim();
             return string.IsNullOrWhiteSpace(sanitized) ? "Modpack" : sanitized;
+        }
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> ActiveInstallPaths =
+            new(StringComparer.OrdinalIgnoreCase);
+
+        // shortcut: blokada tylko w obrębie procesu (dwa uruchomienia aplikacji nadal mogłyby się ścigać), do ewentualnego pliku-blokady.
+        private static IDisposable ClaimInstallPath(string installPath)
+        {
+            var key = Path.TrimEndingDirectorySeparator(Path.GetFullPath(installPath));
+            if (!ActiveInstallPaths.TryAdd(key, 0))
+                throw new IOException("mod_instance_target_not_empty");
+            return new PathClaim(key);
+        }
+
+        private sealed class PathClaim(string key) : IDisposable
+        {
+            public void Dispose() => ActiveInstallPaths.TryRemove(key, out _);
         }
 
         /// <summary>Usuwa to, co stworzyła nieudana próba: cały katalog, a jeśli istniał (pusty) przed próbą, tylko jego zawartość.</summary>

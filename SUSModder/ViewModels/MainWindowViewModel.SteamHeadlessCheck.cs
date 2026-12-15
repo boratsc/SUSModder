@@ -78,7 +78,7 @@ namespace SUSModder.ViewModels
             {
                 result = await RunSteamLoginCheckOnceAsync();
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 await ShowErrorDialogAsync(
                     _localizationService.Get("UI.Repair.Error"),
@@ -117,7 +117,7 @@ namespace SUSModder.ViewModels
                 {
                     result = await RunSteamLoginCheckOnceAsync(allowUnknownBranch: true);
                 }
-                catch (Exception ex)
+                catch (Exception)
                 {
                     await ShowErrorDialogAsync(
                         _localizationService.Get("UI.Repair.Error"),

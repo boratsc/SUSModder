@@ -54,7 +54,7 @@
       "Category": {
         "ModInstallations": "Instalacje modów", "VanillaArchive": "Archiwa vanilla (cache)",
         "VanillaExtractedCache": "Rozpakowany cache vanilla", "InstallWorkspace": "Katalogi robocze instalacji",
-        "Unclassified": "Dane nieklasyfikowane", "Unknown": "Inne"
+        "VanillaCacheLeftover": "Pozostałości po pobieraniu vanilla", "Unclassified": "Dane nieklasyfikowane", "Unknown": "Inne"
       },
       "Eligibility": { "MeasurementOnly": "tylko pomiar" },
       "Reason": {
@@ -64,7 +64,8 @@
         "mod_installation": "Dane instalacji moda — chronione.", "protected_data": "Dane chronione — poza zakresem sprzątania.",
         "unclassified_data": "Brak właściciela i klasyfikacji — traktowane jako chronione.",
         "linked_entry_not_followed": "Dowiązanie (junction/symlink) — cel nie jest śledzony.",
-        "safety_not_proven": "Bezpieczeństwo usunięcia nieudowodnione — pozycja tylko do pomiaru."
+        "safety_not_proven": "Bezpieczeństwo usunięcia nieudowodnione — pozycja tylko do pomiaru.",
+        "vanilla_cache_leftover": "Pozostałość po przerwanym lub nieudanym pobraniu vanilla - stare katalogi są usuwane automatycznie przy następnym pobieraniu."
       },
       "Open": "Podsumowanie miejsca na dysku",
       "StatusUnavailable": "Rozmiar niedostępny",
@@ -872,6 +873,7 @@
       "Step3Desc": "Wybierz go z katalogu i kliknij Zainstaluj.",
       "Message": "SUSModder nie znalazł instalacji gry Among Us w systemie.\n\nAby wskazać grę ręcznie, kliknij „Przeglądaj” i wybierz plik Among Us.exe z folderu gry Steam (zwykle: …\\steamapps\\common\\Among Us\\Among Us.exe).\n\nUpewnij się, że Among Us jest zainstalowany w bibliotece Steam.",
       "BrowseButton": "Wybierz folder gry",
+      "PickerTitle": "Wybierz plik Among Us.exe",
       "CloseButton": "Pomiń na teraz",
       "InvalidFileTitle": "Nieprawidłowy plik",
       "InvalidFileMessage": "Wybrany plik musi nazywać się „Among Us.exe” i pochodzić z folderu instalacji gry Among Us w Steam."
@@ -902,6 +904,7 @@
       "StatusScanCode": "Zeskanuj kod w aplikacji Steam na telefonie.",
       "StatusWaitingForQr": "Oczekiwanie na kod QR ze Steam...",
       "StatusFailed": "Logowanie nie powiodło się.",
+      "ErrorDetails": "Nie udało się pobrać gry ze Steam. Sprawdź połączenie z internetem i spróbuj ponownie albo użyj kopii zapasowej (7z).",
       "FallbackButton": "Użyj kopii zapasowej (7z)",
       "CancelButton": "Anuluj"
     },
@@ -1258,7 +1261,7 @@
     "PartialMessage": "{0}.\n{1}.\n\nCo poszło nie tak:\n{2}",
     "ErrorFileExists": "Plik o nazwie '{0}' już istnieje. Wybierz inną nazwę.",
     "ErrorInvalidChars": "Nazwa '{0}' ma znaki, których nie można użyć. Użyj liter, cyfr i spacji.",
-    "ErrorRenameFailed": "Nie udało się zmienić nazwy pliku '{0}'. Szczegóły: {1}",
+    "ErrorRenameFailed": "Nie udało się zmienić nazwy pliku '{0}'. Sprawdź, czy plik nie jest otwarty w innym programie.",
     "SaveFailed": "Coś nie wyszło przy zapisywaniu zmian. Szczegóły zapisano w logu."
   },
   "SUStatsConfirm": {
@@ -1311,6 +1314,10 @@
     "NoGuilds": "Brak serwerów z aktywnym SUStats",
     "LoadingGuilds": "Pobieranie serwerów...",
     "LoginError": "Błąd logowania: {0}",
+    "CallbackTitle": "Autoryzacja zakończona",
+    "CallbackBody": "Możesz zamknąć to okno i wrócić do aplikacji SUSModder.",
+    "ListenerStartFailed": "Nie można uruchomić nasłuchiwania na porcie {0}.",
+    "CallbackMissingCode": "Odpowiedź z Discorda nie zawiera kodu autoryzacyjnego.",
     "SessionExpired": "Sesja Discord wygasła. Zaloguj się ponownie.",
     "BrowserOpenFailed": "Nie udało się otworzyć przeglądarki systemowej.",
     "LoginPrompt": "Aby korzystać ze statystyk, zaloguj się przez Discord.",
@@ -1444,6 +1451,7 @@
     "InfoTitle": "Informacja",
     "AlreadyLatestVersion": "Mod '{0}' jest już w najnowszej wersji.",
     "SuccessTitle": "Sukces",
+    "ModBusy": "Ten mod ma teraz trwającą operację (instalacja, aktualizacja, odinstalowanie lub uruchomienie). Poczekaj na zakończenie i spróbuj ponownie.",
     "StartingUninstall": "Rozpoczynanie odinstalowywania...",
     "DeletingFiles": "Usuwanie plików...",
     "IncompleteUninstall": "Nie udało się całkowicie usunąć katalogu moda '{0}'.\n\nKatalog: {1}\n\nNiektóre pliki mogą nadal istnieć. Spróbuj usunąć je ręcznie lub zrestartować komputer i spróbować ponownie.",
@@ -1494,6 +1502,7 @@
     "DllUpdateFailed": "Nie udało się zaktualizować {0} w żadnej lokalizacji.\n\nNieudane lokalizacje:\n• {1}",
     "DllUpdateFailedTitle": "Błąd aktualizacji",
     "DllUpdateError": "Błąd podczas aktualizacji {0}. Szczegóły zapisano w logu.",
+    "DllUpdateInstalling": "Pobieranie i instalacja...",
     "DllCheckError": "Błąd podczas sprawdzania aktualizacji DLL. Szczegóły zapisano w logu.",
     "FullMod": {
       "RestoringDllAddons": "Przywracanie {0} addonów DLL...",
@@ -1530,6 +1539,7 @@
     "UnreadOverlay": "{0} nowych wiadomości",
     "ContextMenu": {
       "Restore": "Przywróć SUSModder",
+      "LaunchMod": "Uruchom {0}",
       "Exit": "Zamknij"
     },
     "FirstMinimize": {
@@ -1636,6 +1646,7 @@
     "CodeEntryTitle": "Kod zestawu modów",
     "CodeEntryPrompt": "Wklej kod otrzymany od znajomego:",
     "CodeEntryPlaceholder": "XXXX-XXXX-XXXX",
+    "PackOperationBusy": "Ten zestaw jest teraz aktualizowany, naprawiany lub uruchamiany. Poczekaj na zakończenie i spróbuj ponownie.",
     "PackNotFound": "Zestaw nie istnieje lub wygasł",
     "InstallSuccess": "Zestaw zainstalowany pomyślnie!",
     "InstallPartial": "Zestaw zainstalowany częściowo (niektóre elementy pominięte)",
@@ -1786,7 +1797,7 @@
     "Empty": "Brak changeloga dla tego moda.",
     "Error": "Nie udało się pobrać changeloga. Spróbuj ponownie później.",
     "OpenRelease": "Otwórz release na GitHub",
-    "FallbackLanguageNotice": "Tłumaczenie po polsku nie jest jeszcze gotowe — pokazujemy wersję angielską."
+    "FallbackLanguageNotice": "Tłumaczenie po polsku nie jest jeszcze gotowe, pokazujemy wersję angielską."
   },
   "LaunchDiagnostics": {
     "TitleSuccess": "Diagnostyka uruchomienia",

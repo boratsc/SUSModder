@@ -117,9 +117,10 @@ public class ModPackInstallerFailureTests : IDisposable
         var result = await ctx.Installer.InstallPackAsync(
             Pack(new ModPackDllMod { DllModId = 20, DllModVersion = "2.0" }), "steam", ct: TestContext.Current.CancellationToken);
 
-        // BUG?: wynik ogólny to Success mimo nieudanego dodatku (zdecydowało "InstalledMods.Count > 0"); wołający musi
-        // sam sprawdzić FailedMods, inaczej zestaw z brakującym dodatkiem wygląda jak w pełni zainstalowany.
+        // Zamierzone: wynik częściowy. Success=true (mod główny jest zainstalowany), a porażkę niesie FailedMods;
+        // ModPackInstallResult.IsPartial i ostrzeżenie w MainWindowViewModel.ModInstances opierają się na tej parze.
         Assert.True(result.Success);
+        Assert.True(result.IsPartial);
         Assert.Contains("AleLuduMod", result.FailedMods);
         Assert.Contains("Town of Us", result.InstalledMods);
         var instance = Assert.Single(ctx.Repo.GetAllInstances());

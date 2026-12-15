@@ -113,7 +113,13 @@ namespace SUSModder.ViewModels
         /// </summary>
         private void SyncIsAnyModInstalling()
         {
-            IsAnyModInstalling = _activeInstallationsCount > 0;
+            // Licznik czytany i flaga ustawiana razem na wątku UI: spóźniony zapis z wątku puli (kolejka, aktualizacja
+            // w tle) nie nadpisze nowszej wartości, bo każde Post czyta licznik dopiero w chwili wykonania.
+            void Apply() => IsAnyModInstalling = System.Threading.Volatile.Read(ref _activeInstallationsCount) > 0;
+            if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+                Apply();
+            else
+                Avalonia.Threading.Dispatcher.UIThread.Post(Apply);
         }
 
         /// <summary>
@@ -134,22 +140,31 @@ namespace SUSModder.ViewModels
             SyncIsAnyModInstalling();
         }
 
-        // SUS-66: jedna instalacja/aktualizacja na mod naraz. IsInstalling tego nie zapewnia: ścieżka
-        // automatyczna go nie sprawdza, a ręczna ustawia go przed wejściem do wspólnej aktualizacji.
-        private readonly HashSet<string> _modsInOperation = new(StringComparer.OrdinalIgnoreCase);
+        // SUS-66: jedna operacja na mod naraz. IsInstalling tego nie zapewnia: aktualizacja moda wchodzi
+        // tylko po rezerwacji (OperationOptions.IgnoreTargetBusy). Rezerwuje wyłącznie OperationRunner.
+        private readonly SUSModder.Core.Utilities.ModOperationReservations _modReservations = new();
 
-        /// <summary>Rezerwuje mod na czas całej operacji, łącznie z cofnięciem konfiguracji po błędzie.</summary>
-        internal bool TryReserveModOperation(string modName)
-        {
-            lock (_installationLock)
-                return _modsInOperation.Add(modName ?? string.Empty);
-        }
+        // SUS-49: wspólna obwiednia operacji (rezerwacja + blokada karty + licznik + sprzątanie + siatka na wyjątki).
+        private SUSModder.Core.Utilities.OperationRunner? _operationRunner;
+        private SUSModder.Core.Utilities.OperationRunner Operations => _operationRunner ??= new(
+            action => Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(action).GetTask(),
+            _modReservations,
+            EnterInstallation,
+            ExitInstallation,
+            AppDiagnostics.Write);
 
-        internal void ReleaseModOperation(string modName)
+        /// <summary>Opcje operacji na zestawie: odmowa = toast, wyjątek = dialog z przyczyną z kodu Core (C9).</summary>
+        private SUSModder.Core.Utilities.OperationOptions PackOperation(
+            string errorTitle, Func<SUSModder.Core.Utilities.OperationOutcome, Task>? after = null) => new()
         {
-            lock (_installationLock)
-                _modsInOperation.Remove(modName ?? string.Empty);
-        }
+            OnBusy = () =>
+            {
+                ToastService.ShowWarning(_localizationService.Get("ModPacks.PackOperationBusy"));
+                return Task.CompletedTask;
+            },
+            OnError = ex => ShowErrorDialogAsync(FormatPackInstanceError(ex), errorTitle),
+            After = after
+        };
 
         // Velopack update service - musi być jako pole aby móc reinicjalizować po zmianie kanału
         private VelopackUpdateService? _velopackUpdateService;
@@ -730,7 +745,7 @@ public ReactiveCommand<Unit, Unit> CreateLocalPackCommand { get; } = null!;
             TogglePaneCommand = ReactiveCommand.Create(TogglePane);
             InstallCommand = ReactiveCommand.Create(Install);
             InstallWithVersionSelectionCommand = ReactiveCommand.CreateFromTask(InstallWithVersionSelection);
-            UninstallCommand = ReactiveCommand.Create(Uninstall);
+            UninstallCommand = ReactiveCommand.CreateFromTask(UninstallAsync);
             LaunchCommand = ReactiveCommand.Create(Launch);
             UpdateCommand = ReactiveCommand.CreateFromTask(UpdateSelectedModAsync);
             CheckDllUpdatesCommand = ReactiveCommand.CreateFromTask(CheckDllUpdates);
@@ -789,6 +804,9 @@ public ReactiveCommand<Unit, Unit> CreateLocalPackCommand { get; } = null!;
 
             FixBlackScreenCommand.ThrownExceptions.Subscribe(HandleCommandError);
             CheckForAppUpdatesCommand.ThrownExceptions.Subscribe(HandleCommandError);
+            // SUS-49 C5: wyjątek spoza runnera to dialog, nie zamknięcie aplikacji przez domyślny handler ReactiveUI.
+            UninstallCommand.ThrownExceptions.Subscribe(HandleCommandError);
+            UpdateCommand.ThrownExceptions.Subscribe(HandleCommandError);
 
             AppDiagnostics.Write("[MainWindowViewModel] Starting Discord icon preloader...");
             _ = Task.Run(async () =>
@@ -817,10 +835,18 @@ public ReactiveCommand<Unit, Unit> CreateLocalPackCommand { get; } = null!;
 
                 SelectedMod = mod;
 
-                if (!string.IsNullOrEmpty(mod.InstallPath))
-                    await LaunchModItemAsync(mod);
-                else
-                    await InstallModItemAsync(mod, showPostInstallFlow: true);
+                // SUS-49 C5: async lambda = async void; wyjątek nie może zamknąć aplikacji.
+                try
+                {
+                    if (!string.IsNullOrEmpty(mod.InstallPath))
+                        await LaunchModItemAsync(mod);
+                    else
+                        await InstallModItemAsync(mod, showPostInstallFlow: true);
+                }
+                catch (Exception ex)
+                {
+                    HandleCommandError(ex);
+                }
             });
         }
 
@@ -838,6 +864,12 @@ public ReactiveCommand<Unit, Unit> CreateLocalPackCommand { get; } = null!;
         private void ToggleFabModPackActions()
         {
             IsFabModPackActionsExpanded = !IsFabModPackActionsExpanded;
+        }
+
+        private ReactiveCommand<TParam, Unit> ReportingErrors<TParam>(ReactiveCommand<TParam, Unit> command)
+        {
+            command.ThrownExceptions.Subscribe(HandleCommandError);
+            return command;
         }
 
         private void HandleCommandError(Exception ex)

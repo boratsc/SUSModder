@@ -423,6 +423,26 @@ public sealed class StorageCleanupPlanner : IDisposable
                             continue;
                         }
 
+                        if (versionEntry.Name.StartsWith(VanillaCacheService.StagingPrefix, StringComparison.Ordinal)
+                            || versionEntry.Name.StartsWith(VanillaCacheService.InvalidPrefix, StringComparison.Ordinal))
+                        {
+                            // Pozostałość po przerwanym pobraniu albo odłożony niepoprawny cache — nie jest rozpakowanym cache.
+                            drafts.Add(new PlanEntryDraft
+                            {
+                                Entry = new StorageCleanupEntry
+                                {
+                                    Id = $"vanilla_leftover:{versionEntry.Name}",
+                                    Category = StorageCleanupCategory.VanillaCacheLeftover,
+                                    Path = versionEntry.FullName,
+                                    OwnerRoot = vanillaRoot,
+                                    Eligibility = StorageCleanupEligibility.MeasurementOnly,
+                                    SkipReason = StorageCleanupSkipReason.SafetyNotProven,
+                                    ReasonCode = StorageCleanupRules.ReasonVanillaCacheLeftover
+                                }
+                            });
+                            continue;
+                        }
+
                         drafts.Add(new PlanEntryDraft
                         {
                             Entry = new StorageCleanupEntry

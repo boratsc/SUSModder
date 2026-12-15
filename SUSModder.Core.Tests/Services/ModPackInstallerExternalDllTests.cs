@@ -106,9 +106,10 @@ public sealed class ModPackInstallerExternalDllTests : IDisposable
         Assert.DoesNotContain("ext.dll", result.InstalledMods);
         Assert.False(File.Exists(Path.Combine(PluginsDir, "ext.dll")));
         Assert.Empty(LeftoverTemps());
-        // BUG?: mod główny zainstalowany, więc zestaw z odrzuconym DLL kończy się Success=true
-        // (warunek FailedMods.Count == 0 || InstalledMods.Count > 0); porażka widoczna tylko w FailedMods.
+        // Zamierzone: wynik częściowy (Success=true, bo mod główny jest zainstalowany; odrzucony DLL w FailedMods,
+        // UI pokazuje ostrzeżenie "częściowo" na podstawie IsPartial).
         Assert.True(result.Success);
+        Assert.True(result.IsPartial);
     }
 
     [Theory]

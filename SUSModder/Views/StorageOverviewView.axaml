@@ -1,0 +1,183 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SUSModder.ViewModels"
+             xmlns:loc="using:SUSModder.Services.Localization"
+             x:Class="SUSModder.Views.StorageOverviewView"
+             x:DataType="vm:StorageOverviewViewModel"
+             x:CompileBindings="True"
+             ToolTip.ShowDelay="300">
+
+  <!-- Treść StorageOverviewDialog (SUS-50): ikona i tytuł daje ModalDialog, tu ścieżka, pomiar, kategorie i przyciski. -->
+  <UserControl.Styles>
+    <!-- Karta sekcji -->
+    <Style Selector="Border.overview-card">
+      <Setter Property="Background" Value="{DynamicResource ModCardBackgroundBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource ModCardBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="14,10"/>
+    </Style>
+
+    <!-- Nagłówki -->
+    <Style Selector="TextBlock.overview-heading">
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+    </Style>
+
+    <Style Selector="TextBlock.overview-value">
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+
+    <Style Selector="TextBlock.overview-note">
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+
+    <!-- Banner informacyjny: tylko pomiar -->
+    <Style Selector="Border.measurement-only-banner">
+      <Setter Property="Background" Value="{DynamicResource InfoChipFillBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource InfoChipBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="12,10"/>
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+
+      <!-- R0: nagłówek + ścieżka biblioteki + status -->
+      <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,12">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <TextBlock Classes="overview-value"
+                     Text="{loc:Localize UI.Storage.Overview.LibraryPathHeader}"/>
+          <TextBlock Classes="overview-value"
+                     Text="{Binding LibraryPathText}"
+                     TextTrimming="CharacterEllipsis"
+                     ToolTip.Tip="{Binding LibraryPathText}"
+                     MaxWidth="420"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+          <ProgressBar IsIndeterminate="True"
+                       Width="120"
+                       Height="6"
+                       VerticalAlignment="Center"
+                       IsVisible="{Binding IsMeasuring}"/>
+          <TextBlock Classes="overview-note"
+                     Text="{Binding StatusText}"
+                     IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        </StackPanel>
+      </StackPanel>
+
+      <!-- R1: suma biblioteki + miejsce na wolumenie -->
+      <Border Grid.Row="1" Classes="overview-card" Margin="0,0,0,10"
+              AutomationProperties.Name="{loc:Localize UI.Storage.Overview.SummarySection}">
+        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="2">
+
+          <TextBlock Grid.Row="0" Grid.Column="0" Classes="overview-heading"
+                     Text="{loc:Localize UI.Storage.Overview.TotalHeader}"/>
+          <TextBlock Grid.Row="0" Grid.Column="2" Classes="overview-value"
+                     FontWeight="SemiBold"
+                     Text="{Binding TotalMeasuredText}"
+                     HorizontalAlignment="Right"/>
+
+          <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Classes="overview-note"
+                     Text="{Binding TotalNoteText}"
+                     IsVisible="{Binding TotalNoteText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+
+          <TextBlock Grid.Row="2" Grid.Column="0" Classes="overview-value"
+                     Text="{loc:Localize UI.Storage.Overview.DriveFreeHeader}"/>
+          <TextBlock Grid.Row="2" Grid.Column="2" Classes="overview-value"
+                     Text="{Binding DriveFreeText}"
+                     HorizontalAlignment="Right"/>
+
+          <TextBlock Grid.Row="3" Grid.Column="0" Classes="overview-value"
+                     Text="{loc:Localize UI.Storage.Overview.DriveTotalHeader}"/>
+          <TextBlock Grid.Row="3" Grid.Column="2" Classes="overview-value"
+                     Text="{Binding DriveTotalText}"
+                     HorizontalAlignment="Right"/>
+        </Grid>
+      </Border>
+
+      <!-- R2: banner „tylko pomiar” (decyzja bezpieczeństwa 3.1: brak akcji kasowania) -->
+      <Border Grid.Row="2" Classes="measurement-only-banner" Margin="0,0,0,10">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Text="🧮" FontSize="16" VerticalAlignment="Top"
+                     AutomationProperties.Name="{loc:Localize UI.Storage.Overview.MeasurementOnlyBanner}"/>
+          <StackPanel Spacing="2" MaxWidth="560">
+            <TextBlock Classes="overview-heading"
+                       Text="{loc:Localize UI.Storage.Overview.MeasurementOnlyBanner}"
+                       TextWrapping="Wrap"/>
+            <TextBlock Classes="overview-note"
+                       Text="{loc:Localize UI.Storage.Overview.NoCleanupExplanation}"
+                       TextWrapping="Wrap"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- R3: kategorie + ostatni pomiar -->
+      <Grid Grid.Row="3" RowDefinitions="*,Auto">
+        <ScrollViewer Grid.Row="0" Margin="0,0,0,4"
+                      VerticalScrollBarVisibility="Auto"
+                      AutomationProperties.Name="{loc:Localize UI.Storage.Overview.CategoriesList}">
+          <ItemsControl ItemsSource="{Binding Categories}"
+                        AutomationProperties.Name="{loc:Localize UI.Storage.Overview.CategoriesList}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:StorageOverviewCategoryRow">
+                <Border Classes="overview-card" Margin="0,0,0,6"
+                        AutomationProperties.Name="{Binding AutomationName}">
+                  <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10">
+                    <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                      <TextBlock Classes="overview-heading" Text="{Binding Name}"/>
+                      <TextBlock Classes="overview-note" Text="{Binding CountText}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Grid.Row="0" Grid.Column="1" Classes="overview-value"
+                               FontWeight="SemiBold"
+                               Text="{Binding SizeText}"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Center"/>
+                    <TextBlock Grid.Row="1" Grid.Column="0" Classes="overview-note"
+                               Text="{Binding ClassificationText}"
+                               ToolTip.Tip="{Binding Explanation}"/>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Classes="overview-note"
+                               HorizontalAlignment="Right"
+                               Text="{loc:Localize UI.Storage.Overview.LogicalUnitNote}"/>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+
+        <TextBlock Grid.Row="1"
+                   Classes="overview-note"
+                   HorizontalAlignment="Right"
+                   Margin="0,0,2,8"
+                   Text="{Binding LastMeasuredText}"
+                   IsVisible="{Binding LastMeasuredText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+      </Grid>
+
+      <!-- R4: przyciski -->
+      <StackPanel Grid.Row="4" Classes="modal-actions" Margin="0,8,0,0">
+        <Button Classes="modal-secondary"
+                Content="{loc:Localize UI.Storage.Overview.Cancel}"
+                Command="{Binding CancelCommand}"
+                IsVisible="{Binding IsMeasuring}"
+                AutomationProperties.Name="{loc:Localize UI.Storage.Overview.Cancel}"/>
+        <Button Classes="modal-secondary"
+                Content="{loc:Localize UI.Storage.Overview.Refresh}"
+                Command="{Binding RefreshCommand}"
+                IsEnabled="{Binding IsMeasuring, Converter={x:Static BoolConverters.Not}}"
+                AutomationProperties.Name="{loc:Localize UI.Storage.Overview.Refresh}"/>
+        <Button Name="CloseButton"
+                Classes="modal-primary"
+                Content="{loc:Localize UI.Storage.Overview.Close}"
+                Command="{Binding CloseCommand}"
+                IsDefault="True"
+                AutomationProperties.Name="{loc:Localize UI.Storage.Overview.Close}"/>
+      </StackPanel>
+    </Grid>
+</UserControl>

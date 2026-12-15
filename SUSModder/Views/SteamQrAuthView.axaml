@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SUSModder.ViewModels"
+             x:Class="SUSModder.Views.SteamQrAuthView"
+             x:DataType="vm:SteamQrAuthDialogViewModel">
+
+	<!-- Treść SteamQrAuthDialog (SUS-50): stan, kod QR (przewijany, gdy nie mieści się w oknie), błąd i postęp.
+	     Tytuł, opis i przyciski (kopia zapasowa, Anuluj) daje ModalDialog. -->
+	<Grid RowDefinitions="Auto,*,Auto">
+		<TextBlock Grid.Row="0"
+		           Text="{Binding StatusText}"
+		           FontWeight="SemiBold"
+		           TextWrapping="Wrap"
+		           HorizontalAlignment="Center"
+		           TextAlignment="Center"
+		           Foreground="{DynamicResource TextPrimaryBrush}"/>
+
+		<Border Grid.Row="1"
+		        Margin="0,12"
+		        Padding="12"
+		        Background="{DynamicResource CardBackgroundBrush}"
+		        BorderBrush="{DynamicResource BorderBrush}"
+		        BorderThickness="1"
+		        CornerRadius="8">
+			<ScrollViewer HorizontalScrollBarVisibility="Auto"
+			              VerticalScrollBarVisibility="Auto">
+				<TextBlock Name="QrText"
+				           Text="{Binding QrDisplay}"
+				           FontFamily="Consolas,Courier New,monospace"
+				           FontSize="11"
+				           LineHeight="12"
+				           TextWrapping="NoWrap"/>
+			</ScrollViewer>
+		</Border>
+
+		<StackPanel Grid.Row="2" Spacing="8">
+			<TextBlock Text="{Binding ErrorText}"
+			           IsVisible="{Binding HasError}"
+			           TextWrapping="Wrap"
+			           Foreground="{DynamicResource DangerBrush}"/>
+			<ProgressBar IsIndeterminate="True"
+			             IsVisible="{Binding IsBusy}"
+			             Height="6"/>
+		</StackPanel>
+	</Grid>
+</UserControl>

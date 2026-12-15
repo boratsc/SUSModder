@@ -54,7 +54,7 @@
       "Category": {
         "ModInstallations": "Mod installations", "VanillaArchive": "Vanilla archives (cache)",
         "VanillaExtractedCache": "Extracted vanilla cache", "InstallWorkspace": "Installer working folders",
-        "Unclassified": "Unclassified data", "Unknown": "Other"
+        "VanillaCacheLeftover": "Vanilla download leftovers", "Unclassified": "Unclassified data", "Unknown": "Other"
       },
       "Eligibility": { "MeasurementOnly": "measurement only" },
       "Reason": {
@@ -64,7 +64,8 @@
         "mod_installation": "Mod installation data — protected.", "protected_data": "Protected data — outside cleanup scope.",
         "unclassified_data": "No owner or classification — treated as protected.",
         "linked_entry_not_followed": "Link (junction/symlink) — target never followed.",
-        "safety_not_proven": "Removal safety not proven — item stays measurement-only."
+        "safety_not_proven": "Removal safety not proven — item stays measurement-only.",
+        "vanilla_cache_leftover": "Leftover of an interrupted or failed vanilla download - old folders are removed automatically on the next download."
       },
       "Open": "Disk space overview",
       "StatusUnavailable": "Size unavailable",
@@ -872,6 +873,7 @@
       "Step3Desc": "Pick one from the catalog and click Install.",
       "Message": "SUSModder could not find an Among Us installation on your system.\n\nTo point to the game manually, click Browse and select the Among Us.exe file from your Steam game folder (usually: …\\steamapps\\common\\Among Us\\Among Us.exe).\n\nMake sure Among Us is installed in your Steam library.",
       "BrowseButton": "Choose game folder",
+      "PickerTitle": "Select Among Us.exe",
       "CloseButton": "Skip for now",
       "InvalidFileTitle": "Invalid file",
       "InvalidFileMessage": "The selected file must be named Among Us.exe and come from the Among Us Steam installation folder."
@@ -902,6 +904,7 @@
       "StatusScanCode": "Scan the code in the Steam app on your phone.",
       "StatusWaitingForQr": "Waiting for the Steam QR code...",
       "StatusFailed": "Login failed.",
+      "ErrorDetails": "Could not download the game from Steam. Check your internet connection and try again, or use the backup copy (7z).",
       "FallbackButton": "Use backup copy (7z)",
       "CancelButton": "Cancel"
     },
@@ -1258,7 +1261,7 @@
     "PartialMessage": "{0}.\n{1}.\n\nWhat went wrong:\n{2}",
     "ErrorFileExists": "A file named '{0}' already exists. Choose a different name.",
     "ErrorInvalidChars": "The name '{0}' has characters that are not allowed. Use letters, numbers and spaces.",
-    "ErrorRenameFailed": "Could not rename the file '{0}'. Details: {1}",
+    "ErrorRenameFailed": "Could not rename the file '{0}'. Check that the file is not open in another program.",
     "SaveFailed": "Something went wrong while saving the changes. Details were saved to the log."
   },
   "SUStatsConfirm": {
@@ -1311,6 +1314,10 @@
     "NoGuilds": "No servers with active SUStats",
     "LoadingGuilds": "Loading servers...",
     "LoginError": "Login error: {0}",
+    "CallbackTitle": "Authorization complete",
+    "CallbackBody": "You can close this window and return to SUSModder.",
+    "ListenerStartFailed": "Could not start listening on port {0}.",
+    "CallbackMissingCode": "The Discord response does not contain an authorization code.",
     "SessionExpired": "Discord session expired. Please sign in again.",
     "BrowserOpenFailed": "Could not open the system browser.",
     "LoginPrompt": "To use statistics, sign in with Discord.",
@@ -1444,6 +1451,7 @@
     "InfoTitle": "Information",
     "AlreadyLatestVersion": "Mod '{0}' is already at the latest version.",
     "SuccessTitle": "Success",
+    "ModBusy": "Another operation is in progress for this mod (install, update, uninstall or launch). Wait for it to finish and try again.",
     "StartingUninstall": "Starting uninstall...",
     "DeletingFiles": "Deleting files...",
     "IncompleteUninstall": "Failed to completely remove mod directory '{0}'.\n\nDirectory: {1}\n\nSome files may still exist. Try removing them manually or restart your computer and try again.",
@@ -1494,6 +1502,7 @@
     "DllUpdateFailed": "Failed to update {0} in any location.\n\nFailed locations:\n• {1}",
     "DllUpdateFailedTitle": "Update error",
     "DllUpdateError": "Error updating {0}. Details were saved to the log.",
+    "DllUpdateInstalling": "Downloading and installing...",
     "DllCheckError": "Error checking DLL updates. Details were saved to the log.",
     "FullMod": {
       "RestoringDllAddons": "Restoring {0} DLL addons...",
@@ -1530,6 +1539,7 @@
     "UnreadOverlay": "{0} new messages",
     "ContextMenu": {
       "Restore": "Restore SUSModder",
+      "LaunchMod": "Launch {0}",
       "Exit": "Exit"
     },
     "FirstMinimize": {
@@ -1635,6 +1645,7 @@
     "CodeEntryTitle": "Mod pack code",
     "CodeEntryPrompt": "Paste the code you received:",
     "CodeEntryPlaceholder": "XXXX-XXXX-XXXX",
+    "PackOperationBusy": "This pack is being updated, repaired or launched right now. Wait for it to finish and try again.",
     "PackNotFound": "Pack does not exist or has expired",
     "InstallSuccess": "Pack installed successfully!",
     "InstallPartial": "Pack partially installed (some items skipped)",
@@ -1785,7 +1796,7 @@
     "Empty": "No changelog available for this mod.",
     "Error": "Failed to load changelog. Please try again later.",
     "OpenRelease": "Open release on GitHub",
-    "FallbackLanguageNotice": "Polish translation is not ready yet — showing English."
+    "FallbackLanguageNotice": "Polish translation is not ready yet, showing English."
   },
   "LaunchDiagnostics": {
     "TitleSuccess": "Launch Diagnostics",

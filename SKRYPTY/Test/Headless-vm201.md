@@ -21,6 +21,8 @@ Cały projekt (sprawdza, że headless nie psuje reszty): `dotnet test SUSModder.
 - Własna aplikacja `HeadlessTestApp` (tylko FluentTheme), nie `SUSModder.App` (DI, tray, WebView, Velopack).
 - Testy dziedziczą po `HeadlessViewTestBase`: kolekcja `Headless UI` z `DisableParallelization`,
   podmiana `App._serviceProvider` na fake lokalizacji (klucze zamiast tekstów) i przywrócenie po teście.
+- Rysowanie przez Skia (`UseSkia()`, `UseHeadlessDrawing = false`): `window.CaptureRenderedFrame()` daje prawdziwą klatkę
+  do testów widoczności (wzór: `ModalOverlayRenderTests`).
 - Nie używać `[assembly: AvaloniaTestFramework]`: przejęłoby wszystkie testy assembly.
 
 ## Dodawanie scenariuszy
@@ -34,3 +36,13 @@ klikaj `button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent))`, po akcjach a
 wewnętrznego API (`TestIntrospectionHelper.GetTestCaseDetails`). Z xunit.v3 4.0.x discovery kończy się
 `MissingMethodException`, dlatego `SUSModder.Tests` ma `xunit.v3.mtp-off` 3.2.2 (reszta repo zostaje na 4.0.2).
 Przy podbijaniu xunit.v3 sprawdź nuspec nowej wersji Avalonia.Headless.XUnit.
+
+## Uruchomienie na Linuksie (bez vm201)
+
+Testy headless da się uruchomić na Linuksie bez zmian w repo: zbuduj `SUSModder.Tests` (komenda wyżej), skopiuj
+`bin/Debug/net10.0-windows/win-x64` do katalogu tymczasowego, w `SUSModder.Tests.runtimeconfig.json` usuń framework
+`Microsoft.WindowsDesktop.App`, dołóż natywne `libSkiaSharp.so`, `libHarfBuzzSharp.so` i `libe_sqlite3.so` z cache NuGet
+(`runtimes/linux-x64/native`) i uruchom `dotnet SUSModder.Tests.dll -namespace SUSModder.Tests.Headless`
+(w `systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0`). Katalog z kopią musi leżeć w drzewie repo
+(np. `SUSModder.Tests/bin/linux-run`), inaczej testy źródłowe padają z „Repository root not found”. Testy źródłowe (Wiring, `RepoRoot()`) potrzebują
+uruchomienia z katalogu repo i na Linuksie są poza zakresem.

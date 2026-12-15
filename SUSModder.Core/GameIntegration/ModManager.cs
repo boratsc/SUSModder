@@ -308,72 +308,43 @@ namespace SUSModder.Core.GameIntegration
 
             // Rozpakuj moda do temp
             progress.Report(80, "Rozpakowywanie moda...");
-            string tempExtractPath = Path.Combine(tempDir, "extractMod");
-
-            try
+            var extractionProgress = new Progress<ExtractionProgress>(p =>
             {
-                await InstallPathWriteHelper.PrepareExtractionDirectoryAsync(tempExtractPath, log);
-            }
-            catch (Exception ex) when (InstallPathWriteHelper.IsAccessDeniedException(ex))
-            {
-                log.Write($"ERROR podczas przygotowania katalogu rozpakowania: {ex.Message}");
-                return ModInstallResult.Failed(
-                    InstallPathWriteHelper.FormatExtractionAccessDeniedMessage(tempExtractPath, modsInstallPath));
-            }
-
-            try
-            {
-                log.Write($"Rozpakowuję archiwum moda: {modFile} do {tempExtractPath}");
-
-                var extractionProgress = new Progress<ExtractionProgress>(p =>
+                int pct;
+                if (p.PercentComplete.HasValue)
                 {
-                    int pct;
-                    if (p.PercentComplete.HasValue)
-                    {
-                        pct = (int)p.PercentComplete.Value;
-                    }
-                    else if (p.TotalBytes > 0)
-                    {
-                        pct = (int)(p.BytesExtracted * 100 / p.TotalBytes);
-                    }
-                    else
-                    {
-                        progress.Report(85, $"Rozpakowywanie moda... ({FormatSize(p.BytesExtracted)})");
-                        return;
-                    }
-
-                    int mappedProgress = 80 + (pct * 10 / 100); // 80-90% overall
-                    progress.Report(mappedProgress,
-                        $"Rozpakowywanie moda: {pct}% ({FormatSize(p.BytesExtracted)}/{FormatSize(p.TotalBytes)})");
-                });
-
-                var extractor = new SharpCompressExtractor();
-                await extractor.ExtractAsync(modFile, tempExtractPath, progress: extractionProgress);
-
-                log.Write("Pomyślnie rozpakowano archiwum moda");
-            }
-            catch (Exception ex)
-            {
-                log.Write($"ERROR podczas rozpakowywania moda: {ex.Message}");
-                if (InstallPathWriteHelper.IsAccessDeniedException(ex))
+                    pct = (int)p.PercentComplete.Value;
+                }
+                else if (p.TotalBytes > 0)
                 {
-                    var blockedPath = InstallPathWriteHelper.TryGetBlockedPathFromException(ex);
-                    return ModInstallResult.Failed(
-                        InstallPathWriteHelper.FormatExtractionAccessDeniedMessage(blockedPath, modsInstallPath));
+                    pct = (int)(p.BytesExtracted * 100 / p.TotalBytes);
+                }
+                else
+                {
+                    progress.Report(85, $"Rozpakowywanie moda... ({FormatSize(p.BytesExtracted)})");
+                    return;
                 }
 
-                return ModInstallResult.Failed($"Błąd podczas rozpakowywania archiwum moda: {ex.Message}");
+                int mappedProgress = 80 + (pct * 10 / 100); // 80-90% overall
+                progress.Report(mappedProgress,
+                    $"Rozpakowywanie moda: {pct}% ({FormatSize(p.BytesExtracted)}/{FormatSize(p.TotalBytes)})");
+            });
+
+            var extracted = await FullModArchive.ExtractOverlayAsync(
+                modFile, tempDir, modsInstallPath, strictLayout: false, log, extractionProgress);
+            switch (extracted.Failure)
+            {
+                case FullModArchive.ExtractFailure.AccessDenied:
+                    return ModInstallResult.Failed(extracted.Message!);
+                case FullModArchive.ExtractFailure.Failed:
+                    return ModInstallResult.Failed($"Błąd podczas rozpakowywania archiwum moda: {extracted.Message}");
+                case FullModArchive.ExtractFailure.NoFiles:
+                    return ModInstallResult.Failed("Nie znaleziono plików do skopiowania.");
             }
 
             // Skopiuj pliki moda do katalogu moda
             progress.Report(90, "Kopiowanie plików moda...");
-            string? sourcePath = ModOverlayLayout.ResolveSourcePath(tempExtractPath);
-
-            if (string.IsNullOrEmpty(sourcePath))
-            {
-                log.Write("ERROR: Nie znaleziono plików do skopiowania");
-                return ModInstallResult.Failed("Nie znaleziono plików do skopiowania.");
-            }
+            string sourcePath = extracted.SourcePath!;
 
             log.Write($"Kopiuję pliki z {sourcePath} do {modFolderPath}");
             FileSystemUtilities.CopyDirectoryContents(sourcePath, modFolderPath);
@@ -401,36 +372,8 @@ namespace SUSModder.Core.GameIntegration
                 ConfigManager.UpdateMods(rows => InstallStateRow(rows, modConfig, modFolderPath, installedAt));
             }
 
-            // === NOWY KOD: Stwórz Installation Map ===
-            try
-            {
-                var installationMap = new InstallationMap
-                {
-                    InstalledAt = DateTime.Now,
-                    InstalledBy = $"SUSModder v{SUSModder.Core.Services.AppVersionInfo.GetAppVersion()}",
-                    Platform = "steam",
-                    FullMod = new FullModInstallation
-                    {
-                        ModId = modConfig.Id,
-                        ModName = modConfig.ModName,
-                        ModVersion = modConfig.ModVersion ?? "unknown",
-                        AmongVersion = modConfig.AmongVersion ?? "unknown",
-                        InstallPath = modFolderPath,
-                        InstalledFrom = modConfig.GitHubRepoOrLink ?? "unknown",
-                        LastUpdated = DateTime.Now
-                    },
-                    InstalledDlls = new List<DllModInstallation>()
-                };
-
-                await InstallationMapManager.SaveInstallationMapAsync(modFolderPath, installationMap);
-                log.Write($"[InstallationMap] Zapisano mapę instalacji w: {modFolderPath}");
-            }
-            catch (Exception ex)
-            {
-                log.Write($"[WARNING] Nie udało się zapisać Installation Map: {ex.Message}");
-                // Nie przerywamy instalacji jeśli zapis mapy się nie powiódł
-            }
-            // === KONIEC NOWEGO KODU ===
+            await FullModArchive.SaveInstallationMapV1Async(
+                modConfig, "steam", modFolderPath, modConfig.GitHubRepoOrLink ?? "unknown", log.Write);
 
             ForceMemoryCleanup();
 
@@ -465,7 +408,6 @@ namespace SUSModder.Core.GameIntegration
         {
             // Jeden odczyt URL-a na całe pobieranie (nagłówek i żądanie korzystają z tej samej wartości).
             string url = resolution.Url;
-            const int bufferSize = 8192; // 8KB buffer
             const long maxMemoryThreshold = 50 * 1024 * 1024; // 50MB threshold dla GC
             const long speedUpdateInterval = 512 * 1024; // Aktualizuj prędkość co ~512KB
 
@@ -475,15 +417,11 @@ namespace SUSModder.Core.GameIntegration
                 client.Timeout = TimeSpan.FromMinutes(30); // Timeout dla dużych plików
 
                 // Token tylko do originu skonfigurowanego backendu przez HTTPS.
-                // HttpClient czyści Authorization przy automatycznym przekierowaniu.
-                if (resolution.AllowsDownloadToken())
-                {
-                    string downloadToken = SecretProvider.GetDownloadToken();
-                    client.DefaultRequestHeaders.Add("Authorization", downloadToken);
-                }
+                string? downloadToken = resolution.AllowsDownloadToken() ? SecretProvider.GetDownloadToken() : null;
 
-                using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
-                response.EnsureSuccessStatusCode();
+                // 404 to tu zwykły błąd pobierania (dialog ponowienia), jak każdy inny kod spoza 2xx.
+                using var response = await FullModDownload.GetAsync(client, url, downloadToken)
+                    ?? throw new HttpRequestException("404 (Not Found)", null, System.Net.HttpStatusCode.NotFound);
 
                 var headerSha256 = response.Headers.TryGetValues("X-SUSModder-SHA256", out var shaValues)
                     ? shaValues.FirstOrDefault()?.Trim().ToLowerInvariant()
@@ -493,45 +431,36 @@ namespace SUSModder.Core.GameIntegration
                     : headerSha256;
 
                 var totalBytes = response.Content.Headers.ContentLength ?? 0;
-                var downloadedBytes = 0L;
                 var lastGcBytes = 0L;
                 var lastSpeedBytes = 0L;
                 var stopwatch = Stopwatch.StartNew();
 
+                long downloadedBytes;
                 using (var contentStream = await response.Content.ReadAsStreamAsync())
-                using (var fileStream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize))
                 {
-                    var buffer = new byte[bufferSize];
-                    int bytesRead;
-
-                    while ((bytesRead = await contentStream.ReadAsync(buffer, 0, buffer.Length)) > 0)
+                    downloadedBytes = await FullModDownload.CopyToFileAsync(contentStream, filePath, TimeSpan.Zero, downloaded =>
                     {
-                        await fileStream.WriteAsync(buffer, 0, bytesRead);
-                        downloadedBytes += bytesRead;
-
                         if (totalBytes > 0)
                         {
-                            var percentage = (int)((downloadedBytes * 100) / totalBytes);
+                            var percentage = (int)((downloaded * 100) / totalBytes);
                             progress?.Report(percentage, $"Pobieranie {fileDescription}...");
                         }
 
-                        if (onSpeedUpdate != null && downloadedBytes - lastSpeedBytes > speedUpdateInterval)
+                        if (onSpeedUpdate != null && downloaded - lastSpeedBytes > speedUpdateInterval)
                         {
-                            lastSpeedBytes = downloadedBytes;
-                            var speed = CalculateDownloadSpeed(downloadedBytes, stopwatch);
+                            lastSpeedBytes = downloaded;
+                            var speed = CalculateDownloadSpeed(downloaded, stopwatch);
                             if (speed != null)
                                 onSpeedUpdate(speed);
                         }
 
-                        if (downloadedBytes - lastGcBytes > maxMemoryThreshold)
+                        if (downloaded - lastGcBytes > maxMemoryThreshold)
                         {
-                            lastGcBytes = downloadedBytes;
+                            lastGcBytes = downloaded;
                             GC.Collect(0, GCCollectionMode.Optimized);
                             GC.WaitForPendingFinalizers();
                         }
-                    }
-
-                    await fileStream.FlushAsync();
+                    });
                 }
 
                 if (onSpeedUpdate != null)
@@ -543,18 +472,17 @@ namespace SUSModder.Core.GameIntegration
 
                 stopwatch.Stop();
 
-                if (!string.IsNullOrWhiteSpace(expectedHash))
+                var (shaCheck, actualHash) = await FullModArchive.VerifySha256Async(filePath, expectedHash);
+                if (shaCheck is FullModArchive.ShaCheck.Mismatch or FullModArchive.ShaCheck.Malformed)
                 {
-                    var actualHash = await Sha256Verifier.ComputeFileHexAsync(filePath);
-                    if (!string.Equals(actualHash, expectedHash, StringComparison.OrdinalIgnoreCase))
-                    {
-                        log?.Write($"Błąd weryfikacji SHA256 {fileDescription}: oczekiwano {expectedHash}, otrzymano {actualHash}");
-                        try { File.Delete(filePath); } catch { }
-                        return false;
-                    }
-
-                    log?.Write($"SHA256 OK dla {fileDescription}");
+                    // Zniekształcony hash też odrzucamy (fail closed), jak przed wydzieleniem.
+                    log?.Write($"Błąd weryfikacji SHA256 {fileDescription}: oczekiwano {expectedHash}, otrzymano {actualHash ?? "(niepoprawny format oczekiwanego hasha)"}");
+                    try { File.Delete(filePath); } catch { }
+                    return false;
                 }
+
+                if (shaCheck == FullModArchive.ShaCheck.Match)
+                    log?.Write($"SHA256 OK dla {fileDescription}");
 
                 log?.Write($"Pobrano {fileDescription}: {downloadedBytes:N0} bajtów do {filePath}");
                 return true;

@@ -425,6 +425,30 @@ public partial class App : Application
     }
 
     /// <summary>
+    /// Start działa na wątku roboczym (Task.Run), a <c>ChangeCulture</c> od razu wysyła PropertyChanged do
+    /// bindingów Avalonii (m.in. <c>Splash.Loading</c>), których ReactiveObject nie przenosi na wątek UI.
+    /// Dlatego zmiana kultury idzie przez Dispatcher: splash dostaje właściwy język, a późniejsze
+    /// <c>ApplySavedCulture</c> nie ponawia powiadomienia (kultura już ustawiona) (SUS-68).
+    /// Parametry <paramref name="checkAccess"/>/<paramref name="invoke"/> pozwalają przetestować gałęzie bez Avalonii.
+    /// </summary>
+    internal static ILocalizationService PrepareStartupLocalizationOnUiThread(
+        ILocalizationService localization,
+        string? language,
+        Func<bool>? checkAccess = null,
+        Func<Func<ILocalizationService>, ILocalizationService>? invoke = null)
+    {
+        checkAccess ??= () => Dispatcher.UIThread.CheckAccess();
+        invoke ??= work => Dispatcher.UIThread.Invoke(work);
+        return checkAccess()
+            ? PrepareStartupLocalization(localization, language)
+            : invoke(() => PrepareStartupLocalization(localization, language));
+    }
+
+    /// <summary>Animacja postępu splasha; brak okna nie może zamienić <c>await null</c> w NullReferenceException.</summary>
+    private Task AnimateSplashAsync(double targetProgress) =>
+        _splashWindow?.AnimateProgressAsync(targetProgress) ?? Task.CompletedTask;
+
+    /// <summary>
     /// Język znany bez bazy: z konfiguracji startu (<c>AppSettings.Language</c>), o ile aplikacja go
     /// obsługuje. Wyłącznie podpowiedź dla awaryjnego statusu – żadnego profilu ani kultury systemu,
     /// bo użytkownik mógł wcześniej wybrać inny język. Null → polski domyślny; funkcja nigdy nie rzuca.
@@ -472,7 +496,7 @@ public partial class App : Application
                     DatabaseMigrationConsoleOutput.Instance,
                     userSettingsRepo,
                     getLanguage: () => new UserSettingsService(userSettingsRepo).LoadUserSettings().Language,
-                    prepareLocalization: language => PrepareStartupLocalization(startupLocalization!, language),
+                    prepareLocalization: language => PrepareStartupLocalizationOnUiThread(startupLocalization!, language),
                     languageForFallback: KnownLanguageHint(startupLocalization),
                     onLocalizationReady: _ => { });
 
@@ -499,7 +523,7 @@ public partial class App : Application
                 ? new UserSettingsService(userSettingsRepo)
                 : new UserSettingsService();
 
-            await _splashWindow?.AnimateProgressAsync(0.1)!;
+            await AnimateSplashAsync(0.1);
 
             // KROK 1.5: Sprawdź czy język jest ustawiony, jeśli nie - pokaż dialog wyboru języka
             var userSettingsService = StartupSettings!;
@@ -532,7 +556,7 @@ public partial class App : Application
                 await Dispatcher.UIThread.InvokeAsync(async () =>
                 {
                     var languageDialog = new LanguageSelectionDialog();
-                    selectedLanguage = await languageDialog.ShowDialog<string>(_splashWindow);
+                    selectedLanguage = await languageDialog.ShowDialog<string>(_splashWindow!);
                 });
 
                 // Jeśli użytkownik zamknął dialog bez wyboru, użyj polskiego jako domyślnego
@@ -549,7 +573,7 @@ public partial class App : Application
                 // zostawić UI obiecującego język, którego przy kolejnym starcie nie będzie.
                 // To TEN SAM serwis co w DI (widoki i bindingi) oraz statusy bazy.
                 if (startupLocalization != null)
-                    PrepareStartupLocalization(startupLocalization, userSettingsService.LoadUserSettings().Language);
+                    PrepareStartupLocalizationOnUiThread(startupLocalization, userSettingsService.LoadUserSettings().Language);
             }
 
             // KROK 1.6: Sprawdź czy platforma jest ustawiona, jeśli nie - pokaż dialog wyboru platformy
@@ -566,7 +590,7 @@ public partial class App : Application
                 await Dispatcher.UIThread.InvokeAsync(async () =>
                 {
                     var platformDialog = new PlatformSelectionDialog();
-                    await platformDialog.ShowDialog<string>(_splashWindow);
+                    await platformDialog.ShowDialog<string>(_splashWindow!);
                 });
 
                 // Dialog platformy zapisuje ustawienia przez inny UserSettingsService (inna instancja).
@@ -630,7 +654,7 @@ public partial class App : Application
 
             // Telemetria jest teraz inicjalizowana po pokazaniu MainWindow (Point 1 optymalizacji)
 
-            await _splashWindow?.AnimateProgressAsync(0.2)!;
+            await AnimateSplashAsync(0.2);
 
             // KROK 3: Tworzenie MainWindow i ViewModel (40%)
             _splashWindow?.UpdateProgress(0.2, SplashText("Splash.Progress.Interface", "Ładowanie interfejsu..."));
@@ -649,7 +673,7 @@ public partial class App : Application
                 _ = viewModel.InitializeServicesAsync();
             }
 
-            await _splashWindow?.AnimateProgressAsync(0.4)!;
+            await AnimateSplashAsync(0.4);
 
             if (mainWindow == null || viewModel == null)
             {
@@ -664,11 +688,11 @@ public partial class App : Application
                 var mappedProgress = 0.4 + (progress * 0.5);
                 _splashWindow?.UpdateProgress(mappedProgress, status);
             });
-            await _splashWindow?.AnimateProgressAsync(0.9)!;
+            await AnimateSplashAsync(0.9);
 
             // KROK 5: Zamiana okien (100%)
             _splashWindow?.UpdateProgress(0.9, SplashText("Splash.Progress.Finalizing", "Finalizacja..."));
-            await _splashWindow?.AnimateProgressAsync(1.0)!;
+            await AnimateSplashAsync(1.0);
 
             await Dispatcher.UIThread.InvokeAsync(async () =>
             {

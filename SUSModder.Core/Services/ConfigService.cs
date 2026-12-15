@@ -192,7 +192,7 @@ namespace SUSModder.Core.Services
         {
             return VersionComparison.IsNewer(newVersion, currentVersion);
         }
-        public async Task<List<ModConfiguration>?> LoadConfigFromApiAsync(IDiagnosticsOutput? log = null)
+        public virtual async Task<List<ModConfiguration>?> LoadConfigFromApiAsync(IDiagnosticsOutput? log = null)
         {
             try
             {
@@ -203,7 +203,7 @@ namespace SUSModder.Core.Services
             }
             catch (Exception ex)
             {
-                log?.Write($"Error loading config from API: {ex.Message}");
+                log.TryWrite($"Error loading config from API: {ex.Message}");
                 return null;
             }
         }

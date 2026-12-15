@@ -30,19 +30,11 @@
 				<!-- 1. Nagłówek: ikona + nazwa + krótki opis + chipy (makieta 01) -->
 				<Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
 					<Border Grid.Column="0" Classes="catalog-detail-icon">
-						<Image Source="{Binding IconSourceKey, Converter={StaticResource StringToBitmapConverter}}"
-							   Width="88" Height="88" Stretch="UniformToFill"/>
+						<Image Source="{Binding IconSourceKey, Converter={StaticResource StringToBitmapConverter}}"/>
 					</Border>
 					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
-						<TextBlock Text="{Binding Name}"
-								   FontSize="26" FontWeight="Bold"
-								   Foreground="{DynamicResource TextPrimaryBrush}"
-								   TextWrapping="Wrap"/>
-						<TextBlock Text="{Binding Description}"
-								   FontSize="13"
-								   Foreground="{DynamicResource TextSecondaryBrush}"
-								   TextTrimming="CharacterEllipsis"
-								   MaxLines="1"
+						<TextBlock Classes="catalog-detail-title" Text="{Binding Name}"/>
+						<TextBlock Classes="catalog-detail-subtitle" Text="{Binding Description}"
 								   IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 						<StackPanel Orientation="Horizontal" Spacing="6" Margin="0,4,0,0">
 							<Border Classes="catalog-detail-chip"

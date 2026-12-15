@@ -197,6 +197,39 @@ public class ModConfigHandlerExtractEdgeTests : IDisposable
         Assert.Equal(new[] { "a.txt", "b.txt" }, Directory.GetFileSystemEntries(game).Select(Path.GetFileName).OrderBy(n => n).ToArray());
     }
 
+    [Fact]
+    public void ExtractConfig_SwapFailsOnSecondFile_RestoresAlreadyReplacedFirst()
+    {
+        string game = Game();
+        File.WriteAllText(Path.Combine(game, "a.txt"), "orig");
+        // Cel b.txt to niepusty katalog: podmiana drugiego pliku się nie uda, gdy pierwszy jest już podmieniony.
+        Directory.CreateDirectory(Path.Combine(game, "b.txt"));
+        File.WriteAllText(Path.Combine(game, "b.txt", "x"), "x");
+        var zip = Archive("two.zip", ("a.txt", "new"), ("b.txt", "new"));
+
+        Assert.ThrowsAny<Exception>(() => ModConfigHandler.ExtractConfig(zip, game));
+
+        Assert.Equal("orig", File.ReadAllText(Path.Combine(game, "a.txt")));
+        Assert.DoesNotContain(Directory.GetFileSystemEntries(game), e => Path.GetFileName(e).StartsWith(".susmodder-extract-"));
+    }
+
+    [Fact]
+    public void ExtractConfig_RemovesStaleStagingDirectories_ButKeepsFreshOnes()
+    {
+        string game = Game();
+        string stale = Path.Combine(game, ".susmodder-extract-stale");
+        string fresh = Path.Combine(game, ".susmodder-extract-fresh");
+        Directory.CreateDirectory(stale);
+        File.WriteAllText(Path.Combine(stale, "0"), "leftover");
+        Directory.CreateDirectory(fresh);
+        Directory.SetLastWriteTimeUtc(stale, DateTime.UtcNow.AddDays(-2));
+
+        ModConfigHandler.ExtractConfig(Archive("ok.zip", ("settings.txt", "new")), game);
+
+        Assert.False(Directory.Exists(stale));
+        Assert.True(Directory.Exists(fresh));
+    }
+
     private static void CorruptEntryData(string zipPath, string entryName)
     {
         byte[] bytes = File.ReadAllBytes(zipPath);

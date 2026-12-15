@@ -304,23 +304,23 @@ namespace SUSModder.Core.GameIntegration
             Write($"Pomyślnie pobrano mod do: {modFile}");
 
             if (Sha256Verifier.IsWellFormedHash(downloadResolution.ExpectedSha256))
-            {
                 ProgressChanged?.Invoke(38, "Weryfikacja sumy kontrolnej...");
-                var actualHash = await Sha256Verifier.ComputeFileHexAsync(modFile);
-                if (!string.Equals(actualHash, downloadResolution.ExpectedSha256!.Trim(), StringComparison.OrdinalIgnoreCase))
-                {
+            var (shaCheck, actualHash) = await FullModArchive.VerifySha256Async(modFile, downloadResolution.ExpectedSha256);
+            switch (shaCheck)
+            {
+                case FullModArchive.ShaCheck.Mismatch:
                     Write($"ERROR: SHA256 mismatch for Epic mod: expected {downloadResolution.ExpectedSha256}, got {actualHash}");
                     try { File.Delete(modFile); } catch { /* best effort */ }
                     LastFailureCode = DownloadVerificationCodes.HashMismatch;
                     ShowError(DownloadVerificationCodes.HashMismatch);
                     return false;
-                }
-
-                Write($"SHA256 OK for Epic mod '{modConfig.ModName}'");
-            }
-            else if (!string.IsNullOrWhiteSpace(downloadResolution.ExpectedSha256))
-            {
-                Write($"[CDN] WARNING: malformed expected SHA256 '{downloadResolution.ExpectedSha256}' — treating as missing.");
+                case FullModArchive.ShaCheck.Match:
+                    Write($"SHA256 OK for Epic mod '{modConfig.ModName}'");
+                    break;
+                case FullModArchive.ShaCheck.Malformed:
+                    // Zastane zachowanie tej ścieżki: zniekształcony hash = brak hasha (ostrzeżenie), nie błąd.
+                    Write($"[CDN] WARNING: malformed expected SHA256 '{downloadResolution.ExpectedSha256}' - treating as missing.");
+                    break;
             }
 
             ProgressChanged?.Invoke(40, "Pobieranie zakończone, przygotowywanie instalacji...");
@@ -385,82 +385,52 @@ namespace SUSModder.Core.GameIntegration
             {
                 Directory.CreateDirectory(gameBasePath);
             }
-            string tempExtractPath = Path.Combine(tempDirectory, "extractMod");
 
             ProgressChanged?.Invoke(50, "Rozpakowywanie archiwum...");
 
-            try
+            var extractionProgress = new Progress<ExtractionProgress>(p =>
             {
-                await InstallPathWriteHelper.PrepareExtractionDirectoryAsync(tempExtractPath, _output);
-            }
-            catch (Exception ex) when (InstallPathWriteHelper.IsAccessDeniedException(ex))
-            {
-                Write($"ERROR podczas przygotowania katalogu rozpakowania: {ex.Message}");
-                ShowError(InstallPathWriteHelper.FormatExtractionAccessDeniedMessage(tempExtractPath, baseDirectory));
-                return false;
-            }
-
-            try
-            {
-                Write($"Rozpakowuję archiwum moda: {modFile} do {tempExtractPath}");
-
-                var extractionProgress = new Progress<ExtractionProgress>(p =>
+                int pct;
+                if (p.PercentComplete.HasValue)
                 {
-                    int pct;
-                    if (p.PercentComplete.HasValue)
-                    {
-                        pct = (int)p.PercentComplete.Value;
-                    }
-                    else if (p.TotalBytes > 0)
-                    {
-                        pct = (int)(p.BytesExtracted * 100 / p.TotalBytes);
-                    }
-                    else
-                    {
-                        ProgressChanged?.Invoke(60,
-                            $"Rozpakowywanie... ({p.BytesExtracted} B)");
-                        return;
-                    }
-
-                    string currentFile = !string.IsNullOrEmpty(p.CurrentFile)
-                        ? $" ({Path.GetFileName(p.CurrentFile)})"
-                        : "";
-                    int mapped = 50 + (pct * 20 / 100); // 50-70% overall
-                    ProgressChanged?.Invoke(mapped,
-                        $"Rozpakowywanie: {pct}%{currentFile}");
-                });
-
-                var extractor = new SharpCompressExtractor();
-                await extractor.ExtractAsync(modFile, tempExtractPath, progress: extractionProgress);
-
-                Write("Pomyślnie rozpakowano archiwum moda");
-            }
-            catch (Exception ex)
-            {
-                Write($"ERROR podczas rozpakowywania: {ex.Message}");
-                if (InstallPathWriteHelper.IsAccessDeniedException(ex))
+                    pct = (int)p.PercentComplete.Value;
+                }
+                else if (p.TotalBytes > 0)
                 {
-                    var blockedPath = InstallPathWriteHelper.TryGetBlockedPathFromException(ex);
-                    ShowError(InstallPathWriteHelper.FormatExtractionAccessDeniedMessage(blockedPath, baseDirectory));
+                    pct = (int)(p.BytesExtracted * 100 / p.TotalBytes);
                 }
                 else
                 {
-                    ShowError($"Błąd podczas rozpakowywania archiwum: {ex.Message}");
+                    ProgressChanged?.Invoke(60,
+                        $"Rozpakowywanie... ({p.BytesExtracted} B)");
+                    return;
                 }
 
-                return false;
+                string currentFile = !string.IsNullOrEmpty(p.CurrentFile)
+                    ? $" ({Path.GetFileName(p.CurrentFile)})"
+                    : "";
+                int mapped = 50 + (pct * 20 / 100); // 50-70% overall
+                ProgressChanged?.Invoke(mapped,
+                    $"Rozpakowywanie: {pct}%{currentFile}");
+            });
+
+            var extracted = await FullModArchive.ExtractOverlayAsync(
+                modFile, tempDirectory, baseDirectory, strictLayout: false, new EpicLogOutput(this), extractionProgress);
+            switch (extracted.Failure)
+            {
+                case FullModArchive.ExtractFailure.AccessDenied:
+                    ShowError(extracted.Message!);
+                    return false;
+                case FullModArchive.ExtractFailure.Failed:
+                    ShowError($"Błąd podczas rozpakowywania archiwum: {extracted.Message}");
+                    return false;
+                case FullModArchive.ExtractFailure.NoFiles:
+                    ShowError("Nie znaleziono plików do skopiowania.");
+                    return false;
             }
 
             ProgressChanged?.Invoke(70, "Kopiowanie plików...");
-
-            string? sourcePath = ModOverlayLayout.ResolveSourcePath(tempExtractPath);
-
-            if (string.IsNullOrEmpty(sourcePath))
-            {
-                Write("ERROR: Nie znaleziono plików do skopiowania");
-                ShowError("Nie znaleziono plików do skopiowania.");
-                return false;
-            }
+            string sourcePath = extracted.SourcePath!;
 
             Write($"Kopiuję pliki z {sourcePath} do {stagingPath ?? gameBasePath}");
             if (stagingPath != null)
@@ -486,36 +456,7 @@ namespace SUSModder.Core.GameIntegration
             ConfigManager.UpdateMods(rows => ModManager.InstallStateRow(rows, modConfig, gameBasePath, DateTime.Now));
             Write($"Zaktualizowano konfigurację moda: {modConfig.ModName}");
 
-            // === NOWY KOD: Stwórz Installation Map ===
-            try
-            {
-                var installationMap = new InstallationMap
-                {
-                    InstalledAt = DateTime.Now,
-                    InstalledBy = $"SUSModder v{SUSModder.Core.Services.AppVersionInfo.GetAppVersion()}",
-                    Platform = "epic",
-                    FullMod = new FullModInstallation
-                    {
-                        ModId = modConfig.Id,
-                        ModName = modConfig.ModName,
-                        ModVersion = modConfig.ModVersion ?? "unknown",
-                        AmongVersion = modConfig.AmongVersion ?? "unknown",
-                        InstallPath = gameBasePath,
-                        InstalledFrom = downloadUrl,
-                        LastUpdated = DateTime.Now
-                    },
-                    InstalledDlls = new List<DllModInstallation>()
-                };
-
-                await InstallationMapManager.SaveInstallationMapAsync(gameBasePath, installationMap);
-                Write($"[InstallationMap] Zapisano mapę instalacji w: {gameBasePath}");
-            }
-            catch (Exception ex)
-            {
-                Write($"[WARNING] Nie udało się zapisać Installation Map: {ex.Message}");
-                // Nie przerywamy instalacji jeśli zapis mapy się nie powiódł
-            }
-            // === KONIEC NOWEGO KODU ===
+            await FullModArchive.SaveInstallationMapV1Async(modConfig, "epic", gameBasePath, downloadUrl, Write);
 
             ProgressChanged?.Invoke(100, "Instalacja zakończona!");
 
@@ -977,7 +918,7 @@ namespace SUSModder.Core.GameIntegration
                 Write("[Preflight] Brak wpisu instalacji w legendary (świeża instalacja) - przechodzę do instalacji.");
             }
 
-            string amongVersionFormatted = modConfig.AmongVersion?.Replace("-", ".") ?? string.Empty;
+            string amongVersionFormatted = await ResolveInstalledAmongVersionAsync(modConfig);
 
             // Manifest musi istnieć przed pierwszą próbą instalacji z --manifest (fallback poniżej).
             // Bez niego nie wolno odinstalowywać gry - pobranie musi zakończyć się sukcesem.

@@ -353,7 +353,7 @@ namespace SUSModder.ViewModels
 
                     var options = new FilePickerOpenOptions
                     {
-                        Title = "Wybierz plik Among Us.exe",
+                        Title = _localizationService.Get("Dialogs.AmongUsNotFound.PickerTitle"),
                         AllowMultiple = false,
                         FileTypeFilter = fileTypeFilters
                     };

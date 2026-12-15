@@ -1,0 +1,89 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+	<!-- SUS-50: animacje i fragmenty wspólne okien dialogowych (ModalDialog i ModChangelogDialog).
+	     Wyciągnięte 1:1 z identycznych bloków Window.Styles poszczególnych okien (X1 z audytu SUS-9).
+	     Dołączane przez StyleInclude w samym oknie, nie w App.axaml: selektory są ogólne
+	     (np. StackPanel.content-panel) i w stylach globalnych dotknęłyby innych widoków. -->
+
+	<!-- Fade-in całego okna (dialogi potwierdzeń, 0.3 s) -->
+	<Style Selector="Window.modal-fade">
+		<Style.Animations>
+			<Animation Duration="0:0:0.3" FillMode="Forward">
+				<KeyFrame Cue="0%">
+					<Setter Property="Opacity" Value="0"/>
+				</KeyFrame>
+				<KeyFrame Cue="100%">
+					<Setter Property="Opacity" Value="1"/>
+				</KeyFrame>
+			</Animation>
+		</Style.Animations>
+	</Style>
+
+	<!-- Krótszy fade-in okien postępu (0.2 s, dawne DialogFadeInStyle.axaml) -->
+	<Style Selector="Window.modal-fade-quick">
+		<Style.Animations>
+			<Animation Duration="0:0:0.2" FillMode="Forward">
+				<KeyFrame Cue="0%">
+					<Setter Property="Opacity" Value="0"/>
+				</KeyFrame>
+				<KeyFrame Cue="100%">
+					<Setter Property="Opacity" Value="1"/>
+				</KeyFrame>
+			</Animation>
+		</Style.Animations>
+	</Style>
+
+	<!-- Wjazd ikony nagłówka z góry (dawne trash-icon/reset-icon/update-icon/success-icon/...-header-icon);
+	     element musi mieć RenderTransform = TranslateTransform. -->
+	<Style Selector="Border.modal-icon-anim">
+		<Style.Animations>
+			<Animation Duration="0:0:0.5" FillMode="Forward" Delay="0:0:0.1">
+				<KeyFrame Cue="0%">
+					<Setter Property="Opacity" Value="0"/>
+					<Setter Property="(TranslateTransform.Y)" Value="-20"/>
+				</KeyFrame>
+				<KeyFrame Cue="100%">
+					<Setter Property="Opacity" Value="1"/>
+					<Setter Property="(TranslateTransform.Y)" Value="0"/>
+				</KeyFrame>
+			</Animation>
+		</Style.Animations>
+	</Style>
+
+	<!-- Wjazd treści od dołu; element musi mieć RenderTransform = TranslateTransform. -->
+	<Style Selector=":is(Panel).content-panel">
+		<Style.Animations>
+			<Animation Duration="0:0:0.4" FillMode="Forward" Delay="0:0:0.2">
+				<KeyFrame Cue="0%">
+					<Setter Property="Opacity" Value="0"/>
+					<Setter Property="(TranslateTransform.Y)" Value="10"/>
+				</KeyFrame>
+				<KeyFrame Cue="100%">
+					<Setter Property="Opacity" Value="1"/>
+					<Setter Property="(TranslateTransform.Y)" Value="0"/>
+				</KeyFrame>
+			</Animation>
+		</Style.Animations>
+	</Style>
+
+	<!-- Karta sekcji/wpisu changeloga (ChangelogDialog, ModChangelogDialog) -->
+	<Style Selector="Border.changelog-section">
+		<Setter Property="Background" Value="{DynamicResource ModCardBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="{DynamicResource ModCardBorderBrush}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="CornerRadius" Value="8"/>
+		<Setter Property="Padding" Value="14,10"/>
+		<Setter Property="Margin" Value="0,0,0,8"/>
+	</Style>
+
+	<!-- Wiersze podsumowania aktualizacji (UpdateModConfirmDialog, 3.1-06) -->
+	<Style Selector="TextBlock.preview-addon">
+		<Setter Property="FontSize" Value="12"/>
+		<Setter Property="TextWrapping" Value="Wrap"/>
+		<Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+	</Style>
+	<Style Selector="TextBlock.preview-addon.attention">
+		<Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+	</Style>
+</Styles>

@@ -30,6 +30,10 @@ public class VersionComparisonEdgeTests
     [InlineData("1.0.0.0.0.1", "1.0", true)]
     [InlineData("٣.٠", "1.0", false)]          // cyfry spoza ASCII nie są cyframi wersji
     [InlineData("1.2.3-beta", "1.2.3-beta", false)]
+    [InlineData("2", "1", true)]               // wersja jednoczłonowa (powiadomienie "Co nowego" po aktualizacji)
+    [InlineData("1", "2", false)]
+    [InlineData("unknown", "1", false)]
+    [InlineData("2", "unknown", false)]
     [InlineData("1.2.3-beta.1+x", "1.2.3-beta.1+y", false)]
     public void IsNewer_EdgeCases(string? candidate, string? baseline, bool expected)
     {

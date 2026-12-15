@@ -33,25 +33,46 @@ namespace SUSModder.ViewModels
         /// </summary>
         public async void LaunchModById(int modId)
         {
-            var configService = new ConfigService();
-            var configs = configService.LoadConfig();
-            var modConfig = configs.FirstOrDefault(c => c.Id == modId);
+            // SUS-49 C5: async void z zasobnika; wyjątek (np. odczyt bazy) to dialog, nie zamknięcie aplikacji.
+            try
+            {
+                var configService = new ConfigService();
+                var configs = configService.LoadConfig();
+                var modConfig = configs.FirstOrDefault(c => c.Id == modId);
 
-            if (modConfig == null)
-                return;
+                if (modConfig == null)
+                    return;
 
-            // Znajdź ModItem pasujący do konfiguracji
-            var modItem = Mods?.FirstOrDefault(m =>
-                m.Name == modConfig.ModName && m.ModType == modConfig.ModType);
+                // Znajdź ModItem pasujący do konfiguracji
+                var modItem = Mods?.FirstOrDefault(m =>
+                    m.Name == modConfig.ModName && m.ModType == modConfig.ModType);
 
-            if (modItem == null)
-                return;
+                if (modItem == null)
+                    return;
 
-            SelectedMod = modItem;
-            await LaunchModItemAsync(modItem);
+                SelectedMod = modItem;
+                await LaunchModItemAsync(modItem);
+            }
+            catch (Exception ex)
+            {
+                HandleCommandError(ex);
+            }
         }
 
-        private void Launch() => _ = LaunchModItemAsync(SelectedMod);
+        // SUS-49 C5: wcześniej Task z odrzuconym wynikiem gubił wyjątek z prologu (kliknięcie bez reakcji).
+        // Create zamiast CreateFromTask: start gry trwa (obserwacja procesu), a CreateFromTask wyłączyłby
+        // „Uruchom" na ten czas dla każdego moda, nie tylko uruchamianego.
+        private async void Launch()
+        {
+            try
+            {
+                await LaunchModItemAsync(SelectedMod);
+            }
+            catch (Exception ex)
+            {
+                HandleCommandError(ex);
+            }
+        }
 
         private ReactiveCommand<ModItem, Unit>? _quickLaunchCommand;
 
@@ -60,12 +81,12 @@ namespace SUSModder.ViewModels
         /// bez zmieniania zaznaczenia (nie otwiera panelu szczegółów).
         /// </summary>
         public ReactiveCommand<ModItem, Unit> QuickLaunchCommand =>
-            _quickLaunchCommand ??= ReactiveCommand.CreateFromTask<ModItem>(async mod =>
+            _quickLaunchCommand ??= ReportingErrors(ReactiveCommand.CreateFromTask<ModItem>(async mod =>
             {
                 if (mod is null || mod.IsInstalling)
                     return;
                 await LaunchModItemAsync(mod);
-            });
+            }));
 
         internal async Task LaunchModItemAsync(ModItem? modItem)
         {
@@ -140,39 +161,45 @@ namespace SUSModder.ViewModels
         /// </summary>
         private async Task ContinueLaunchAsync(ModItem currentSelectedMod, ModConfiguration modConfig, string mode)
         {
-            // 2) Włączamy UI „busy"
-            currentSelectedMod.ShowProgress = true;
-            currentSelectedMod.IsInstalling = true; // Używamy tej flagi do wyłączenia przycisków
-
-            var statsChoice = await HandleSUStatsChoice(modConfig);
-
-            if (statsChoice == null)
+            // SUS-49 C2: ta sama rezerwacja co instalacja/aktualizacja/odinstalowanie. Bez niej uruchomienie z
+            // zasobnika startowało grę z katalogu w trakcie podmiany, a na końcu gasiło cudzą flagę zajętości.
+            // Runner trzyma kartę „busy" (przyciski wyłączone) i zwalnia rezerwację przy każdym wyjściu,
+            // także po anulowaniu decyzji SUStats.
+            await Operations.RunAsync(new ModItemOperationTarget(currentSelectedMod), new OperationOptions
             {
-                // Użytkownik anulował - przerwij uruchamianie
-                currentSelectedMod.ShowProgress = false;
-                currentSelectedMod.InstallProgress = 0;
-                currentSelectedMod.InstallStatusMessage = string.Empty;
-                currentSelectedMod.IsInstalling = false;
-                return;
-            }
-
-            // Dopiero po decyzji: anulowanie nie może kasować istniejącego ApiSet.ini.
-            await RemoveApiSetFileIfExists(modConfig);
-
-            if (statsChoice.Value)
+                OnBusy = () =>
+                {
+                    ToastService.ShowWarning(_localizationService.Get("ModOperations.ModBusy"));
+                    return Task.CompletedTask;
+                },
+                OnError = _ => ShowErrorDialogAsync(
+                    _localizationService.Get("GameLaunch.LaunchError"),
+                    _localizationService.Get("Dialogs.Error.Title"))
+            }, async () =>
             {
-                // Użytkownik chce statystyki - utwórz plik
-                await CreateApiSetFileIfNeeded(modConfig);
-            }
-            else
-            {
-                // Użytkownik nie chce statystyk - usuń plik i wyczyść wybór
+                var statsChoice = await HandleSUStatsChoice(modConfig);
+
+                if (statsChoice == null)
+                {
+                    // Użytkownik anulował - przerwij uruchamianie (runner zdejmuje stan „busy")
+                    return OperationOutcome.Cancelled;
+                }
+
+                // Dopiero po decyzji: anulowanie nie może kasować istniejącego ApiSet.ini.
                 await RemoveApiSetFileIfExists(modConfig);
-                ClearSUStatsSelection();
-            }
 
-            try
-            {
+                if (statsChoice.Value)
+                {
+                    // Użytkownik chce statystyk - utwórz plik
+                    await CreateApiSetFileIfNeeded(modConfig);
+                }
+                else
+                {
+                    // Użytkownik nie chce statystyk - usuń plik i wyczyść wybór
+                    await RemoveApiSetFileIfExists(modConfig);
+                    ClearSUStatsSelection();
+                }
+
                 // 3) Ustalamy tryb uruchomienia
                 if (mode.Equals("epic", StringComparison.OrdinalIgnoreCase))
                 {
@@ -182,23 +209,9 @@ namespace SUSModder.ViewModels
                 {
                     await LaunchSteamGameAsync(currentSelectedMod, modConfig);
                 }
-            }
-            catch (Exception ex)
-            {
-                AppDiagnostics.Write($"[Launch] Exception: {ex.Message}");
-                await ShowErrorDialogAsync(
-                    _localizationService.Get("GameLaunch.LaunchError"),
-                    _localizationService.Get("Dialogs.Error.Title"));
-            }
-            finally
-            {
-                // 6) Wyłączamy UI „busy"
-                currentSelectedMod.ShowProgress = false;
-                currentSelectedMod.InstallProgress = 0;
-                currentSelectedMod.InstallStatusMessage = string.Empty;
-                currentSelectedMod.DownloadSpeed = null;
-                currentSelectedMod.IsInstalling = false;
-            }
+
+                return OperationOutcome.Succeeded;
+            });
         }
 
         /// <summary>

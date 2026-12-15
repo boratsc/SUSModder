@@ -111,6 +111,34 @@ public class StartupCultureApplierTests
     }
 
     [Fact]
+    public void StartupLocalizationOffUiThread_ChangesCultureThroughDispatcher()
+    {
+        // SUS-68: start na wątku roboczym zmienia kulturę dopiero w Dispatcherze, więc binding splasha
+        // dostaje powiadomienie na wątku UI.
+        var localization = new LocalizationService();
+        var invoked = 0;
+
+        App.PrepareStartupLocalizationOnUiThread(localization, "en",
+            checkAccess: () => false,
+            invoke: work => { invoked++; return work(); });
+
+        Assert.Equal(1, invoked);
+        Assert.Equal("en", localization.CurrentCulture);
+    }
+
+    [Fact]
+    public void StartupLocalizationOnUiThread_DoesNotUseDispatcherInvoke()
+    {
+        var localization = new LocalizationService();
+
+        App.PrepareStartupLocalizationOnUiThread(localization, "en",
+            checkAccess: () => true,
+            invoke: _ => throw new InvalidOperationException("Na wątku UI nie wolno kolejkować."));
+
+        Assert.Equal("en", localization.CurrentCulture);
+    }
+
+    [Fact]
     public void ForceOnboardingClearsLanguageAndAppliesNothing()
     {
         // forceOnboarding czyści język do pustego przed odczytem — helper nic nie wymusza (PL fallback).

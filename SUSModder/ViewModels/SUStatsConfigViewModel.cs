@@ -231,6 +231,14 @@ namespace SUSModder.ViewModels
             _ = RestoreSessionAsync();
         }
 
+        // Kody błędów listenera zamieniane na zlokalizowany tekst; inne wartości (np. access_denied z Discorda) idą dalej bez zmian.
+        private string MapListenerError(string error, int port) => error switch
+        {
+            OAuthLoopbackListener.StartFailedError => _localizationService?.GetFormatted("DiscordAuth.ListenerStartFailed", port) ?? error,
+            OAuthLoopbackListener.MissingCodeError => _localizationService?.Get("DiscordAuth.CallbackMissingCode") ?? error,
+            _ => error
+        };
+
         // =====================================================================
         // OAuth Flow
         // =====================================================================
@@ -303,7 +311,7 @@ namespace SUSModder.ViewModels
                 if (errorTcs.Task.IsCompleted)
                 {
                     var startupError = await errorTcs.Task;
-                    ErrorMessage = startupError;
+                    ErrorMessage = MapListenerError(startupError, startResult.Port);
                     IsLoginInProgress = false;
                     return;
                 }
@@ -333,7 +341,7 @@ namespace SUSModder.ViewModels
                 if (completedTask == errorTcs.Task || errorTcs.Task.IsCompleted)
                 {
                     var err = await errorTcs.Task;
-                    ErrorMessage = _localizationService?.GetFormatted("DiscordAuth.LoginError", err)
+                    ErrorMessage = _localizationService?.GetFormatted("DiscordAuth.LoginError", MapListenerError(err, startResult.Port))
                         ?? $"Błąd autoryzacji: {err}";
                     IsLoginInProgress = false;
                     return;

@@ -17,6 +17,7 @@ namespace SUSModder.Core.Services
     {
         private readonly ConfigService _configService;
         private readonly ConfigRepository _configRepository;
+        private bool _catalogUnavailable;
 
         public ModUpdateManager()
         {
@@ -24,11 +25,19 @@ namespace SUSModder.Core.Services
             _configRepository = new ConfigRepository();
         }
 
+        /// <summary>Wyłącznie dla testów: wstrzyknięcie źródła katalogu (bez sięgania do API).</summary>
+        internal ModUpdateManager(ConfigService configService, ConfigRepository configRepository)
+        {
+            _configService = configService;
+            _configRepository = configRepository;
+        }
+
         public async Task<ModUpdateResult> CheckForUpdatesAsync()
         {
             try
             {
                 AppDiagnostics.Write("Checking for mod updates...");
+                _catalogUnavailable = false;
 
                 var currentConfigs = _configService.LoadConfig();
                 var installedConfigs = currentConfigs.Where(c => !string.IsNullOrEmpty(c.InstallPath)).ToList();
@@ -43,6 +52,7 @@ namespace SUSModder.Core.Services
                 {
                     InstalledModUpdates = availableUpdates,
                     ConfigWasUpdated = configUpdated,
+                    CatalogUnavailable = _catalogUnavailable,
                     Success = true
                 };
             }
@@ -61,6 +71,7 @@ namespace SUSModder.Core.Services
         {
             var availableUpdates = new List<ModUpdateInfo>();
             bool configChanged = false;
+            var filled = new Dictionary<int, (string? PngFileName, string? DllInstallPath)>();
 
             List<ModConfiguration>? remoteConfigs;
             // ZAWSZE pobieramy świeże dane z API do porównania wersji.
@@ -71,6 +82,7 @@ namespace SUSModder.Core.Services
             if (remoteConfigs == null || remoteConfigs.Count == 0)
             {
                 AppDiagnostics.Write("❌ remoteConfigs is NULL or empty!");
+                _catalogUnavailable = true;
                 return availableUpdates;
             }
 
@@ -99,7 +111,10 @@ namespace SUSModder.Core.Services
                     }
 
                     if (updated)
+                    {
                         configChanged = true;
+                        filled[config.Id] = (config.PngFileName, config.DllInstallPath);
+                    }
 
                     // Pobierz RZECZYWISTĄ wersję i flagi z Installation Map (a nie z config.json cache!)
                     string installedVersion = config.ModVersion ?? "Nieznana";
@@ -172,7 +187,9 @@ namespace SUSModder.Core.Services
             if (configChanged)
             {
                 AppDiagnostics.Write("[DEBUG] Zapisuję config po uzupełnieniu PngFileName/DllInstallPath dla zainstalowanych modów");
-                ConfigManager.SaveConfig(currentConfigs);
+                // Tylko uzupełnione pola na aktualnych wierszach: zapis całej migawki z początku sprawdzenia
+                // nadpisałby wiersz cofnięty w tym czasie po nieudanej aktualizacji innego moda (SUS-49, review #107).
+                ConfigManager.UpdateMods(rows => FillMissingCatalogFields(rows, filled));
 
                 AppDiagnostics.Write("[DEBUG] Zapisano config. Sprawdzam zawartość:");
                 var checkConfigs = _configService.LoadConfig();
@@ -183,6 +200,33 @@ namespace SUSModder.Core.Services
 
             AppDiagnostics.Write($"Found {availableUpdates.Count} updates for installed mods");
             return availableUpdates;
+        }
+
+        /// <summary>Uzupełnia puste PngFileName/DllInstallPath z <paramref name="filled"/>; zwraca tylko zmienione wiersze.</summary>
+        internal static List<ModConfiguration> FillMissingCatalogFields(
+            List<ModConfiguration> rows,
+            IReadOnlyDictionary<int, (string? PngFileName, string? DllInstallPath)> filled)
+        {
+            var changed = new List<ModConfiguration>();
+            foreach (var row in rows)
+            {
+                if (!filled.TryGetValue(row.Id, out var source))
+                    continue;
+                bool touched = false;
+                if (string.IsNullOrEmpty(row.PngFileName) && !string.IsNullOrEmpty(source.PngFileName))
+                {
+                    row.PngFileName = source.PngFileName;
+                    touched = true;
+                }
+                if (string.IsNullOrEmpty(row.DllInstallPath) && !string.IsNullOrEmpty(source.DllInstallPath))
+                {
+                    row.DllInstallPath = source.DllInstallPath;
+                    touched = true;
+                }
+                if (touched)
+                    changed.Add(row);
+            }
+            return changed;
         }
 
         internal static bool IsUpdateCandidate(string installedVersion, ModConfiguration remoteMod) =>
@@ -452,5 +496,11 @@ namespace SUSModder.Core.Services
         public bool ConfigWasUpdated { get; set; }
         public bool Success { get; set; }
         public string? ErrorMessage { get; set; }
+
+        /// <summary>
+        /// Katalog z API nie wczytał się (null albo pusta lista). Success zostaje true dla zgodności z wołającymi,
+        /// którzy traktują to jak „brak aktualizacji"; ścieżki pokazujące wynik użytkownikowi muszą to rozróżnić.
+        /// </summary>
+        public bool CatalogUnavailable { get; set; }
     }
 }

@@ -297,7 +297,11 @@ public class UserSettingsConcurrencyTests
             await using var db = new DatabaseService(path);
             await db.InitializeAsync();
             var repository = new UserSettingsRepository(db);
-            var settings = repository.LoadSettings();
+            var seeded = repository.LoadSettings();
+            seeded.ModListSort = "NameAsc"; // wartość niedomyślna, żeby reset był widoczny
+            repository.SaveSettings(seeded);
+            var settings = new UserSettingsRepository(db).LoadSettings();
+            Assert.Equal("NameAsc", settings.ModListSort);
             settings.ModListSort = "   ";
             repository.SaveSettings(settings);
             Assert.Equal("PopularityDesc", new UserSettingsRepository(db).LoadSettings().ModListSort);
@@ -317,7 +321,11 @@ public class UserSettingsConcurrencyTests
             await using var db = new DatabaseService(path);
             await db.InitializeAsync();
             var repository = new UserSettingsRepository(db);
-            var settings = repository.LoadSettings();
+            var seeded = repository.LoadSettings();
+            seeded.Theme = "light"; // wartość niedomyślna, żeby reset był widoczny
+            repository.SaveSettings(seeded);
+            var settings = new UserSettingsRepository(db).LoadSettings();
+            Assert.Equal("light", settings.Theme);
             settings.Theme = null!;
             settings.Language = "en";
             repository.SaveSettings(settings);
@@ -340,7 +348,11 @@ public class UserSettingsConcurrencyTests
             await using var db = new DatabaseService(path);
             await db.InitializeAsync();
             var repository = new UserSettingsRepository(db);
-            var settings = repository.LoadSettings();
+            var seeded = repository.LoadSettings();
+            seeded.UpdateChannel = "beta"; // wartość niedomyślna, żeby reset był widoczny
+            repository.SaveSettings(seeded);
+            var settings = new UserSettingsRepository(db).LoadSettings();
+            Assert.Equal("beta", settings.UpdateChannel);
             settings.UpdateChannel = null!;
             settings.Language = "en";
             repository.SaveSettings(settings);
@@ -363,7 +375,14 @@ public class UserSettingsConcurrencyTests
             await using var db = new DatabaseService(path);
             await db.InitializeAsync();
             var repository = new UserSettingsRepository(db);
-            var settings = repository.LoadSettings();
+            var seeded = repository.LoadSettings();
+            seeded.Language = "en";
+            seeded.Mode = "Full";
+            seeded.ModsInstallPath = "mods-seed";
+            seeded.LegendaryReleaseTag = "tag-seed";
+            repository.SaveSettings(seeded);
+            var settings = new UserSettingsRepository(db).LoadSettings();
+            Assert.Equal("en", settings.Language);
             settings.Language = null!;
             settings.Mode = null!;
             settings.ModsInstallPath = null!;
@@ -472,26 +491,54 @@ public class UserSettingsConcurrencyTests
     [Fact]
     public async Task ConcurrentIndependentWrites_OnSharedConnection_PreserveBothChanges()
     {
+        // Wyścig na wspólnym połączeniu ujawniał się rzadko (fałszywy konflikt), stąd wiele powtórzeń.
+        for (var i = 0; i < 100; i++)
+        {
+            var path = Path.Combine(Path.GetTempPath(), $"sus-settings-{Guid.NewGuid():N}.db");
+            try
+            {
+                await using var db = new DatabaseService(path);
+                await db.InitializeAsync();
+                var first = new UserSettingsService(new UserSettingsRepository(db));
+                var second = new UserSettingsService(new UserSettingsRepository(db));
+                var firstCopy = first.LoadUserSettings();
+                var secondCopy = second.LoadUserSettings();
+                firstCopy.Language = "en";
+                secondCopy.Theme = "light";
+                using var start = new ManualResetEventSlim(false);
+                var a = Task.Run(() => { start.Wait(); first.SaveUserSettings(firstCopy); });
+                var b = Task.Run(() => { start.Wait(); second.SaveUserSettings(secondCopy); });
+                start.Set();
+                await Task.WhenAll(a, b);
+
+                var actual = new UserSettingsRepository(db).LoadSettings();
+                Assert.Equal("en", actual.Language);
+                Assert.Equal("light", actual.Theme);
+            }
+            finally
+            {
+                try { File.Delete(path); } catch (IOException) { }
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ConcurrentUpdates_OnSharedConnection_LeaveConnectionConsistentForClose()
+    {
+        // SqliteConnection trzyma listę komend bez synchronizacji: CreateCommand/Dispose spoza locka
+        // psuły ją, a Close() rzucał NullReferenceException (SUS-76). Stąd wiele szybkich iteracji.
         var path = Path.Combine(Path.GetTempPath(), $"sus-settings-{Guid.NewGuid():N}.db");
         try
         {
             await using var db = new DatabaseService(path);
             await db.InitializeAsync();
-            var first = new UserSettingsService(new UserSettingsRepository(db));
-            var second = new UserSettingsService(new UserSettingsRepository(db));
-            var firstCopy = first.LoadUserSettings();
-            var secondCopy = second.LoadUserSettings();
-            firstCopy.Language = "en";
-            secondCopy.Theme = "light";
-            using var start = new ManualResetEventSlim(false);
-            var a = Task.Run(() => { start.Wait(); first.SaveUserSettings(firstCopy); });
-            var b = Task.Run(() => { start.Wait(); second.SaveUserSettings(secondCopy); });
-            start.Set();
-            await Task.WhenAll(a, b);
-
-            var actual = new UserSettingsRepository(db).LoadSettings();
-            Assert.Equal("en", actual.Language);
-            Assert.Equal("light", actual.Theme);
+            var repo = new UserSettingsRepository(db);
+            var workers = Enumerable.Range(0, 8).Select(_ => Task.Factory.StartNew(() =>
+            {
+                for (var i = 0; i < 2000; i++)
+                    repo.UpdateSetting("language", i % 2 == 0 ? "en" : "pl");
+            }, TaskCreationOptions.LongRunning)).ToArray();
+            await Task.WhenAll(workers);
         }
         finally
         {
