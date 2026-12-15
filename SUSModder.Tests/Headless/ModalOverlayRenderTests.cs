@@ -87,6 +87,40 @@ public sealed class ModalOverlayRenderTests : HeadlessViewTestBase
                 Preview = new UpdatePreview { ConfigStatus = UpdateConfigStatus.NotGuaranteed } },
             new BulkUpdateSummaryEntry { ModName = "ModB", CurrentVersion = "3.1", TargetVersion = "3.2" }
         }),
+        // Partia 3: okna z listami i viewmodelami (dane z DialogSamples, bez sieci i dysku użytkownika).
+        [typeof(EpicErrorDialog)] = () => new EpicErrorDialog("Town of Us",
+            "[Epic] Uruchamianie Among Us\n[Epic] Błąd: kod 0x80070005\n" + string.Join("\n", Enumerable.Range(1, 40).Select(i => $"linia logu {i}"))),
+        [typeof(ModChangelogDialog)] = () => new ModChangelogDialog(DialogSamples.Changelog("en")),
+        [typeof(FirewallModSelectionDialog)] = () => new FirewallModSelectionDialog(new[]
+        {
+            new FirewallModItem { Name = "Among Us (vanilla)", ExePath = @"C:\Games\Among Us\Among Us.exe", IsVanilla = true },
+            new FirewallModItem { Name = "Town of Us", ExePath = @"C:\Mody\TownOfUs\Among Us.exe" },
+            new FirewallModItem { Name = "Epic: The Other Roles", ExePath = @"C:\Mody\TOR\Among Us.exe", IsPredicted = true }
+        }),
+        [typeof(StorageOverviewDialog)] = () =>
+        {
+            var vm = DialogSamples.Storage();
+            var dialog = new StorageOverviewDialog(vm);
+            _ = vm.MeasureAsync(); // jak w aplikacji; kończy się w klatkach renderu
+            return dialog;
+        },
+        [typeof(EnvironmentCheckReportDialog)] = () =>
+        {
+            var dialog = new EnvironmentCheckReportDialog();
+            dialog.ShowReport(DialogSamples.EnvironmentReport());
+            return dialog;
+        },
+        [typeof(LoadServerConfigDialog)] = () => new LoadServerConfigDialog(new[]
+        {
+            new SavedConfigItem { Hash = "A1B2C3D4E5", Date = "2026-12-01 18:20" },
+            new SavedConfigItem { Hash = "F6G7H8I9J0", Date = "2026-11-20 21:05" }
+        }),
+        [typeof(SteamQrAuthDialog)] = () =>
+        {
+            var vm = new SteamQrAuthDialogViewModel(DialogSamples.SteamContext()) { QrDisplay = DialogSamples.QrBlock() };
+            return new SteamQrAuthDialog(vm);
+        },
+        [typeof(ChangePresetNamesDialog)] = () => new ChangePresetNamesDialog(DialogSamples.PresetDirectory("Classic", "Hide and Seek", "Turniej 2026")),
     };
 
     /// <summary>Pliki z <c>new ModalDialog(...)</c> w kodzie produkcyjnym -> dialog z tymi samymi opcjami. Dziś brak.</summary>

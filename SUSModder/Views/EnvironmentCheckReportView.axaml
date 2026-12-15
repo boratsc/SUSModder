@@ -1,19 +1,15 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:loc="using:SUSModder.Services.Localization"
-        xmlns:ic="using:FluentIcons.Avalonia"
-        xmlns:fic="using:FluentIcons.Common"
-        xmlns:conv="using:SUSModder.Converters"
-        xmlns:helpers="using:SUSModder.ViewModels.Helpers"
-        x:Class="SUSModder.Views.EnvironmentCheckReportDialog"
-        Title="{loc:Localize UI.EnvironmentCheck.Title}"
-        Width="760" Height="640"
-        MinWidth="560" MinHeight="440"
-        WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource WindowBackgroundBrush}"
-        AutomationProperties.Name="{loc:Localize UI.EnvironmentCheck.Title}">
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:SUSModder.Services.Localization"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:fic="using:FluentIcons.Common"
+             xmlns:conv="using:SUSModder.Converters"
+             xmlns:helpers="using:SUSModder.ViewModels.Helpers"
+             x:Class="SUSModder.Views.EnvironmentCheckReportView">
 
-    <Window.Resources>
+    <!-- Treść EnvironmentCheckReportDialog (SUS-50): podsumowanie, postęp/błąd, wiersze wyników i czas sprawdzenia.
+         Tytuł, zdanie o tylko-odczycie i przyciski (Sprawdź ponownie, Zamknij) daje ModalDialog. -->
+    <UserControl.Resources>
         <conv:EnvironmentCheckStatusToSymbolConverter x:Key="StatusToSymbol"/>
         <conv:EnvironmentCheckStatusToBrushConverter x:Key="StatusToBrush"/>
 
@@ -43,7 +39,7 @@
                                 IsVisible="{Binding HasAction}"
                                 AutomationProperties.Name="{Binding ActionLabel}"
                                 Click="OnRowActionClick"/>
-                        <!-- Technikalia (ścieżki, kod) dopiero tutaj — nie w głównym widoku karty -->
+                        <!-- Technikalia (ścieżki, kod) dopiero tutaj, nie w głównym widoku karty -->
                         <Expander Classes="modal-details"
                                   Header="{loc:Localize UI.Inspector.Details}"
                                   IsVisible="{Binding HasDetails}"
@@ -56,11 +52,9 @@
                 </Grid>
             </Border>
         </DataTemplate>
-    </Window.Resources>
+    </UserControl.Resources>
 
-    <Window.Styles>
-        <FluentTheme />
-
+    <UserControl.Styles>
         <Style Selector="Border.check-row">
             <Setter Property="Background" Value="{DynamicResource ModCardBackgroundBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ModCardBorderBrush}"/>
@@ -101,24 +95,17 @@
             <Setter Property="MinWidth" Value="0"/>
             <Setter Property="FontSize" Value="13"/>
         </Style>
-    </Window.Styles>
+    </UserControl.Styles>
 
-    <Grid Margin="24" RowDefinitions="Auto,Auto,*,Auto">
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
 
-        <!-- Nagłówek: tytuł + jednozdaniowe podsumowanie + zapewnienie o tylko-odczycie -->
-        <StackPanel Grid.Row="0" Spacing="6" Margin="0,0,0,14">
-            <TextBlock Text="{loc:Localize UI.EnvironmentCheck.Title}"
-                       FontSize="20" FontWeight="Bold"
-                       Foreground="{DynamicResource TextPrimaryBrush}"/>
-            <TextBlock Text="{loc:Localize UI.EnvironmentCheck.ReadOnlyNote}"
-                       FontSize="12"
-                       Foreground="{DynamicResource TextSecondaryBrush}"/>
-            <TextBlock x:Name="SummaryText"
-                       IsVisible="False"
-                       FontSize="14" FontWeight="SemiBold"
-                       TextWrapping="Wrap"
-                       Foreground="{DynamicResource TextPrimaryBrush}"/>
-        </StackPanel>
+        <!-- Jednozdaniowe podsumowanie (po wyniku) -->
+        <TextBlock Grid.Row="0" x:Name="SummaryText"
+                   IsVisible="False"
+                   Margin="0,0,0,12"
+                   FontSize="14" FontWeight="SemiBold"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource TextPrimaryBrush}"/>
 
         <!-- Postęp / błąd (wzajemnie wykluczające się) -->
         <StackPanel Grid.Row="1" x:Name="ProgressPanel" Spacing="8" Margin="0,0,0,12">
@@ -154,25 +141,12 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!-- Stopka: timestamp + ponów + zamknij (Esc) -->
-        <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Margin="0,16,0,0">
-            <TextBlock Grid.Column="0" x:Name="TimestampText"
-                       IsVisible="False"
-                       VerticalAlignment="Center"
-                       FontSize="12"
-                       Foreground="{DynamicResource TextSecondaryBrush}"/>
-            <Button Grid.Column="1" x:Name="RecheckButton"
-                    Classes="modal-secondary"
-                    Content="{loc:Localize UI.EnvironmentCheck.Recheck}"
-                    AutomationProperties.Name="{loc:Localize UI.EnvironmentCheck.Recheck}"
-                    IsEnabled="False"
-                    Click="OnRecheckClick"/>
-            <Button Grid.Column="2"
-                    Classes="modal-primary"
-                    Content="{loc:Localize UI.Buttons.Close}"
-                    AutomationProperties.Name="{loc:Localize UI.Buttons.Close}"
-                    IsCancel="True"
-                    Click="OnCloseClick"/>
-        </Grid>
+        <!-- Czas sprawdzenia nad przyciskami -->
+        <TextBlock Grid.Row="3" x:Name="TimestampText"
+                   IsVisible="False"
+                   Margin="0,10,0,0"
+                   HorizontalAlignment="Center"
+                   FontSize="12"
+                   Foreground="{DynamicResource TextSecondaryBrush}"/>
     </Grid>
-</Window>
+</UserControl>

@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SUSModder.ViewModels"
+             xmlns:local="using:SUSModder.Services.Localization"
+             x:Class="SUSModder.Views.EpicErrorLogView"
+             x:DataType="vm:EpicErrorDialogViewModel">
+
+	<!-- Treść EpicErrorDialog (SUS-50): log przewijany w obie strony i instrukcja z nazwą moda. -->
+	<UserControl.Styles>
+		<Style Selector="ScrollViewer.content-scroll">
+			<Setter Property="HorizontalScrollBarVisibility" Value="Auto"/>
+			<Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+		</Style>
+
+		<Style Selector="TextBox.log-textbox">
+			<Setter Property="FontFamily" Value="Consolas, Monaco, 'Courier New', monospace"/>
+			<Setter Property="FontSize" Value="11"/>
+			<Setter Property="Background" Value="Transparent"/>
+			<Setter Property="BorderThickness" Value="0"/>
+			<Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+			<Setter Property="Padding" Value="8"/>
+		</Style>
+
+		<Style Selector="TextBox.log-textbox:focus">
+			<Setter Property="Background" Value="Transparent"/>
+		</Style>
+
+		<Style Selector="TextBlock.instruction-text">
+			<Setter Property="FontSize" Value="13"/>
+			<Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+			<Setter Property="LineHeight" Value="18"/>
+		</Style>
+
+		<Style Selector="Run.mod-name-highlight">
+			<Setter Property="FontWeight" Value="Bold"/>
+			<Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+		</Style>
+	</UserControl.Styles>
+
+	<Grid RowDefinitions="*,Auto">
+		<Border Grid.Row="0"
+		        Classes="modal-info-row"
+		        Padding="0"
+		        Margin="0,0,0,15">
+			<ScrollViewer Classes="content-scroll">
+				<TextBox Name="LogTextBox"
+				         Text="{Binding LogContent}"
+				         IsReadOnly="True"
+				         TextWrapping="Wrap"
+				         Classes="log-textbox"
+				         AcceptsReturn="True"
+				         AcceptsTab="True"/>
+			</ScrollViewer>
+		</Border>
+
+		<TextBlock Grid.Row="1" TextWrapping="Wrap" Classes="instruction-text">
+			<Run Text="{local:Localize Errors.EpicLaunchError.InstructionPrefix}"/>
+			<Run Text="{Binding ModName}" Classes="mod-name-highlight"/>
+			<Run Text="{local:Localize Errors.EpicLaunchError.InstructionSuffix}"/>
+		</TextBlock>
+	</Grid>
+</UserControl>

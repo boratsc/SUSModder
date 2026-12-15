@@ -1,37 +1,14 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:SUSModder.ViewModels"
-        xmlns:loc="using:SUSModder.Services.Localization"
-        x:Class="SUSModder.Views.StorageOverviewDialog"
-        x:DataType="vm:StorageOverviewViewModel"
-        x:CompileBindings="True"
-        Title="{loc:Localize UI.Storage.Overview.Title}"
-        Width="680" Height="620"
-        MinWidth="560" MinHeight="480"
-        WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource WindowBackgroundBrush}"
-        TransparencyLevelHint="AcrylicBlur"
-        ExtendClientAreaToDecorationsHint="True"
-        AutomationProperties.Name="{loc:Localize UI.Storage.Overview.Title}"
-        ToolTip.ShowDelay="300">
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SUSModder.ViewModels"
+             xmlns:loc="using:SUSModder.Services.Localization"
+             x:Class="SUSModder.Views.StorageOverviewView"
+             x:DataType="vm:StorageOverviewViewModel"
+             x:CompileBindings="True"
+             ToolTip.ShowDelay="300">
 
-  <Window.Styles>
-    <FluentTheme />
-
-    <!-- Fade-in dla całego okna -->
-    <Style Selector="Window">
-      <Style.Animations>
-        <Animation Duration="0:0:0.3" FillMode="Forward">
-          <KeyFrame Cue="0%">
-            <Setter Property="Opacity" Value="0"/>
-          </KeyFrame>
-          <KeyFrame Cue="100%">
-            <Setter Property="Opacity" Value="1"/>
-          </KeyFrame>
-        </Animation>
-      </Style.Animations>
-    </Style>
-
+  <!-- Treść StorageOverviewDialog (SUS-50): ikona i tytuł daje ModalDialog, tu ścieżka, pomiar, kategorie i przyciski. -->
+  <UserControl.Styles>
     <!-- Karta sekcji -->
     <Style Selector="Border.overview-card">
       <Setter Property="Background" Value="{DynamicResource ModCardBackgroundBrush}"/>
@@ -58,7 +35,6 @@
       <Setter Property="FontSize" Value="11"/>
       <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
       <Setter Property="TextWrapping" Value="Wrap"/>
-      <Setter Property="Opacity" Value="0.85"/>
     </Style>
 
     <!-- Banner informacyjny: tylko pomiar -->
@@ -69,20 +45,12 @@
       <Setter Property="CornerRadius" Value="8"/>
       <Setter Property="Padding" Value="12,10"/>
     </Style>
+  </UserControl.Styles>
 
-    <Style Selector="Button.overview-button:pointerover">
-      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-    </Style>
-  </Window.Styles>
-
-  <Border Margin="0,30,0,0">
-    <Grid Margin="24,10,24,20" RowDefinitions="Auto,Auto,Auto,*,Auto">
+  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
 
       <!-- R0: nagłówek + ścieżka biblioteki + status -->
       <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,12">
-        <TextBlock Classes="overview-heading"
-                   FontSize="16"
-                   Text="{loc:Localize UI.Storage.Overview.Title}"/>
         <StackPanel Orientation="Horizontal" Spacing="6">
           <TextBlock Classes="overview-value"
                      Text="{loc:Localize UI.Storage.Overview.LibraryPathHeader}"/>
@@ -134,7 +102,7 @@
         </Grid>
       </Border>
 
-      <!-- R2: banner „tylko pomiar” — decyzja bezpieczeństwa 3.1: brak akcji kasowania -->
+      <!-- R2: banner „tylko pomiar” (decyzja bezpieczeństwa 3.1: brak akcji kasowania) -->
       <Border Grid.Row="2" Classes="measurement-only-banner" Margin="0,0,0,10">
         <StackPanel Orientation="Horizontal" Spacing="8">
           <TextBlock Text="🧮" FontSize="16" VerticalAlignment="Top"
@@ -193,26 +161,23 @@
       </Grid>
 
       <!-- R4: przyciski -->
-      <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
-        <Button Classes="overview-button"
-                MinWidth="120" Height="36"
+      <StackPanel Grid.Row="4" Classes="modal-actions" Margin="0,8,0,0">
+        <Button Classes="modal-secondary"
                 Content="{loc:Localize UI.Storage.Overview.Cancel}"
                 Command="{Binding CancelCommand}"
                 IsVisible="{Binding IsMeasuring}"
                 AutomationProperties.Name="{loc:Localize UI.Storage.Overview.Cancel}"/>
-        <Button Classes="overview-button"
-                MinWidth="140" Height="36"
+        <Button Classes="modal-secondary"
                 Content="{loc:Localize UI.Storage.Overview.Refresh}"
                 Command="{Binding RefreshCommand}"
                 IsEnabled="{Binding IsMeasuring, Converter={x:Static BoolConverters.Not}}"
                 AutomationProperties.Name="{loc:Localize UI.Storage.Overview.Refresh}"/>
-        <Button Classes="overview-button"
-                MinWidth="110" Height="36"
+        <Button Name="CloseButton"
+                Classes="modal-primary"
                 Content="{loc:Localize UI.Storage.Overview.Close}"
                 Command="{Binding CloseCommand}"
                 IsDefault="True"
                 AutomationProperties.Name="{loc:Localize UI.Storage.Overview.Close}"/>
       </StackPanel>
     </Grid>
-  </Border>
-</Window>
+</UserControl>

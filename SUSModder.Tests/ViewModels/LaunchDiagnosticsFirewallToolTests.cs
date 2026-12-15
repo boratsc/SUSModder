@@ -37,7 +37,7 @@ public sealed class LaunchDiagnosticsFirewallToolTests
     [Fact]
     public void EnvironmentCheckReport_NoLongerOffersFirewallToolProactively()
     {
-        Assert.DoesNotContain("FirewallToolRequested", ReadView("EnvironmentCheckReportDialog.axaml.cs"));
+        Assert.DoesNotContain("FirewallToolRequested", ReadView("EnvironmentCheckReportDialog.cs"));
         Assert.DoesNotContain("FirewallToolRequested", ReadViewModel("MainWindowViewModel.EnvironmentCheck.cs"));
         Assert.DoesNotContain("OpenFirewallTool", ReadViewModel("Helpers/EnvironmentCheckPresentation.cs"));
     }

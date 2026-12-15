@@ -61,6 +61,7 @@ Zamknięcie krzyżykiem (w oknie) albo `Close()` daje `ResultValue == null` (dla
 | `Icon`, `IconFontSize`, `Tone` | ikona w okręgu; tekst zamiast symbolu (np. „✓”) |
 | `Title`, `Message`, `MessageMaxWidth`, `MessageMargin` | nagłówek i zdanie (`TitleText`, `MessageText`) |
 | `Body` | dowolna treść własna (ostrzeżenie, lista, nazwa); nazwane kontrolki znajdzie `FindControl` |
+| `StretchBody` | `Body` zajmuje całą wolną wysokość karty (listy, logi z własnym `ScrollViewer`) |
 | `CheckBoxes` | pola wyboru; stan w `ModalDialogCheckBox.IsChecked` po zamknięciu |
 | `InfoLoader`, `InfoIcon` | wiersz informacji liczony w tle (np. rozmiar katalogów: `DirectorySize.Measure`); null/wyjątek = ukryty |
 | `Details` | treść pod zwiniętym „Szczegóły” |
@@ -83,10 +84,22 @@ konstruktor ustawia `Width`/`Height`, buduje opcje i woła `Build(options)`; wyn
 nad `ResultValue`. Wzory: `MessageDialog`, `ConfirmDialog`, `PromptDialog` (ogólne), `UninstallConfirmDialog` (najprostszy), `SUStatsConfirmDialog` (trzy wyniki),
 `UpdateProgressDialog` (postęp), `UpdateModConfirmDialog` (rozbudowane „Szczegóły”).
 
+Treść z bindingami do viewmodelu, szablonami list albo własnymi stylami zostaje w XAML jako `UserControl`
+(`XxxView.axaml`, z `x:DataType`) podany w `Body` ze `StretchBody = true`; klasa dialogu ustawia `DataContext`
+przed `Build` (karta nakładki dostaje `DataContext` dialogu). Zamykanie z viewmodelu idzie zdarzeniem
+(`CloseRequested`), które woła `Close()` dialogu, nigdy przez referencję `Window` w viewmodelu (ominęłaby nakładkę).
+Wczytywanie danych po otwarciu: zdarzenie `Opened`, nie `Loaded` treści (w nakładce treść podpina się ponownie,
+gdy zamknie się dialog nad nią). Własna obsługa klawiszy (np. Escape przerywa pomiar): handler na `TopLevel`
+treści podpinany w `AttachedToVisualTree` (wzór: `StorageOverviewDialog`). Okna, które dało się powiększać,
+zostawiają `CanResize` i minimalny rozmiar w trybie okna; w nakładce karta ma stały rozmiar `Width`/`Height`.
+Wzory: `EpicErrorDialog`, `ModChangelogDialog`, `FirewallModSelectionDialog`, `StorageOverviewDialog`,
+`EnvironmentCheckReportDialog`, `LoadServerConfigDialog`, `SteamQrAuthDialog`, `ChangePresetNamesDialog`.
+
 ## Testy
 
 Testy headless: `SUSModder.Tests/Headless/ModalDialogHeadlessTests.cs` (sam `ModalDialog`),
-`ModalDialogsCharacterizationTests.cs` (zachowanie dawnych okien) i `ModalOverlayHeadlessTests.cs` (nakładka: wynik,
+`ModalDialogsCharacterizationTests.cs` (zachowanie dawnych okien), `SpecializedDialogsOverlayTests.cs` i
+`MediumDialogsOverlayTests.cs` (okna przeniesione w partiach 2 i 3, dane z `Support/DialogSamples.cs`), `ModalOverlayHeadlessTests.cs` (nakładka: wynik,
 Enter/Escape, kolejka, dialog zagnieżdżony, postęp, zamknięcie właściciela, fallback do okna) oraz
 `ModalOverlayRenderTests.cs`: render Skia KAŻDEGO dialogu na `ModalDialog` w nakładce prawdziwego `MainWindow`
 (1270x960) i jako zwykłe okno (fallback), ze stylami i zasobami czytanymi z `App.axaml`. Sprawdza Opacity treści,

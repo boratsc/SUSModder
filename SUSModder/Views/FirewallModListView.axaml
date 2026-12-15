@@ -1,19 +1,13 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:loc="using:SUSModder.Services.Localization"
-        xmlns:ic="using:FluentIcons.Avalonia"
-        xmlns:fic="using:FluentIcons.Common"
-        xmlns:views="using:SUSModder.Views"
-        x:Class="SUSModder.Views.FirewallModSelectionDialog"
-        Title="{loc:Localize UI.Repair.Firewall.SelectModTitle}"
-        Width="450" Height="400"
-        WindowStartupLocation="CenterOwner"
-        CanResize="False"
-        Background="{DynamicResource WindowBackgroundBrush}">
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:SUSModder.Services.Localization"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:fic="using:FluentIcons.Common"
+             xmlns:views="using:SUSModder.Views"
+             x:Class="SUSModder.Views.FirewallModListView">
 
-    <Window.Styles>
-        <FluentTheme />
-        
+    <!-- Treść FirewallModSelectionDialog (SUS-50): lista gier/modów; pełna ścieżka exe tylko w tooltipie. -->
+    <UserControl.Styles>
         <!-- Style dla elementów listy -->
         <Style Selector="ListBoxItem">
             <Setter Property="Background" Value="Transparent"/>
@@ -48,23 +42,10 @@
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
             <Setter Property="Opacity" Value="0.8"/>
         </Style>
-    </Window.Styles>
-
-    <Grid Margin="24" RowDefinitions="Auto,*,Auto">
-
-        <!-- Nagłówek (E6) -->
-        <StackPanel Grid.Row="0" Margin="0,0,0,16" Spacing="12">
-            <Border Classes="modal-icon">
-                <ic:SymbolIcon Symbol="{x:Static fic:Symbol.ShieldKeyhole}"/>
-            </Border>
-            <TextBlock Text="{loc:Localize UI.Repair.Firewall.SelectModTitle}" Classes="modal-title"/>
-            <TextBlock Text="{loc:Localize UI.Repair.Firewall.SelectModDescription}"
-                       Classes="modal-message"/>
-        </StackPanel>
+    </UserControl.Styles>
 
         <!-- Lista modów -->
-        <Border Grid.Row="1" 
-                Background="{DynamicResource ModCardBackgroundBrush}"
+        <Border Background="{DynamicResource ModCardBackgroundBrush}"
                 BorderBrush="{DynamicResource ModCardBorderBrush}"
                 BorderThickness="1"
                 CornerRadius="8"
@@ -95,7 +76,7 @@
                                         <TextBlock Text="{Binding Name}"
                                                    FontSize="14" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                        <!-- Pełna ścieżka exe wyłącznie w tooltipie (ToolTip.Tip na Border) — zasada prostoty. -->
+                                        <!-- Pełna ścieżka exe wyłącznie w tooltipie (ToolTip.Tip na Border), zasada prostoty. -->
                                         <TextBlock Text="{loc:Localize UI.Repair.Firewall.PredictedPathWarning}"
                                                    IsVisible="{Binding IsPredicted}"
                                                    FontSize="11"
@@ -109,19 +90,4 @@
                 </ListBox>
             </ScrollViewer>
         </Border>
-
-        <!-- Przyciski -->
-        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="12" Margin="0,16,0,0">
-            <Button x:Name="ConfirmButton"
-                    Classes="modal-primary"
-                    Content="{loc:Localize UI.Repair.Firewall.AddException}"
-                    Click="OnConfirmClick"
-                    IsEnabled="False"/>
-            <Button x:Name="CancelButton"
-                    Classes="modal-secondary"
-                    Content="{loc:Localize UI.Buttons.Cancel}"
-                    IsCancel="True"
-                    Click="OnCancelClick"/>
-        </StackPanel>
-    </Grid>
-</Window>
+</UserControl>

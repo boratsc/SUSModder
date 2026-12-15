@@ -1,28 +1,34 @@
 ﻿using SUSModder.Core.Diagnostics;
 using ReactiveUI;
+using System;
 using System.Reactive;
-using Avalonia.Controls;
 using System.Threading.Tasks;
-using Avalonia;
 using Avalonia.Input.Platform;
 
 namespace SUSModder.ViewModels
 {
+    /// <summary>
+    /// Okno błędu uruchomienia przez Epic. Zamknięcie zgłasza zdarzeniem <see cref="CloseRequested"/>:
+    /// zamyka dialog (ModalDialog w nakładce albo okno), nie referencja do Window.
+    /// </summary>
     public class EpicErrorDialogViewModel : ViewModelBase
     {
-        private readonly Window _window;
+        private readonly Func<IClipboard?> _clipboard;
         private string _modName;
         private string _logContent;
 
-        public EpicErrorDialogViewModel(string modName, string logContent, Window window)
+        /// <param name="clipboard">Schowek okna, w którym dialog jest pokazany (główne okno albo okno dialogu).</param>
+        public EpicErrorDialogViewModel(string modName, string logContent, Func<IClipboard?> clipboard)
         {
             _modName = modName;
             _logContent = logContent;
-            _window = window;
+            _clipboard = clipboard;
 
             CopyLogCommand = ReactiveCommand.CreateFromTask(CopyLogAsync);
-            CloseCommand = ReactiveCommand.Create(Close);
+            CloseCommand = ReactiveCommand.Create(() => CloseRequested?.Invoke(this, EventArgs.Empty));
         }
+
+        public event EventHandler? CloseRequested;
 
         public string ModName
         {
@@ -43,10 +49,7 @@ namespace SUSModder.ViewModels
         {
             try
             {
-                // Użyj TopLevel zamiast Application.Current.Clipboard
-                var topLevel = TopLevel.GetTopLevel(_window);
-                var clipboard = topLevel?.Clipboard;
-
+                var clipboard = _clipboard();
                 if (clipboard != null)
                 {
                     await clipboard.SetTextAsync(LogContent);
@@ -57,15 +60,10 @@ namespace SUSModder.ViewModels
                     AppDiagnostics.Write("Nie można uzyskać dostępu do schowka");
                 }
             }
-            catch (System.Exception ex)
+            catch (Exception ex)
             {
                 AppDiagnostics.Write($"Błąd kopiowania do schowka: {ex.Message}");
             }
-        }
-
-        private void Close()
-        {
-            _window.Close();
         }
     }
 }
