@@ -7,9 +7,15 @@ namespace SUSModder.Core.GameIntegration;
 public sealed class VanillaCacheService
 {
     public const string CacheMarkerFileName = ".vanilla-cache.json";
-    private const string StagingPrefix = ".staging-";
+    internal const string StagingPrefix = ".staging-";
+    /// <summary>Prefiks katalogu, do którego odkładany jest niepoprawny cache (nie jest kasowany od razu).</summary>
+    internal const string InvalidPrefix = ".invalid-";
     /// <summary>Od tylu pozostawionych stagingów log ostrzega o zajętym miejscu (pełne kopie gry).</summary>
     internal const int LeftoverStagingWarningThreshold = 2;
+    /// <summary>Staging starszy niż to jest porzucony (pobranie nie trwa dłużej niż godziny).</summary>
+    internal static readonly TimeSpan StagingMaxAge = TimeSpan.FromHours(24);
+    /// <summary>Odłożony niepoprawny cache zostaje dłużej, bo to jedyna kopia sprzed odłożenia.</summary>
+    internal static readonly TimeSpan InvalidMaxAge = TimeSpan.FromDays(7);
 
     public static string GetVanillaRoot(string modsInstallPath) =>
         Path.Combine(modsInstallPath, "Among Us - Vanilla");
@@ -145,7 +151,8 @@ public sealed class VanillaCacheService
         if (FileSystemUtilities.IsReparsePoint(extractedParent) || HasReparsePointInAncestors(extractedParent))
             throw new IOException("Katalog cache vanilla jest dowiązaniem lub nie można go sprawdzić.");
 
-        // Pozostawione stagingi (anulowany producent) nie są kasowane automatycznie — tylko wskazujemy je w logu.
+        // Stare porzucone katalogi znikają same; świeże mogą należeć do trwającej operacji, więc tylko je wskazujemy w logu.
+        CleanupStaleLeftovers(extractedParent, DateTime.UtcNow, log);
         var leftovers = Directory.GetDirectories(extractedParent, StagingPrefix + "*");
         if (leftovers.Length >= LeftoverStagingWarningThreshold)
             log?.Invoke($"[Vanilla] Uwaga: {leftovers.Length} pozostawionych stagingów zajmuje miejsce (do ręcznego sprawdzenia): {string.Join(", ", leftovers)}");
@@ -153,6 +160,54 @@ public sealed class VanillaCacheService
         var stagingPath = GetStagingPath(vanillaRoot, storageVersion);
         Directory.CreateDirectory(stagingPath).CreateSubdirectory("payload");
         return stagingPath;
+    }
+
+    /// <summary>
+    /// Usuwa porzucone <c>.staging-*</c> (starsze niż <see cref="StagingMaxAge"/>) i odłożone <c>.invalid-*</c>
+    /// (starsze niż <see cref="InvalidMaxAge"/>) z katalogu <c>extracted/</c>. Wiek liczony od ostatniej zmiany
+    /// katalogu; dowiązania i cudze nazwy są pomijane. Błąd jednego katalogu nie przerywa pozostałych.
+    /// </summary>
+    internal static int CleanupStaleLeftovers(string extractedParent, DateTime utcNow, Action<string>? log = null)
+    {
+        var removed = 0;
+        string[] directories;
+        try
+        {
+            directories = Directory.GetDirectories(extractedParent);
+        }
+        catch (Exception ex)
+        {
+            log?.Invoke($"[Vanilla] Nie udało się wyliczyć pozostałości w {extractedParent}: {ex.Message}");
+            return 0;
+        }
+
+        foreach (var directory in directories)
+        {
+            var name = Path.GetFileName(directory);
+            var maxAge = name.StartsWith(StagingPrefix, StringComparison.Ordinal) ? StagingMaxAge
+                : name.StartsWith(InvalidPrefix, StringComparison.Ordinal) ? InvalidMaxAge
+                : (TimeSpan?)null;
+            if (maxAge is null)
+                continue;
+
+            try
+            {
+                if (FileSystemUtilities.IsReparsePoint(directory)
+                    || utcNow - Directory.GetLastWriteTimeUtc(directory) < maxAge.Value)
+                    continue;
+
+                FileSystemUtilities.ClearReadOnlyAttributesRecursive(directory);
+                Directory.Delete(directory, recursive: true);
+                removed++;
+                log?.Invoke($"[Vanilla] Usunięto porzuconą pozostałość: {directory}");
+            }
+            catch (Exception ex)
+            {
+                log?.Invoke($"[Vanilla] Nie udało się usunąć pozostałości {directory}: {ex.Message}");
+            }
+        }
+
+        return removed;
     }
 
     /// <summary>Wynik publikacji stagingu.</summary>
@@ -230,7 +285,7 @@ public sealed class VanillaCacheService
 
                 // Niepoprawny cel (np. pusty po przerwanej starszej wersji) blokowałby instalację na stałe.
                 // Odkładamy go pod nową nazwą zamiast kasować.
-                var quarantine = Path.Combine(parent, $".invalid-{Path.GetFileName(extractedPath)}-{Guid.NewGuid():N}");
+                var quarantine = Path.Combine(parent, $"{InvalidPrefix}{Path.GetFileName(extractedPath)}-{Guid.NewGuid():N}");
                 try
                 {
                     if (Directory.Exists(extractedPath))

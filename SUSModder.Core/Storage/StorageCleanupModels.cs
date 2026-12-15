@@ -19,7 +19,10 @@ public enum StorageCleanupCategory
     InstallWorkspace = 4,
 
     /// <summary>Dane nieklasyfikowane — bez właściciela i bez potwierdzonego bezpieczeństwa.</summary>
-    Unclassified = 5
+    Unclassified = 5,
+
+    /// <summary>Porzucone <c>.staging-*</c> i odłożone <c>.invalid-*</c> w cache vanilla — usuwane automatycznie przy kolejnym pobraniu.</summary>
+    VanillaCacheLeftover = 6
 }
 
 /// <summary>Czy kategorię można usunąć, czy tylko zmierzyć.</summary>

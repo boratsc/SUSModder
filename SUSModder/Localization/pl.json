@@ -54,7 +54,7 @@
       "Category": {
         "ModInstallations": "Instalacje modów", "VanillaArchive": "Archiwa vanilla (cache)",
         "VanillaExtractedCache": "Rozpakowany cache vanilla", "InstallWorkspace": "Katalogi robocze instalacji",
-        "Unclassified": "Dane nieklasyfikowane", "Unknown": "Inne"
+        "VanillaCacheLeftover": "Pozostałości po pobieraniu vanilla", "Unclassified": "Dane nieklasyfikowane", "Unknown": "Inne"
       },
       "Eligibility": { "MeasurementOnly": "tylko pomiar" },
       "Reason": {
@@ -64,7 +64,8 @@
         "mod_installation": "Dane instalacji moda — chronione.", "protected_data": "Dane chronione — poza zakresem sprzątania.",
         "unclassified_data": "Brak właściciela i klasyfikacji — traktowane jako chronione.",
         "linked_entry_not_followed": "Dowiązanie (junction/symlink) — cel nie jest śledzony.",
-        "safety_not_proven": "Bezpieczeństwo usunięcia nieudowodnione — pozycja tylko do pomiaru."
+        "safety_not_proven": "Bezpieczeństwo usunięcia nieudowodnione — pozycja tylko do pomiaru.",
+        "vanilla_cache_leftover": "Pozostałość po przerwanym lub nieudanym pobraniu vanilla - stare katalogi są usuwane automatycznie przy następnym pobieraniu."
       },
       "Open": "Podsumowanie miejsca na dysku",
       "StatusUnavailable": "Rozmiar niedostępny",

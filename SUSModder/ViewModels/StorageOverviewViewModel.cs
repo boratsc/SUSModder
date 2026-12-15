@@ -425,6 +425,7 @@ namespace SUSModder.ViewModels
             StorageCleanupCategory.VanillaArchive => "UI.Storage.Category.VanillaArchive",
             StorageCleanupCategory.VanillaExtractedCache => "UI.Storage.Category.VanillaExtractedCache",
             StorageCleanupCategory.InstallWorkspace => "UI.Storage.Category.InstallWorkspace",
+            StorageCleanupCategory.VanillaCacheLeftover => "UI.Storage.Category.VanillaCacheLeftover",
             StorageCleanupCategory.Unclassified => "UI.Storage.Category.Unclassified",
             _ => "UI.Storage.Category.Unknown"
         };

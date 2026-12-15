@@ -44,6 +44,7 @@ public static class StorageCleanupRules
     public const string ReasonUnclassifiedData = "unclassified_data";
     public const string ReasonLinkedEntry = "linked_entry_not_followed";
     public const string ReasonSafetyNotProven = "safety_not_proven";
+    public const string ReasonVanillaCacheLeftover = "vanilla_cache_leftover";
 
     /// <summary>Nazwa katalogu roboczego instalacji wewnątrz biblioteki modów.</summary>
     public const string InstallWorkspaceDirectoryName = "temp";
