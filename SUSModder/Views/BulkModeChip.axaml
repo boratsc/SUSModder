@@ -29,13 +29,8 @@
 						   HorizontalAlignment="Center"
 						   VerticalAlignment="Center"
 						   IsVisible="{Binding IsBulkSelectionMode}"/>
-			<Border Classes="bulk-mode-chip-badge">
-				<Border.IsVisible>
-					<MultiBinding Converter="{x:Static BoolConverters.And}">
-						<Binding Path="IsBulkSelectionMode"/>
-						<Binding Path="BulkSelectedCount"/>
-					</MultiBinding>
-				</Border.IsVisible>
+			<Border Classes="bulk-mode-chip-badge"
+					IsVisible="{Binding ShowBulkSelectedBadge}">
 				<TextBlock Text="{Binding BulkSelectedCount}"
 						   FontSize="9"
 						   FontWeight="Bold"

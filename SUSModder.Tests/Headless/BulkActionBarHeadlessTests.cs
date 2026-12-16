@@ -385,28 +385,23 @@ public sealed class BulkActionBarHeadlessTests : MainWindowHeadlessTestBase
     }
 
     [AvaloniaFact]
-    public async Task Chip_BadgeVisibleEvenOutsideBulkMode()
+    public async Task Chip_BadgeHiddenOutsideBulkMode()
     {
         var (vm, chip, window) = await OpenChipAsync();
 
-        // BUG? Odznaka powinna być ukryta poza trybem zaznaczania, ale MultiBinding BoolConverters.And dostaje int
-        // (BulkSelectedCount) zamiast bool i odznaka jest widoczna zawsze (tu z zerem).
         Assert.False(vm.IsBulkSelectionMode);
-        Assert.True(Badge(chip).IsEffectivelyVisible);
-        Assert.Equal("0", All<TextBlock>(Badge(chip)).Single().Text);
+        Assert.False(Badge(chip).IsEffectivelyVisible);
         window.Close();
     }
 
     [AvaloniaFact]
-    public async Task Chip_InBulkModeWithoutSelection_BadgeShowsZero()
+    public async Task Chip_InBulkModeWithoutSelection_BadgeHidden()
     {
         var (vm, chip, window) = await OpenChipAsync();
         EnterBulkMode(vm);
 
         Assert.True(ButtonFor(chip, vm.ToggleBulkSelectionModeCommand).Classes.Contains("active"));
-        // BUG? Zero zaznaczonych, a odznaka jest widoczna (ten sam powód co wyżej).
-        Assert.True(Badge(chip).IsEffectivelyVisible);
-        Assert.Equal("0", All<TextBlock>(Badge(chip)).Single().Text);
+        Assert.False(Badge(chip).IsEffectivelyVisible);
         window.Close();
     }
 
@@ -439,9 +434,7 @@ public sealed class BulkActionBarHeadlessTests : MainWindowHeadlessTestBase
         var button = ButtonFor(chip, vm.ToggleBulkSelectionModeCommand);
         Assert.False(vm.IsBulkSelectionMode);
         Assert.False(button.Classes.Contains("active"));
-        // BUG? Odznaka zostaje widoczna po wyjściu z trybu (z zerem), por. Chip_BadgeVisibleEvenOutsideBulkMode.
-        Assert.True(Badge(chip).IsEffectivelyVisible);
-        Assert.Equal("0", All<TextBlock>(Badge(chip)).Single().Text);
+        Assert.False(Badge(chip).IsEffectivelyVisible);
         window.Close();
     }
 
