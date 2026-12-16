@@ -34,7 +34,7 @@ public sealed partial class FullModInstallPipelineCharacterizationTests
             SteamMod("HttpErr", server.Url), new List<ModConfiguration>(), Progress(), log, callbacks, "steam");
 
         Assert.False(result.Success);
-        Assert.Equal("Przerwano instalację moda.", result.ErrorMessage);
+        Assert.Equal("ModOperations.Install.Errors.InstallAborted", result.ErrorMessage);
         Assert.Equal(1, asked);
         Assert.Contains(log.Messages, l => l.StartsWith("Błąd pobierania mod HttpErr:", StringComparison.Ordinal)
                                          && l.Contains(status.ToString(), StringComparison.Ordinal));
@@ -75,7 +75,7 @@ public sealed partial class FullModInstallPipelineCharacterizationTests
         var result = await new ModManager(new ConfigurationBuilder().Build()).ModifyAsync(
             SteamMod("Cut", server.Url), new List<ModConfiguration>(), Progress(), log, callbacks, "steam");
 
-        Assert.Equal("Przerwano instalację moda.", result.ErrorMessage);
+        Assert.Equal("ModOperations.Install.Errors.InstallAborted", result.ErrorMessage);
         Assert.Equal(1, asked);
         Assert.Contains(log.Messages, l => l.StartsWith("Błąd pobierania mod Cut:", StringComparison.Ordinal));
         AssertNoInstallTempLeft();
@@ -110,7 +110,7 @@ public sealed partial class FullModInstallPipelineCharacterizationTests
         Assert.True(result.Success, Failure(result, log));
         Assert.DoesNotContain("Authorization", server.Requests.Single(), StringComparison.OrdinalIgnoreCase);
         // Postęp pobierania Steam: surowe 0-100% z opisem pliku (bez mapowania na zakres całej instalacji).
-        Assert.Contains(reports, r => r.Percent == 100 && r.Message == "Pobieranie mod NoToken...");
+        Assert.Contains(reports, r => r.Percent == 100 && r.Message == "ModOperations.Install.Progress.DownloadingModNamed|NoToken");
         Assert.Contains(log.Messages, l => l.StartsWith("Pobrano mod NoToken:", StringComparison.Ordinal));
     }
 

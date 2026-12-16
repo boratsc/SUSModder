@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using SUSModder.Core.Models;
+using SUSModder.Core.Services.Localization;
 using SUSModder.Core.Utilities;
 
 namespace SUSModder.Services
@@ -18,8 +19,9 @@ namespace SUSModder.Services
         {
             AppDiagnostics.Write($"[Installation] Confirm request: {message}");
 
-            // Sprawdź czy to pytanie o retry
-            if (message.Contains("spróbować ponownie") || message.Contains("Czy chcesz spróbować"))
+            // Sprawdź czy to pytanie o retry. Pytanie o moda rozpoznajemy po szablonie z lokalizacji (działa w każdym języku);
+            // polskie słowa zostają tylko dla pytania o vanillę, które do czasu migracji SteamVanillaProvider jest po polsku w obu językach.
+            if (IsModDownloadRetry(message) || message.Contains("spróbować ponownie") || message.Contains("Czy chcesz spróbować"))
             {
                 // Stwórz klucz na podstawie typu błędu
                 string errorKey = GetErrorKey(message);
@@ -46,8 +48,18 @@ namespace SUSModder.Services
             return true;
         }
 
+        // Nazwa moda jest jedynym argumentem pytania, więc porównujemy początek i koniec szablonu wokół niej.
+        private static bool IsModDownloadRetry(string message)
+        {
+            var parts = CoreText.GetFormatted("ModOperations.Install.Prompts.ModDownloadRetry", "\0").Split('\0');
+            return parts.Length == 2
+                && message.StartsWith(parts[0], System.StringComparison.Ordinal)
+                && message.EndsWith(parts[1], System.StringComparison.Ordinal);
+        }
+
         private string GetErrorKey(string message)
         {
+            if (IsModDownloadRetry(message)) return "mod_download";
             if (message.Contains("vanilla")) return "vanilla_download";
             if (message.Contains("moda")) return "mod_download";
             if (message.Contains("rozpakowywania")) return "extract_error";
@@ -56,6 +68,7 @@ namespace SUSModder.Services
 
         private string GetUserFriendlyError(string message)
         {
+            if (IsModDownloadRetry(message)) return "pobierania pliku moda";
             if (message.Contains("vanilla")) return "pobierania pliku gry vanilla";
             if (message.Contains("moda")) return "pobierania pliku moda";
             if (message.Contains("rozpakowywania")) return "rozpakowywania archiwum";

@@ -86,7 +86,7 @@ public class UiHardcodedTextAndColorTests
     private static readonly Regex NotUserVisible = new(
         @"AppDiagnostics|_diagnosticsOutput|LogDiagnostics|\.Log\.Write|[Tt]ransactionLog|Console\.Write|throw new |^\s*\$?""\[|\?\? \$?""" +
         // Ujścia logów Core (w tym prywatne Write( w EpicVersionManager).
-        @"|\blog\.Write|_log\.Write|log\?\.Invoke|diagnostics\?\.Write|diagnosticsOutput\?\.Write|_diagnostics\.TryWrite|WriteDiagnostic|TryWrite\(|LogToFile\(|(?<![.\w])Write\(",
+        @"|\blog\??\.Write|_log\.Write|log\?\.Invoke|diagnostics\?\.Write|diagnosticsOutput\?\.Write|_diagnostics\.TryWrite|WriteDiagnostic|TryWrite\(|LogToFile\(|(?<![.\w])Write\(",
         RegexOptions.Compiled);
 
     // Celowe polskie literały poza lokalizacją (plik -> fragmenty linii).
@@ -111,7 +111,6 @@ public class UiHardcodedTextAndColorTests
     // Lista ma się tylko kurczyć: po migracji pliku na CoreText test każe go stąd usunąć.
     private static readonly HashSet<string> PendingCoreFiles = new(StringComparer.OrdinalIgnoreCase)
     {
-        "SUSModder.Core/Api/SUSModderApiClientProvider.cs",
         "SUSModder.Core/Configuration/ModConfigHandler.cs",
         "SUSModder.Core/Data/DatabaseService.Migrations.cs",
         "SUSModder.Core/Data/FavoriteModsRepository.cs",
@@ -129,7 +128,6 @@ public class UiHardcodedTextAndColorTests
         "SUSModder.Core/GameIntegration/FullModArchive.cs",
         "SUSModder.Core/GameIntegration/LegendaryBackgroundUpdater.cs",
         "SUSModder.Core/GameIntegration/LegendaryReleaseCatalog.cs",
-        "SUSModder.Core/GameIntegration/ModManager.cs",
         "SUSModder.Core/GameIntegration/Steam/DepotDownloaderRunner.cs",
         "SUSModder.Core/GameIntegration/SteamVanillaProvider.Depot.cs",
         "SUSModder.Core/GameIntegration/SteamVanillaProvider.Download.cs",
@@ -138,17 +136,12 @@ public class UiHardcodedTextAndColorTests
         "SUSModder.Core/Services/CatalogSyncService.Validation.cs",
         "SUSModder.Core/Services/CatalogSyncService.cs",
         "SUSModder.Core/Services/DeepLinkService.cs",
-        "SUSModder.Core/Services/Discord/CredentialProtector.cs",
-        "SUSModder.Core/Services/DllUpdateManager.cs",
-        "SUSModder.Core/Services/InstalledVersionState.cs",
-        "SUSModder.Core/Services/ModPackInstaller.Repair.Epic.cs",
         "SUSModder.Core/Services/ModPackInstaller.cs",
         "SUSModder.Core/Services/ModPackService.Artifacts.cs",
         "SUSModder.Core/Services/ModPackService.CreateDelete.cs",
         "SUSModder.Core/Services/ModPackService.OwnerToken.cs",
         "SUSModder.Core/Services/ModPackService.Validation.cs",
         "SUSModder.Core/Utilities/FileSystemUtilities.cs",
-        "SUSModder.Core/Utilities/InstallPathWriteHelper.cs",
         "SUSModder.Core/Utilities/RegistryInstaller.cs",
         "SUSModder.Core/Utilities/SharpCompressExtractor.cs",
     };
@@ -176,6 +169,11 @@ public class UiHardcodedTextAndColorTests
                     if (!isCore && allowed is not null && allowed.Any(a => line.Contains(a, StringComparison.Ordinal))) continue;
                     if (isCore)
                     {
+                        // Wpis logu rozbity na kilka linii: o tym, czy tekst trafia do użytkownika, decyduje początek instrukcji.
+                        var logContinuation = false;
+                        for (var j = i - 1; j >= 0 && !logContinuation && lines[j].Trim().Length > 0 && !";{}".Contains(lines[j].TrimEnd()[^1]); j--)
+                            logContinuation = NotUserVisible.IsMatch(lines[j]);
+                        if (logContinuation) continue;
                         coreWithHits.Add($"{project}/{rel}");
                         continue;
                     }

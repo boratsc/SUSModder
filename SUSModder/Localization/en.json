@@ -1471,7 +1471,36 @@
     "IncompleteUninstallTitle": "Warning - Incomplete removal",
     "UnsafeUninstallPath": "Refusing to remove mod '{0}': directory '{1}' looks unsafe (drive root, system folder, game folder or the main mods folder). Nothing was deleted.",
     "UpdatingConfig": "Updating configuration...",
-    "UninstallComplete": "Uninstall completed"
+    "UninstallComplete": "Uninstall completed",
+    "Install": {
+      "Progress": {
+        "DownloadingMod": "Downloading mod...",
+        "DownloadingModNamed": "Downloading mod {0}...",
+        "PreparingDirectory": "Preparing folder...",
+        "ExtractingMod": "Extracting mod...",
+        "ExtractingModSize": "Extracting mod... ({0})",
+        "ExtractingModPercent": "Extracting mod: {0}% ({1}/{2})",
+        "CopyingModFiles": "Copying mod files...",
+        "Completed": "Mod installation completed."
+      },
+      "Errors": {
+        "EpicHandledByVersionManager": "Epic mods are installed by EpicVersionManager.",
+        "InstallAborted": "Mod installation was cancelled.",
+        "TargetChanged": "The install folder changed during installation. No folder was deleted.",
+        "TargetIsFile": "There is a file where the mod folder should be. No folder was deleted.",
+        "TargetUnreadable": "The mod folder cannot be checked. No folder was deleted.",
+        "TargetNotEmpty": "The folder we wanted to install the mod into already contains files. No folder was deleted.",
+        "MissingAmongVersion": "No Among Us version is set for this mod. Every full mod must be paired with a game version.",
+        "VanillaDownloadFailed": "Could not download the vanilla game.",
+        "ExtractFailed": "Error while extracting the mod archive. Details were saved to the log.",
+        "NoFilesToCopy": "No files to copy were found.",
+        "WorkDirNoWriteAccess": "No write permission in the installation working folder: {0}"
+      },
+      "Prompts": {
+        "DownloadErrorTitle": "Download error",
+        "ModDownloadRetry": "Failed to download mod: {0}\nDo you want to try again?"
+      }
+    }
   },
   "GameLaunch": {
     "NoModSelected": "No game version selected to launch.",
