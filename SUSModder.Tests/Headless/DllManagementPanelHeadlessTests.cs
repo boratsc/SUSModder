@@ -222,7 +222,7 @@ public sealed class DllManagementPanelHeadlessTests : MainWindowHeadlessTestBase
 
         // Brak celów w obu listach: pokazuje się komunikat o braku zainstalowanych modów.
         Assert.True(TextVisible(panel, "UI.DllManager.NoModsInstalled"));
-        Assert.False(TextVisible(panel, "UI.DllManager.InstallFullModFirst"));
+        Assert.True(TextVisible(panel, "UI.DllManager.InstallFullModFirst"));
         Assert.False(TextVisible(panel, "UI.DllManager.InstallIn"));
         Assert.False(TextVisible(panel, "UI.DllManager.UninstallFrom"));
         window.Close();
