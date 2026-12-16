@@ -1500,6 +1500,48 @@
         "DownloadErrorTitle": "Download error",
         "ModDownloadRetry": "Failed to download mod: {0}\nDo you want to try again?"
       }
+    },
+    "Vanilla": {
+      "Progress": {
+        "SteamQrLogin": "Signing in to Steam (QR)...",
+        "SteamPercent": "Steam: {0:0.#}% {1}",
+        "DownloadingSteam": "Downloading vanilla game from Steam...",
+        "CopyingGame": "Copying vanilla game...",
+        "CopyingFromCache": "Copying vanilla game from cache...",
+        "Downloading7z": "Downloading vanilla (7z)...",
+        "DownloadingFallback": "Downloading vanilla game (7z fallback)...",
+        "Extracting7z": "Extracting vanilla game (7z)...",
+        "Extracting7zPercent": "Extracting vanilla: {0}%"
+      },
+      "Errors": {
+        "MissingAmongVersion": "This mod has no Among Us version. Choose a game version (e.g. for your own GitHub mod) and try again.",
+        "QrCancelled": "Steam sign-in was cancelled.",
+        "SteamNoCache": "The Steam download did not create the vanilla cache.",
+        "SteamNoFiles": "DepotDownloader finished without any game files.",
+        "SteamFailed": "Could not download the game from Steam. Details were saved to the log.",
+        "Download7zFailed": "Could not download the vanilla 7z package.",
+        "Hash7zMismatch": "The vanilla 7z package SHA-256 does not match.",
+        "Archive7zInvalid": "The vanilla 7z package is invalid or empty.",
+        "Extracted7zIncomplete": "The extracted vanilla package is incomplete.",
+        "Extract7zFailed": "Failed to extract the vanilla 7z package. Details were saved to the log."
+      },
+      "Prompts": {
+        "FallbackTitle": "Vanilla fallback",
+        "QrCancelledFallback": "Steam sign-in was cancelled.\n\nUse the SUSModder backup (7z package)?",
+        "SteamFailedFallback": "{0}\n\nUse the SUSModder backup (7z package)?",
+        "Download7zRetry": "An error occurred while downloading the vanilla file. Do you want to try again?",
+        "Extract7zRetry": "Failed to extract the vanilla 7z package.\n\nTry again?",
+        "Extract7zTitle": "Extraction error"
+      },
+      "DepotDownloader": {
+        "QrRequired": "Steam sign-in (QR) is required. The session expired, please sign in again.",
+        "ExitCode": "DepotDownloader exited with code {0}: {1}",
+        "InvalidPassword": "Invalid Steam password or expired token. Sign in again with QR.",
+        "RateLimit": "Too many sign-in attempts. Wait about 15 minutes.",
+        "NotOwned": "Your Steam account does not own Among Us.",
+        "TwoFactorMismatch": "Invalid Steam Guard code.",
+        "LogonDenied": "Steam Guard denied the sign-in. Sign in again with QR."
+      }
     }
   },
   "GameLaunch": {

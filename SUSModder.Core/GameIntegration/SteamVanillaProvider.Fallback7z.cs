@@ -8,6 +8,7 @@ using SUSModder.Core.Diagnostics;
 using SUSModder.Core.GameIntegration.Steam;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Services.Localization;
 using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.GameIntegration;
@@ -72,7 +73,7 @@ public sealed partial class SteamVanillaProvider
 
             if (!sharedExists)
             {
-                progress.Report(10, "Pobieranie gry vanilla (fallback 7z)...");
+                progress.Report(10, CoreText.Get("ModOperations.Vanilla.Progress.DownloadingFallback"));
                 log.Write($"[Vanilla] Pobieram 7z: {downloadUrl}");
 
                 Directory.CreateDirectory(Path.GetDirectoryName(archivePath)!);
@@ -80,12 +81,12 @@ public sealed partial class SteamVanillaProvider
                 var outcome = await DownloadArchiveAsync(downloadUrl, apiBaseUrl, tempPath, archivePath, progress, log, userCallbacks, ct);
                 if (outcome == DownloadOutcome.Failed)
                 {
-                    return VanillaAcquireResult.Fail("Nie udało się pobrać paczki vanilla 7z.");
+                    return VanillaAcquireResult.Fail(CoreText.Get("ModOperations.Vanilla.Errors.Download7zFailed"));
                 }
 
                 // Niezgodny SHA-256: plik nigdy nie trafia do rozpakowania, nawet gdy nie dało się go usunąć.
                 if (outcome == DownloadOutcome.HashMismatch)
-                    return VanillaAcquireResult.Fail("Niezgodny SHA-256 paczki vanilla 7z.", DownloadVerificationCodes.HashMismatch);
+                    return VanillaAcquireResult.Fail(CoreText.Get("ModOperations.Vanilla.Errors.Hash7zMismatch"), DownloadVerificationCodes.HashMismatch);
 
                 if (outcome == DownloadOutcome.LostPublication)
                 {
@@ -109,7 +110,7 @@ public sealed partial class SteamVanillaProvider
                     var tinyHash = await TryGetFileHashAsync(archivePath, ct);
                     RecordFailedSharedArchive(vanillaRoot, storageVersion, tinyHash, false, log);
                 }
-                return VanillaAcquireResult.Fail("Paczka vanilla 7z jest nieprawidłowa lub pusta.");
+                return VanillaAcquireResult.Fail(CoreText.Get("ModOperations.Vanilla.Errors.Archive7zInvalid"));
             }
 
             // Sprzątanie wspólnego pliku dozwolone tylko, gdy ta operacja sama go opublikowała.
@@ -145,7 +146,7 @@ public sealed partial class SteamVanillaProvider
         if (_cacheService.IsValidExtractedCache(extractedPath, manifest?.ManifestId))
         {
             log.Write($"[Vanilla] Używam rozpakowanego cache: {extractedPath}");
-            progress.Report(55, "Kopiowanie gry vanilla z cache...");
+            progress.Report(55, CoreText.Get("ModOperations.Vanilla.Progress.CopyingFromCache"));
             _cacheService.CopyExtractedToTarget(extractedPath, targetDirectory);
             _cacheService.TryDeleteArchiveWhenExtractedCacheValid(vanillaRoot, storageVersion, log.Write);
             return Task.FromResult(VanillaAcquireResult.Ok(VanillaAcquireSource.Fallback7zCache));
@@ -178,7 +179,7 @@ public sealed partial class SteamVanillaProvider
             var stagingPath = _cacheService.CreateStaging(vanillaRoot, storageVersion, log.Write);
             try
             {
-                progress.Report(50, "Rozpakowywanie gry vanilla (7z)...");
+                progress.Report(50, CoreText.Get("ModOperations.Vanilla.Progress.Extracting7z"));
 
                 var payloadPath = Path.Combine(stagingPath, "payload");
                 var password = SecretProvider.Get7zPassword();
@@ -192,7 +193,7 @@ public sealed partial class SteamVanillaProvider
                             ? (int)(p.BytesExtracted * 100 / p.TotalBytes)
                             : 0;
 
-                    progress.Report(50 + pct * 5 / 100, $"Rozpakowywanie vanilla: {pct}%");
+                    progress.Report(50 + pct * 5 / 100, CoreText.GetFormatted("ModOperations.Vanilla.Progress.Extracting7zPercent", pct));
                 });
 
                 if (ExtractForTests is { } extract)
@@ -229,7 +230,7 @@ public sealed partial class SteamVanillaProvider
             }
 
             if (!_cacheService.IsValidExtractedCache(extractedPath, manifest?.ManifestId))
-                return VanillaAcquireResult.Fail("Rozpakowana paczka vanilla jest niekompletna.");
+                return VanillaAcquireResult.Fail(CoreText.Get("ModOperations.Vanilla.Errors.Extracted7zIncomplete"));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -253,19 +254,19 @@ public sealed partial class SteamVanillaProvider
             if (userCallbacks.ConfirmAsync is null)
             {
                 RecordFailedSharedArchive(vanillaRoot, storageVersion, failedHash, failedPrivateCopy, log);
-                return VanillaAcquireResult.Fail(ex.Message);
+                return VanillaAcquireResult.Fail(CoreText.Get("ModOperations.Vanilla.Errors.Extract7zFailed"));
             }
 
             // Anulowanie w trakcie błędu nie może zamienić się w pytanie o ponowienie.
             ct.ThrowIfCancellationRequested();
             var retry = await userCallbacks.ConfirmAsync(
-                $"Błąd rozpakowywania vanilla 7z:\n{ex.Message}\n\nSpróbować ponownie?",
-                "Błąd rozpakowywania");
+                CoreText.Get("ModOperations.Vanilla.Prompts.Extract7zRetry"),
+                CoreText.Get("ModOperations.Vanilla.Prompts.Extract7zTitle"));
 
             if (!retry)
             {
                 RecordFailedSharedArchive(vanillaRoot, storageVersion, failedHash, failedPrivateCopy, log);
-                return VanillaAcquireResult.Fail(ex.Message);
+                return VanillaAcquireResult.Fail(CoreText.Get("ModOperations.Vanilla.Errors.Extract7zFailed"));
             }
 
             // Ponowienie nie rozpakowuje ponownie tych samych bajtów: hash wspólnego archiwum (także
@@ -278,7 +279,7 @@ public sealed partial class SteamVanillaProvider
                 forceFreshDownload: failedPrivateCopy || failedHash is null);
         }
 
-        progress.Report(55, "Kopiowanie gry vanilla...");
+        progress.Report(55, CoreText.Get("ModOperations.Vanilla.Progress.CopyingGame"));
         _cacheService.CopyExtractedToTarget(extractedPath, targetDirectory);
         // Sprzątanie wspólnego pliku tylko, gdy ta operacja sama go opublikowała; plik, który
         // istniał przed tą operacją (także cudzy), zawsze zostaje na dysku.

@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
+using SUSModder.Core.Services.Localization;
 
 namespace SUSModder.Core.GameIntegration.Steam;
 
@@ -293,12 +294,12 @@ public sealed partial class DepotDownloaderRunner
                 if (ContainsTwoFactorPrompt(logText))
                 {
                     throw new DepotDownloaderExitedException(
-                        "Wymagane logowanie Steam (QR). Sesja wygasła — zaloguj się ponownie.");
+                        CoreText.Get("ModOperations.Vanilla.DepotDownloader.QrRequired"));
                 }
 
                 var errorDetail = ParseDdError(logText);
                 throw new DepotDownloaderExitedException(
-                    $"DepotDownloader zakończył się kodem {process.ExitCode}: {errorDetail}");
+                    CoreText.GetFormatted("ModOperations.Vanilla.DepotDownloader.ExitCode", process.ExitCode, errorDetail));
             }
 
             var username = TryGetUsername(process.StartInfo.ArgumentList);
@@ -326,15 +327,15 @@ public sealed partial class DepotDownloaderRunner
     public static string ParseDdError(string output)
     {
         if (output.Contains("InvalidPassword", StringComparison.OrdinalIgnoreCase))
-            return "Nieprawidłowe hasło Steam lub wygasły token. Zaloguj się ponownie przez QR.";
+            return CoreText.Get("ModOperations.Vanilla.DepotDownloader.InvalidPassword");
         if (output.Contains("RateLimitExceeded", StringComparison.OrdinalIgnoreCase))
-            return "Zbyt wiele prób logowania. Poczekaj ok. 15 minut.";
+            return CoreText.Get("ModOperations.Vanilla.DepotDownloader.RateLimit");
         if (output.Contains("not available from this account", StringComparison.OrdinalIgnoreCase))
-            return "Twoje konto Steam nie posiada Among Us w bibliotece.";
+            return CoreText.Get("ModOperations.Vanilla.DepotDownloader.NotOwned");
         if (output.Contains("TwoFactorCodeMismatch", StringComparison.OrdinalIgnoreCase))
-            return "Nieprawidłowy kod Steam Guard.";
+            return CoreText.Get("ModOperations.Vanilla.DepotDownloader.TwoFactorMismatch");
         if (output.Contains("AccountLogonDenied", StringComparison.OrdinalIgnoreCase))
-            return "Steam Guard odrzucił logowanie. Zaloguj się ponownie przez QR.";
+            return CoreText.Get("ModOperations.Vanilla.DepotDownloader.LogonDenied");
 
         var lastLines = output.Split('\n').Where(l => !string.IsNullOrWhiteSpace(l)).TakeLast(3);
         return string.Join(" | ", lastLines);
