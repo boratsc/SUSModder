@@ -925,6 +925,7 @@ public ReactiveCommand<Unit, Unit> CreateLocalPackCommand { get; } = null!;
             _toggleFavoriteCommand?.Dispose();
             _toggleFavoritesFilterCommand?.Dispose();
             _localizationService.PropertyChanged -= OnLibraryLanguageChanged;
+            AppSettingsViewModel.GameModeChanged -= LoadWindowTitle;
 
             GC.SuppressFinalize(this);
         }
