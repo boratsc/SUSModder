@@ -53,28 +53,5 @@ namespace SUSModder.Core.Models
         /// </summary>
         public int SuccessPercentage =>
             TotalLocations > 0 ? (SuccessfulUpdates * 100 / TotalLocations) : 0;
-
-        /// <summary>
-        /// Podsumowanie tekstowe dla UI
-        /// </summary>
-        public string Summary
-        {
-            get
-            {
-                if (AllSuccessful)
-                {
-                    return $"✅ Pomyślnie zaktualizowano {DllName} w {SuccessfulUpdates} lokalizacjach";
-                }
-                else if (AnySuccessful)
-                {
-                    return $"⚠️ Zaktualizowano {DllName} w {SuccessfulUpdates}/{TotalLocations} lokalizacjach";
-                }
-                else
-                {
-                    return $"❌ Nie udało się zaktualizować {DllName} w żadnej lokalizacji";
-                }
-            }
-        }
-
     }
 }

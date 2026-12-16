@@ -230,7 +230,7 @@ public class ModPackUpdateCheckerChangesTests : IDisposable
         var result = await Check();
 
         Assert.False(result.CheckSucceeded);
-        Assert.Equal("Paczka nie istnieje lub wygasła", result.ErrorMessage);
+        Assert.Equal("ModPacks.Errors.UpdateCheckPackNotFound", result.ErrorMessage);
         Assert.False(result.HasUpdate);
         Assert.Empty(result.Changes);
     }
@@ -255,7 +255,7 @@ public class ModPackUpdateCheckerChangesTests : IDisposable
         var result = await Check(Instance(code));
 
         Assert.False(result.CheckSucceeded);
-        Assert.Equal("Brak kodu paczki", result.ErrorMessage);
+        Assert.Equal("ModPacks.Errors.UpdateCheckNoCode", result.ErrorMessage);
         _packs.VerifyNoOtherCalls();
     }
 

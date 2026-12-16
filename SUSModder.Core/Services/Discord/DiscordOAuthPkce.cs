@@ -1,6 +1,7 @@
 using System;
 using System.Security.Cryptography;
 using System.Text;
+using SUSModder.Core.Services.Localization;
 
 namespace SUSModder.Core.Services.Discord;
 
@@ -45,17 +46,17 @@ public static class DiscordOAuthPkce
     {
         if (string.IsNullOrEmpty(expectedState))
         {
-            return new OAuthStateValidationResult(false, "Sesja OAuth wygasła. Spróbuj zalogować się ponownie.");
+            return new OAuthStateValidationResult(false, CoreText.Get("DiscordAuth.OAuthSessionExpired"));
         }
 
         if (string.IsNullOrEmpty(callbackState))
         {
-            return new OAuthStateValidationResult(false, "Brak parametru state w callbacku. Autoryzacja odrzucona.");
+            return new OAuthStateValidationResult(false, CoreText.Get("DiscordAuth.OAuthStateMissing"));
         }
 
         if (!string.Equals(expectedState, callbackState, StringComparison.Ordinal))
         {
-            return new OAuthStateValidationResult(false, "Niezgodność parametru state. Autoryzacja odrzucona.");
+            return new OAuthStateValidationResult(false, CoreText.Get("DiscordAuth.OAuthStateMismatch"));
         }
 
         return new OAuthStateValidationResult(true, null);

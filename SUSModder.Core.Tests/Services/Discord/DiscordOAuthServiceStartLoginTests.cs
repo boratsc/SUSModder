@@ -76,7 +76,7 @@ public class DiscordOAuthServiceStartLoginTests
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => h.Service.StartLoginAsync());
 
-        Assert.Contains("discord_client_id", ex.Message);
+        Assert.Equal("DiscordAuth.OAuthClientIdUnavailable", ex.Message);
         Assert.Contains(h.Log.Lines, l => l.Contains("StartLoginAsync error"));
     }
 

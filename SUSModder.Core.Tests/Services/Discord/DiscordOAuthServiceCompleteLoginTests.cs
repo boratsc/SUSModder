@@ -63,7 +63,7 @@ public class DiscordOAuthServiceCompleteLoginTests
         var result = await h.Service.CompleteLoginAsync("", Redirect, start.State);
 
         Assert.False(result.Success);
-        Assert.Contains("pusty", result.ErrorMessage);
+        Assert.Equal("DiscordAuth.OAuthCodeEmpty", result.ErrorMessage);
         Assert.Equal(before, h.Handler.RequestCount);
     }
 
@@ -75,7 +75,7 @@ public class DiscordOAuthServiceCompleteLoginTests
         var result = await h.Service.CompleteLoginAsync("code-1", Redirect, "s");
 
         Assert.False(result.Success);
-        Assert.Contains("code_verifier", result.ErrorMessage);
+        Assert.Equal("DiscordAuth.OAuthVerifierMissing", result.ErrorMessage);
         Assert.Equal(0, h.Handler.RequestCount);
     }
 
@@ -184,7 +184,7 @@ public class DiscordOAuthServiceCompleteLoginTests
         var result = await h.Service.CompleteLoginAsync("code-1", Redirect, start.State);
 
         Assert.False(result.Success);
-        Assert.Contains("parsowania", result.ErrorMessage);
+        Assert.Equal("DiscordAuth.OAuthParseError", result.ErrorMessage);
         Assert.Null(await h.Repo.GetTokenInfoAsync());
     }
 
@@ -200,7 +200,7 @@ public class DiscordOAuthServiceCompleteLoginTests
         var result = await h.Service.CompleteLoginAsync("code-1", Redirect, start.State);
 
         Assert.False(result.Success);
-        Assert.Contains("pusta", result.ErrorMessage);
+        Assert.Equal("DiscordAuth.OAuthTokenExchangeEmpty", result.ErrorMessage);
         Assert.Null(await h.Repo.GetTokenInfoAsync());
     }
 
@@ -214,7 +214,7 @@ public class DiscordOAuthServiceCompleteLoginTests
         var result = await h.Service.CompleteLoginAsync("code-1", Redirect, start.State);
 
         Assert.False(result.Success);
-        Assert.Contains("danych użytkownika", result.ErrorMessage);
+        Assert.Equal("DiscordAuth.OAuthUserInfoFailed", result.ErrorMessage);
         Assert.Null(await h.Repo.GetTokenInfoAsync());
     }
 
@@ -228,8 +228,8 @@ public class DiscordOAuthServiceCompleteLoginTests
         var result = await h.Service.CompleteLoginAsync("code-1", Redirect, start.State);
 
         Assert.False(result.Success);
-        Assert.Contains("sieciowy", result.ErrorMessage);
-        Assert.Contains("offline", result.ErrorMessage);
+        Assert.Equal("DiscordAuth.OAuthNetworkError", result.ErrorMessage);
+        Assert.DoesNotContain("offline", result.ErrorMessage); // szczegóły wyjątku trafiają tylko do logu
     }
 
     [Fact]
@@ -245,7 +245,7 @@ public class DiscordOAuthServiceCompleteLoginTests
         var result = await h.Service.CompleteLoginAsync("code-1", Redirect, start.State);
 
         Assert.False(result.Success);
-        Assert.Contains("Nieoczekiwany", result.ErrorMessage);
+        Assert.Equal("DiscordAuth.OAuthUnexpectedError", result.ErrorMessage);
         Assert.Null(await h.Repo.GetTokenInfoAsync());
     }
 

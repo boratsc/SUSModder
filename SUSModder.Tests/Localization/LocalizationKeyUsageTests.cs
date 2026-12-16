@@ -371,7 +371,9 @@ public class LocalizationKeyUsageTests
     }
 
     private static IEnumerable<string> SourceFiles(string root, string pattern) =>
-        Directory.GetFiles(Path.Combine(root, "SUSModder"), pattern, SearchOption.AllDirectories)
+        // SUSModder.Core też: klucze użyte przez CoreText.Get/GetFormatted muszą istnieć w pl i en.
+        new[] { "SUSModder", "SUSModder.Core" }
+            .SelectMany(project => Directory.GetFiles(Path.Combine(root, project), pattern, SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
                      && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"));
 
