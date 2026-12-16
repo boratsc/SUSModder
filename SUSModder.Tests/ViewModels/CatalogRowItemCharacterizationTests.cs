@@ -205,9 +205,14 @@ public sealed class CatalogRowItemCharacterizationTests
         Assert.Equal(new[] { "VersionedIconKey", "IconSourceKey" }, Raised(item, () => item.VersionedIconKey = "k"));
         Assert.Equal(new[] { "PngFileName", "IconPath", "IconSourceKey" }, Raised(item, () => item.PngFileName = "a.png"));
         Assert.Equal(new[] { "IsCheckedForBulk" }, Raised(item, () => item.IsCheckedForBulk = true));
-        Assert.Equal(new[] { "IsInstalling", "CanInstall", "ShowBetaInstall", "ShowNormalInstall", "ShowStatusBusy" },
+        Assert.Equal(new[]
+            {
+                "IsInstalling", "CanInstall", "ShowBetaInstall", "ShowNormalInstall", "ShowStatusBusy",
+                "ShowStatusUpdate", "ShowStatusInstalled", "ShowStatusNotInstalled"
+            },
             Raised(item, () => item.IsInstalling = true));
-        Assert.Equal(new[] { "HasUpdateAvailable", "ShowStatusUpdate" }, Raised(item, () => item.HasUpdateAvailable = true));
+        Assert.Equal(new[] { "HasUpdateAvailable", "ShowStatusUpdate", "ShowStatusInstalled" },
+            Raised(item, () => item.HasUpdateAvailable = true));
 
         var installPath = Raised(item, () => item.InstallPath = @"C:\Games\Mod");
         foreach (var name in new[]
@@ -249,7 +254,9 @@ public sealed class CatalogRowItemCharacterizationTests
                 "PackCompatCheckFailed", "ShowPackCompatCheckFailed", "ShowPackCompatUnknown"
             },
             Raised(item, () => item.HasUpdateAvailable = true));
-        Assert.Contains("ShowStatusInstalled", Raised(item, () => item.IsRepairPaused = true));
+        var repairPaused = Raised(item, () => item.IsRepairPaused = true);
+        Assert.Contains("ShowStatusInstalled", repairPaused);
+        Assert.Contains("ShowStatusUpdate", repairPaused);
     }
 
     private static List<string> Raised(INotifyPropertyChanged item, System.Action change)

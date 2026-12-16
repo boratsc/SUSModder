@@ -479,6 +479,9 @@ namespace SUSModder.ViewModels
                 this.RaisePropertyChanged(nameof(ShowBetaInstall));
                 this.RaisePropertyChanged(nameof(ShowNormalInstall));
                 this.RaisePropertyChanged(nameof(ShowStatusBusy));
+                this.RaisePropertyChanged(nameof(ShowStatusUpdate));
+                this.RaisePropertyChanged(nameof(ShowStatusInstalled));
+                this.RaisePropertyChanged(nameof(ShowStatusNotInstalled));
             }
         }
 
@@ -489,6 +492,7 @@ namespace SUSModder.ViewModels
             {
                 this.RaiseAndSetIfChanged(ref _hasUpdateAvailable, value);
                 this.RaisePropertyChanged(nameof(ShowStatusUpdate));
+                this.RaisePropertyChanged(nameof(ShowStatusInstalled));
             }
         }
 
