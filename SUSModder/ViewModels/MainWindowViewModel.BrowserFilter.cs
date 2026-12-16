@@ -163,7 +163,7 @@ namespace SUSModder.ViewModels
                 target.Add(item);
         }
 
-        private static bool MatchesCatalogMod(ModItem mod, string? query)
+        internal static bool MatchesCatalogMod(ModItem mod, string? query)
         {
             if (string.IsNullOrWhiteSpace(query))
                 return true;
@@ -175,7 +175,7 @@ namespace SUSModder.ViewModels
                    || Contains(mod.ModType, query);
         }
 
-        private static bool MatchesPackInstance(ModInstanceItem pack, string? query)
+        internal static bool MatchesPackInstance(ModInstanceItem pack, string? query)
         {
             if (string.IsNullOrWhiteSpace(query))
                 return true;
@@ -187,7 +187,7 @@ namespace SUSModder.ViewModels
                    || Contains(pack.ContentsSummary, query);
         }
 
-        private static bool MatchesDllMod(ModItem dll, string? query)
+        internal static bool MatchesDllMod(ModItem dll, string? query)
         {
             if (string.IsNullOrWhiteSpace(query))
                 return true;
