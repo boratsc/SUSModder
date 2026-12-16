@@ -39,6 +39,7 @@ namespace SUSModder.ViewModels
             {
                 this.RaiseAndSetIfChanged(ref _isBulkSelectionMode, value);
                 this.RaisePropertyChanged(nameof(IsBulkActionBarVisible));
+                this.RaisePropertyChanged(nameof(ShowBulkSelectedBadge));
                 if (!value)
                     ClearBulkSelection();
             }
@@ -65,6 +66,8 @@ namespace SUSModder.ViewModels
             : IsBulkDllContext
                 ? GetBulkSelectedDlls().Count
                 : GetBulkSelectedMods().Count;
+
+        public bool ShowBulkSelectedBadge => IsBulkSelectionMode && BulkSelectedCount > 0;
 
         public int BulkInstallEligibleCount => IsBulkPacksContext
             ? 0
@@ -103,6 +106,7 @@ namespace SUSModder.ViewModels
         private void RaiseBulkUiProperties()
         {
             this.RaisePropertyChanged(nameof(BulkSelectedCount));
+            this.RaisePropertyChanged(nameof(ShowBulkSelectedBadge));
             this.RaisePropertyChanged(nameof(BulkInstallEligibleCount));
             this.RaisePropertyChanged(nameof(BulkUpdateEligibleCount));
             this.RaisePropertyChanged(nameof(BulkUninstallEligibleCount));

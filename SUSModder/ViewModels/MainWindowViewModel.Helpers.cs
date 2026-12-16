@@ -233,6 +233,8 @@ namespace SUSModder.ViewModels
                 deferIfToolModalOpen: false);
         }
 
+        internal Task ModProbesTask { get; private set; } = Task.CompletedTask;
+
         private async Task RefreshModsListAsync(
             bool checkUpdates = true,
             List<ModConfiguration>? preloadedConfigs = null,
@@ -323,7 +325,8 @@ namespace SUSModder.ViewModels
 
                 // Sprawdź dostępność ról dla wszystkich modów w tle (nie blokuj UI)
                 var modsSnapshot = await Dispatcher.UIThread.InvokeAsync(() => Mods.ToList());
-                _ = Task.Run(async () =>
+                // Zadanie zostaje w polu tylko po to, żeby testy mogły poczekać, aż skończy zmieniać stan modów.
+                ModProbesTask = Task.Run(async () =>
                 {
                     try
                     {

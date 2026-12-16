@@ -55,6 +55,13 @@ public abstract class MainWindowHeadlessTestBase : HeadlessViewTestBase
         var vm = new MainWindowViewModel();
         _created.Add(vm);
         await vm.LoadLibraryAsync(list);
+        // Sondy map instalacji i ról biegną w tle i ustawiają stan modów przez dispatcher; bez czekania
+        // nadpisywałyby to, co test ustawi zaraz po utworzeniu VM.
+        while (!vm.ModProbesTask.IsCompleted)
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(5);
+        }
         Dispatcher.UIThread.RunJobs();
         return vm;
     }

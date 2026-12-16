@@ -119,7 +119,7 @@ public sealed class InstallationConcurrencyWiringTests
         var source = File.ReadAllText(Path.Combine(DirectoryPath(), "MainWindowViewModel.Helpers.cs"));
         var method = Method(source, "private async Task RefreshModsListAsync(", "public async Task RefreshAfterSettingsChangeAsync()");
         int snapshot = method.IndexOf("var modsSnapshot = await Dispatcher.UIThread.InvokeAsync(() => Mods.ToList());", StringComparison.Ordinal);
-        int task = method.IndexOf("_ = Task.Run(async () =>", StringComparison.Ordinal);
+        int task = method.IndexOf("ModProbesTask = Task.Run(async () =>", StringComparison.Ordinal);
         int end = method.IndexOf("// Odśwież licznik dostępnych aktualizacji", task, StringComparison.Ordinal);
         Assert.True(snapshot >= 0 && task > snapshot && end > task);
         var background = method[task..end];
