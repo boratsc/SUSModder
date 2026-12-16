@@ -1326,7 +1326,18 @@
     "SelectGuildPlaceholder": "Select server...",
     "NoGuildsHint": "Make sure you have an active SUStats on one of your Discord servers.",
     "CredentialsError": "Error fetching credentials: {0}",
-    "DpapiUnprotectFailed": "Could not read stored login data (DPAPI). Log out and sign in again via Discord."
+    "DpapiUnprotectFailed": "Could not read stored login data (DPAPI). Log out and sign in again via Discord.",
+    "OAuthSessionExpired": "The OAuth session has expired. Try signing in again.",
+    "OAuthStateMissing": "The callback is missing the state parameter. Authorization rejected.",
+    "OAuthStateMismatch": "The state parameter does not match. Authorization rejected.",
+    "OAuthCodeEmpty": "The authorization code is empty.",
+    "OAuthVerifierMissing": "Missing code_verifier. Run StartLoginAsync before CompleteLoginAsync.",
+    "OAuthTokenExchangeEmpty": "Could not exchange the code for a token. The Discord response is empty.",
+    "OAuthUserInfoFailed": "Could not fetch user data from Discord.",
+    "OAuthNetworkError": "Network error. Details were saved to the log.",
+    "OAuthParseError": "Could not parse the response. Details were saved to the log.",
+    "OAuthUnexpectedError": "Unexpected error. Details were saved to the log.",
+    "OAuthClientIdUnavailable": "Could not fetch discord_client_id from the Clair API. Check your internet connection and whether the Clair service is available."
   },
   "RecommendedDiscords": {
     "SampleDescPolska": "The largest Polish Among Us community. Find players, tournaments and the latest news about the game.",
@@ -1787,6 +1798,10 @@
       "Config": "Configuration {0} may have changed",
       "Missing": "(missing)",
       "Generic": "{0}: {1} → {2}"
+    },
+    "Errors": {
+      "UpdateCheckNoCode": "Missing pack code",
+      "UpdateCheckPackNotFound": "The pack does not exist or has expired"
     }
   },
   "ModChangelog": {

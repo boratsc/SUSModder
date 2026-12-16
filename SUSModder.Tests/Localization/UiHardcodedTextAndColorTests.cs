@@ -84,7 +84,9 @@ public class UiHardcodedTextAndColorTests
     // początek wpisu logu "[Tag] ..." (kontynuacje wywołań wielolinijkowych) oraz zapasowy tekst po `??`
     // (używany tylko, gdy serwis lokalizacji jest null).
     private static readonly Regex NotUserVisible = new(
-        @"AppDiagnostics|_diagnosticsOutput|LogDiagnostics|\.Log\.Write|[Tt]ransactionLog|Console\.Write|throw new |^\s*\$?""\[|\?\? \$?""",
+        @"AppDiagnostics|_diagnosticsOutput|LogDiagnostics|\.Log\.Write|[Tt]ransactionLog|Console\.Write|throw new |^\s*\$?""\[|\?\? \$?""" +
+        // Ujścia logów Core (w tym prywatne Write( w EpicVersionManager).
+        @"|\blog\.Write|_log\.Write|log\?\.Invoke|diagnostics\?\.Write|diagnosticsOutput\?\.Write|_diagnostics\.TryWrite|WriteDiagnostic|TryWrite\(|LogToFile\(|(?<![.\w])Write\(",
         RegexOptions.Compiled);
 
     // Celowe polskie literały poza lokalizacją (plik -> fragmenty linii).
@@ -105,26 +107,87 @@ public class UiHardcodedTextAndColorTests
         ["ViewModels/MainWindowViewModel.SteamHeadlessCheck.cs"] = ["zamknięto:"],
     };
 
+    // Zapadka dla SUSModder.Core (SUS-81): pliki, które jeszcze mają polski tekst dla użytkownika.
+    // Lista ma się tylko kurczyć: po migracji pliku na CoreText test każe go stąd usunąć.
+    private static readonly HashSet<string> PendingCoreFiles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "SUSModder.Core/Api/SUSModderApiClientProvider.cs",
+        "SUSModder.Core/Configuration/ModConfigHandler.cs",
+        "SUSModder.Core/Data/DatabaseService.Migrations.cs",
+        "SUSModder.Core/Data/FavoriteModsRepository.cs",
+        "SUSModder.Core/Diagnostics/DiagnosticsOutputExtensions.cs",
+        "SUSModder.Core/GameIntegration/EpicModInstaller.cs",
+        "SUSModder.Core/GameIntegration/EpicVersionManager.Authentication.cs",
+        "SUSModder.Core/GameIntegration/EpicVersionManager.Download.cs",
+        "SUSModder.Core/GameIntegration/EpicVersionManager.InstallLayout.cs",
+        "SUSModder.Core/GameIntegration/EpicVersionManager.IsolatedInstall.cs",
+        "SUSModder.Core/GameIntegration/EpicVersionManager.Launch.cs",
+        "SUSModder.Core/GameIntegration/EpicVersionManager.ProcessRunner.cs",
+        "SUSModder.Core/GameIntegration/EpicVersionManager.Progress.cs",
+        "SUSModder.Core/GameIntegration/EpicVersionManager.Reinstall.cs",
+        "SUSModder.Core/GameIntegration/EpicVersionManager.cs",
+        "SUSModder.Core/GameIntegration/FullModArchive.cs",
+        "SUSModder.Core/GameIntegration/LegendaryBackgroundUpdater.cs",
+        "SUSModder.Core/GameIntegration/LegendaryReleaseCatalog.cs",
+        "SUSModder.Core/GameIntegration/ModManager.cs",
+        "SUSModder.Core/GameIntegration/Steam/DepotDownloaderRunner.cs",
+        "SUSModder.Core/GameIntegration/SteamVanillaProvider.Depot.cs",
+        "SUSModder.Core/GameIntegration/SteamVanillaProvider.Download.cs",
+        "SUSModder.Core/GameIntegration/SteamVanillaProvider.Fallback7z.cs",
+        "SUSModder.Core/GameIntegration/SteamVanillaProvider.cs",
+        "SUSModder.Core/Services/CatalogSyncService.Validation.cs",
+        "SUSModder.Core/Services/CatalogSyncService.cs",
+        "SUSModder.Core/Services/DeepLinkService.cs",
+        "SUSModder.Core/Services/Discord/CredentialProtector.cs",
+        "SUSModder.Core/Services/DllUpdateManager.cs",
+        "SUSModder.Core/Services/InstalledVersionState.cs",
+        "SUSModder.Core/Services/ModPackInstaller.Repair.Epic.cs",
+        "SUSModder.Core/Services/ModPackInstaller.cs",
+        "SUSModder.Core/Services/ModPackService.Artifacts.cs",
+        "SUSModder.Core/Services/ModPackService.CreateDelete.cs",
+        "SUSModder.Core/Services/ModPackService.OwnerToken.cs",
+        "SUSModder.Core/Services/ModPackService.Validation.cs",
+        "SUSModder.Core/Utilities/FileSystemUtilities.cs",
+        "SUSModder.Core/Utilities/InstallPathWriteHelper.cs",
+        "SUSModder.Core/Utilities/LobbyUtils.cs",
+        "SUSModder.Core/Utilities/RegistryInstaller.cs",
+        "SUSModder.Core/Utilities/SharpCompressExtractor.cs",
+    };
+
     [Fact]
     public void CodeHasNoHardcodedPolishUserText()
     {
-        var root = Path.Combine(RepoRoot(), "SUSModder");
+        var repo = RepoRoot();
         var offenders = new List<string>();
-        foreach (var path in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+        var coreWithHits = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var project in new[] { "SUSModder", "SUSModder.Core" })
         {
-            var rel = Path.GetRelativePath(root, path).Replace('\\', '/');
-            if (rel.StartsWith("obj/", StringComparison.Ordinal) || rel.StartsWith("bin/", StringComparison.Ordinal)) continue;
-            AllowedPolishLiterals.TryGetValue(rel, out var allowed);
-            var lines = File.ReadAllLines(path);
-            for (var i = 0; i < lines.Length; i++)
+            var root = Path.Combine(repo, project);
+            var isCore = project == "SUSModder.Core";
+            foreach (var path in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
             {
-                var line = lines[i];
-                if (line.TrimStart().StartsWith("//", StringComparison.Ordinal) || !PolishLiteral.IsMatch(line) || NotUserVisible.IsMatch(line)) continue;
-                if (allowed is not null && allowed.Any(a => line.Contains(a, StringComparison.Ordinal))) continue;
-                offenders.Add($"{rel}:{i + 1}: {line.Trim()}");
+                var rel = Path.GetRelativePath(root, path).Replace('\\', '/');
+                if (rel.StartsWith("obj/", StringComparison.Ordinal) || rel.StartsWith("bin/", StringComparison.Ordinal)) continue;
+                AllowedPolishLiterals.TryGetValue(rel, out var allowed);
+                var lines = File.ReadAllLines(path);
+                for (var i = 0; i < lines.Length; i++)
+                {
+                    var line = lines[i];
+                    if (line.TrimStart().StartsWith("//", StringComparison.Ordinal) || !PolishLiteral.IsMatch(line) || NotUserVisible.IsMatch(line)) continue;
+                    if (!isCore && allowed is not null && allowed.Any(a => line.Contains(a, StringComparison.Ordinal))) continue;
+                    if (isCore)
+                    {
+                        coreWithHits.Add($"{project}/{rel}");
+                        continue;
+                    }
+                    offenders.Add($"{rel}:{i + 1}: {line.Trim()}");
+                }
             }
         }
         Assert.Empty(offenders);
+        // Core: nowy plik z polskim tekstem dla użytkownika jest błędem, a zmigrowany plik trzeba zdjąć z listy.
+        Assert.Empty(coreWithHits.Except(PendingCoreFiles, StringComparer.OrdinalIgnoreCase));
+        Assert.Empty(PendingCoreFiles.Except(coreWithHits, StringComparer.OrdinalIgnoreCase));
     }
 
     private static readonly Regex PolishAxamlText = new("(?:Text|Content|Header|Title|Watermark|ToolTip\\.Tip)=\"[^\"{]*[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ][^\"]*\"", RegexOptions.Compiled);

@@ -383,6 +383,7 @@ public partial class App : Application
 
         _serviceProvider = services.BuildServiceProvider();
         SUSModderApiClientProvider.SetDefault(_serviceProvider.GetRequiredService<ISUSModderApiClient>());
+        CoreText.SetDefault(_serviceProvider.GetRequiredService<ILocalizationService>());
         CatalogSyncServiceProvider.SetDefault(_serviceProvider.GetRequiredService<CatalogSyncService>());
     }
 

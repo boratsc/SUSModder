@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using SUSModder.Core.Data;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
+using SUSModder.Core.Services.Localization;
 using System;
 using System.Collections.Generic;
 using System.Net.Http;
@@ -125,12 +126,12 @@ public class DiscordOAuthService
 
             if (string.IsNullOrEmpty(code))
             {
-                return new OAuthCompleteResult(false, "Kod autoryzacyjny jest pusty.");
+                return new OAuthCompleteResult(false, CoreText.Get("DiscordAuth.OAuthCodeEmpty"));
             }
 
             if (string.IsNullOrEmpty(_lastCodeVerifier))
             {
-                return new OAuthCompleteResult(false, "Brak code_verifier. Uruchom StartLoginAsync przed CompleteLoginAsync.");
+                return new OAuthCompleteResult(false, CoreText.Get("DiscordAuth.OAuthVerifierMissing"));
             }
 
             // 0. Walidacja state parameter (anti-CSRF) — zawsze wymagana po StartLoginAsync
@@ -154,7 +155,7 @@ public class DiscordOAuthService
             var tokenResponse = await ExchangeCodeForTokenAsync(code, redirectUri, _lastCodeVerifier, _discordClientId);
             if (tokenResponse == null || string.IsNullOrEmpty(tokenResponse.AccessToken))
             {
-                return new OAuthCompleteResult(false, "Nie udało się wymienić kodu na token. Odpowiedź Discord jest pusta.");
+                return new OAuthCompleteResult(false, CoreText.Get("DiscordAuth.OAuthTokenExchangeEmpty"));
             }
 
             _diagnosticsOutput.Write("[DiscordOAuth] Token received successfully.");
@@ -165,7 +166,7 @@ public class DiscordOAuthService
             var userInfo = await GetUserInfoAsync(tokenResponse.AccessToken);
             if (userInfo == null)
             {
-                return new OAuthCompleteResult(false, "Nie udało się pobrać danych użytkownika z Discord.");
+                return new OAuthCompleteResult(false, CoreText.Get("DiscordAuth.OAuthUserInfoFailed"));
             }
 
             _diagnosticsOutput.Write($"[DiscordOAuth] User info fetched: {userInfo.Username} (ID: {userInfo.Id})");
@@ -201,17 +202,17 @@ public class DiscordOAuthService
         catch (HttpRequestException ex)
         {
             _diagnosticsOutput.Write($"[DiscordOAuth] HTTP error during login: {ex.Message}");
-            return new OAuthCompleteResult(false, $"Błąd sieciowy: {ex.Message}");
+            return new OAuthCompleteResult(false, CoreText.Get("DiscordAuth.OAuthNetworkError"));
         }
         catch (JsonException ex)
         {
             _diagnosticsOutput.Write($"[DiscordOAuth] JSON parse error during login: {ex.Message}");
-            return new OAuthCompleteResult(false, $"Błąd parsowania odpowiedzi: {ex.Message}");
+            return new OAuthCompleteResult(false, CoreText.Get("DiscordAuth.OAuthParseError"));
         }
         catch (Exception ex)
         {
             _diagnosticsOutput.Write($"[DiscordOAuth] Unexpected error during login: {ex.Message}");
-            return new OAuthCompleteResult(false, $"Nieoczekiwany błąd: {ex.Message}");
+            return new OAuthCompleteResult(false, CoreText.Get("DiscordAuth.OAuthUnexpectedError"));
         }
     }
 
@@ -430,8 +431,7 @@ public class DiscordOAuthService
         if (config == null || string.IsNullOrEmpty(config.DiscordClientId))
         {
             throw new InvalidOperationException(
-                "Nie udało się pobrać discord_client_id z Clair API. " +
-                "Sprawdź połączenie z internetem i dostępność serwisu Clair.");
+                CoreText.Get("DiscordAuth.OAuthClientIdUnavailable"));
         }
 
         _diagnosticsOutput.Write($"[DiscordOAuth] discord_client_id obtained.");
