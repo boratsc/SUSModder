@@ -8,6 +8,7 @@ using SUSModder.Core.Diagnostics;
 using SUSModder.Core.GameIntegration.Steam;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Services.Localization;
 using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.GameIntegration;
@@ -120,7 +121,7 @@ public sealed partial class SteamVanillaProvider
                         if (totalBytes > 0)
                         {
                             var pct = (int)(downloadedBytes * 100 / totalBytes);
-                            progress.Report(10 + pct * 35 / 100, "Pobieranie vanilla (7z)...");
+                            progress.Report(10 + pct * 35 / 100, CoreText.Get("ModOperations.Vanilla.Progress.Downloading7z"));
                         }
                     }
                 }
@@ -164,8 +165,8 @@ public sealed partial class SteamVanillaProvider
                     return DownloadOutcome.Failed;
 
                 var retry = await userCallbacks.ConfirmAsync(
-                    "Wystąpił błąd podczas pobierania pliku vanilla. Czy chcesz spróbować ponownie?",
-                    "Błąd pobierania");
+                    CoreText.Get("ModOperations.Vanilla.Prompts.Download7zRetry"),
+                    CoreText.Get("ModOperations.Install.Prompts.DownloadErrorTitle"));
 
                 if (!retry)
                     return DownloadOutcome.Failed;

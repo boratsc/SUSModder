@@ -220,7 +220,7 @@ public sealed class SteamVanillaProviderCancellationTests : IDisposable
         var partialWritten = false;
         var progress = new ProgressReporter((_, message) =>
         {
-            if (message == "Pobieranie vanilla (7z)...")
+            if (message == "ModOperations.Vanilla.Progress.Downloading7z")
             {
                 partialWritten = true;
                 cts.Cancel();

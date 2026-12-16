@@ -143,7 +143,7 @@ public sealed class SteamVanillaProviderFailureModeTests : IDisposable
         var (result, log) = await FallbackAsync(provider, new ModManagerUserCallbacks());
 
         Assert.False(result.Success);
-        Assert.Equal("Nie udało się pobrać paczki vanilla 7z.", result.ErrorMessage);
+        Assert.Equal("ModOperations.Vanilla.Errors.Download7zFailed", result.ErrorMessage);
         Assert.Null(result.ErrorCode);
         Assert.Equal(1, server.Requests);
         Assert.False(File.Exists(Archive));
@@ -165,7 +165,7 @@ public sealed class SteamVanillaProviderFailureModeTests : IDisposable
         var (result, _) = await FallbackAsync(new SteamVanillaProvider(ConfigFor(server.BaseUrl)), callbacks);
 
         Assert.False(result.Success);
-        Assert.Equal(["Błąd pobierania"], prompts);
+        Assert.Equal(["ModOperations.Install.Prompts.DownloadErrorTitle"], prompts);
         Assert.Equal(1, server.Requests);
         Assert.Empty(PartialFiles());
     }
@@ -309,7 +309,7 @@ public sealed class SteamVanillaProviderFailureModeTests : IDisposable
         var (second, _) = await FallbackAsync(provider, new ModManagerUserCallbacks());
 
         Assert.False(first.Success);
-        Assert.Equal("Paczka vanilla 7z jest nieprawidłowa lub pusta.", first.ErrorMessage);
+        Assert.Equal("ModOperations.Vanilla.Errors.Archive7zInvalid", first.ErrorMessage);
         Assert.True(second.Success);
         Assert.Equal(2, server.Requests);
     }
@@ -334,7 +334,7 @@ public sealed class SteamVanillaProviderFailureModeTests : IDisposable
         var (result, log) = await FallbackAsync(provider, new ModManagerUserCallbacks());
 
         Assert.False(result.Success);
-        Assert.Contains("not enough space", result.ErrorMessage);
+        Assert.Equal("ModOperations.Vanilla.Errors.Extract7zFailed", result.ErrorMessage);
         Assert.Contains(log.Messages, m => m.Contains("Błąd rozpakowywania 7z", StringComparison.Ordinal));
         // Pobrane archiwum zostaje do ponowienia, ale w stagingu nie ma śladu po połowicznym rozpakowaniu.
         Assert.Equal(archive, File.ReadAllBytes(Archive));
@@ -436,13 +436,13 @@ public sealed class SteamVanillaProviderFailureModeTests : IDisposable
             new ModManagerUserCallbacks());
 
         Assert.False(result.Success);
-        Assert.Equal("DepotDownloader zakończył się bez plików gry.", result.ErrorMessage);
+        Assert.Equal("ModOperations.Vanilla.Errors.SteamNoFiles", result.ErrorMessage);
         Assert.False(File.Exists(Path.Combine(Target, "Among Us.exe")));
         Assert.Empty(Directory.GetDirectories(Path.GetDirectoryName(Extracted)!, ".staging-*"));
     }
 
+    // Treść wyjątków IO i HTTP nie trafia do użytkownika (jest tylko w logu), tylko krótki tekst z lokalizacji.
     [Theory]
-    [InlineData("DepotDownloader zakończył się kodem 1: Nieprawidłowe hasło Steam lub wygasły token. Zaloguj się ponownie przez QR.")]
     [InlineData("There is not enough space on the disk.")]
     [InlineData("Response status code does not indicate success: 404 (Not Found).")]
     public async Task Depot_Error_WithoutUi_ReturnsMessage_AndNoCache(string message)
@@ -452,14 +452,25 @@ public sealed class SteamVanillaProviderFailureModeTests : IDisposable
         var result = await DepotAsync(provider, new ModManagerUserCallbacks());
 
         Assert.False(result.Success);
-        Assert.Equal(message, result.ErrorMessage);
+        Assert.Equal("ModOperations.Vanilla.Errors.SteamFailed", result.ErrorMessage);
         Assert.False(Directory.Exists(Extracted));
         Assert.False(File.Exists(Path.Combine(Target, "Among Us.exe")));
     }
 
+    // Komunikat runnera DepotDownloadera jest już z lokalizacji i mówi użytkownikowi, co zrobić, więc przechodzi dalej.
+    [Fact]
+    public async Task Depot_RunnerError_WithoutUi_KeepsRunnerMessage()
+    {
+        var provider = DepotProvider(_ => throw new DepotDownloaderExitedException("ModOperations.Vanilla.DepotDownloader.RateLimit"));
+
+        var result = await DepotAsync(provider, new ModManagerUserCallbacks());
+
+        Assert.Equal("ModOperations.Vanilla.DepotDownloader.RateLimit", result.ErrorMessage);
+    }
+
     [Theory]
     [InlineData(true, "fallback_7z")]
-    [InlineData(false, "Brak miejsca")]
+    [InlineData(false, "ModOperations.Vanilla.Errors.SteamFailed")]
     public async Task Depot_Error_WithUi_OffersFallbackTo7z(bool userAcceptsFallback, string expectedError)
     {
         var provider = DepotProvider(_ => throw new IOException("Brak miejsca"));
@@ -473,7 +484,7 @@ public sealed class SteamVanillaProviderFailureModeTests : IDisposable
 
         Assert.False(result.Success);
         Assert.Equal(expectedError, result.ErrorMessage);
-        Assert.Contains("Brak miejsca", prompt);
+        Assert.Equal("ModOperations.Vanilla.Prompts.SteamFailedFallback|ModOperations.Vanilla.Errors.SteamFailed", prompt);
     }
 
     [Fact]
@@ -510,7 +521,7 @@ public sealed class SteamVanillaProviderFailureModeTests : IDisposable
 
     [Theory]
     [InlineData(true, "fallback_7z")]
-    [InlineData(false, "Anulowano logowanie Steam.")]
+    [InlineData(false, "ModOperations.Vanilla.Errors.QrCancelled")]
     public async Task Qr_LoginCancelled_OffersFallback(bool userAcceptsFallback, string expectedError)
     {
         var callbacks = new ModManagerUserCallbacks
@@ -533,7 +544,7 @@ public sealed class SteamVanillaProviderFailureModeTests : IDisposable
 
         var result = await DepotAsync(QrProvider(), callbacks);
 
-        Assert.Equal("Anulowano logowanie Steam.", result.ErrorMessage);
+        Assert.Equal("ModOperations.Vanilla.Errors.QrCancelled", result.ErrorMessage);
     }
 
     [Fact]
@@ -567,12 +578,12 @@ public sealed class SteamVanillaProviderFailureModeTests : IDisposable
 public sealed class DepotDownloaderErrorParsingTests
 {
     [Theory]
-    [InlineData("Login failed: InvalidPassword", "Nieprawidłowe hasło Steam lub wygasły token. Zaloguj się ponownie przez QR.")]
-    [InlineData("RateLimitExceeded", "Zbyt wiele prób logowania. Poczekaj ok. 15 minut.")]
-    [InlineData("Depot 945361 is not available from this account.", "Twoje konto Steam nie posiada Among Us w bibliotece.")]
-    [InlineData("TwoFactorCodeMismatch", "Nieprawidłowy kod Steam Guard.")]
-    [InlineData("AccountLogonDenied", "Steam Guard odrzucił logowanie. Zaloguj się ponownie przez QR.")]
-    [InlineData("invalidpassword", "Nieprawidłowe hasło Steam lub wygasły token. Zaloguj się ponownie przez QR.")]
+    [InlineData("Login failed: InvalidPassword", "ModOperations.Vanilla.DepotDownloader.InvalidPassword")]
+    [InlineData("RateLimitExceeded", "ModOperations.Vanilla.DepotDownloader.RateLimit")]
+    [InlineData("Depot 945361 is not available from this account.", "ModOperations.Vanilla.DepotDownloader.NotOwned")]
+    [InlineData("TwoFactorCodeMismatch", "ModOperations.Vanilla.DepotDownloader.TwoFactorMismatch")]
+    [InlineData("AccountLogonDenied", "ModOperations.Vanilla.DepotDownloader.LogonDenied")]
+    [InlineData("invalidpassword", "ModOperations.Vanilla.DepotDownloader.InvalidPassword")]
     public void ParseDdError_MapsKnownFailures(string output, string expected) =>
         Assert.Equal(expected, DepotDownloaderRunner.ParseDdError(output));
 
@@ -588,7 +599,7 @@ public sealed class DepotDownloaderErrorParsingTests
     public void ParseDdError_FirstKnownPatternWins_WhenSeveralAppear()
     {
         Assert.Equal(
-            "Nieprawidłowe hasło Steam lub wygasły token. Zaloguj się ponownie przez QR.",
+            "ModOperations.Vanilla.DepotDownloader.InvalidPassword",
             DepotDownloaderRunner.ParseDdError("RateLimitExceeded after InvalidPassword"));
     }
 

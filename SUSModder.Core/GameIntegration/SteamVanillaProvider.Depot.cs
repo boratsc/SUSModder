@@ -8,6 +8,7 @@ using SUSModder.Core.Diagnostics;
 using SUSModder.Core.GameIntegration.Steam;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Services.Localization;
 using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.GameIntegration;
@@ -43,7 +44,7 @@ public sealed partial class SteamVanillaProvider
 
             try
             {
-                progress.Report(12, "Logowanie Steam (QR)...");
+                progress.Report(12, CoreText.Get("ModOperations.Vanilla.Progress.SteamQrLogin"));
                 var qrContext = new SteamQrDownloadContext
                 {
                     ExtractedCachePath = Path.Combine(stagingPath, "payload"),
@@ -57,7 +58,7 @@ public sealed partial class SteamVanillaProvider
                         if (p.Percent.HasValue)
                         {
                             var mapped = 15 + (int)(p.Percent.Value * 40 / 100);
-                            progress.Report(mapped, $"Steam: {p.Percent.Value:0.#}% {p.LastFileName}");
+                            progress.Report(mapped, CoreText.GetFormatted("ModOperations.Vanilla.Progress.SteamPercent", p.Percent.Value, p.LastFileName));
                         }
                     }
                 };
@@ -71,13 +72,13 @@ public sealed partial class SteamVanillaProvider
                     if (userCallbacks.ConfirmAsync is not null)
                     {
                         var useFallback = await userCallbacks.ConfirmAsync(
-                            "Logowanie Steam zostało anulowane.\n\nCzy użyć kopii zapasowej SUSModder (paczka 7z)?",
-                            "Fallback vanilla");
+                            CoreText.Get("ModOperations.Vanilla.Prompts.QrCancelledFallback"),
+                            CoreText.Get("ModOperations.Vanilla.Prompts.FallbackTitle"));
                         if (useFallback)
                             return VanillaAcquireResult.Fail("fallback_7z");
                     }
 
-                    return VanillaAcquireResult.Fail("Anulowano logowanie Steam.");
+                    return VanillaAcquireResult.Fail(CoreText.Get("ModOperations.Vanilla.Errors.QrCancelled"));
                 }
 
                 // Błąd publikacji (także nieudane odłożenie niepoprawnego celu) loguje serwis; o współbieżności
@@ -91,9 +92,9 @@ public sealed partial class SteamVanillaProvider
                 }
 
                 if (!_cacheService.IsValidExtractedCache(extractedPath, manifest.ManifestId))
-                    return VanillaAcquireResult.Fail("Pobieranie ze Steam nie utworzyło cache vanilli.");
+                    return VanillaAcquireResult.Fail(CoreText.Get("ModOperations.Vanilla.Errors.SteamNoCache"));
 
-                progress.Report(55, "Kopiowanie gry vanilla...");
+                progress.Report(55, CoreText.Get("ModOperations.Vanilla.Progress.CopyingGame"));
                 _cacheService.CopyExtractedToTarget(extractedPath, targetDirectory);
                 return VanillaAcquireResult.Ok(VanillaAcquireSource.DepotDownloader);
             }
@@ -115,13 +116,13 @@ public sealed partial class SteamVanillaProvider
 
             try
             {
-                progress.Report(12, "Pobieranie gry vanilla ze Steam...");
+                progress.Report(12, CoreText.Get("ModOperations.Vanilla.Progress.DownloadingSteam"));
                 _depotDownloader.OnProgress = p =>
                 {
                     if (p.Percent.HasValue)
                     {
                         var mapped = 12 + (int)(p.Percent.Value * 43 / 100);
-                        progress.Report(mapped, $"Steam: {p.Percent.Value:0.#}% {p.LastFileName}");
+                        progress.Report(mapped, CoreText.GetFormatted("ModOperations.Vanilla.Progress.SteamPercent", p.Percent.Value, p.LastFileName));
                     }
                 };
 
@@ -170,7 +171,7 @@ public sealed partial class SteamVanillaProvider
             }
 
             if (!_cacheService.IsValidExtractedCache(extractedPath, manifest.ManifestId))
-                return VanillaAcquireResult.Fail("DepotDownloader zakończył się bez plików gry.");
+                return VanillaAcquireResult.Fail(CoreText.Get("ModOperations.Vanilla.Errors.SteamNoFiles"));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -180,20 +181,23 @@ public sealed partial class SteamVanillaProvider
         {
             log.Write($"[Vanilla] DepotDownloader failed: {ex.Message}");
 
+            // Komunikat runnera DepotDownloadera jest już z lokalizacji i podpowiada użytkownikowi, co zrobić;
+            // treść innych wyjątków (IO, HTTP) trafia tylko do logu.
+            var reason = ex is DepotDownloaderExitedException ? ex.Message : CoreText.Get("ModOperations.Vanilla.Errors.SteamFailed");
+
             if (userCallbacks.ConfirmAsync is null)
-                return VanillaAcquireResult.Fail(ex.Message);
+                return VanillaAcquireResult.Fail(reason);
 
             var useFallback = await userCallbacks.ConfirmAsync(
-                $"Nie udało się pobrać gry ze Steam:\n{ex.Message}\n\n" +
-                "Czy użyć kopii zapasowej SUSModder (paczka 7z)?",
-                "Fallback vanilla");
+                CoreText.GetFormatted("ModOperations.Vanilla.Prompts.SteamFailedFallback", reason),
+                CoreText.Get("ModOperations.Vanilla.Prompts.FallbackTitle"));
 
             return useFallback
                 ? VanillaAcquireResult.Fail("fallback_7z")
-                : VanillaAcquireResult.Fail(ex.Message);
+                : VanillaAcquireResult.Fail(reason);
         }
 
-        progress.Report(55, "Kopiowanie gry vanilla...");
+        progress.Report(55, CoreText.Get("ModOperations.Vanilla.Progress.CopyingGame"));
         _cacheService.CopyExtractedToTarget(extractedPath, targetDirectory);
         return VanillaAcquireResult.Ok(VanillaAcquireSource.DepotDownloader);
     }

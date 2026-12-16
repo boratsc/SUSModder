@@ -1500,6 +1500,48 @@
         "DownloadErrorTitle": "Błąd pobierania",
         "ModDownloadRetry": "Błąd pobierania moda: {0}\nCzy chcesz spróbować ponownie?"
       }
+    },
+    "Vanilla": {
+      "Progress": {
+        "SteamQrLogin": "Logowanie Steam (QR)...",
+        "SteamPercent": "Steam: {0:0.#}% {1}",
+        "DownloadingSteam": "Pobieranie gry vanilla ze Steam...",
+        "CopyingGame": "Kopiowanie gry vanilla...",
+        "CopyingFromCache": "Kopiowanie gry vanilla z cache...",
+        "Downloading7z": "Pobieranie vanilla (7z)...",
+        "DownloadingFallback": "Pobieranie gry vanilla (fallback 7z)...",
+        "Extracting7z": "Rozpakowywanie gry vanilla (7z)...",
+        "Extracting7zPercent": "Rozpakowywanie vanilla: {0}%"
+      },
+      "Errors": {
+        "MissingAmongVersion": "Brak wersji Among Us dla tego moda. Wybierz wersję gry (np. przy własnym modzie z GitHuba) i spróbuj ponownie.",
+        "QrCancelled": "Anulowano logowanie Steam.",
+        "SteamNoCache": "Pobieranie ze Steam nie utworzyło cache vanilli.",
+        "SteamNoFiles": "DepotDownloader zakończył się bez plików gry.",
+        "SteamFailed": "Nie udało się pobrać gry ze Steam. Szczegóły zapisano w logu.",
+        "Download7zFailed": "Nie udało się pobrać paczki vanilla 7z.",
+        "Hash7zMismatch": "Niezgodny SHA-256 paczki vanilla 7z.",
+        "Archive7zInvalid": "Paczka vanilla 7z jest nieprawidłowa lub pusta.",
+        "Extracted7zIncomplete": "Rozpakowana paczka vanilla jest niekompletna.",
+        "Extract7zFailed": "Błąd rozpakowywania vanilla 7z. Szczegóły zapisano w logu."
+      },
+      "Prompts": {
+        "FallbackTitle": "Fallback vanilla",
+        "QrCancelledFallback": "Logowanie Steam zostało anulowane.\n\nCzy użyć kopii zapasowej SUSModder (paczka 7z)?",
+        "SteamFailedFallback": "{0}\n\nCzy użyć kopii zapasowej SUSModder (paczka 7z)?",
+        "Download7zRetry": "Wystąpił błąd podczas pobierania pliku vanilla. Czy chcesz spróbować ponownie?",
+        "Extract7zRetry": "Błąd rozpakowywania vanilla 7z.\n\nSpróbować ponownie?",
+        "Extract7zTitle": "Błąd rozpakowywania"
+      },
+      "DepotDownloader": {
+        "QrRequired": "Wymagane logowanie Steam (QR). Sesja wygasła, zaloguj się ponownie.",
+        "ExitCode": "DepotDownloader zakończył się kodem {0}: {1}",
+        "InvalidPassword": "Nieprawidłowe hasło Steam lub wygasły token. Zaloguj się ponownie przez QR.",
+        "RateLimit": "Zbyt wiele prób logowania. Poczekaj ok. 15 minut.",
+        "NotOwned": "Twoje konto Steam nie posiada Among Us w bibliotece.",
+        "TwoFactorMismatch": "Nieprawidłowy kod Steam Guard.",
+        "LogonDenied": "Steam Guard odrzucił logowanie. Zaloguj się ponownie przez QR."
+      }
     }
   },
   "GameLaunch": {

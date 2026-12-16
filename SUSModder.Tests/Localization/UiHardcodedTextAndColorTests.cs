@@ -92,8 +92,6 @@ public class UiHardcodedTextAndColorTests
     // Celowe polskie literały poza lokalizacją (plik -> fragmenty linii).
     private static readonly Dictionary<string, string[]> AllowedPolishLiterals = new(StringComparer.OrdinalIgnoreCase)
     {
-        // Dopasowanie po treści komunikatów Core (po polsku): logika, nie wyświetlany tekst.
-        ["Services/InstallationSilentUserInteraction.cs"] = ["spróbować ponownie", "Czy chcesz spróbować", "nieznanego błędu", "Przekroczono maksymalną"],
         // Wykrywanie poziomu logu po słowach kluczowych (PL i EN).
         ["Services/ConsoleLogger.cs"] = ["błąd", "wyjątek", "ostrzeżenie"],
         // Tekst zapasowy splasha, zanim serwis lokalizacji jest gotowy.
@@ -128,11 +126,6 @@ public class UiHardcodedTextAndColorTests
         "SUSModder.Core/GameIntegration/FullModArchive.cs",
         "SUSModder.Core/GameIntegration/LegendaryBackgroundUpdater.cs",
         "SUSModder.Core/GameIntegration/LegendaryReleaseCatalog.cs",
-        "SUSModder.Core/GameIntegration/Steam/DepotDownloaderRunner.cs",
-        "SUSModder.Core/GameIntegration/SteamVanillaProvider.Depot.cs",
-        "SUSModder.Core/GameIntegration/SteamVanillaProvider.Download.cs",
-        "SUSModder.Core/GameIntegration/SteamVanillaProvider.Fallback7z.cs",
-        "SUSModder.Core/GameIntegration/SteamVanillaProvider.cs",
         "SUSModder.Core/Services/CatalogSyncService.Validation.cs",
         "SUSModder.Core/Services/CatalogSyncService.cs",
         "SUSModder.Core/Services/DeepLinkService.cs",

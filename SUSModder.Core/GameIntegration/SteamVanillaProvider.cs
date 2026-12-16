@@ -8,6 +8,7 @@ using SUSModder.Core.Diagnostics;
 using SUSModder.Core.GameIntegration.Steam;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Services.Localization;
 using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.GameIntegration;
@@ -52,7 +53,7 @@ public sealed partial class SteamVanillaProvider
         {
             log.Write("[Vanilla] Brak AmongVersion — nie można pobrać vanilli.");
             return VanillaAcquireResult.Fail(
-                "Brak wersji Among Us dla tego moda. Wybierz wersję gry (np. przy własnym modzie z GitHuba) i spróbuj ponownie.");
+                CoreText.Get("ModOperations.Vanilla.Errors.MissingAmongVersion"));
         }
 
         var storageVersion = AmongUsVersionHelper.ToStorageVersion(normalizedVersion);
@@ -68,7 +69,7 @@ public sealed partial class SteamVanillaProvider
         if (_cacheService.IsValidExtractedCache(extractedPath, manifest?.ManifestId))
         {
             log.Write($"[Vanilla] Cache hit: {extractedPath}");
-            progress.Report(55, "Kopiowanie gry vanilla z cache...");
+            progress.Report(55, CoreText.Get("ModOperations.Vanilla.Progress.CopyingFromCache"));
             _cacheService.CopyExtractedToTarget(extractedPath, targetDirectory);
             _cacheService.TryDeleteArchiveWhenExtractedCacheValid(vanillaRoot, storageVersion, log.Write);
             return VanillaAcquireResult.Ok(VanillaAcquireSource.CacheHit);
