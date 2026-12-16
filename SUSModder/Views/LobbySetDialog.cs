@@ -78,17 +78,25 @@ namespace SUSModder.Views
             }
 
             // Wywołaj logikę ustawiania lobby
-            if (LobbyUtils.SetLobbyPlayers(PlayerCount, out string errorMessage))
+            if (LobbyUtils.SetLobbyPlayers(PlayerCount, out var error))
             {
                 DialogResult = true;
                 Close();
             }
             else
             {
-                ErrorMessage.Text = errorMessage;
+                ErrorMessage.Text = App.GetService<ILocalizationService>().Get(ErrorKey(error));
                 ErrorMessage.IsVisible = true;
             }
         }
+
+        internal static string ErrorKey(LobbySetError error) => error switch
+        {
+            LobbySetError.OutOfRange => "Tools.SetLobbySizeRangeError",
+            LobbySetError.ConfigMissing => "Tools.LobbyConfigMissing",
+            LobbySetError.InvalidFormat => "Tools.LobbyConfigInvalid",
+            _ => "Tools.LobbySetError"
+        };
 
         private void CancelButton_Click()
         {
