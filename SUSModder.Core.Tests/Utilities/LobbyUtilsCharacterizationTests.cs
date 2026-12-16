@@ -31,7 +31,7 @@ public sealed class LobbyUtilsCharacterizationTests
         using var root = new TempDirectory("lobby-range");
 
         Assert.False(LobbyUtils.SetLobbyPlayers(players, root.Path, out var error));
-        Assert.NotEmpty(error);
+        Assert.Equal(LobbySetError.OutOfRange, error);
     }
 
     [Fact]
@@ -40,7 +40,7 @@ public sealed class LobbyUtilsCharacterizationTests
         using var root = new TempDirectory("lobby-missing");
 
         Assert.False(LobbyUtils.SetLobbyPlayers(8, root.Path, out var error));
-        Assert.Contains("Brak pliku konfiguracyjnego ToU", error, StringComparison.Ordinal);
+        Assert.Equal(LobbySetError.ConfigMissing, error);
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public sealed class LobbyUtilsCharacterizationTests
             """{"multiplayer":{"normalHostOptions":"AAAAAAAAAAAAAAAA"},"keepMe":42}""");
 
         Assert.True(LobbyUtils.SetLobbyPlayers(7, root.Path, out var error));
-        Assert.Empty(error);
+        Assert.Equal(LobbySetError.None, error);
 
         var updated = File.ReadAllText(full);
         Assert.Contains(LobbyUtils.GenerateCustomCode(7), updated, StringComparison.Ordinal);
@@ -66,7 +66,7 @@ public sealed class LobbyUtilsCharacterizationTests
         WriteTouFile(root.Path, """{"multiplayer":{"normalHostOptions":"ABC"}}""");
 
         Assert.False(LobbyUtils.SetLobbyPlayers(7, root.Path, out var error));
-        Assert.Contains("nieprawidłowy format", error, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(LobbySetError.InvalidFormat, error);
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public sealed class LobbyUtilsCharacterizationTests
         WriteTouFile(root.Path, "{nie json");
 
         Assert.False(LobbyUtils.SetLobbyPlayers(7, root.Path, out var error));
-        Assert.NotEmpty(error);
+        Assert.Equal(LobbySetError.InvalidFormat, error);
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public sealed class LobbyUtilsCharacterizationTests
         WriteTouFile(root.Path, """{"keepMe":42}""");
 
         Assert.False(LobbyUtils.SetLobbyPlayers(7, root.Path, out var error));
-        Assert.Contains("nieprawidłowy format", error, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(LobbySetError.InvalidFormat, error);
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public sealed class LobbyUtilsCharacterizationTests
         WriteTouFile(root.Path, """{"multiplayer":{"normalHostOptions":12345}}""");
 
         Assert.False(LobbyUtils.SetLobbyPlayers(7, root.Path, out var error));
-        Assert.Contains("nieprawidłowy format", error, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(LobbySetError.InvalidFormat, error);
     }
 
     [Fact]

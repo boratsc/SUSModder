@@ -4,6 +4,16 @@ using System.Text.Json.Nodes;
 
 namespace SUSModder.Core.Utilities
 {
+    /// <summary>Kod wyniku SetLobbyPlayers; tekst dla użytkownika buduje UI z plików lokalizacji.</summary>
+    public enum LobbySetError
+    {
+        None,
+        OutOfRange,
+        ConfigMissing,
+        InvalidFormat,
+        ProcessingFailed
+    }
+
     public static class LobbyUtils
     {
         public static string GenerateCustomCode(int value)
@@ -16,20 +26,20 @@ namespace SUSModder.Core.Utilities
         /// Ustawia liczbę graczy w plikach konfiguracyjnych ToU (obsługuje settings.amogus_TOU oraz settings.amogus_TOUMira).
         /// </summary>
         /// <param name="numPlayers">Liczba graczy (4-255)</param>
-        /// <param name="errorMessage">Zwraca komunikat błędu jeśli wystąpił</param>
+        /// <param name="error">Kod błędu, jeśli wystąpił (szczegóły wyjątku trafiają tylko do logu)</param>
         /// <returns>true jeśli sukces, false jeśli błąd</returns>
-        public static bool SetLobbyPlayers(int numPlayers, out string errorMessage)
+        public static bool SetLobbyPlayers(int numPlayers, out LobbySetError error)
         {
             string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            return SetLobbyPlayers(numPlayers, userProfile, out errorMessage);
+            return SetLobbyPlayers(numPlayers, userProfile, out error);
         }
 
-        internal static bool SetLobbyPlayers(int numPlayers, string userProfileBase, out string errorMessage)
+        internal static bool SetLobbyPlayers(int numPlayers, string userProfileBase, out LobbySetError error)
         {
-            errorMessage = string.Empty;
+            error = LobbySetError.None;
             if (numPlayers < 4 || numPlayers > 255)
             {
-                errorMessage = "Liczba graczy musi być w zakresie 4-255.";
+                error = LobbySetError.OutOfRange;
                 return false;
             }
 
@@ -56,13 +66,14 @@ namespace SUSModder.Core.Utilities
                     }
                     catch (Exception ex)
                     {
-                        errorMessage = $"Błąd podczas przetwarzania pliku {relativePath}: {ex.Message}";
+                        SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[Lobby] Failed to process {relativePath}: {ex}");
+                        error = LobbySetError.InvalidFormat;
                         continue;
                     }
 
                     if (document is null)
                     {
-                        errorMessage = $"Błąd podczas odczytu pliku konfiguracyjnego: {relativePath}";
+                        error = LobbySetError.InvalidFormat;
                         continue;
                     }
 
@@ -73,13 +84,13 @@ namespace SUSModder.Core.Utilities
                         || multiplayer["normalHostOptions"] is not JsonValue optionsNode
                         || !optionsNode.TryGetValue<string>(out var normalHostOptions))
                     {
-                        errorMessage = $"Plik konfiguracyjny {relativePath} ma nieprawidłowy format.";
+                        error = LobbySetError.InvalidFormat;
                         continue;
                     }
 
                     if (normalHostOptions.Length < 12)
                     {
-                        errorMessage = $"Plik konfiguracyjny {relativePath} ma nieprawidłowy format.";
+                        error = LobbySetError.InvalidFormat;
                         continue;
                     }
 
@@ -93,17 +104,20 @@ namespace SUSModder.Core.Utilities
                 }
                 catch (Exception ex)
                 {
-                    errorMessage = $"Błąd podczas przetwarzania pliku {relativePath}: {ex.Message}";
+                    SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[Lobby] Failed to process {relativePath}: {ex}");
+                    error = LobbySetError.ProcessingFailed;
                 }
             }
 
             if (!anyFileProcessed)
             {
-                if (string.IsNullOrEmpty(errorMessage))
-                    errorMessage = "Brak pliku konfiguracyjnego ToU - uruchom grę z modem, zamknij i spróbuj ponownie.";
+                if (error == LobbySetError.None)
+                    error = LobbySetError.ConfigMissing;
                 return false;
             }
 
+            // Zapis do choć jednego pliku to sukces; błąd drugiego pliku jest już w logu.
+            error = LobbySetError.None;
             return true;
         }
     }

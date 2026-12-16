@@ -201,6 +201,7 @@ namespace SUSModder.ViewModels
             this.RaisePropertyChanged(nameof(IsRepairPausedCheckFailed));
             this.RaisePropertyChanged(nameof(PackStatusBadge));
             this.RaisePropertyChanged(nameof(ShowStatusInstalled));
+            this.RaisePropertyChanged(nameof(ShowStatusUpdate));
             this.RaisePropertyChanged(nameof(IsBulkEligible));
         }
 
