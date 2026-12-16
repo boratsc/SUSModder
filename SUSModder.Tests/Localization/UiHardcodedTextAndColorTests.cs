@@ -149,7 +149,6 @@ public class UiHardcodedTextAndColorTests
         "SUSModder.Core/Services/ModPackService.Validation.cs",
         "SUSModder.Core/Utilities/FileSystemUtilities.cs",
         "SUSModder.Core/Utilities/InstallPathWriteHelper.cs",
-        "SUSModder.Core/Utilities/LobbyUtils.cs",
         "SUSModder.Core/Utilities/RegistryInstaller.cs",
         "SUSModder.Core/Utilities/SharpCompressExtractor.cs",
     };
