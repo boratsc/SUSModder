@@ -7,7 +7,7 @@ namespace SUSModder.Tests.ViewModels;
 /// <summary>
 /// SUS-72: dopasowanie wyszukiwania w przeglądarce modów (MatchesCatalogMod, MatchesDllMod,
 /// MatchesPackInstance + wspólny Contains). Testy charakteryzują obecne zachowanie.
-/// Bez DI — czyste funkcje, wzorzec BrowserProjectionTests.
+/// Bez DI: czyste funkcje, wzorzec BrowserProjectionTests.
 /// </summary>
 public class CatalogSearchMatchTests
 {
