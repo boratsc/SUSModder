@@ -37,6 +37,19 @@ namespace SUSModder.ViewModels
         }
 
         /// <summary>
+        /// Krok 4 inicjalizacji: ładuje listę modów i zestawów, po czym odblokowuje interakcję.
+        /// Wydzielony, żeby testy mogły doprowadzić VM do stanu "po starcie" bez GameLocator i reszty startu.
+        /// </summary>
+        internal async Task LoadLibraryAsync(List<ModConfiguration>? configs)
+        {
+            await RefreshModsListAsync(preloadedConfigs: configs);
+            await RefreshPackInstancesAsync();
+
+            // Odblokuj interakcję — po tym kroku lista modów jest w pełni załadowana
+            _isInitializing = false;
+        }
+
+        /// <summary>
         /// Publiczna metoda inicjalizacji aplikacji wywoływana przez App.axaml.cs
         /// </summary>
         /// <param name="progressCallback">Callback do raportowania postępu (0.0 - 1.0, status text)</param>
@@ -69,11 +82,7 @@ namespace SUSModder.ViewModels
 
                 // KROK 4: Odświeżenie interfejsu (70%)
                 progressCallback?.Invoke(0.4, _localizationService.Get("Splash.Progress.RefreshMods"));
-                await RefreshModsListAsync(preloadedConfigs: _loadedConfigs);
-                await RefreshPackInstancesAsync();
-
-                // Odblokuj interakcję — po kroku 4 lista modów jest w pełni załadowana
-                _isInitializing = false;
+                await LoadLibraryAsync(_loadedConfigs);
 
                 // KROK 5: Równoległe operacje w tle (80%)
                 progressCallback?.Invoke(0.6, _localizationService.Get("Splash.Progress.Resources"));

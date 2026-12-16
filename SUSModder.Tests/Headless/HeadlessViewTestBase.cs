@@ -44,7 +44,7 @@ public abstract class HeadlessViewTestBase : IDisposable
         RxSchedulers.MainThreadScheduler = ImmediateScheduler.Instance;
     }
 
-    public void Dispose()
+    public virtual void Dispose()
     {
         RxSchedulers.MainThreadScheduler = _previousScheduler;
         ServiceProviderField.SetValue(null, _previous);
