@@ -214,15 +214,14 @@ public sealed class DllManagementPanelHeadlessTests : MainWindowHeadlessTestBase
     }
 
     [AvaloniaFact]
-    public async Task InstallDialog_NoTargets_ShowsNeitherSectionNorEmptyMessage()
+    public async Task InstallDialog_NoTargets_ShowsOnlyEmptyMessage()
     {
         var (vm, panel, window) = await OpenAsync();
 
         ShowDialog(vm);
 
-        // BUG?: komunikat "brak zainstalowanych modów" nigdy się nie pokazuje. Binding porównuje liczbę (Count)
-        // z tekstem "0" przez ObjectConverters.Equal, a int i string nie są sobie równe, więc warunek jest zawsze fałszywy.
-        Assert.False(TextVisible(panel, "UI.DllManager.NoModsInstalled"));
+        // Brak celów w obu listach: pokazuje się komunikat o braku zainstalowanych modów.
+        Assert.True(TextVisible(panel, "UI.DllManager.NoModsInstalled"));
         Assert.False(TextVisible(panel, "UI.DllManager.InstallFullModFirst"));
         Assert.False(TextVisible(panel, "UI.DllManager.InstallIn"));
         Assert.False(TextVisible(panel, "UI.DllManager.UninstallFrom"));
@@ -294,8 +293,8 @@ public sealed class DllManagementPanelHeadlessTests : MainWindowHeadlessTestBase
         Dispatcher.UIThread.RunJobs();
 
         Assert.False(TextVisible(panel, "UI.DllManager.UninstallFrom"));
-        // BUG?: jak wyżej, komunikat o braku modów nie wraca po opróżnieniu list.
-        Assert.False(TextVisible(panel, "UI.DllManager.NoModsInstalled"));
+        // Po opróżnieniu list komunikat o braku modów wraca.
+        Assert.True(TextVisible(panel, "UI.DllManager.NoModsInstalled"));
         window.Close();
     }
 

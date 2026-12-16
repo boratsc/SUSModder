@@ -236,8 +236,8 @@
 							Padding="20">
 						<Border.IsVisible>
 							<MultiBinding Converter="{x:Static BoolConverters.And}">
-								<Binding Path="ModsWithDllInstalled.Count" Converter="{x:Static ObjectConverters.Equal}" ConverterParameter="0"/>
-								<Binding Path="ModsWithoutDllInstalled.Count" Converter="{x:Static ObjectConverters.Equal}" ConverterParameter="0"/>
+								<Binding Path="!ModsWithDllInstalled.Count"/>
+								<Binding Path="!ModsWithoutDllInstalled.Count"/>
 							</MultiBinding>
 						</Border.IsVisible>
 
