@@ -1471,7 +1471,36 @@
     "IncompleteUninstallTitle": "Ostrzeżenie - Niepełne usunięcie",
     "UnsafeUninstallPath": "Odmowa usunięcia moda '{0}': katalog '{1}' wygląda na niebezpieczny (korzeń dysku, katalog systemowy, folder gry lub główny folder modów). Nic nie zostało usunięte.",
     "UpdatingConfig": "Aktualizowanie konfiguracji...",
-    "UninstallComplete": "Odinstalowanie zakończone"
+    "UninstallComplete": "Odinstalowanie zakończone",
+    "Install": {
+      "Progress": {
+        "DownloadingMod": "Pobieranie moda...",
+        "DownloadingModNamed": "Pobieranie moda {0}...",
+        "PreparingDirectory": "Przygotowywanie katalogu...",
+        "ExtractingMod": "Rozpakowywanie moda...",
+        "ExtractingModSize": "Rozpakowywanie moda... ({0})",
+        "ExtractingModPercent": "Rozpakowywanie moda: {0}% ({1}/{2})",
+        "CopyingModFiles": "Kopiowanie plików moda...",
+        "Completed": "Zakończono instalację moda."
+      },
+      "Errors": {
+        "EpicHandledByVersionManager": "Instalacja modów Epic obsługiwana jest przez EpicVersionManager.",
+        "InstallAborted": "Przerwano instalację moda.",
+        "TargetChanged": "Katalog instalacji zmienił się w trakcie instalacji. Żaden katalog nie został usunięty.",
+        "TargetIsFile": "W miejscu folderu moda jest plik. Żaden katalog nie został usunięty.",
+        "TargetUnreadable": "Nie można sprawdzić folderu moda. Żaden katalog nie został usunięty.",
+        "TargetNotEmpty": "W folderze, do którego chcieliśmy zainstalować moda, są już pliki. Żaden katalog nie został usunięty.",
+        "MissingAmongVersion": "Brak wersji Among Us dla tego moda. Każdy full mod musi być sparowany z wersją gry.",
+        "VanillaDownloadFailed": "Nie udało się pobrać gry vanilla.",
+        "ExtractFailed": "Błąd podczas rozpakowywania archiwum moda. Szczegóły zapisano w logu.",
+        "NoFilesToCopy": "Nie znaleziono plików do skopiowania.",
+        "WorkDirNoWriteAccess": "Brak uprawnień zapisu w katalogu roboczym instalacji: {0}"
+      },
+      "Prompts": {
+        "DownloadErrorTitle": "Błąd pobierania",
+        "ModDownloadRetry": "Błąd pobierania moda: {0}\nCzy chcesz spróbować ponownie?"
+      }
+    }
   },
   "GameLaunch": {
     "NoModSelected": "Nie wybrano wersji gry do uruchomienia.",

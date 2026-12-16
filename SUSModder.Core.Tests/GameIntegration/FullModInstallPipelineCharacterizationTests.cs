@@ -135,9 +135,9 @@ public sealed partial class FullModInstallPipelineCharacterizationTests : IDispo
             SteamMod("ShaSteam", server.Url), new List<ModConfiguration>(), Progress(), log, callbacks, "steam");
 
         Assert.False(result.Success);
-        Assert.Equal("Przerwano instalację moda.", result.ErrorMessage);
+        Assert.Equal("ModOperations.Install.Errors.InstallAborted", result.ErrorMessage);
         Assert.Null(result.ErrorCode);
-        Assert.Contains("Błąd pobierania moda", asked);
+        Assert.Contains("ModOperations.Install.Prompts.ModDownloadRetry", asked);
         Assert.Contains(log.Messages, l => l.Contains("Błąd weryfikacji SHA256", StringComparison.Ordinal));
         Assert.False(Directory.Exists(Path.Combine(Root, "ShaSteam")));
         Assert.Empty(_savedRows);
@@ -173,7 +173,7 @@ public sealed partial class FullModInstallPipelineCharacterizationTests : IDispo
             SteamMod("BadZip", server.Url), new List<ModConfiguration>(), Progress(), log, new ModManagerUserCallbacks(), "steam");
 
         Assert.False(result.Success);
-        Assert.StartsWith("Błąd podczas rozpakowywania archiwum moda:", result.ErrorMessage);
+        Assert.Equal("ModOperations.Install.Errors.ExtractFailed", result.ErrorMessage);
         // Steam nie ma katalogu roboczego: vanilla zostaje w celu (transakcja UI ją wycofuje).
         Assert.True(File.Exists(Path.Combine(Root, "BadZip", "Among Us.exe")));
         Assert.Empty(_savedRows);
@@ -193,7 +193,7 @@ public sealed partial class FullModInstallPipelineCharacterizationTests : IDispo
             new ModManagerUserCallbacks(), "steam");
 
         Assert.False(result.Success);
-        Assert.Equal("Nie znaleziono plików do skopiowania.", result.ErrorMessage);
+        Assert.Equal("ModOperations.Install.Errors.NoFilesToCopy", result.ErrorMessage);
         Assert.Empty(_savedRows);
     }
 
