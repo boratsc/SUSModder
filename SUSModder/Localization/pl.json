@@ -1162,6 +1162,8 @@
     "LoadLocalError": "Błąd podczas ładowania lokalnej konfiguracji. Szczegóły zapisano w logu.",
     "LoadTxtError": "Błąd podczas ładowania konfiguracji z pliku txt. Szczegóły zapisano w logu.",
     "LobbySetError": "Błąd podczas ustawiania lobby. Szczegóły zapisano w logu.",
+    "LobbyConfigMissing": "Brak pliku konfiguracyjnego ToU. Uruchom grę z modem, zamknij ją i spróbuj ponownie.",
+    "LobbyConfigInvalid": "Plik konfiguracyjny ToU ma nieprawidłowy format. Uruchom grę z modem, zamknij ją i spróbuj ponownie.",
     "SelectFileTitle": "Wybierz plik",
     "SaveConfigLocally": "Zapisz konfiguracje lokalnie",
     "LoadConfigLocally": "Wczytaj konfiguracje lokalne",

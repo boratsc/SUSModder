@@ -1162,6 +1162,8 @@
     "LoadLocalError": "Error loading local configuration. Details were saved to the log.",
     "LoadTxtError": "Error loading configuration from txt file. Details were saved to the log.",
     "LobbySetError": "Error setting lobby. Details were saved to the log.",
+    "LobbyConfigMissing": "ToU config file not found. Launch the game with the mod, close it and try again.",
+    "LobbyConfigInvalid": "The ToU config file has an invalid format. Launch the game with the mod, close it and try again.",
     "SelectFileTitle": "Select file",
     "SaveConfigLocally": "Save configuration locally",
     "LoadConfigLocally": "Load local configuration",
