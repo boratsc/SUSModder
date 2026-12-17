@@ -62,9 +62,16 @@ public static class Desktop
         }
     }
 
+    /// <summary>Tylko testy: gdy ustawiony, <see cref="RestartApp"/> woła go zamiast uruchamiać proces i kończyć aplikację.</summary>
+    internal static Func<bool>? RestartAppOverride { get; set; }
+
     /// <summary>Uruchamia nową instancję i kończy tę. Gdy start się nie uda, aplikacja zostaje otwarta (zwraca false).</summary>
     public static bool RestartApp()
     {
+        // Szew testowy: bez niego Environment.Exit(0) zabiłoby proces testów.
+        if (RestartAppOverride is { } restartOverride)
+            return restartOverride();
+
         try
         {
             Process.Start(new ProcessStartInfo
