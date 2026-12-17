@@ -30,6 +30,10 @@ namespace SUSModder.Core.Utilities;
 /// </remarks>
 public class SharpCompressExtractor
 {
+    // Od SharpCompress 0.50.9 limit słownika LZMA2 to 64 MiB, a archiwum vanilli (7z z naszego serwera, zaufane) ma 64 MiB + 44 B.
+    // Ustawienie jest globalne dla procesu i musi nastąpić przed otwarciem archiwum.
+    static SharpCompressExtractor() => SharpCompress.Common.DictionarySizeLimits.Lzma2 = 256L << 20;
+
     /// <summary>Rozpakowuje archiwum do wskazanego katalogu.</summary>
     public async Task ExtractAsync(
         string archivePath,
