@@ -31,11 +31,10 @@ public sealed class FactoryResetFlowTests : SettingsFlowTestBase
         return path;
     }
 
-    private void SetCatalog(params ModConfiguration[] mods)
-    {
-        ConfigManager.SetRepository(new InMemoryModRepository(mods.ToList()));
-        ConfigManager.InvalidateConfigCache();
-    }
+    private ModConfiguration[] _catalog = [];
+
+    // Katalog ustawiamy po utworzeniu VM: CreateViewModelAsync podmienia repozytorium na puste.
+    private void SetCatalog(params ModConfiguration[] mods) => _catalog = mods;
 
     private static ModConfiguration Mod(int id, string name, string installPath, string type = "full") =>
         new() { Id = id, ModName = name, ModType = type, InstallPath = installPath };
@@ -43,6 +42,8 @@ public sealed class FactoryResetFlowTests : SettingsFlowTestBase
     private async Task<AppSettingsViewModel> OpenAsync()
     {
         await InitAsync();
+        ConfigManager.SetRepository(new InMemoryModRepository(_catalog.ToList()));
+        ConfigManager.InvalidateConfigCache();
         return new AppSettingsViewModel(new UserControl());
     }
 

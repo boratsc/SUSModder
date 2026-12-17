@@ -276,7 +276,7 @@ public sealed class AppSettingsFlowTests : SettingsFlowTestBase
     }
 
     [AvaloniaFact]
-    public async Task Save_WhenSettingsChangedElsewhere_ReportsConflictAndKeepsTheOtherValue()
+    public async Task Save_WhenAnotherInstanceChangedOtherFields_KeepsTheirChangesAndAddsOurs()
     {
         await InitAsync();
         var vm = NewSettings();
@@ -293,7 +293,24 @@ public sealed class AppSettingsFlowTests : SettingsFlowTestBase
         var stored = Stored;
         Assert.False(stored.TelemetryEnabled);
         Assert.True(stored.ChatAnchored);
-        Assert.False(stored.PreferDepotDownloader);
+        Assert.True(stored.PreferDepotDownloader);
+        Assert.Equal(0, RestartCalls);
+    }
+
+    [AvaloniaFact]
+    public async Task Save_WhenAnotherInstanceChangedTheSameField_ReportsConflictAndKeepsTheirValue()
+    {
+        await InitAsync();
+        var vm = NewSettings();
+        var other = new UserSettingsRepository(Db);
+        var theirs = other.LoadSettings();
+        theirs.ModsInstallPath = NewFolder("theirs");
+        other.SaveSettings(theirs);
+
+        vm.ModsInstallPath = NewFolder("ours");
+        await Save(vm);
+
+        Assert.Equal(NewFolder("theirs"), Stored.ModsInstallPath);
         Assert.Equal(0, RestartCalls);
     }
 
