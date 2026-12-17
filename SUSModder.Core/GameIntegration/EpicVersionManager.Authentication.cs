@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
+using SUSModder.Core.Services.Localization;
 
 namespace SUSModder.Core.GameIntegration
 {
@@ -171,7 +172,7 @@ namespace SUSModder.Core.GameIntegration
                 if (string.IsNullOrWhiteSpace(userInput))
                 {
                     Write("Użytkownik anulował wprowadzanie kodu autoryzacji");
-                    ShowError("Logowanie do Epic Games zostało anulowane.");
+                    ShowError(CoreText.Get("GameLaunch.Epic.Errors.AuthCancelled"));
                     return false;
                 }
 
@@ -181,11 +182,7 @@ namespace SUSModder.Core.GameIntegration
                 if (string.IsNullOrWhiteSpace(manualCode))
                 {
                     Write("Nie udało się wyciągnąć kodu autoryzacji z podanych danych.");
-                    ShowError("Nie można wyciągnąć kodu autoryzacji z podanych danych.\n\n" +
-                             "Upewnij się, że wkleiłeś:\n" +
-                             "- Cały JSON z przeglądarki\n" +
-                             "- Lub redirect URL\n" +
-                             "- Lub sam kod autoryzacji (20-64 znaki alfanumeryczne)");
+                    ShowError(CoreText.Get("GameLaunch.Epic.Errors.AuthCodeNotExtracted"));
                     return false;
                 }
 
@@ -200,15 +197,14 @@ namespace SUSModder.Core.GameIntegration
                 }
                 else
                 {
-                    ShowError("Nie udało się uwierzytelnić z podanym kodem.\n\n" +
-                             "Spróbuj ponownie lub sprawdź czy kod jest poprawny.");
+                    ShowError(CoreText.Get("GameLaunch.Epic.Errors.AuthFailedWithCode"));
                     return false;
                 }
             }
             catch (Exception ex)
             {
                 Write($"Błąd podczas uwierzytelniania: {ex.Message}");
-                ShowError($"Wystąpił błąd podczas logowania do Epic Games:\n{ex.Message}");
+                ShowError(CoreText.Get("GameLaunch.Epic.Errors.LoginError"));
                 return false;
             }
         }
@@ -228,7 +224,7 @@ namespace SUSModder.Core.GameIntegration
                 if (!File.Exists(legendaryPath))
                 {
                     Write("Legendary.exe nie znaleziony.");
-                    ShowError("Legendary.exe nie został znaleziony. Nie można wylogować.");
+                    ShowError(CoreText.Get("GameLaunch.Epic.Errors.LegendaryNotFoundLogout"));
                     return false;
                 }
 
@@ -249,7 +245,7 @@ namespace SUSModder.Core.GameIntegration
                 if (process == null)
                 {
                     Write("Nie udało się uruchomić legendary.exe");
-                    ShowError("Nie udało się uruchomić procesu wylogowywania.");
+                    ShowError(CoreText.Get("GameLaunch.Epic.Errors.LogoutProcessStartFailed"));
                     return false;
                 }
 
@@ -278,7 +274,7 @@ namespace SUSModder.Core.GameIntegration
             catch (Exception ex)
             {
                 Write($"Błąd podczas wylogowywania: {ex.Message}");
-                ShowError($"Wystąpił błąd podczas wylogowywania z Epic Games:\n{ex.Message}");
+                ShowError(CoreText.Get("GameLaunch.Epic.Errors.LogoutError"));
                 return false;
             }
         }
@@ -293,7 +289,7 @@ namespace SUSModder.Core.GameIntegration
             if (!File.Exists(legendaryPath))
             {
                 Write("Legendary.exe nie znaleziony.");
-                ShowError("Legendary.exe nie został znaleziony. Nie można zalogować.");
+                ShowError(CoreText.Get("GameLaunch.Epic.Errors.LegendaryNotFoundLogin"));
                 return false;
             }
 

@@ -120,7 +120,6 @@ public class UiHardcodedTextAndColorTests
         "SUSModder.Core/Data/DatabaseService.Migrations.cs",
         "SUSModder.Core/Data/FavoriteModsRepository.cs",
         "SUSModder.Core/Diagnostics/DiagnosticsOutputExtensions.cs",
-        "SUSModder.Core/GameIntegration/EpicVersionManager.Authentication.cs",
         "SUSModder.Core/GameIntegration/EpicVersionManager.Launch.cs",
         "SUSModder.Core/GameIntegration/EpicVersionManager.ProcessRunner.cs",
         "SUSModder.Core/GameIntegration/LegendaryBackgroundUpdater.cs",
@@ -128,14 +127,11 @@ public class UiHardcodedTextAndColorTests
         "SUSModder.Core/Services/CatalogSyncService.Validation.cs",
         "SUSModder.Core/Services/CatalogSyncService.cs",
         "SUSModder.Core/Services/DeepLinkService.cs",
-        "SUSModder.Core/Services/ModPackInstaller.cs",
         "SUSModder.Core/Services/ModPackService.Artifacts.cs",
         "SUSModder.Core/Services/ModPackService.CreateDelete.cs",
         "SUSModder.Core/Services/ModPackService.OwnerToken.cs",
         "SUSModder.Core/Services/ModPackService.Validation.cs",
-        "SUSModder.Core/Utilities/FileSystemUtilities.cs",
         "SUSModder.Core/Utilities/RegistryInstaller.cs",
-        "SUSModder.Core/Utilities/SharpCompressExtractor.cs",
     };
 
     [Fact]

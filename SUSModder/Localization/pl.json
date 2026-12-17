@@ -763,6 +763,10 @@
     "HiddenIncompatibleTargets": "zestawów ukryto (niekompatybilne)"
   },
   "Dialogs": {
+    "ElevatedDelete": {
+      "Title": "Wymagane podwyższone uprawnienia",
+      "Message": "Nie udało się usunąć katalogu moda '{0}' standardowymi metodami.\n\nKatalog: {1}\n\nCzy chcesz spróbować usunąć go z podwyższonymi uprawnieniami?\n(Może pojawić się okno UAC)"
+    },
     "OldModLayout": {
       "Title": "Ten mod trzeba przeinstalować",
       "Summary": "Mod „{0}” jest źle wypakowany – jego pliki są w złym folderze. Gra go nie zobaczy i włączy się bez niego, więc trzeba ten mod przeinstalować.",
@@ -1196,6 +1200,7 @@
       "InstallButton": "Instaluj wybraną wersję"
     },
     "HashDisplay": {
+      "YourCodeInfo": "Twój kod: {0}",
       "WindowTitle": "Kod konfiguracji",
       "SuccessMessage": "Konfiguracja została zapisana na serwerze!",
       "YourCodeLabel": "Twój kod konfiguracji:",
@@ -1595,6 +1600,14 @@
         "NoLogs": "Brak dostępnych logów.",
         "LogReadFailed": "Nie udało się odczytać logów.",
         "LegendaryDownloadFailed": "Nie udało się pobrać legendary.exe.",
+        "AuthCancelled": "Logowanie do Epic Games zostało anulowane.",
+        "AuthCodeNotExtracted": "Nie można wyciągnąć kodu autoryzacji z podanych danych.\n\nUpewnij się, że wkleiłeś:\n- Cały JSON z przeglądarki\n- Lub redirect URL\n- Lub sam kod autoryzacji (20-64 znaki alfanumeryczne)",
+        "AuthFailedWithCode": "Nie udało się uwierzytelnić z podanym kodem.\n\nSpróbuj ponownie lub sprawdź czy kod jest poprawny.",
+        "LoginError": "Wystąpił błąd podczas logowania do Epic Games. Szczegóły są w logu aplikacji.",
+        "LegendaryNotFoundLogout": "Legendary.exe nie został znaleziony. Nie można wylogować.",
+        "LogoutProcessStartFailed": "Nie udało się uruchomić procesu wylogowywania.",
+        "LogoutError": "Wystąpił błąd podczas wylogowywania z Epic Games. Szczegóły są w logu aplikacji.",
+        "LegendaryNotFoundLogin": "Legendary.exe nie został znaleziony. Nie można zalogować.",
         "LegendaryStillRunning": "BŁĄD: poprzedni proces legendary mógł nie zakończyć się - restart aplikacji wymagany.",
         "OperationInProgress": "BŁĄD: trwa inna operacja Epic (instalacja lub uruchomienie innego zestawu) - poczekaj na jej zakończenie i spróbuj ponownie.",
         "CdnOnlyInInstalledJsonRelease": "BŁĄD: adresy CDN istnieją tylko w installed.json - reinstalacja przerwana przed zwolnieniem wpisu.",
@@ -1766,6 +1779,13 @@
       }
     },
     "MenuGroup": "Zestawy modów",
+    "Progress": {
+      "InstallingMainMod": "Instalacja moda głównego...",
+      "InstallingDll": "Instalacja {0}...",
+      "DownloadingFile": "Pobieranie {0}...",
+      "ApplyingTouConfig": "Stosowanie configu ToU...",
+      "Done": "Gotowe"
+    },
     "ShareMenu": "Udostępnij zestaw modów",
     "EnterCodeMenu": "Wklej kod zestawu",
     "CreatorTitle": "Udostępnij zestaw modów",

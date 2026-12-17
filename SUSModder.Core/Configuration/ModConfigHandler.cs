@@ -7,6 +7,7 @@ using System.Net.Sockets;
 using System.Threading.Tasks;
 using SUSModder.Core.Utilities;
 using SUSModder.Core.Services;
+using SUSModder.Core.Services.Localization;
 using SUSModder.Core.Repositories;
 using System.Text.Json;
 using System.Linq;
@@ -604,7 +605,7 @@ namespace SUSModder.Core.Configuration
 
         public static void ShowHashDialog(string hash)
         {
-            _userInteraction?.ShowInfo("Twój kod: " + hash, "Hash Hasła");
+            _userInteraction?.ShowInfo(CoreText.GetFormatted("Tools.HashDisplay.YourCodeInfo", hash), CoreText.Get("Tools.HashDisplay.WindowTitle"));
         }
 
         private static void AddConfigToJSON(string hash)

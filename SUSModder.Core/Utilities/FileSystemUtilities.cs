@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using SUSModder.Core.Diagnostics;
+using SUSModder.Core.Services.Localization;
 
 namespace SUSModder.Core.Utilities
 {
@@ -345,12 +346,9 @@ namespace SUSModder.Core.Utilities
             try
             {
                 // Pokaż dialog użytkownikowi
-                string message = $"Nie udało się usunąć katalogu moda '{modName}' standardowymi metodami.\n\n" +
-                    $"Katalog: {directoryPath}\n\n" +
-                    "Czy chcesz spróbować usunąć go z podwyższonymi uprawnieniami?\n" +
-                    "(Może pojawić się okno UAC)";
+                string message = CoreText.GetFormatted("Dialogs.ElevatedDelete.Message", modName, directoryPath);
 
-                bool userConfirmed = await confirmFunc(message, "Wymagane podwyższone uprawnienia");
+                bool userConfirmed = await confirmFunc(message, CoreText.Get("Dialogs.ElevatedDelete.Title"));
 
                 if (!userConfirmed)
                 {
