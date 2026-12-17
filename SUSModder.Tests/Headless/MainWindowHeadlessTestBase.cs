@@ -37,6 +37,9 @@ public abstract class MainWindowHeadlessTestBase : HeadlessViewTestBase
     internal DatabaseService Db => _env.Db;
     internal OfflineHttpHandler Http => _env.Http;
 
+    /// <summary>Atrapa IModPackService wstrzyknięta do kontenera (SUS-70: GetPackAsync, ValidatePack).</summary>
+    internal ModPackServiceStub PackService => _env.PackService;
+
     protected MainWindowHeadlessTestBase() : this(new Env()) { }
 
     // Env budujemy przed bazą, bo kontener powstaje w konstruktorze bazowym.
@@ -89,6 +92,7 @@ public abstract class MainWindowHeadlessTestBase : HeadlessViewTestBase
         public string AppData => Path.Combine(Root, "appdata");
         public OfflineHttpHandler Http { get; } = new();
         public DatabaseService Db { get; }
+        public ModPackServiceStub PackService { get; } = (ModPackServiceStub)(object)DispatchProxy.Create<IModPackService, ModPackServiceStub>();
 
         private readonly SUSModderApiClient _api;
         private readonly IConfiguration _configuration;
@@ -123,7 +127,7 @@ public abstract class MainWindowHeadlessTestBase : HeadlessViewTestBase
             s.AddSingleton<ToastService>(new ToastService());
             s.AddSingleton<ICommunityChatService>(new FakeCommunityChatService());
             s.AddSingleton<IChatReadStateStore>(new UserSettingsChatReadStateStore(new UserSettingsService(new UserSettingsRepository(Db))));
-            s.AddSingleton(DispatchProxy.Create<IModPackService, ModPackServiceStub>());
+            s.AddSingleton((IModPackService)(object)PackService);
             s.AddSingleton<IModInstanceRepository>(new ModInstanceRepository(Db));
             s.AddSingleton(new FavoriteModsRepository(Db, new NullDiagnostics()));
             s.AddSingleton(new StorageSizeMeasurementService());

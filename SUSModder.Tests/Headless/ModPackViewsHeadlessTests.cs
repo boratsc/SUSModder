@@ -23,10 +23,17 @@ public class ModPackServiceStub : DispatchProxy
     public List<string> DeletedCodes { get; } = new();
     public bool? LastConsent { get; private set; }
 
+    /// <summary>Odpowiedź GetPackAsync (SUS-70); domyślnie null = nieznany kod. Rzucenie w delegacie = błąd sieci.</summary>
+    public Func<string, Task<ModPack?>>? GetPack { get; set; }
+    public List<string> RequestedCodes { get; } = new();
+
     protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
     {
         switch (targetMethod?.Name)
         {
+            case nameof(Core.Services.IModPackService.GetPackAsync):
+                RequestedCodes.Add((string)args![0]!);
+                return GetPack?.Invoke((string)args[0]!) ?? Task.FromResult<ModPack?>(null);
             case nameof(Core.Services.IModPackService.ValidatePack):
                 LastConsent = (bool)args![1]!;
                 return Validation;
