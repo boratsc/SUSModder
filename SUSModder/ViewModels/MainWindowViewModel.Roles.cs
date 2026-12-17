@@ -31,6 +31,9 @@ namespace SUSModder.ViewModels
         private int? _selectedRoleModId;
         private RoleListItem? _selectedRoleItem;
         private int? _pendingRoleModPreselect;
+        // Deep-link został otwarty w trakcie przełączania zakładki (ciepły cache: load kończy się synchronicznie),
+        // więc przywracanie sesji nie może go zaraz cofnąć na poziom A.
+        private bool _roleDeepLinkJustApplied;
         private int _rolesLoadGeneration;
         private RoleFilterOption? _selectedRoleCategoryOption;
         private RoleFilterOption? _selectedRoleTypeOption;
@@ -291,7 +294,10 @@ namespace SUSModder.ViewModels
             if (!IsRolesTab)
                 return;
             if (RolesBrowserProjection.ResolveModId(id, _roleModsSnapshot) is int modId)
+            {
                 OpenRoleMod(modId);
+                _roleDeepLinkJustApplied = true;
+            }
             else
                 ApplyRolesFilter();
         }

@@ -105,6 +105,8 @@ namespace SUSModder.ViewModels
                 if (value == ModBrowserTab.DllAddons)
                     ActivateDllAddonsTab();
 
+                // Flaga żyje tylko w oknie tego przełączenia zakładki (patrz RestoreRolesTabSelection).
+                _roleDeepLinkJustApplied = false;
                 if (value == ModBrowserTab.Roles)
                     ActivateRolesTab();
 
@@ -112,6 +114,7 @@ namespace SUSModder.ViewModels
                     ActivateDiscordsTab();
 
                 RestoreBrowserTabSelection();
+                _roleDeepLinkJustApplied = false;
             }
         }
 
