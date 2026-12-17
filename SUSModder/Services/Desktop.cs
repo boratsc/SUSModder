@@ -18,8 +18,18 @@ public static class Desktop
 
     public static bool OpenUrl(string url) => OpenUrl(url, out _);
 
+    /// <summary>Tylko testy: gdy ustawiony, <see cref="OpenUrl(string, out string?)"/> woła go zamiast otwierać przeglądarkę.</summary>
+    internal static Func<string, bool>? OpenUrlOverride { get; set; }
+
     public static bool OpenUrl(string url, out string? errorMessage)
     {
+        if (OpenUrlOverride is { } openOverride)
+        {
+            var opened = openOverride(url);
+            errorMessage = opened ? null : "override";
+            return opened;
+        }
+
         try
         {
             Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
