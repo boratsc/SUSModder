@@ -28,6 +28,9 @@ namespace SUSModder.ViewModels
     /// </summary>
     public partial class MainWindowViewModel
     {
+        /// <summary>Szew testów (SUS-72): zastępuje <c>ModManager.ModifyAsync</c> (instalacja i aktualizacja Steam). null = prawdziwy ModManager.</summary>
+        internal Func<ModConfiguration, List<ModConfiguration>, string?, IDiagnosticsOutput, Task<ModInstallResult>>? ModifyOverride { get; set; }
+
         private ModManagerUserCallbacks CreateModManagerCallbacks() => new()
         {
             ConfirmAsync = _userInteractionService.ShowConfirmAsync,
@@ -717,7 +720,9 @@ namespace SUSModder.ViewModels
             {
                 var callbacks = CreateModManagerCallbacks();
 
-                var result = await modManager.ModifyAsync(
+                var result = ModifyOverride is { } modify
+                    ? await modify(modConfig, allConfigs, preparedTarget, logCollector)
+                    : await modManager.ModifyAsync(
                     modConfig,
                     allConfigs,
                     progressReporter,

@@ -802,7 +802,9 @@ namespace SUSModder.ViewModels
                             ConfirmAsync = silent.ShowConfirmAsync, ShowErrorAsync = silent.ShowErrorAsync,
                             ShowInfoAsync = silent.ShowInfoAsync, RunSteamQrDownloadAsync = _userInteractionService.RunSteamQrDownloadAsync
                         };
-                        var installResult = await modManager.ModifyAsync(updatedConfig, updatedConfigs, progressReporter,
+                        var installResult = ModifyOverride is { } modify
+                            ? await modify(updatedConfig, updatedConfigs, target, diagnosticsOutput)
+                            : await modManager.ModifyAsync(updatedConfig, updatedConfigs, progressReporter,
                             diagnosticsOutput, callbacks, "steam", onSpeedUpdate: speed =>
                                 Dispatcher.UIThread.Post(() => modItem.DownloadSpeed = speed));
                         if (!installResult.Success)
