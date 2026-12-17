@@ -235,7 +235,8 @@ private async Task ShowModPackCreatorDialogAsync(ModPackCreatorMode mode)
 
 
 
-    private async Task OpenModPackFlowAsync(string packCode, bool autoInstall)
+    // internal: szew testowy (SUS-70), żeby testy mogły wejść we flow bez czekania na okno z deep linku.
+    internal async Task OpenModPackFlowAsync(string packCode, bool autoInstall)
 
     {
 
@@ -381,6 +382,9 @@ private async Task ShowModPackCreatorDialogAsync(ModPackCreatorMode mode)
             installResult = await Task.Run(async () =>
 
             {
+                if (ModPackInstallOverride is { } fakeInstall)
+                    return await fakeInstall(pack, platform, _pendingModPackDisplayName);
+
 
                 var configService = new ConfigService();
 
@@ -479,6 +483,9 @@ private async Task ShowModPackCreatorDialogAsync(ModPackCreatorMode mode)
     }
 
 
+
+    /// <summary>Szew testowy (SUS-70): podmienia ModPackInstaller.InstallPackAsync (pack, platforma, nazwa lokalna).</summary>
+    internal Func<ModPack, string, string?, Task<ModPackInstallResult>>? ModPackInstallOverride { get; set; }
 
     private string? _pendingModPackDisplayName;
 
