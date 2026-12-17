@@ -91,6 +91,9 @@ namespace SUSModder.ViewModels
         private string _errorMessage = string.Empty;
         private bool _isLoginInProgress;
 
+        /// <summary>Czas oczekiwania na callback z przeglądarki; szew testowy (SUS-70), produkcyjnie 5 minut.</summary>
+        internal TimeSpan LoginTimeout { get; set; } = TimeSpan.FromMinutes(5);
+
         // --- Guild selection ---
         public ObservableCollection<DiscordGuildInfo> AvailableGuilds { get; } = new();
         private DiscordGuildInfo? _selectedGuild;
@@ -335,7 +338,7 @@ namespace SUSModder.ViewModels
                 var completedTask = await Task.WhenAny(
                     codeTcs.Task,
                     errorTcs.Task,
-                    Task.Delay(TimeSpan.FromMinutes(5))
+                    Task.Delay(LoginTimeout)
                 );
 
                 if (completedTask == errorTcs.Task || errorTcs.Task.IsCompleted)

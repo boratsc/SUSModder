@@ -32,11 +32,15 @@ namespace SUSModder.Services
         /// <summary>Wywoływany w przypadku błędu.</summary>
         public event Action<string>? ErrorOccurred;
 
+        // Szwy testowe (SUS-70): atrapa podklasy zgłasza callback bez gniazda TCP.
+        internal void RaiseCodeReceived(string code, string? state) => CodeReceived?.Invoke(code, state);
+        internal void RaiseErrorOccurred(string error) => ErrorOccurred?.Invoke(error);
+
     /// <summary>
     /// Startuje nasłuchiwanie na http://127.0.0.1:{port}/
     /// Może być wywołane wielokrotnie — tworzy nowy TcpListener za każdym razem.
     /// </summary>
-    public Task StartAsync(int port)
+    public virtual Task StartAsync(int port)
     {
         // Zatrzymaj poprzedni listener jeśli istnieje
         StopInternal();
