@@ -189,7 +189,6 @@ public sealed class CommunityChatPanelViewModel : ReactiveObject, IDisposable
             _heuristicConfirmedRevision = null;
             IsHeuristicPromptVisible = false;
             this.RaisePropertyChanged(nameof(CharCountText));
-            this.RaisePropertyChanged(nameof(CanShowCharCounterWarning));
         }
     }
 
@@ -197,8 +196,6 @@ public sealed class CommunityChatPanelViewModel : ReactiveObject, IDisposable
     public string CharCountText =>
         $"{CommunityChatMessageValidator.MeasureLength(Draft)}/{CommunityChatLimits.MaxMessageLength}";
 
-    public bool CanShowCharCounterWarning =>
-        CommunityChatMessageValidator.MeasureLength(Draft) > CommunityChatLimits.MaxMessageLength;
 
     private bool _isSending;
     public bool IsSending

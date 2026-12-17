@@ -1,18 +1,18 @@
 using Microsoft.Data.Sqlite;
 using SUSModder.Core.Data;
 
+using SUSModder.Core.Tests.Support;
+
 namespace SUSModder.Core.Tests.Data;
 
 public class ModPopularityMigrationTests : IDisposable
 {
-    private readonly string _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-
-    public ModPopularityMigrationTests() => Directory.CreateDirectory(_tempDir);
+    private readonly TempDirectory _tempDir = new();
 
     [Fact]
     public async Task MigrationAndRepository_RoundTripPopularity()
     {
-        var path = Path.Combine(_tempDir, "legacy.db");
+        var path = Path.Combine(_tempDir.Path, "legacy.db");
         CreateLegacyDatabase(path);
         await using var db = new DatabaseService(path);
         await db.InitializeAsync();
@@ -32,7 +32,7 @@ public class ModPopularityMigrationTests : IDisposable
 
     public void Dispose()
     {
-        try { Directory.Delete(_tempDir, true); } catch { }
+        try { _tempDir.Dispose(); } catch { }
     }
 
     private static void CreateLegacyDatabase(string path)

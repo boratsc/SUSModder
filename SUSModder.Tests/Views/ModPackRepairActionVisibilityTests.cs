@@ -13,6 +13,8 @@ using Xunit;
 
 namespace SUSModder.Tests.Views;
 
+// Współdzieli statyczną lokalizację ModInstanceItem (ItemLabels.Initialize), więc nie może biec
+// równolegle z innymi klasami modyfikującymi ten sam stan.
 [CollectionDefinition("Pack repair view", DisableParallelization = true)]
 public sealed class ModPackRepairViewCollection;
 

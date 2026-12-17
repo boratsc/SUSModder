@@ -1,8 +1,8 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reactive;
@@ -25,7 +25,7 @@ namespace SUSModder.ViewModels
     ///
     /// Zasady:
     /// - UI nigdy nie kasuje plików (3.1 jest tylko-pomiarowe);
-    /// - pomiary idą przez współdzielony <see cref="IStorageSizeMeasurementService"/>
+    /// - pomiary idą przez współdzielony <see cref="StorageSizeMeasurementService"/>
     ///   (cache, deduplikacja, bounded concurrency, cancellation) — brak własnej rekursji;
     /// - etykiety kafelków unieważniane zdarzeniami kolekcji/właściwości, nie pollingiem;
     /// - wynik starszego przebiegu ani inna ścieżka nie nadpiszą świeżego (sprawdzenie
@@ -36,7 +36,7 @@ namespace SUSModder.ViewModels
         private const int TileDebounceMs = 250;
 
         private ReactiveCommand<Unit, Unit>? _showStorageOverviewCommand;
-        private IStorageSizeMeasurementService? _storageMeasurementService;
+        private StorageSizeMeasurementService? _storageMeasurementService;
         private bool _storageInvalidatedHooked;
         private bool _storageHooksAttached;
         private bool _storageOverviewDisposed;
@@ -61,7 +61,6 @@ namespace SUSModder.ViewModels
             _showStorageOverviewCommand ??= ReactiveCommand.CreateFromTask(ShowStorageOverviewAsync);
 
         /// <summary>Stabilna aliasowa nazwa polecenia dla bindingów w MainWindow (główny plik decyduje, której użyć).</summary>
-        public ReactiveCommand<Unit, Unit> StorageOverviewCommand => ShowStorageOverviewCommand;
 
         /// <summary>
         /// Otwiera modalne okno podsumowania i inicjuje podsystem pomiarów.
@@ -76,10 +75,10 @@ namespace SUSModder.ViewModels
 
             try
             {
-                Window? owner = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                Window? owner = Services.Desktop.GetMainWindow();
                 if (owner is null)
                 {
-                    Debug.WriteLine("[StorageOverview] Brak okna właściciela — pomijam otwarcie podsumowania.");
+                    AppDiagnostics.Write("[StorageOverview] Brak okna właściciela - pomijam otwarcie podsumowania.");
                     return;
                 }
 
@@ -101,7 +100,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[StorageOverview] Otwarcie podsumowania nie powiodło się: {ex.Message}");
+                AppDiagnostics.Write($"[StorageOverview] Otwarcie podsumowania nie powiodło się: {ex.Message}");
             }
         }
 
@@ -245,7 +244,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[StorageOverview] Pomiar '{path}' nieudany: {ex.Message}");
+                AppDiagnostics.Write($"[StorageOverview] Pomiar '{path}' nieudany: {ex.Message}");
                 return;
             }
 
@@ -352,12 +351,12 @@ namespace SUSModder.ViewModels
 
         // ── Serwis pomiaru i haczyki unieważniania ──
 
-        private IStorageSizeMeasurementService GetStorageMeasurementService()
+        private StorageSizeMeasurementService GetStorageMeasurementService()
         {
             if (_storageMeasurementService is not null) return _storageMeasurementService;
 
-            IStorageSizeMeasurementService? resolved = null;
-            try { resolved = App.GetService<IStorageSizeMeasurementService>(); }
+            StorageSizeMeasurementService? resolved = null;
+            try { resolved = App.GetService<StorageSizeMeasurementService>(); }
             catch (InvalidOperationException) { /* DI niezarejestrowane (start/Designer) — fallback współdzielony */ }
 
             _storageMeasurementService = resolved ?? StorageMeasurementFallback.Value;
@@ -365,7 +364,7 @@ namespace SUSModder.ViewModels
             return _storageMeasurementService;
         }
 
-        private void EnsureStorageInvalidationHook(IStorageSizeMeasurementService service)
+        private void EnsureStorageInvalidationHook(StorageSizeMeasurementService service)
         {
             if (_storageInvalidatedHooked) return;
             if (service is StorageSizeMeasurementService concrete)
@@ -479,7 +478,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[StorageOverview] Odświeżanie kafelków nieudane: {ex.Message}");
+                AppDiagnostics.Write($"[StorageOverview] Odświeżanie kafelków nieudane: {ex.Message}");
             }
         }
 
@@ -512,7 +511,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[StorageOverview] Render z cache: {ex.Message}");
+                AppDiagnostics.Write($"[StorageOverview] Render z cache: {ex.Message}");
             }
         }
     }

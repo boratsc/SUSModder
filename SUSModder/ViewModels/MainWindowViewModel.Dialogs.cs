@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Collections.ObjectModel;
 using System.Collections.Generic;
@@ -299,9 +300,9 @@ namespace SUSModder.ViewModels
             await ShowInlineDialogAsync(title, message, InlineDialogMode.Message);
         }
 
-        private async Task ShowErrorDialogAsync(string message, string title)
+        private Task ShowErrorDialogAsync(string message, string title)
         {
-            await ShowInlineDialogAsync(title, message, InlineDialogMode.Message);
+            return ShowMessageAsync(title, message);
         }
 
         private Task<bool> ShowConfirmDialogAsync(string message, string title)
@@ -327,7 +328,7 @@ namespace SUSModder.ViewModels
             {
                 try
                 {
-                    var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                    var mainWindow = Services.Desktop.GetMainWindow();
                     if (mainWindow?.StorageProvider == null)
                         return null;
 
@@ -352,7 +353,7 @@ namespace SUSModder.ViewModels
 
                     var options = new FilePickerOpenOptions
                     {
-                        Title = "Wybierz plik Among Us.exe",
+                        Title = _localizationService.Get("Dialogs.AmongUsNotFound.PickerTitle"),
                         AllowMultiple = false,
                         FileTypeFilter = fileTypeFilters
                     };
@@ -373,7 +374,7 @@ namespace SUSModder.ViewModels
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Error in file dialog: {ex.Message}");
+                    AppDiagnostics.Write($"Error in file dialog: {ex.Message}");
                     return null;
                 }
             });
@@ -381,15 +382,15 @@ namespace SUSModder.ViewModels
 
         private async Task ShowDetailedErrorDialogAsync(string title, Exception ex)
         {
-            var errorMessage = $"Komunikat: {ex.Message}\n\n";
-            errorMessage += $"Typ błędu: {ex.GetType().Name}\n\n";
+            var errorMessage = _localizationService.GetFormatted("App.ErrorDetails.Message", ex.Message) + "\n\n";
+            errorMessage += _localizationService.GetFormatted("App.ErrorDetails.Type", ex.GetType().Name) + "\n\n";
 
             if (ex.InnerException != null)
             {
-                errorMessage += $"Błąd wewnętrzny: {ex.InnerException.Message}\n\n";
+                errorMessage += _localizationService.GetFormatted("App.ErrorDetails.Inner", ex.InnerException.Message) + "\n\n";
             }
 
-            errorMessage += $"Stack Trace:\n{ex.StackTrace}";
+            errorMessage += _localizationService.GetFormatted("App.ErrorDetails.StackTrace", ex.StackTrace ?? string.Empty);
             await ShowInlineDialogAsync(title, errorMessage, InlineDialogMode.Message);
         }
     }

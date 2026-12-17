@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using Microsoft.Data.Sqlite;
+using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 
 namespace SUSModder.Core.Data;
@@ -13,17 +14,19 @@ namespace SUSModder.Core.Data;
 /// dopiero po jego powodzeniu aktualizowany jest cache. Dzięki temu błąd zapisu
 /// nie rozjeżdża stanu pamięci z bazą (UI może bezpiecznie wycofać zmianę).
 /// </summary>
-public sealed class FavoriteModsRepository : IFavoriteModsRepository
+public sealed class FavoriteModsRepository
 {
     private readonly DatabaseService _db;
     private readonly object _lock = new();
+    private readonly IDiagnosticsOutput? _diagnostics;
 
     /// <summary>Cache w pamięci; null oznacza „nie wczytano jeszcze z bazy”.</summary>
     private HashSet<int>? _cachedIds;
 
-    public FavoriteModsRepository(DatabaseService db)
+    public FavoriteModsRepository(DatabaseService db, IDiagnosticsOutput? diagnostics = null)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
+        _diagnostics = diagnostics;
     }
 
     /// <inheritdoc/>
@@ -176,7 +179,7 @@ public sealed class FavoriteModsRepository : IFavoriteModsRepository
         {
             errorCode = FavoriteModsErrorCodes.StorageUnavailable;
             technicalMessage = ex.Message;
-            Debug.WriteLine($"[FavoriteModsRepository] Błąd odczytu ulubionych: {ex.Message}");
+            _diagnostics.TryWrite($"[FavoriteModsRepository] Błąd odczytu ulubionych: {ex.Message}");
             return false;
         }
     }
@@ -220,14 +223,14 @@ public sealed class FavoriteModsRepository : IFavoriteModsRepository
                 ? FavoriteModsErrorCodes.StorageUnavailable
                 : FavoriteModsErrorCodes.WriteFailed;
             technicalMessage = ex.Message;
-            Debug.WriteLine($"[FavoriteModsRepository] Błąd zapisu ulubionego (mod_id={modId}): {ex.Message}");
+            _diagnostics.TryWrite($"[FavoriteModsRepository] Błąd zapisu ulubionego (mod_id={modId}): {ex.Message}");
             return false;
         }
         catch (Exception ex)
         {
             errorCode = FavoriteModsErrorCodes.WriteFailed;
             technicalMessage = ex.Message;
-            Debug.WriteLine($"[FavoriteModsRepository] Błąd zapisu ulubionego (mod_id={modId}): {ex.Message}");
+            _diagnostics.TryWrite($"[FavoriteModsRepository] Błąd zapisu ulubionego (mod_id={modId}): {ex.Message}");
             return false;
         }
     }

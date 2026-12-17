@@ -24,6 +24,20 @@ public sealed class ConsoleLogBacklogTests
         Assert.Matches(@"^\[\d{2}:\d{2}:\d{2}\] hello$", snapshot[0].Text);
     }
 
+    [Theory]
+    [InlineData("[X] Błąd zapisu", LogLevel.Error)]
+    [InlineData("[X] OSTRZEŻENIE: coś", LogLevel.Warning)]
+    [InlineData("[X] zwykły wpis", LogLevel.Info)]
+    public void WriteDiagnosticBuffersEntryWithLevelFromContent(string message, LogLevel expected)
+    {
+        ConsoleLogger.WriteDiagnostic(message);
+
+        var snapshot = ConsoleWindow.GetBacklogSnapshot();
+        Assert.Single(snapshot);
+        Assert.Equal(expected, snapshot[0].Level);
+        Assert.EndsWith(message, snapshot[0].Text);
+    }
+
     [Fact]
     public void DefaultLevelIsInfo()
     {

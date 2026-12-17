@@ -174,7 +174,7 @@ public partial class ModPackCreatorView : UserControl
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[ModPackWizard] Failed to load settings: {ex.Message}");
+            AppDiagnostics.Write($"[ModPackWizard] Failed to load settings: {ex.Message}");
             return null;
         }
     }
@@ -282,7 +282,7 @@ public partial class ModPackCreatorView : UserControl
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[ModPackWizard] ToU snapshot probe failed: {ex.Message}");
+            AppDiagnostics.Write($"[ModPackWizard] ToU snapshot probe failed: {ex.Message}");
             return false;
         }
     }
@@ -1744,7 +1744,7 @@ public partial class ModPackCreatorView : UserControl
             if (Engine.RunningStage != null)
                 Engine.SetStageFailed(Engine.RunningStage.Id, _loc.Get("ModPacks.CreateFailed"));
             failed = true;
-            System.Diagnostics.Debug.WriteLine($"[ModPackWizard] execution failed: {ex.GetType().Name}");
+            AppDiagnostics.Write($"[ModPackWizard] execution failed: {ex.GetType().Name}");
             ShowError(_loc.Get("ModPacks.CreateFailed"));
         }
         finally
@@ -1909,7 +1909,7 @@ public partial class ModPackCreatorView : UserControl
             catch (Exception ex)
             {
                 Engine.FailedDllNames.Add(dll.ModName ?? $"DLL#{dll.Id}");
-                System.Diagnostics.Debug.WriteLine($"[ModPackWizard] DLL install failed: {dll.ModName} — {ex.Message}");
+                AppDiagnostics.Write($"[ModPackWizard] DLL install failed: {dll.ModName} - {ex.Message}");
             }
 
             processed++;
@@ -1950,7 +1950,7 @@ public partial class ModPackCreatorView : UserControl
             catch (Exception ex)
             {
                 Engine.FailedCustomFileNames.Add(entry.FileName);
-                System.Diagnostics.Debug.WriteLine($"[ModPackWizard] Custom DLL copy failed: {entry.FileName} — {ex.Message}");
+                AppDiagnostics.Write($"[ModPackWizard] Custom DLL copy failed: {entry.FileName} - {ex.Message}");
             }
 
             RefreshCustomDllFilesPanel();
@@ -2547,7 +2547,7 @@ public partial class ModPackCreatorView : UserControl
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[ModPackWizard] Failed to save share profile: {ex.Message}");
+            AppDiagnostics.Write($"[ModPackWizard] Failed to save share profile: {ex.Message}");
         }
     }
 
@@ -2658,16 +2658,16 @@ public partial class ModPackCreatorView : UserControl
     {
         public void Write(string message)
         {
-            System.Diagnostics.Debug.WriteLine($"[ModPackWizard] {message}");
+            AppDiagnostics.Write($"[ModPackWizard] {message}");
             try
             {
-                var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SUSModder", "Logs");
+                var directory = SUSModder.Core.Utilities.AppPaths.Roaming("logs");
                 Directory.CreateDirectory(directory);
                 File.AppendAllText(Path.Combine(directory, "wizard.log.txt"), $"{DateTimeOffset.Now:O} {message}{Environment.NewLine}");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[ModPackWizard] logging failed: {ex}");
+                AppDiagnostics.Write($"[ModPackWizard] logging failed: {ex}");
             }
         }
     }

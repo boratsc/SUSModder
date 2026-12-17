@@ -10,7 +10,7 @@ namespace SUSModder.ViewModels;
 
 public partial class MainWindowViewModel
 {
-    private IFavoriteModsRepository? _favoritesRepository;
+    private FavoriteModsRepository? _favoritesRepository;
     private ReactiveCommand<ModItem, Unit>? _toggleFavoriteCommand;
     private bool _favoritesReadErrorShown;
     private ReactiveCommand<Unit, Unit>? _toggleFavoritesFilterCommand;
@@ -20,10 +20,10 @@ public partial class MainWindowViewModel
     public ReactiveCommand<ModItem, Unit> ToggleFavoriteCommand =>
         _toggleFavoriteCommand ??= ReactiveCommand.Create<ModItem>(ToggleFavorite);
 
-    private IFavoriteModsRepository? GetFavoritesRepository()
+    private FavoriteModsRepository? GetFavoritesRepository()
     {
         if (_favoritesRepository != null) return _favoritesRepository;
-        try { return _favoritesRepository = App.GetService<IFavoriteModsRepository>(); }
+        try { return _favoritesRepository = App.GetService<FavoriteModsRepository>(); }
         catch (InvalidOperationException) { return null; } // Designer / startup before service initialization.
     }
 

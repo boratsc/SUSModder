@@ -24,11 +24,11 @@ namespace SUSModder.Views
             {
                 var diag = App.GetService<IDiagnosticsOutput>();
                 var loc = App.GetService<ILocalizationService>();
-                var discordOAuth = App.GetService<IDiscordOAuthService>();
-                var clair = App.GetService<IClairDiscordService>();
+                var discordOAuth = App.GetService<DiscordOAuthService>();
+                var clair = App.GetService<ClairDiscordService>();
                 var sustatsRepo = App.GetService<ISustatsCredentialsRepository>();
                 var userSettingsRepo = App.GetService<IUserSettingsRepository>();
-                var discordAuthRepo = App.GetService<IDiscordAuthRepository>();
+                var discordAuthRepo = App.GetService<DiscordAuthRepository>();
                 var loopback = App.GetService<OAuthLoopbackListener>();
 
                 return new SUStatsConfigViewModel(

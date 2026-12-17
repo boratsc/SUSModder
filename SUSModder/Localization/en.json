@@ -5,6 +5,13 @@
     "ServerUnavailable": "Cannot select a DLL version for {0}: the server is unavailable."
   },
   "App": {
+    "InitErrorTitle": "Error while initializing the application",
+    "ErrorDetails": {
+      "Message": "Message: {0}",
+      "Type": "Error type: {0}",
+      "Inner": "Inner error: {0}",
+      "StackTrace": "Stack trace:\n{0}"
+    },
     "WindowTitle": {
       "BetaVersion": "beta version {0}"
     }
@@ -47,7 +54,7 @@
       "Category": {
         "ModInstallations": "Mod installations", "VanillaArchive": "Vanilla archives (cache)",
         "VanillaExtractedCache": "Extracted vanilla cache", "InstallWorkspace": "Installer working folders",
-        "Unclassified": "Unclassified data", "Unknown": "Other"
+        "VanillaCacheLeftover": "Vanilla download leftovers", "Unclassified": "Unclassified data", "Unknown": "Other"
       },
       "Eligibility": { "MeasurementOnly": "measurement only" },
       "Reason": {
@@ -57,14 +64,14 @@
         "mod_installation": "Mod installation data — protected.", "protected_data": "Protected data — outside cleanup scope.",
         "unclassified_data": "No owner or classification — treated as protected.",
         "linked_entry_not_followed": "Link (junction/symlink) — target never followed.",
-        "safety_not_proven": "Removal safety not proven — item stays measurement-only."
+        "safety_not_proven": "Removal safety not proven — item stays measurement-only.",
+        "vanilla_cache_leftover": "Leftover of an interrupted or failed vanilla download - old folders are removed automatically on the next download."
       },
       "Open": "Disk space overview",
       "StatusUnavailable": "Size unavailable",
       "StatusPartial": "{0} (partial measurement)",
       "StatusSummary": "{0} / {1} free",
-      "StatusTooltip": "Library: {0}\nFree space: {1}\nPath: {2}",
-      "LogicalSizeHint": "Logical directory size including addons and configuration; not the download size or a guarantee of reclaimable space."
+      "StatusTooltip": "Library: {0}\nFree space: {1}\nPath: {2}"
     },
     "Buttons": {
       "Install": "Install",
@@ -75,18 +82,11 @@
       "OK": "OK",
       "Yes": "Yes",
       "No": "No",
-      "Browse": "Browse...",
       "OpenFolder": "Open Folder",
       "CreateShortcut": "Create Shortcut",
       "Close": "Close",
       "Save": "Save",
-      "Apply": "Apply",
-      "Reset": "Reset",
-      "Retry": "Retry",
-      "Skip": "Skip",
       "Select": "Select",
-      "InstallLatest": "Install (latest version)",
-      "SelectVersion": "📦 Choose version...",
       "AddDll": "Add DLL",
       "Roles": "Roles",
       "FirewallRules": "Firewall rules"
@@ -95,19 +95,29 @@
       "SelectMode": "Select",
       "SelectModeHint": "Select multiple mods to install, update, or uninstall",
       "Done": "Done",
-      "CancelSelection": "Cancel",
       "SelectedCount": "Selected: {0}",
       "InstallSelected": "Install ({0})",
       "UpdateSelected": "Update ({0})",
       "UninstallSelected": "Uninstall ({0})",
       "QueueProgress": "Queue: {0}/{1} — {2}",
       "UninstallTitle": "Uninstall selected",
+      "UninstallFailed": "Could not uninstall: {1}. Close the game and try again. If the problem returns, contact support.",
       "UninstallConfirm": "Uninstall {0} selected mods?",
+      "InstallSummaryTitle": "Installation summary",
+      "InstallSummaryOne": "After installing {0} mod: {1} installed, {2} not confirmed.",
+      "InstallSummaryFew": "After installing {0} mods: {1} installed, {2} not confirmed.",
+      "InstallSummaryMany": "After installing {0} mods: {1} installed, {2} not confirmed.",
+      "Installed": "Installed ({0}): {1}",
+      "InstallUnconfirmed": "Installation not confirmed ({0}): {1}",
+      "InstallUnconfirmedHint": "1. Find the mod in the list. 2. Check its details. 3. See what you can do next.",
       "Packs": {
         "SelectedCount": "Selected packs: {0}",
         "UpdateSelected": "Update packs ({0})",
         "DeleteSelected": "Delete packs ({0})",
-        "DeleteConfirm": "Remove {0} selected packs from your library?"
+        "DeleteConfirm": "Remove {0} selected packs from your library?",
+        "DeleteFailed": "Could not remove: {1}. Close the game and try again. If the problem returns, contact support.",
+        "UpdateFailed": "Could not update: {1}. Close the game and try again. If the problem returns, contact support.",
+        "UpdateSelectedTitle": "Update packs"
       },
       "SelectedDlls": "Selected DLLs: {0}"
     },
@@ -119,8 +129,6 @@
     },
     "Browser": {
       "SearchPlaceholder": "Search…",
-      "SelectMode": "Select",
-      "ExitSelectMode": "Done",
       "NoResults": "No results for the current filter",
       "CatalogSubtitle": "Pick a mod and install it in one click.",
       "MyPacksSubtitle": "Your ready-to-play configurations.",
@@ -195,16 +203,9 @@
     },
     "Inspector": {
       "Details": "Details",
-      "Contents": "Contents",
-      "Compatibility": "Compatibility",
       "InstalledIn": "Installed in",
       "CompatibleDlls": "Compatible DLL add-ons",
       "AddToTargets": "Add / remove from",
-      "QuickActions": "Quick actions",
-      "Configuration": "Configuration",
-      "Sharing": "Sharing",
-      "DangerZone": "Danger zone",
-      "Tools": "Tools",
       "ShowMore": "Show more ({0})",
       "ShowLess": "Show less",
       "MoreActions": "More actions",
@@ -221,30 +222,24 @@
         "Loading": "Loading compatibility…"
       },
       "ActionTiles": {
-        "Dll": "DLL",
-        "Roles": "Roles",
-        "Folder": "Folder",
-        "Shortcut": "Shortcut",
         "Pack": "Pack",
         "Share": "Share",
-        "Delete": "Delete",
         "SelectVersion": "Choose version…",
         "LatestBadge": "latest",
         "VersionsHint": "Click a version to install"
       }
     },
     "Actions": {
-      "CreatePack": "Create pack",
-      "InstallClassic": "Install classic",
       "AddTo": "Add to…",
-      "ApplyChanges": "Apply changes"
+      "ApplyChanges": "Apply changes",
+      "OpenFolderFailed": "Couldn't open the folder. Try again.",
+      "OpenFolderMissing": "Couldn't find the folder. Select a mod and check that it's installed."
     },
     "Packs": {
       "CreateLocal": "Create new pack",
       "CreateAndShare": "Create and share",
       "CreateAndShareTitle": "Create and share pack",
       "CreateLocalTitle": "New local pack",
-      "CreateLocalButton": "Create and install",
       "CreateLocalSuccess": "Pack created — see My packs.",
       "CreateLocalPartial": "Pack created — see My packs, but some DLLs failed to install: {0}",
       "LocalDisplayNameLabel": "Local pack name",
@@ -330,6 +325,7 @@
       "NoUpdateAvailable": "This pack is already on the latest version.",
       "Rename": "Rename",
       "RenamePrompt": "New pack name:",
+      "RenamePartial": "The name was changed, but the information in the folder could not be updated. No files were deleted.\n\nContact support for help.",
       "Share": "Share pack",
       "InstallAsNew": "Install as new pack",
       "InstallAsNewButton": "Install as new pack",
@@ -360,8 +356,6 @@
     },
     "Beta": {
       "Badge": "BETA",
-      "StableBadge": "STABLE",
-      "InstalledVersion": "Installed:",
       "InstallStable": "Install stable version",
       "InstallBeta": "Install beta",
       "Available": "Beta available: {0}",
@@ -370,8 +364,6 @@
       "InstallHint": "Installing a beta is a deliberate choice. Later betas and returning to stable require a separate decision; auto-update never switches the channel in the background."
     },
     "Labels": {
-      "InstalledMods": "Installed mods",
-      "InstalledIn": "Installed in",
       "Version": "Version",
       "ModVersion": "Mod version",
       "PinnedVersionInfo": "📌 Version pinned",
@@ -379,18 +371,8 @@
       "GameVersion": "Game version",
       "InstalledGameVersion": "Installed game version",
       "RequiredGameVersion": "Required game version",
-      "ModVersionFormat": "Mod version: {0}",
-      "GameVersionFormat": "AmongUs version: {0}",
-      "NoMods": "No mods found",
-      "SpaceDetails": "Space details",
-      "SpaceDetailsHeader": "Space details:",
-      "Author": "Author",
       "Description": "Description",
-      "ReleaseDate": "Release date",
-      "Size": "Size",
       "Status": "Status",
-      "Name": "Name",
-      "Path": "Path",
       "Type": "Type",
       "GameCompatibility": "Compatibility",
       "LastUpdated": "Last updated",
@@ -404,9 +386,6 @@
       "RepairGame": "Repair Among Us",
       "Settings": "Application Settings",
       "CheckAppUpdates": "Check app updates",
-      "About": "About",
-      "Help": "Help",
-      "Exit": "Exit",
       "RecommendedDiscords": "Recommended Discords",
       "Info": "Information",
       "CheckModUpdates": "Check mod updates"
@@ -419,7 +398,6 @@
         "SingleTitle": "New message",
         "GroupHint": "Click to see unread messages"
       },
-      "Subtitle": "Shared across all mods",
       "Placeholder": "Write a message…",
       "Send": "Send",
       "Refresh": "Refresh",
@@ -437,7 +415,6 @@
         "DaysAgo": "{0} days ago",
         "NoDate": "—"
       },
-      "PublicHint": "Messages are public and expire over time.",
       "Rules": {
         "Button": "Chat rules",
         "Title": "Chat rules",
@@ -488,71 +465,28 @@
     "Fab": {
       "UpdatesBadgeTooltip": "{0} available updates"
     },
-    "ModDetails": {
-      "Header": "Mod details:",
-      "Name": "Name:",
-      "Version": "Version:",
-      "InstalledIn": "Installed in:",
-      "Author": "Author:",
-      "Description": "Description:",
-      "Links": "Links:",
-      "Discord": "Discord",
-      "GitHub": "GitHub",
-      "Website": "Website"
-    },
-    "Search": {
-      "Placeholder": "Type mod name...",
-      "NoResults": "No mods found",
-      "Searching": "Searching..."
-    },
-    "Filter": {
-      "All": "All",
-      "Installed": "Installed",
-      "NotInstalled": "Not installed",
-      "UpdateAvailable": "Update available"
-    },
     "ModStatus": {
       "Installed": "Installed",
       "NotInstalled": "Not installed",
-      "UpdateAvailable": "Update available",
-      "Installing": "Installing...",
-      "Updating": "Updating...",
-      "Deleting": "Deleting..."
+      "UpdateAvailable": "Update available"
     },
     "StatusBar": {
       "InstalledMods": "Installed mods: ",
       "InstalledModsCount": "Installed mods: {0}",
       "AvailableUpdatesCount": "Available updates: {0}",
+      "AvailableUpdatesTooltipHeader": "Available mod updates:",
       "InstalledModsList": "📦 Installed mods:",
       "UpdatesRequiredList": "⚠️ Require updates:",
       "API": "API",
-      "ServerStatus": "API server status",
-      "URL": "URL: ",
-      "LastCheck": "Last check: ",
-      "Latency": "Latency: ",
-      "Ms": "ms",
       "AvailableUpdates": "Available updates -",
-      "ModsFolder": "Mods folder: {0:F2} GB",
-      "FreeSpace": "Free disk space: {0:F2} GB",
-      "TotalSpace": "Total space: {0:F2} GB",
-      "Path": "Path: {0}",
-      "ModsFolderNotExist": "Mods folder does not exist",
-      "Error": "Error: {0}",
       "ApiOnline": "Online ({0}ms)",
       "ApiOffline": "Offline",
       "ApiChecking": "Checking...",
       "ApiUnknown": "Unknown",
       "OnlineUsers": "Users: {0}",
-      "AndMoreMods": "...and {0} more",
-      "SwitchToSystemStatus": "Show system status"
-    },
-    "DeveloperMenu": {
-      "RemoveSingleInstance": "Remove SingleInstance",
-      "LaunchMultiple": "Launch selected number of instances"
+      "AndMoreMods": "...and {0} more"
     },
     "DllManager": {
-      "Title": "DLL Modifications",
-      "SelectModification": "Select modification to install",
       "ManageInstallation": "Manage modification installation",
       "InstallIn": "📥 Install in:",
       "UninstallFrom": "🗑️ Uninstall from:",
@@ -561,28 +495,21 @@
       "CompatibleMods": "Compatible mods",
       "InstallFullModFirst": "Install a 'full' mod first",
       "BackToList": "← Back to DLL list",
-      "VersionFormat": "Version: {0}",
-      "ViewTitle": "DLL Modifications",
-      "ViewSubtitle": "Select DLL modifications (checked = installed)",
-      "StatusInstalled": "[INSTALLED]",
-      "VersionLabel": "Version: {0}",
       "NotInstalledAnywhere": "Not installed in any pack",
       "InstalledInCount": "Installed in {0} packs",
       "InstallTitle": "DLL installation",
       "InstallFailed": "Failed to install the DLL add-on.",
-      "InstallError": "Installation error: {0}",
+      "InstallError": "Installation error. Details were saved to the log.",
       "UninstallTitle": "Remove DLL",
       "UninstallConfirm": "Remove \"{0}\" from \"{1}\"?",
       "UninstallFailed": "Failed to remove the DLL add-on.",
-      "UninstallError": "Removal error: {0}",
+      "UninstallError": "Removal error. Details were saved to the log.",
       "InstallBlockedIncompatible": "Cannot install in \"{0}\" — this DLL add-on is marked as incompatible (does not work).",
       "AutoUpdateEnable": "Enable auto-update",
       "AutoUpdateEnabled": "✓ Auto-update: ON",
       "AutoUpdateDisabled": "Auto-update: OFF",
       "AutoUpdateMixed": "⚠ Auto-update: mixed",
-      "AutoUpdateNotInstalled": "Install the DLL to enable auto-update",
-      "AutoUpdateFailedOldPreserved": "Failed to update {0} — old version preserved",
-      "AutoUpdateNextRetry": "Will retry on next check"
+      "AutoUpdateNotInstalled": "Install the DLL to enable auto-update"
     },
     "Repair": {
       "DialogTitle": "Repair Game",
@@ -595,10 +522,9 @@
       "Certificates": {
         "Title": "Fix Certificates",
         "Description": "Imports Windows Update certificates to system store. May help with connection issues.",
-        "AdminRequired": "Administrator",
         "ConfirmMessage": "This operation requires administrator privileges. Do you want to continue?",
         "Success": "Certificates have been imported successfully.",
-        "Error": "Error while repairing certificates:\n\n{0}",
+        "Error": "Error while repairing certificates. Details were saved to the log.",
         "ProcessError": "Failed to start process.",
         "CertutilError": "Failed to download certificates from Windows Update.\n\n{0}\n\nCode: {1} ({2})",
         "ImportError": "Failed to import certificates into the system store.\n\nCode: {0}",
@@ -650,8 +576,7 @@
         "LogoutSuccess": "Successfully logged out of Epic Games account.",
         "LogoutError": "Failed to log out of Epic Games account.",
         "LoginSuccess": "Successfully logged in to Epic Games account.",
-        "LoginError": "Failed to log in to Epic Games account.",
-        "Error": "Error during Epic Games operation: {0}"
+        "Error": "Error during Epic Games operation. Details were saved to the log."
       },
       "SteamLoginCheck": {
         "Title": "Repair Steam login",
@@ -680,7 +605,7 @@
         "Description": "Checks Windows and Steam settings that may get in the way of mods. Changes nothing."
       },
       "Cancelled": "Operation cancelled by user.",
-      "Error": "Error during repair: {0}"
+      "Error": "Error during repair. Details were saved to the log."
     },
     "EnvironmentCheck": {
       "Title": "Will mods work?",
@@ -789,24 +714,19 @@
     }
   },
   "DllManager": {
-    "Title": "DLL Modifications Manager",
-    "SelectTargetMod": "Select target mod",
-    "InstallDll": "Install DLL",
-    "RemoveDll": "Remove DLL",
-    "InstalledDlls": "Installed DLLs",
-    "AvailableDlls": "Available DLLs",
-    "NoDllsInstalled": "No DLLs installed",
-    "DllInstalled": "DLL {0} has been installed to {1}",
-    "DllRemoved": "DLL {0} has been removed from {1}",
-    "CompatibilityWarning": "Check DLL compatibility with target mod",
     "ViewTitle": "DLL Modifications",
-    "ViewSubtitle": "Select DLL modifications (checked = installed)",
     "StatusInstalled": "[INSTALLED]",
-    "VersionLabel": "Version: {0}",
     "ApplyChangesHint": "Check/uncheck modifications to apply changes",
     "NoAvailableMods": "No DLL modifications available",
     "CheckConnection": "Check internet connection or repository configuration",
     "OperationsComplete": "Operations completed",
+    "Summary": {
+      "Installed": "✅ Installed: {0}",
+      "InstallFailed": "❌ Installation failed: {0}",
+      "Removed": "✅ Removed: {0}",
+      "RemoveFailed": "❌ Removal failed: {0}",
+      "Header": "{0} Operations completed"
+    },
     "BackButton": "Back",
     "CloseButton": "Close",
     "ConfirmChanges": "Confirm changes",
@@ -843,6 +763,10 @@
     "HiddenIncompatibleTargets": "packs hidden (incompatible)"
   },
   "Dialogs": {
+    "ElevatedDelete": {
+      "Title": "Elevated permissions required",
+      "Message": "Could not delete the folder of mod '{0}' with standard methods.\n\nFolder: {1}\n\nDo you want to try deleting it with elevated permissions?\n(A UAC prompt may appear)"
+    },
     "OldModLayout": {
       "Title": "This mod needs to be installed again",
       "Summary": "Mod “{0}” was unpacked incorrectly – its files are in the wrong folder. The game will not see it and will start without the mod, so this mod needs to be installed again.",
@@ -858,36 +782,18 @@
     },
     "Error": {
       "Title": "Error",
-      "Header": "An error occurred:",
       "InstallFailed": "Failed to install mod",
-      "UpdateFailed": "Failed to update mod",
-      "DeleteFailed": "Failed to delete mod",
-      "ConfigNotFound": "Mod configuration not found",
-      "NetworkError": "Network connection error",
-      "FileAccessError": "File access error",
-      "DiskSpaceError": "Insufficient disk space",
-      "GameNotFound": "Among Us game not found",
-      "InstallFailedWithDetails": "Installation error: {0}",
-      "UpdateFailedWithDetails": "Update error: {0}",
-      "NetworkErrorDetails": "Unable to connect to server. Details: {0}",
-      "InvalidPath": "Invalid installation path",
-      "PermissionDenied": "Permission denied to write in this folder"
+      "CommandMessage": "An error occurred. Details were saved to the log."
     },
     "Confirm": {
       "Title": "Confirmation",
-      "UninstallMessage": "Are you sure you want to uninstall {0}?",
-      "UninstallPath": "Path: {0}",
-      "DeleteMessage": "This operation is irreversible. Continue?",
-      "RestartApp": "Do you want to restart the application now?",
-      "OverwriteFiles": "Some files will be overwritten. Continue?",
-      "ResetSettings": "Are you sure you want to reset settings to defaults?",
-      "CancelInstallation": "Are you sure you want to cancel the installation?"
+      "DeleteMessage": "This operation is irreversible. Continue?"
     },
     "Uninstall": {
       "Title": "Confirm Uninstall",
       "Message": "Are you sure you want to uninstall this mod?",
       "MessageWithName": "Are you sure you want to uninstall mod {0}?",
-      "SizeInfo": "Approximately {0} MB of disk space will be freed",
+      "SizeInfo": "Approximately {0} of disk space will be freed",
       "ConfirmButton": "Delete mod",
       "CancelButton": "Cancel"
     },
@@ -922,31 +828,9 @@
       }
     },
     "Info": {
-      "Title": "Information",
-      "UpdateAvailable": "A new version is available",
-      "RestartRequired": "Restart required. This change requires application restart.",
-      "InstallSuccess": "Installation completed successfully",
-      "UpdateSuccess": "Update completed successfully",
-      "DeleteSuccess": "Mod has been deleted",
-      "NoUpdatesAvailable": "All mods are up to date",
-      "CheckingForUpdates": "Checking for updates...",
-      "DownloadComplete": "Download complete",
-      "AlreadyInstalled": "This mod is already installed",
-      "GameRepaired": "Game repaired successfully"
-    },
-    "Warning": {
-      "Title": "Warning",
-      "LowDiskSpace": "Low disk space. Required: {0} MB, available: {1} MB",
-      "OldGameVersion": "This mod version may not be compatible with your game version",
-      "BetaVersion": "This is a beta version. Errors may occur.",
-      "ModConflict": "This mod may conflict with other installed mods"
+      "Title": "Information"
     },
     "Progress": {
-      "Title": "Operation in progress...",
-      "Downloading": "Downloading: {0}%",
-      "Extracting": "Extracting...",
-      "Installing": "Installing...",
-      "PleaseWait": "Please wait...",
       "WindowTitle": "Mod update",
       "UpdateLabel": "Updating: {0}"
     },
@@ -957,16 +841,8 @@
       "SingleRecommendation": "We recommend uninstalling this program or adding an exception for the mods folder:\n{0}",
       "MultipleRecommendation": "More than one antivirus product was detected. It is worth uninstalling unnecessary programs because they can additionally cause conflicts with mods.",
       "Acknowledge": "I have read this information",
-      "SecurityTitle": "Download security and antivirus warnings",
       "SecurityBody": "SUSModder downloads and extracts Among Us mods, so individual antivirus engines may sometimes report a false positive. Before installation, the app verifies supported packages with SHA256 integrity checks. The release channel will be Authenticode-signed; beta builds may be unsigned.",
       "UnsignedNote": "This build may be unsigned Authenticode (especially on the beta channel). That does not mean the file came from outside the official SUSModder pipeline."
-    },
-    "Security": {
-      "DownloadHashMismatch": "The downloaded mod file SHA256 checksum does not match the expected value. Installation was blocked and the suspect file was deleted.",
-      "DownloadHashMissing": "The backend did not provide a SHA256 checksum for this file. Installation continues with reduced integrity assurance.",
-      "ToolHashMismatch": "The downloaded tool checksum (e.g. legendary) does not match the pinned value. The file was rejected.",
-      "ToolDownloadFailed": "Failed to download a required external tool.",
-      "ArtifactVerificationFailed": "Artifact integrity verification failed."
     },
     "PostInstallSuccess": {
       "Title": "Mod installed",
@@ -1001,6 +877,7 @@
       "Step3Desc": "Pick one from the catalog and click Install.",
       "Message": "SUSModder could not find an Among Us installation on your system.\n\nTo point to the game manually, click Browse and select the Among Us.exe file from your Steam game folder (usually: …\\steamapps\\common\\Among Us\\Among Us.exe).\n\nMake sure Among Us is installed in your Steam library.",
       "BrowseButton": "Choose game folder",
+      "PickerTitle": "Select Among Us.exe",
       "CloseButton": "Skip for now",
       "InvalidFileTitle": "Invalid file",
       "InvalidFileMessage": "The selected file must be named Among Us.exe and come from the Among Us Steam installation folder."
@@ -1011,7 +888,9 @@
       "Message": "Could not verify Epic Games login. Without an active session the app will not work correctly in Epic mode.",
       "LoginButton": "Log in",
       "SwitchToSteamButton": "Switch to Steam",
-      "CloseButton": "Close"
+      "CloseButton": "Close",
+      "RestartTitle": "App restart required",
+      "RestartMessage": "Checking the Epic Games session did not finish in time, so Epic commands are blocked until restart.\n\n1. Close SUSModder.\n2. Make sure legendary.exe is not running (Task Manager).\n3. Start SUSModder again."
     },
     "PlatformSelection": {
       "Title": "Choose platform",
@@ -1025,6 +904,11 @@
       "Header": "Downloading Among Us from Steam",
       "Description": "SUSModder never asks for your Steam password. Scan the code in the Steam app on your phone.",
       "StatusPreparing": "Preparing Steam login...",
+      "StatusDownloading": "Downloading: {0}% {1}",
+      "StatusScanCode": "Scan the code in the Steam app on your phone.",
+      "StatusWaitingForQr": "Waiting for the Steam QR code...",
+      "StatusFailed": "Login failed.",
+      "ErrorDetails": "Could not download the game from Steam. Check your internet connection and try again, or use the backup copy (7z).",
       "FallbackButton": "Use backup copy (7z)",
       "CancelButton": "Cancel"
     },
@@ -1043,6 +927,7 @@
       "OpenBrowserButton": "Open browser",
       "ConfirmButton": "Log in",
       "WebViewLoading": "Loading Epic Games login page...",
+      "WebViewSignIn": "Sign in to your Epic Games account",
       "WebViewCodeCaptured": "Authorization code captured! Logging in...",
       "AutoOpenCountdown": "Browser will open automatically in {0} seconds...",
       "BrowserOpened": "Browser opened!",
@@ -1053,9 +938,6 @@
     },
     "Prompt": {
       "Placeholder": "Paste JSON, URL or code..."
-    },
-    "UpdateSuccess": {
-      "ChangelogExpander": "What changed?"
     },
     "ModUpdatesAutoUpdated": "Auto-updated {0} mod(s)"
   },
@@ -1068,14 +950,10 @@
     "ModUpdated": "{0} updated to version {1}",
     "ModUpdateStarted": "Updating {0}...",
     "ModDeleted": "{0} has been removed",
-    "UpdateAvailable": "Update available: {0}",
-    "DownloadError": "Download error – check your connection",
-    "GameLaunchError": "Failed to launch the game",
     "DllInstalled": "DLL {0} installed",
     "DllInstalledIn": "Installed in: {0}",
     "DllRemoved": "DLL {0} removed",
     "DllRemovedFrom": "Removed from: {0}",
-    "GenericInfo": "{0}",
     "ModUpdatesFound": "Found {0} mod updates",
     "ModUpdatesAutoUpdated": "Auto-updated {0} mod(s)",
     "AllModsUpToDate": "All mods are up to date",
@@ -1090,20 +968,8 @@
         "Description": "Mods library folder — game copies with installed mods.",
         "Browse": "Choose folder"
       },
-      "Updates": {
-        "Title": "Updates",
-        "Description": "Download new versions automatically.",
-        "State": "On startup"
-      },
-      "Appearance": {
-        "Title": "Appearance",
-        "Description": "Dark theme, graphite and gold.",
-        "State": "Minimalistic"
-      },
-      "Chat": {
-        "Description": "Chat as an overlay; notifications when it is closed."
-      },
-      "Advanced": "Advanced"
+      "Advanced": "Advanced",
+      "OpenFailed": "Couldn't open settings. Details were saved to the log."
     },
     "ChatAnchor": {
       "Title": "Chat anchoring",
@@ -1124,17 +990,16 @@
       }
     },
     "Paths": {
-      "Title": "Installation paths",
       "ModsInstallPath": {
-        "Label": "Mods installation directory:",
-        "Description": "All Among Us mods will be installed here",
-        "Browse": "Browse...",
         "Reset": "Restore default",
         "Invalid": "Invalid path",
         "ProtectedLocation": "The mods install folder cannot be under Program Files, a Steam game folder, or an Among Us installation.",
         "NotWritable": "The selected folder is not writable. Choose a folder in your user profile (e.g. %APPDATA%\\Among Us - Mody).",
         "Empty": "Mods installation path cannot be empty",
-        "Placeholder": "Select mods installation directory..."
+        "Unknown": "We couldn't check this right now. Please choose the folder again.",
+        "Placeholder": "Select mods installation directory...",
+        "PickerTitle": "Choose the mods install folder",
+        "PickerErrorTitle": "Could not open the folder picker"
       }
     },
     "Privacy": {
@@ -1152,7 +1017,8 @@
       "Description": "Choose the channel from which application updates will be downloaded",
       "CurrentTitle": "Current update channel",
       "CurrentSummary": "Channel: {0}",
-      "CurrentDescription": "This setting controls whether the app downloads stable releases or beta builds.",
+      "RestartTitle": "The app will restart",
+      "RestartMessage": "Changing the channel needs the app to restart. This happens automatically in a moment.",
       "Channels": {
         "Release": "Stable",
         "Beta": "Beta"
@@ -1233,66 +1099,13 @@
       "Button": "Reset"
     }
   },
-  "Messages": {
-    "RestartRequired": "Restart required",
-    "RestartRequiredForChange": "Changing {0} requires application restart. Do you want to restart now?",
-    "UpdateAvailable": "Update available",
-    "InstallComplete": "Installation complete",
-    "UpdateComplete": "Update complete",
-    "DeleteComplete": "Deletion complete",
-    "ModInstalled": "Mod installed: {0}",
-    "ModUpdated": "Mod updated: {0}",
-    "ModDeleted": "Mod deleted: {0}",
-    "ModRequirements": "Mod {0} (version {1}) requires {2} MB",
-    "DownloadingMod": "Downloading mod {0}...",
-    "InstallingMod": "Installing mod {0}...",
-    "UpdatingMod": "Updating mod {0}...",
-    "NoInternetConnection": "No internet connection",
-    "ConfigurationSaved": "Configuration has been saved",
-    "SettingsSaved": "Settings have been saved"
-  },
-  "Status": {
-    "Ready": "Ready",
-    "Loading": "Loading...",
-    "FetchingMods": "Fetching mods list...",
-    "Installing": "Installing...",
-    "Updating": "Updating...",
-    "Downloading": "Downloading...",
-    "Extracting": "Extracting...",
-    "Deleting": "Deleting...",
-    "CheckingUpdates": "Checking for updates...",
-    "ConnectingToServer": "Connecting to server...",
-    "InitializingApp": "Initializing application...",
-    "LoadingConfiguration": "Loading configuration..."
-  },
-  "Tooltips": {
-    "InstallMod": "Click to install mod",
-    "LaunchMod": "Launch mod",
-    "UpdateMod": "Update mod to latest version",
-    "DeleteMod": "Uninstall mod",
-    "OpenModFolder": "Open mod folder",
-    "CreateDesktopShortcut": "Create desktop shortcut",
-    "ViewModDetails": "View mod details",
-    "RefreshModList": "Refresh mods list",
-    "OpenSettings": "Open settings",
-    "OpenDiscord": "Open Discord server",
-    "OpenGitHub": "Open GitHub repository",
-    "CopyPath": "Copy path"
-  },
   "Errors": {
-    "Generic": "An unexpected error occurred",
-    "NetworkTimeout": "Connection timeout exceeded",
+    "StartupFailedWithLog": "SUSModder could not start. Ask for help and share the file with the details: {0}",
+    "StartupPartialWithLog": "Some startup steps failed, but SUSModder is working. Ask for help and share the file with the details: {0}",
+    "StartupPartialNoLog": "Some startup steps failed, but SUSModder is working. Ask for help.",
+    "StartupFailedNoLog": "SUSModder could not start or save the details. Ask for help.",
+    "OperationFailed": "The operation failed. Details were saved to the log.",
     "FileNotFound": "File not found: {0}",
-    "DirectoryNotFound": "Directory not found: {0}",
-    "AccessDenied": "Access denied to: {0}",
-    "DiskFull": "Disk is full",
-    "DownloadFailed": "Failed to download file",
-    "ExtractionFailed": "Failed to extract archive",
-    "ExtractionAccessDenied": "Failed to extract mod archive — write access was denied.",
-    "ExtractionAccessDeniedHints": "Close Among Us, delete the temp folder, add an antivirus exclusion, or check Controlled Folder Access.",
-    "InvalidConfiguration": "Invalid configuration",
-    "GameNotRunning": "Game is not running",
-    "ModNotCompatible": "Mod is not compatible with this game version",
     "EpicLaunchError": {
       "Title": "Epic Game Launch Error",
       "Header": "An error occurred while launching the game through Epic Games",
@@ -1304,28 +1117,15 @@
   },
   "ModTypes": {
     "Full": "Full mod",
-    "Dll": "DLL modification",
-    "Vanilla": "Vanilla version",
-    "Game": "Game",
-    "Unknown": "Unknown type"
+    "Game": "Game"
   },
   "About": {
-    "WindowTitle": "About",
     "AppName": "SUSModder",
     "Version": "Version: {0}",
-    "Description": "Mod manager for Among Us",
-    "Developer": "Developer: {0}",
-    "License": "License: MIT",
-    "Website": "Website",
-    "GitHub": "GitHub Repository",
     "Discord": "Discord Server",
-    "Credits": "Credits",
-    "ThirdPartyLibraries": "Third-party libraries",
     "CreatorLabel": "APPLICATION CREATOR",
     "GraphicsLabel": "GRAPHICS",
     "FirstCommunityLabel": "FIRST COMMUNITY CONTRIBUTOR",
-    "TestersLabel": "TESTERS",
-    "TestersCommunity": "Psychopathic Community",
     "SpecialThanksLabel": "SPECIAL THANKS",
     "SpecialThanksMessage": "Thanks for helping with testing, feedback, and project development.",
     "CreatorAndGraphicsHeader": "CREATORS & CONTRIBUTORS",
@@ -1335,21 +1135,18 @@
     "Copyright": "© 2026 SUSModder - Software licensed under GPLv3. All rights reserved."
   },
   "Support": {
-    "BannerMessage": "This project is free and open source. If you'd like to say thanks — you can buy me a virtual coffee.",
-    "BannerLink": "suppi.pl →",
-    "BannerDismissTooltip": "Hide for 7 days",
     "CardTitle": "Support the project",
     "CardMessage": "SUSModder is free and open source. If you'd like to thank me for the work, you can buy a virtual coffee — completely optional.",
     "CardLink": "Open suppi.pl →",
     "SettingsFooter": "☕ Buy me a coffee · suppi.pl"
   },
   "Tools": {
-    "TownOfUsTools": "Town Of Us Tools",
     "TownOfUsDescription": "You can manage things related to mods based on Town Of Us (ToU, Syzyf, Edited, etc.)",
     "Toolkit": "Toolkit",
     "SetLobbySize": "Set lobby size",
     "SetLobbySizeHeader": "Set lobby player count",
     "SetLobbySizePrompt": "Enter player count (4-255):",
+    "SetLobbySizeRangeError": "The player count must be between 4 and 255.",
     "TouConfigs": "ToU Configurations",
     "SaveConfigPrompt": "Enter configuration name (or leave empty for default name with date):",
     "ConfigNameTitle": "Configuration name",
@@ -1360,13 +1157,17 @@
     "LobbySetSuccess": "Player count has been set to {0}",
     "NoConfigsFound": "No saved configurations found.",
     "InvalidConfigCode": "Invalid configuration code.",
-    "NetworkError": "Server connection error: {0}",
+    "UnsafeConfigArchive": "This configuration file is invalid and was not loaded. Your files are safe. Try a different file or enter the code again.",
+    "CorruptConfigArchive": "This configuration file could not be read. It may be damaged or incomplete. Nothing was changed. Try downloading it again.",
+    "NetworkError": "Server connection error. Details were saved to the log.",
     "TimeoutError": "Server connection timeout exceeded.",
-    "UnexpectedError": "An unexpected error occurred: {0}",
-    "SaveLocalError": "Error saving local configuration: {0}",
-    "LoadLocalError": "Error loading local configuration: {0}",
-    "LoadTxtError": "Error loading configuration from txt file: {0}",
-    "LobbySetError": "Error setting lobby: {0}",
+    "UnexpectedError": "An unexpected error occurred. Details were saved to the log.",
+    "SaveLocalError": "Error saving local configuration. Details were saved to the log.",
+    "LoadLocalError": "Error loading local configuration. Details were saved to the log.",
+    "LoadTxtError": "Error loading configuration from txt file. Details were saved to the log.",
+    "LobbySetError": "Error setting lobby. Details were saved to the log.",
+    "LobbyConfigMissing": "ToU config file not found. Launch the game with the mod, close it and try again.",
+    "LobbyConfigInvalid": "The ToU config file has an invalid format. Launch the game with the mod, close it and try again.",
     "SelectFileTitle": "Select file",
     "SaveConfigLocally": "Save configuration locally",
     "LoadConfigLocally": "Load local configuration",
@@ -1394,12 +1195,12 @@
       "ErrorTitle": "Error",
       "SelectPrompt": "Select version to install:",
       "VersionLabel": "Version:",
-      "AmongVersion": "Among Us: {0}",
       "SelectedLabel": "Selected:",
       "CancelButton": "Cancel",
       "InstallButton": "Install selected version"
     },
     "HashDisplay": {
+      "YourCodeInfo": "Your code: {0}",
       "WindowTitle": "Configuration code",
       "SuccessMessage": "Configuration has been saved to the server!",
       "YourCodeLabel": "Your configuration code:",
@@ -1409,6 +1210,10 @@
       "CloseButton": "Close"
     },
     "FactoryReset": {
+      "RestartFailedTitle": "The app could not restart",
+      "RestartFailedMessage": "The mods were removed and the settings reset will finish on the next start. Close the app and start it manually.",
+      "ErrorTitle": "Reset did not finish",
+      "ErrorMessage": "The app reset did not finish correctly. Some files may have already been removed. Details were saved to the log.",
       "WindowTitle": "Factory reset confirmation",
       "Title": "Reset to factory settings",
       "Message": "This operation will remove ALL mods and restore application factory settings. Continue?",
@@ -1449,29 +1254,56 @@
     "NoFiles": "No .txt files in Among Us directory",
     "ResetButton": "🔄 Reset",
     "SaveButton": "💾 Save changes",
-    "CancelButton": "Cancel"
+    "CancelButton": "Cancel",
+    "SuccessTitle": "Done",
+    "FailureTitle": "Something went wrong",
+    "PartialTitle": "Partly done",
+    "ErrorTitle": "Something went wrong",
+    "SuccessMessage": "Success: {0}.",
+    "FilesChangedOne": "renamed 1 file",
+    "FilesChangedFew": "renamed {0} files",
+    "FilesChangedMany": "renamed {0} files",
+    "ErrorsCountOne": "1 file could not be renamed",
+    "ErrorsCountFew": "{0} files could not be renamed",
+    "ErrorsCountMany": "{0} files could not be renamed",
+    "FailureMessage": "None of the files could be renamed.\n\nWhat went wrong:\n{0}",
+    "PartialMessage": "{0}.\n{1}.\n\nWhat went wrong:\n{2}",
+    "ErrorFileExists": "A file named '{0}' already exists. Choose a different name.",
+    "ErrorInvalidChars": "The name '{0}' has characters that are not allowed. Use letters, numbers and spaces.",
+    "ErrorRenameFailed": "Could not rename the file '{0}'. Check that the file is not open in another program.",
+    "SaveFailed": "Something went wrong while saving the changes. Details were saved to the log."
   },
   "SUStatsConfirm": {
     "WindowTitle": "SUStats statistics",
     "Header": "SUStats statistics",
     "Subtitle": "Do you want to save game statistics?",
     "DetectedConfig": "SUStats server configuration detected:",
-    "ServerNamePlaceholder": "[Server name]",
     "Question": "Do you want to launch the game with statistics saving on this server?",
     "YesButton": "✅ Yes - launch",
     "NoButton": "🗑️ Delete and launch",
     "CancelButton": "❌ Cancel"
   },
   "Splash": {
-    "Loading": "Loading..."
+    "Loading": "Loading...",
+    "Progress": {
+      "Logging": "Starting logging...",
+      "Interface": "Loading the interface...",
+      "Config": "Loading configuration...",
+      "Finalizing": "Finishing up...",
+      "EpicCheck": "Checking Epic Games sign-in...",
+      "EpicPrepare": "Preparing Epic Games...",
+      "EpicVerify": "Verifying the Epic Games session...",
+      "EpicLogin": "Signing in to Epic Games...",
+      "ModConfig": "Loading mod configuration...",
+      "DetectGame": "Detecting Among Us...",
+      "RefreshMods": "Refreshing the mod list...",
+      "Resources": "Loading resources...",
+      "Services": "Starting services...",
+      "Ready": "Ready!"
+    }
   },
   "LanguageSelection": {
-    "WindowTitle": "Language Selection",
-    "Header": "Wybierz język",
-    "Subtitle": "Choose language",
-    "PolishLabel": "Polski",
-    "EnglishLabel": "English",
-    "Footer": "Możesz zmienić język później w ustawieniach / You can change language later in settings"
+    "WindowTitle": "Language Selection"
   },
   "VersionSelection": {
     "UnknownVersion": "Unknown",
@@ -1480,39 +1312,8 @@
     "FetchError": "Error fetching versions: {0}"
   },
   "SUStatsConfig": {
-    "Header": "SUStats Configuration",
-    "Subtitle": "Manage game statistics recording",
-    "SetupGuideTitle": "How does this work?",
-    "SetupGuideIntro": "To run rankings and send data to your Discord server, complete the steps below:",
-    "SetupGuideStep1": "1. Add the Clair bot to your Discord server (link below).",
-    "SetupGuideStep2": "2. Generate a connection key in the hub (link below): Integrations -> Generate token.",
-    "SetupGuideStep3": "3. Copy the generated secret and paste it here in the password field.",
-    "SetupGuideStep4": "4. Configure the Discord channels where results should be posted.",
-    "SetupGuideStep5": "5. Stats collection works with mods: Syzyfowy Town of Us and ToU: Mira (after installing the Mira - Stats Exporter DLL).",
-    "SetupGuideStep6": "6. Only the host or one lobby player needs to have this enabled.",
-    "PasswordSection": "Server Login",
-    "PasswordPrompt": "Enter server password to connect to the statistics system:",
-    "PasswordPlaceholder": "Enter server password...",
-    "CheckButton": "Check",
-    "RememberLogin": "Remember login",
-    "ServerConnected": "Connected to server:",
-    "EnableStats": "Enable statistics recording",
-    "EnableStatsDescription": "Game will save statistics to SUStats server",
-    "LogoutButton": "Logout",
     "CloseButton": "Close",
-    "PasswordCorrectFromSession": "✅ Password correct (from saved session)",
-    "StatsEnabled": "Results recording is enabled",
-    "StatsDisabled": "Results recording is disabled",
-    "CheckingPassword": "Checking password...",
-    "EnterPassword": "❌ Enter password",
-    "PasswordCorrect": "✅ Password correct",
-    "PasswordIncorrect": "❌ Incorrect password",
-    "PasswordCheckError": "❌ Error checking password",
-    "StatsEnabledForServer": "Recording enabled for server: {0}",
-    "StatsDisabledMessage": "Results recording has been disabled",
-    "SettingsChangeError": "Error changing settings",
-    "TestServerName": "Test SUStats server",
-    "TestServerOffline": "Test server (offline)"
+    "OpenFailed": "Couldn't open SUStats settings. Details were saved to the log."
     },
   "DiscordAuth": {
     "LoginButton": "Sign in with Discord",
@@ -1520,28 +1321,44 @@
     "LogoutButton": "Sign out",
     "SelectGuild": "Select Discord server",
     "NoGuilds": "No servers with active SUStats",
-    "NoPermission": "You don't have permission on this server",
     "LoadingGuilds": "Loading servers...",
     "LoginError": "Login error: {0}",
-    "BrowserOpened": "Browser opened — sign in with Discord",
+    "CallbackTitle": "Authorization complete",
+    "CallbackBody": "You can close this window and return to SUSModder.",
+    "ListenerStartFailed": "Could not start listening on port {0}.",
+    "CallbackMissingCode": "The Discord response does not contain an authorization code.",
+    "LoginCancelled": "Login was cancelled.",
+    "LoginTimedOut": "No response received from the browser. Please try logging in again.",
+    "GuildsLoadFailed": "Could not load the server list. Please try again later.",
     "SessionExpired": "Discord session expired. Please sign in again.",
+    "BrowserOpenFailed": "Could not open the system browser.",
     "LoginPrompt": "To use statistics, sign in with Discord.",
     "LoginDescription": "SUSModder will access your Discord ID and server list to retrieve SUStats credentials.",
-    "StatsEnabled": "Statistics enabled",
-    "SavedServer": "Saved for server: {0}",
     "RefreshGuilds": "Refresh server list",
     "SelectGuildPlaceholder": "Select server...",
     "NoGuildsHint": "Make sure you have an active SUStats on one of your Discord servers.",
     "CredentialsError": "Error fetching credentials: {0}",
-    "DpapiUnprotectFailed": "Could not read stored login data (DPAPI). Log out and sign in again via Discord."
+    "DpapiUnprotectFailed": "Could not read stored login data (DPAPI). Log out and sign in again via Discord.",
+    "OAuthSessionExpired": "The OAuth session has expired. Try signing in again.",
+    "OAuthStateMissing": "The callback is missing the state parameter. Authorization rejected.",
+    "OAuthStateMismatch": "The state parameter does not match. Authorization rejected.",
+    "OAuthCodeEmpty": "The authorization code is empty.",
+    "OAuthVerifierMissing": "Missing code_verifier. Run StartLoginAsync before CompleteLoginAsync.",
+    "OAuthTokenExchangeEmpty": "Could not exchange the code for a token. The Discord response is empty.",
+    "OAuthUserInfoFailed": "Could not fetch user data from Discord.",
+    "OAuthNetworkError": "Network error. Details were saved to the log.",
+    "OAuthParseError": "Could not parse the response. Details were saved to the log.",
+    "OAuthUnexpectedError": "Unexpected error. Details were saved to the log.",
+    "OAuthClientIdUnavailable": "Could not fetch discord_client_id from the Clair API. Check your internet connection and whether the Clair service is available."
   },
   "RecommendedDiscords": {
-    "WindowTitle": "Recommended Discords",
+    "SampleDescPolska": "The largest Polish Among Us community. Find players, tournaments and the latest news about the game.",
+    "SampleDescTownOfUs": "The official Town of Us mod server. Technical support, updates and community.",
+    "SampleDescOtherRoles": "The Other Roles mod community. Discussions about new roles and game strategies.",
+    "SampleDescSupport": "The official SUSModder support server. Technical help and bug reports.",
     "Header": "Recommended Discords",
     "Subtitle": "Join the Among Us and mods community",
-    "MemberCountLabel": "👥 {0} users",
     "JoinButton": "Join",
-    "CloseButton": "Close",
     "LoadingServers": "Loading Discord servers...",
     "ServersLoaded": "Loaded {0} Discord servers",
     "FetchingServers": "Fetching Discord servers list...",
@@ -1561,9 +1378,7 @@
       "Eyebrow": "Official community",
       "Title": "SUSModder Hub",
       "Description": "Support, lobbies, playing together and modding chat.",
-      "PromoDescription": "Official Discord: support, lobbies and modding chat.",
       "JoinButton": "Join",
-      "OfficialBadge": "Official Hub",
       "Tags": {
         "Support": "Support",
         "Lobby": "Lobby",
@@ -1574,63 +1389,54 @@
       "PostInstallCtaDescription": "Join SUSModder Hub for support, lobbies and modding chat.",
       "HelpTitle": "Help and community",
       "HelpDescription": "SUSModder Hub is the official Discord for the app: support, feedback, lobbies and modding chat."
-    },
-    "SampleServers": {
-      "AmongUsPolska": {
-        "Name": "Among Us Poland",
-        "Description": "The largest Polish Among Us community. You'll find players, tournaments and the latest game news."
-      },
-      "TownOfUs": {
-        "Name": "Town of Us Community",
-        "Description": "Official Town of Us mod server. Technical support, updates and community."
-      },
-      "TheOtherRoles": {
-        "Name": "The Other Roles",
-        "Description": "The Other Roles mod community. Discussions about new roles and game strategies."
-      },
-      "SUSModderSupport": {
-        "Name": "SUSModder Support",
-        "Description": "Official SUSModder support server. Technical help and bug reporting."
-      }
     }
   },
   "DllModSelection": {
     "UnknownCompatibility": "Compatibility unknown",
-    "CompatibilityWarning": "This mod may not work properly.",
-    "InstallSuccess": "✅ Installed: {0}",
-    "InstallError": "❌ Installation error: {0}",
-    "UninstallSuccess": "✅ Removed: {0}",
-    "UninstallError": "❌ Removal error: {0}",
-    "OperationsSummary": "{0} Operations completed\n\n{1}"
+    "CompatibilityWarning": "This mod may not work properly."
   },
   "AppSettings": {
-    "WindowTitleUnsaved": "Application Settings *",
-    "BrowseFolderTitle": "Select mods installation directory",
-    "BrowseError": "Error selecting folder",
+    "InstallInProgress": "An installation or update is in progress. Wait for it to finish, then change the folder.",
     "ValidationError": "Validation error",
-    "PathCannotBeEmpty": "Mods installation path cannot be empty.",
     "AccessError": "Access error",
-    "CannotAccessDirectory": "Cannot create or access directory:\n{0}\n\nError: {1}",
-    "RestartRequired": "Restart required",
-    "GameModeRestartMessage": "Changing game mode requires application restart.\n\nApplication will restart automatically.",
-    "Success": "Success",
-    "SettingsSavedSuccess": "Settings saved successfully.\n\nChanges will be visible during next operations.",
+    "CannotAccessDirectory": "Cannot create or access directory:\n{0}\n\nDetails were saved to the log.",
     "SaveError": "Save error",
-    "SaveErrorMessage": "Failed to save settings:\n{0}",
-    "ResetError": "Reset error",
-    "ResetErrorMessage": "An error occurred while resetting the application:\n{0}"
+    "SettingsConflict": "Settings changed elsewhere. Restart the app, then enter your change once more.",
+    "LoadFailed": "Settings could not be loaded, so saving is paused to avoid replacing them with defaults. Restart the app.",
+    "SaveErrorMessage": "Failed to save settings. Details were saved to the log.",
+    "RestartFailedTitle": "The app could not restart",
+    "RestartFailedMessage": "Your changes were saved, but a new instance of the app did not start. Close the app and start it manually to apply the changes.",
+    "ModeRestartTitle": "The app needs to restart",
+    "ModeRestartMessage": "The game platform has changed. The app will restart to apply the change.",
+    "SaveSuccessTitle": "Settings saved",
+    "SaveSuccessMessage": "Your changes have been saved."
   },
   "MainWindow": {
-    "SelectAmongUsExe": "Select Among Us.exe file",
-    "ErrorDetails": {
-      "Message": "Message: {0}\n\n",
-      "Type": "Error type: {0}\n\n",
-      "InnerException": "Inner error: {0}\n\n",
-      "StackTrace": "Stack Trace:\n{0}"
-    },
-    "DllModsWindowTitle": "Additional DLL modifications for {0}",
-    "GenericError": "An error occurred: {0}",
     "ErrorTitle": "Error",
+    "MessageInfoTitle": "Information",
+    "NoModSelectedMessage": "No mod is selected.",
+    "ModNotInstalledMessage": "The selected mod is not installed or its install path does not exist.",
+    "SingleInstance": {
+      "ConfirmMessage": "Do you want to remove the SingleInstance restriction from mod '{0}'?\n\nThis allows several copies of this mod to run at the same time.",
+      "BootConfigNotFound": "The boot.config file was not found at:\n{0}",
+      "NoLineFound": "No 'single-instance=' line was found in boot.config.\nThe mod probably no longer has the SingleInstance restriction.",
+      "Removed": "The SingleInstance restriction was removed from mod '{0}'.\n\nYou can now run several copies of this mod at the same time.",
+      "RemoveFailed": "Failed to remove SingleInstance. Details were saved to the log."
+    },
+    "MultipleInstances": {
+      "InstanceCountTitle": "Number of instances",
+      "Header": "Launch multiple instances",
+      "Question": "How many instances do you want to launch?",
+      "EpicTitle": "Warning - Epic Games",
+      "EpicWarning": "Launching multiple instances for Epic Games may be unstable.\n\nDo you really want to launch {0} instances of mod '{1}'?",
+      "InstanceError": "Instance {0}: {1}",
+      "ErrorsHeader": "Errors:",
+      "AllLaunched": "All {0} instances of mod '{1}' were launched successfully.",
+      "SomeLaunched": "Launched {0} of {1} instances of mod '{2}'.",
+      "NoneLaunched": "No instance of mod '{0}' could be launched.",
+      "PartialTitle": "Partial success",
+      "Failed": "Failed to launch multiple instances. Details were saved to the log."
+    },
     "DeveloperMenu": {
       "RemoveSingleInstance": "Remove SingleInstance",
       "LaunchMultipleInstances": "Launch selected number of instances"
@@ -1641,88 +1447,230 @@
       "FailCount": "❌ Failed to update ({0}):",
       "SkipCount": "⏭️ Skipped ({0}):",
       "ChangelogHint": "You can view the changelog for each mod in the details panel."
+    },
+    "Registration": {
+      "SuccessMessage": "The app has been registered in Windows.",
+      "ConfirmTitle": "Add to the Windows apps list",
+      "ConfirmMessage": "SUSModder can appear in the apps list in Windows Settings.\n\nYou can start removing the app there. Some installations will show manual removal instructions.\n\nAdd the app to this list?",
+      "ConfirmYes": "Add",
+      "ConfirmNo": "Skip",
+      "FailedMessage": "Could not add the app to the Windows apps list. Please try again."
+    },
+    "Shortcuts": {
+      "WindowsOnlyMessage": "Shortcut creation is only available on Windows.",
+      "CreatedMessage": "Shortcut created on the desktop:\n{0}",
+      "Description": "Shortcut to {0}",
+      "CreateFailed": "Could not create the shortcut. Please try again."
     }
   },
   "ModOperations": {
     "ConfigNotFound": "Mod configuration not found.",
-    "InstallError": "Installation error: {0}",
+    "UninstallFailed": "Could not uninstall {0}. Close the game and try again. If the problem returns, contact support.",
+    "InstallError": "Installation error. Details were saved to the log.",
     "NoUpdatesAvailable": "No updates available",
-    "UpdatingConfiguration": "Updating configuration...",
-    "UpdateConfigFailed": "Failed to update mod configuration.",
     "UpdateConfigError": "Update error",
-    "ReloadingConfiguration": "Reloading configuration...",
     "UpdateComplete": "Update completed",
+    "VersionChangeAddonsKept": "Version changed, but not all DLL add-ons could be restored. The previous set folder was kept: {0}",
     "ModUpdatedSuccess": "Mod '{0}' has been successfully updated to version {1}.",
-    "UpdateError": "Update error: {0}",
+    "UpdateError": "Update error. Details were saved to the log.",
     "InfoTitle": "Information",
     "AlreadyLatestVersion": "Mod '{0}' is already at the latest version.",
     "SuccessTitle": "Success",
-    "UninstallingOldVersion": "Uninstalling old version...",
-    "InstallingNewVersion": "Installing new version...",
-    "InstallingProgress": "Installing: {0}",
+    "ModBusy": "Another operation is in progress for this mod (install, update, uninstall or launch). Wait for it to finish and try again.",
     "StartingUninstall": "Starting uninstall...",
     "DeletingFiles": "Deleting files...",
     "IncompleteUninstall": "Failed to completely remove mod directory '{0}'.\n\nDirectory: {1}\n\nSome files may still exist. Try removing them manually or restart your computer and try again.",
     "IncompleteUninstallTitle": "Warning - Incomplete removal",
+    "UnsafeUninstallPath": "Refusing to remove mod '{0}': directory '{1}' looks unsafe (drive root, system folder, game folder or the main mods folder). Nothing was deleted.",
     "UpdatingConfig": "Updating configuration...",
-    "UninstallComplete": "Uninstall completed"
+    "UninstallComplete": "Uninstall completed",
+    "Install": {
+      "Progress": {
+        "DownloadingMod": "Downloading mod...",
+        "DownloadingModNamed": "Downloading mod {0}...",
+        "PreparingDirectory": "Preparing folder...",
+        "ExtractingMod": "Extracting mod...",
+        "ExtractingModSize": "Extracting mod... ({0})",
+        "ExtractingModPercent": "Extracting mod: {0}% ({1}/{2})",
+        "CopyingModFiles": "Copying mod files...",
+        "Completed": "Mod installation completed."
+      },
+      "Errors": {
+        "EpicHandledByVersionManager": "Epic mods are installed by EpicVersionManager.",
+        "InstallAborted": "Mod installation was cancelled.",
+        "TargetChanged": "The install folder changed during installation. No folder was deleted.",
+        "TargetIsFile": "There is a file where the mod folder should be. No folder was deleted.",
+        "TargetUnreadable": "The mod folder cannot be checked. No folder was deleted.",
+        "TargetNotEmpty": "The folder we wanted to install the mod into already contains files. No folder was deleted.",
+        "MissingAmongVersion": "No Among Us version is set for this mod. Every full mod must be paired with a game version.",
+        "VanillaDownloadFailed": "Could not download the vanilla game.",
+        "ExtractFailed": "Error while extracting the mod archive. Details were saved to the log.",
+        "NoFilesToCopy": "No files to copy were found.",
+        "WorkDirNoWriteAccess": "No write permission in the installation working folder: {0}"
+      },
+      "Prompts": {
+        "DownloadErrorTitle": "Download error",
+        "ModDownloadRetry": "Failed to download mod: {0}\nDo you want to try again?"
+      }
+    },
+    "Vanilla": {
+      "Progress": {
+        "SteamQrLogin": "Signing in to Steam (QR)...",
+        "SteamPercent": "Steam: {0:0.#}% {1}",
+        "DownloadingSteam": "Downloading vanilla game from Steam...",
+        "CopyingGame": "Copying vanilla game...",
+        "CopyingFromCache": "Copying vanilla game from cache...",
+        "Downloading7z": "Downloading vanilla (7z)...",
+        "DownloadingFallback": "Downloading vanilla game (7z fallback)...",
+        "Extracting7z": "Extracting vanilla game (7z)...",
+        "Extracting7zPercent": "Extracting vanilla: {0}%"
+      },
+      "Errors": {
+        "MissingAmongVersion": "This mod has no Among Us version. Choose a game version (e.g. for your own GitHub mod) and try again.",
+        "QrCancelled": "Steam sign-in was cancelled.",
+        "SteamNoCache": "The Steam download did not create the vanilla cache.",
+        "SteamNoFiles": "DepotDownloader finished without any game files.",
+        "SteamFailed": "Could not download the game from Steam. Details were saved to the log.",
+        "Download7zFailed": "Could not download the vanilla 7z package.",
+        "Hash7zMismatch": "The vanilla 7z package SHA-256 does not match.",
+        "Archive7zInvalid": "The vanilla 7z package is invalid or empty.",
+        "Extracted7zIncomplete": "The extracted vanilla package is incomplete.",
+        "Extract7zFailed": "Failed to extract the vanilla 7z package. Details were saved to the log."
+      },
+      "Prompts": {
+        "FallbackTitle": "Vanilla fallback",
+        "QrCancelledFallback": "Steam sign-in was cancelled.\n\nUse the SUSModder backup (7z package)?",
+        "SteamFailedFallback": "{0}\n\nUse the SUSModder backup (7z package)?",
+        "Download7zRetry": "An error occurred while downloading the vanilla file. Do you want to try again?",
+        "Extract7zRetry": "Failed to extract the vanilla 7z package.\n\nTry again?",
+        "Extract7zTitle": "Extraction error"
+      },
+      "DepotDownloader": {
+        "QrRequired": "Steam sign-in (QR) is required. The session expired, please sign in again.",
+        "ExitCode": "DepotDownloader exited with code {0}: {1}",
+        "InvalidPassword": "Invalid Steam password or expired token. Sign in again with QR.",
+        "RateLimit": "Too many sign-in attempts. Wait about 15 minutes.",
+        "NotOwned": "Your Steam account does not own Among Us.",
+        "TwoFactorMismatch": "Invalid Steam Guard code.",
+        "LogonDenied": "Steam Guard denied the sign-in. Sign in again with QR."
+      }
+    }
   },
   "GameLaunch": {
     "NoModSelected": "No game version selected to launch.",
     "NoVersionSelected": "No selected version to launch.",
     "ModNotInstalled": "Selected mod is not installed.",
-    "LaunchError": "Error launching game: {0}",
-    "LaunchErrorTitle": "Launch error",
+    "LaunchError": "Error launching game. Details were saved to the log.",
     "LaunchingEpic": "Launching Epic...",
     "LaunchingSteam": "Launching Steam...",
     "LaunchingGame": "Launching game...",
     "GameLaunched": "Game launched",
-    "AmongUsExeNotFound": "Among Us.exe file not found in selected path.",
     "SteamAppIdError": "Problem creating steam_appid.txt file: {0}. Trying to launch via Steam URI.",
     "LaunchingViaSteamUri": "Launching via Steam URI...",
     "LaunchedViaSteam": "Launched via Steam",
     "SteamUriLaunchFailed": "Failed to launch game via Steam URI: {0}",
-    "EpicLaunchError": "Epic game launch error: {0}\n\nLog:\n{1}",
-    "EpicErrorTitle": "Epic Games Error"
+    "EpicLaunchError": "Epic game launch error. Details were saved to the log.\n\nLog:\n{0}",
+    "EpicErrorTitle": "Epic Games Error",
+    "Epic": {
+      "Progress": {
+        "PreparingDownload": "Preparing download...",
+        "ParsingManifest": "Analyzing the game manifest...",
+        "StartingDownload": "Starting download...",
+        "PreparingWrite": "Preparing to write files...",
+        "Finalizing": "Finalizing installation...",
+        "Finished": "Installation complete!",
+        "LaunchingGame": "Launching the game...",
+        "LoggingIn": "Signing in to Epic Games...",
+        "DownloadSummary": "Downloading: {0}",
+        "Speed": "Speed: {0}",
+        "Downloaded": "Downloaded: {0}",
+        "Connecting": "Connecting to the server...",
+        "DownloadingFile": "Downloading file...",
+        "DownloadSizes": "Downloading: {0:F1} MB / {1:F1} MB",
+        "DownloadComplete": "Download complete",
+        "DownloadCompletePreparing": "Download complete, preparing installation...",
+        "StartingModDownload": "Starting mod download...",
+        "VerifyingChecksum": "Verifying checksum...",
+        "Extracting": "Extracting archive...",
+        "ExtractingBytes": "Extracting... ({0} B)",
+        "ExtractingPercent": "Extracting: {0}%{1}",
+        "CopyingFiles": "Copying files...",
+        "StartingModInstall": "Starting Epic mod installation...",
+        "DownloadingMod": "Downloading mod...",
+        "Ready": "Done"
+      },
+      "Errors": {
+        "InvalidModConfig": "The mod configuration is invalid.",
+        "ModDownloadFailed": "Failed to download the mod from {0}.",
+        "SettingsReadFailed": "Failed to read the app settings. Try launching the game again.",
+        "InvalidInstallPath": "The mod install path is invalid.",
+        "NoLogs": "No logs available.",
+        "LogReadFailed": "Failed to read the logs.",
+        "LegendaryDownloadFailed": "Failed to download legendary.exe.",
+        "AuthCancelled": "Epic Games login was cancelled.",
+        "AuthCodeNotExtracted": "Could not extract the authorization code from the data provided.\n\nMake sure you pasted:\n- The whole JSON from the browser\n- Or the redirect URL\n- Or just the authorization code (20-64 alphanumeric characters)",
+        "AuthFailedWithCode": "Could not authenticate with the provided code.\n\nTry again or check that the code is correct.",
+        "LoginError": "An error occurred while logging in to Epic Games. Details are in the application log.",
+        "LegendaryNotFoundLogout": "Legendary.exe was not found. Cannot log out.",
+        "LogoutProcessStartFailed": "Could not start the logout process.",
+        "LogoutError": "An error occurred while logging out of Epic Games. Details are in the application log.",
+        "LegendaryNotFoundLogin": "Legendary.exe was not found. Cannot log in.",
+        "LegendaryStillRunning": "ERROR: the previous legendary process may not have finished - an app restart is required.",
+        "OperationInProgress": "ERROR: another Epic operation is in progress (installing or launching a different mod pack) - wait for it to finish and try again.",
+        "CdnOnlyInInstalledJsonRelease": "ERROR: CDN addresses exist only in installed.json - reinstall aborted before releasing the entry.",
+        "CdnOnlyInInstalledJsonUninstall": "ERROR: CDN addresses exist only in installed.json - operation aborted before removal.",
+        "EntryStillPresentReinstall": "ERROR: the legendary install entry did not disappear after uninstall --keep-files - reinstall aborted.",
+        "EntryStillPresent": "ERROR: the legendary install entry did not disappear after uninstall --keep-files - operation aborted.",
+        "BaseUrlsTimeout": "ERROR: refreshing base_urls timed out - mod installation aborted.",
+        "StateUnknown": "ERROR: could not determine the install state in legendary - operation aborted.",
+        "StateUnknownReinstall": "ERROR: could not determine the install state in legendary - reinstall aborted.",
+        "PathRegisteredElsewhere": "ERROR: legendary registered a different install path - operation aborted.",
+        "ManifestUnavailable": "ERROR: could not download the game manifest - operation aborted.",
+        "ManifestUnavailableReinstall": "ERROR: could not download the manifest - reinstall aborted.",
+        "InstallFailed": "ERROR: game installation failed - operation aborted.",
+        "InstallFailedReinstall": "ERROR: game installation failed - reinstall aborted.",
+        "PathNotConfirmed": "ERROR: could not confirm the game install path.",
+        "PathMismatch": "ERROR: the install path in legendary does not match the game directory - operation aborted.",
+        "NoCdnUrls": "ERROR: no CDN addresses in the legendary metadata - destructive installation aborted.",
+        "NoCdnUrlsReinstall": "ERROR: no CDN addresses in the legendary metadata - reinstall aborted.",
+        "NotRegistered": "ERROR: legendary did not register this mod pack's directory - launch aborted."
+      }
+    },
+    "NoInstallPath": "No mod install path found.",
+    "GameStarted": "Game started"
   },
   "Updates": {
+    "CheckingUpdate": "Checking for updates...",
+    "TransactionRolledBack": "The mod could not be updated, but its previous version was restored. Please try again.",
+    "TargetMismatch": "The mod could not be updated. Your files are safe.\n\nCheck in settings that the mods folder is the same as before, then try again.",
+    "TargetUndeclared": "The mod could not be installed because the folder contains files or could not be checked.\n\nAsk someone to help you check this folder.",
+    "TransactionPartial": "The previous version could not be fully restored. Keep the indicated folder and ask for help.\nFolder: {0}",
+    "TransactionNotOwned": "The folder for this mod contains files that are not recognized. The mod was not updated, so nothing was deleted. Ask for help and show this folder.\nFolder: {0}",
+    "TransactionBlockedBackup": "The previous version of the mod could not be secured. Close Among Us and try again.\nFolder: {0}",
+    "TransactionBlocked": "The mod folder could not be prepared. Check that this folder exists and try again.\nFolder: {0}",
+    "TransactionNotStarted": "The mod could not be updated. Please try again.",
+    "PlatformUnknown": "We cannot tell where you have Among Us (Steam or Epic). Check it in Settings, save, and try again. Nothing was changed.",
+    "TransactionStateUncertain": "Not all mod information could be restored; please ask for help.",
+    "ModBusy": "This mod is already being installed or updated. Wait for it to finish and try again.",
+    "OrphanedBackups": "We found copies of previous mod versions: {0}. They remain from an interrupted update; your files are safe.\n\nOpen the folder with the first copy?",
     "DllDowngradeTitle": "Confirm DLL downgrade",
     "DllDowngradeMessage": "The server selected an older version for the locations below. This may replace a newer beta version. Continue?\n\n{0}",
     "TargetDrift": "Target version changed — update stopped.",
-    "CheckError": "Error checking for updates: {0}",
     "CheckFailed": "Failed to check for updates: {0}",
     "CheckFailedWithoutDetails": "Failed to check for updates.",
-    "UpdateSummaryTitle": "📊 Update Summary\n",
-    "SuccessfulUpdates": "✅ Successfully updated ({0}):",
+    "UpdateCheckUnavailable": "We couldn't check for updates in this version of the app. You can find the latest version on the official website.",
     "FailedUpdates": "❌ Failed to update ({0}):",
-    "SkippedUpdates": "⏭️ Skipped ({0}):",
-    "UpdateCompletedTitle": "Update completed",
-    "UpdateCompletedMessage": "🎉 Update completed!",
-    "CloseMessage": "You can now close this window.",
-    "FetchingNewConfig": "Fetching new configuration...",
-    "UpdatingConfig": "Updating configuration...",
-    "PreparingReinstall": "Preparing for reinstall...",
-    "UninstallingOld": "Uninstalling old version...",
-    "UninstallFailed": "Failed to remove old version of mod '{0}'. Update has been aborted.",
-    "StartingInstall": "Starting new version installation...",
-    "Installing": "Installing: {0}",
-    "RestoringDlls": "Restoring {0} DLL mods...",
     "UpdateCompleted": "Update completed",
-    "UpdateError": "Error: {0}",
     "DllUpdateSuccess": "✅ Successfully updated {0} in {1} locations",
     "DllUpdateFailed": "Failed to update {0} in any location.\n\nFailed locations:\n• {1}",
     "DllUpdateFailedTitle": "Update error",
-    "DllUpdateError": "Error updating {0}: {1}",
-    "DllCheckError": "Error checking DLL updates: {0}",
+    "DllUpdateError": "Error updating {0}. Details were saved to the log.",
+    "DllUpdateInstalling": "Downloading and installing...",
+    "DllCheckError": "Error checking DLL updates. Details were saved to the log.",
     "FullMod": {
       "RestoringDllAddons": "Restoring {0} DLL addons...",
-      "DllRestorePartialSuccess": "Mod updated, but some DLL addons need attention: restored {0}, skipped {1}, failed {2}.",
-      "DllRestoreFailed": "Failed to restore DLL addon: {0}",
-      "DllRestoreSkippedMissingCatalog": "DLL addon is no longer available in the catalog: {0}",
-      "DllRestoreSummary": "DLL restore: restored {0}, skipped {1}, failed {2}."
+      "DllRestorePartialSuccess": "Mod updated, but some DLL addons need attention: restored {0}, skipped {1}, failed {2}."
     },
-    "DownloadingAndInstalling": "Downloading and installing...",
-    "ErrorInMod": "Error in {0}",
     "NewVersionAvailable": "Update available",
     "DownloadAndInstallQuestion": "Would you like to download and install the update?",
     "CurrentVersion": "Current version:",
@@ -1730,67 +1678,36 @@
     "YesUpdate": "Update",
     "NoLater": "Later",
     "DownloadingUpdate": "Downloading update...",
-    "NoUpdatesAvailable": "No updates available",
     "UpToDate": "You're on the latest version",
     "UpdateAvailable": "Application Update",
-    "NoUpdatesMessage": "You're already using the latest version. No updates available."
-  },
-  "Initialization": {
-    "LoadingModsConfig": "Loading mods configuration...",
-    "DetectingAmongUs": "Detecting Among Us...",
-    "UpdatingConfig": "Updating configuration...",
-    "RefreshingModsList": "Refreshing mods list...",
-    "LoadingResources": "Loading resources...",
-    "Finalizing": "Finalizing...",
-    "StartingServices": "Starting services...",
-    "Ready": "Ready!",
-    "InitializationError": "Error during application initialization",
-    "AmongUsNotSelected": "Among Us.exe file not selected",
-    "SelectAmongUsMessage": "Failed to detect valid Among Us game installation. Select correct Among Us.exe file or close the application.",
-    "TryAgain": "Try again",
-    "CloseApp": "Close",
-    "LatestVersionFallback": "You're on the latest version",
-    "CheckFailedFallback": "Failed to check for updates.",
-    "CheckFailedWithDetailsFallback": "Failed to check for updates: {0}",
-    "AppUpdateTitleFallback": "Application update"
+    "NoUpdatesMessage": "You're already using the latest version. No updates available.",
+    "MissingDependencies": "The update could not be started. Close this message and open the update again.",
+    "MissingUpdateInfo": "The update could not be started. Close this message and try again later.",
+    "DownloadProgress": "Downloading update... {0}%",
+    "DownloadFailed": "The update could not be downloaded: {0}",
+    "ApplyingUpdate": "Finishing the update...",
+    "UnexpectedUpdateError": "The app could not be updated. Try again later. Details were saved to the log."
   },
   "PromptDialog": {
     "EnterNamePlaceholder": "Enter name..."
   },
-  "AppUpdateDialog": {
-    "CurrentVersionPlaceholder": "Current version: 1.0.0",
-    "NewVersionPlaceholder": "New version: 1.1.0"
-  },
-  "VelopackUpdateDialog": {
-    "CurrentVersionExample": "2.1.4",
-    "NewVersionExample": "2.1.5"
-  },
   "Changelog": {
     "WindowTitle": "What's new in SUSModder?",
-    "Subtitle": "What's new in SUSModder {version}?",
     "CloseButton": "Close",
     "GitHubButton": "Full changelog on GitHub →",
     "VersionDate": "Version {version} — {date}",
-    "SectionFeatures": "New features",
-    "SectionFixes": "Bug fixes",
-    "SectionImprovements": "Improvements"
-  },
-  "StringFormats": {
-    "CurrentVersion": "Current: {0}",
-    "NewVersion": "New: {0}",
-    "UpdatingMod": "Updating: {0}",
-    "DllModVersion": "Version: {0}",
-    "ServerNamePlaceholder": "[Server name]"
+    "SectionFeatures": "New features"
   },
   "SystemTray": {
+    "UnreadOverlay": "{0} new messages",
     "ContextMenu": {
       "Restore": "Restore SUSModder",
+      "LaunchMod": "Launch {0}",
       "Exit": "Exit"
     },
     "FirstMinimize": {
       "Title": "SUSModder",
-      "Message": "The application has been minimized to the system tray.\n\nClick the tray icon to restore the window.\nYou can change this behavior in Settings → Window behavior.",
-      "DontShowAgain": "Don't show again"
+      "Message": "The application has been minimized to the system tray.\n\nClick the tray icon to restore the window.\nYou can change this behavior in Settings → Window behavior."
     }
   },
   "ModPacks": {
@@ -1819,7 +1736,6 @@
       "Main": {
         "Selected": "✓ Selected: {0}",
         "SelectPrompt": "Select a mod from the list.",
-        "AddFromGithub": "Your mod is not listed? Add it from GitHub",
         "UrlExample": "Paste a direct release file link, e.g. https://github.com/owner/repo/releases/download/v1.0/Mod.zip",
         "AmongVersionWhy": "Enter the Among Us version this mod supports — compatibility is not guessed.",
         "ConfirmRequired": "Confirm your custom main mod details in the section above first.",
@@ -1869,6 +1785,13 @@
       }
     },
     "MenuGroup": "Mod packs",
+    "Progress": {
+      "InstallingMainMod": "Installing the main mod...",
+      "InstallingDll": "Installing {0}...",
+      "DownloadingFile": "Downloading {0}...",
+      "ApplyingTouConfig": "Applying ToU config...",
+      "Done": "Done"
+    },
     "ShareMenu": "Share mod pack",
     "EnterCodeMenu": "Enter pack code",
     "CreatorTitle": "Share mod pack",
@@ -1880,28 +1803,26 @@
     "DllModsLabel": "DLL mods",
     "TouConfigLabel": "Include Town of Us config",
     "DiscordLabel": "Discord server",
-    "CreateButton": "Create pack",
     "CreatedTitle": "Pack created!",
     "CopyCode": "Copy code",
     "CopyLink": "Copy link",
-    "ShareDiscord": "Share on Discord",
     "PreviewTitle": "Pack preview",
-    "InstallButton": "Install pack",
     "ExternalDllWarning": "This pack contains external DLL mods that may be unsafe!",
     "ExternalDllCaution": "Exercise extreme caution. You install at your own risk.",
     "RiskConsent": "I understand the risk and want to continue",
     "VirusTotalClean": "Scanned by VirusTotal: Safe",
     "VirusTotalSuspicious": "Scanned by VirusTotal: Suspicious — install blocked",
-    "VirusTotalUnknown": "Not scanned by VirusTotal",
     "CodeEntryTitle": "Mod pack code",
     "CodeEntryPrompt": "Paste the code you received:",
     "CodeEntryPlaceholder": "XXXX-XXXX-XXXX",
+    "PackOperationBusy": "This pack is being updated, repaired or launched right now. Wait for it to finish and try again.",
     "PackNotFound": "Pack does not exist or has expired",
+    "InvalidCode": "The pack code is invalid. Check that you copied it in full (format XXXX-XXXX-XXXX).",
+    "InstallInProgress": "A pack is already being installed. Wait for it to finish.",
     "InstallSuccess": "Pack installed successfully!",
     "InstallPartial": "Pack partially installed (some items skipped)",
     "InstallFailed": "Failed to install pack",
-    "InstallProgress": "Installing mod pack…",
-    "InstallProgressTitle": "Installing mod pack",
+    "InstallCancelled": "Pack installation was cancelled.",
     "PreviewEmptyFallback": "No detailed metadata — pack contains only the pack code.",
     "TtlDaysSuffix": "days",
     "TtlLabel": "Duration",
@@ -1920,20 +1841,16 @@
     "SelectFullMod": "Select a main mod.",
     "CreateFailed": "Failed to create pack.",
     "InvalidCreatorHash": "Invalid device identifier (creatorHash). Restart the app or update to the latest version. If it persists, contact us on the SUSModder Discord.",
-    "ResumeFinalize": "Finishing share…",
     "FinalizeRetryHint": "The pack was already created on the server. Click Create again to finish validation — another copy will not be created.",
     "OwnerTokenStoreFailed": "The pack was created, but it can no longer be changed from this device. It will expire on its scheduled date. You don't need to do anything.",
     "OwnerTokenStoreFailedWithDate": "The pack was created, but it can no longer be changed from this device. It will expire on {0}. You don't need to do anything.",
     "OwnerTokenStoreFailedDetails": "The problem is with this device. Restarting the app may help.",
     "NotManageable": "You don't have permission to change this pack.",
     "Shared": {
-      "TabTitle": "Shared",
       "HeaderCount": "Active packs: {0}/{1}",
       "Empty": "You haven't shared any packs yet.",
       "EmptyHint": "Click \"Share mod pack\" to create your first pack.",
       "Refresh": "Refresh",
-      "CopyCode": "Copy code",
-      "CopyLink": "Copy link",
       "Delete": "Delete pack",
       "DeleteTitle": "Delete pack",
       "DeleteConfirm": "Delete pack {0} ({1})? This cannot be undone.",
@@ -1953,10 +1870,6 @@
       "VtPending": "VT: scanning",
       "VtSuspicious": "VT: suspicious",
       "VtUnknown": "VT: no data",
-      "ModVersionLabel": "Version: {0}",
-      "DllsLabel": "DLL: {0}",
-      "ExternalDllsLabel": "External DLL: {0}",
-      "ManageFromLimitTitle": "Pack limit reached",
       "ManageFromLimit": "Manage packs"
     },
     "PlatformVariantUnavailable": "The {modName} ({version}) variant for {platform} is not available.",
@@ -1968,7 +1881,6 @@
     "FullModNoFiles": "The downloaded main mod contains no files.",
     "PlatformNotSupported": "Platform {platform} is not supported for this pack.",
     "PlatformVariantLabel": "Variant for your platform: {platform}",
-    "TouConfigNotSupportedYet": "Including ToU config from this dialog is coming soon — create the pack without config for now.",
     "CustomDlls": {
       "Title": "Custom DLL files",
       "AddFiles": "Add custom DLL files…",
@@ -1979,10 +1891,8 @@
       "CreateAndShareNotice": "Custom DLL files will be copied to the local pack, then uploaded to the SUSModder server and checked by VirusTotal before sharing.",
       "FilePickerUnavailable": "File picking is unavailable in this window.",
       "FileTypeDll": "DLL files",
-      "SelectedCount": "Selected DLL files: {0}",
       "Uploading": "Uploading…",
       "Scanning": "Scanning…",
-      "Finalizing": "Finalizing pack…",
       "ScanPending": "pending",
       "ScanClean": "safe",
       "ScanSuspicious": "suspicious",
@@ -1996,17 +1906,14 @@
       "Title": "Custom DLL from GitHub",
       "Toggle": "Add custom DLL from GitHub",
       "AddDll": "Add GitHub DLL",
-      "SelectedCount": "Selected GitHub DLLs: {0}",
       "NameLabel": "DLL name",
       "NamePlaceholder": "e.g. MyCustomRoles",
       "NameRequired": "Enter a name for the custom GitHub DLL.",
       "NameRequiredFor": "GitHub DLL #{0}: enter a name.",
       "VersionLabel": "Version/tag",
       "VersionPlaceholder": "e.g. v1.2.3",
-      "UrlLabel": "GitHub release asset URL",
       "UrlPlaceholder": "https://github.com/owner/repo/releases/download/tag/mod.dll",
       "UrlRequiredFor": "GitHub DLL #{0}: enter release asset URL.",
-      "DllInstallPathLabel": "DLL install path",
       "GitHubOnlyWarning": "Enter a public GitHub release asset link. SUSModder does not download it directly on the user machine — the backend downloads the artifact, validates its structure, and runs a VirusTotal scan.",
       "ReleaseAssetRequired": "The link must point to a public GitHub release asset (`/releases/download/...`).",
       "DllInstallPathInvalid": "The DLL install path must stay under BepInEx/plugins.",
@@ -2027,8 +1934,6 @@
       "AmongVersionPlaceholder": "Select the game version for the overlay",
       "AmongVersionRequired": "Select the Among Us version this custom main mod targets.",
       "AmongVersionLoadFailed": "Failed to load Among Us versions. Check your connection and try again.",
-      "UrlLabel": "GitHub release asset URL (ZIP overlay)",
-      "UrlPlaceholder": "https://github.com/owner/repo/releases/download/tag/ModOverlay.zip",
       "GitHubOnlyWarning": "Enter a public GitHub release asset link to a ZIP overlay. SUSModder does not download it directly on the user machine — the backend downloads the artifact, validates the structure (BepInEx, doorstop), and runs a VirusTotal scan. You must also select the Among Us version the overlay is built for.",
       "ReleaseAssetRequired": "The link must point to a public GitHub release asset (`/releases/download/...`).",
       "UrlRequired": "Enter a GitHub release asset URL for the custom main mod.",
@@ -2044,15 +1949,8 @@
     },
     "UpdateAvailable": "Pack update available",
     "CheckUpdates": "Check for updates",
-    "UpdateManualOnly": "Pack updates require manual confirmation",
-    "NoUpdateAvailable": "No pack updates available",
-    "UpdateCheckFailed": "Failed to check for pack updates",
     "UpdateChanges": "Pack changes",
     "WhatChanged": "What changed?",
-    "FullModChange": "Main mod: {0} → {1}",
-    "DllChange": "DLL {0}: {1} → {2}",
-    "ExternalDllChange": "External DLL {0}: file changed",
-    "ConfigMayChange": "Configuration may have changed",
     "UpdateAvailableCount": "Updates available for {0} packs",
     "Change": {
       "FullMod": "Main mod {0}: {1} → {2}",
@@ -2061,6 +1959,18 @@
       "Config": "Configuration {0} may have changed",
       "Missing": "(missing)",
       "Generic": "{0}: {1} → {2}"
+    },
+    "Errors": {
+      "UpdateCheckNoCode": "Missing pack code",
+      "UpdateCheckPackNotFound": "The pack does not exist or has expired",
+      "CreateInvalidResponse": "Unexpected server response while creating the pack.",
+      "OwnerTokenStoreFailed": "The pack was created, but it cannot be managed from this device.",
+      "InvalidPackCode": "Invalid pack code.",
+      "NotManageable": "This pack can no longer be edited from this device. It will expire on its own.",
+      "OwnerTokenUnreadable": "Could not verify your permissions for this pack. Try again.",
+      "MissingFullMod": "The pack has no main mod.",
+      "FullModNotInCatalog": "The main mod does not exist in the SUSModder catalog.",
+      "ConsentRequired": "Consent to install external DLLs is required."
     }
   },
   "ModChangelog": {
@@ -2070,14 +1980,12 @@
     "Empty": "No changelog available for this mod.",
     "Error": "Failed to load changelog. Please try again later.",
     "OpenRelease": "Open release on GitHub",
-    "FallbackLanguageNotice": "Polish translation is not ready yet — showing English.",
-    "WhatChanged": "What changed?"
+    "FallbackLanguageNotice": "Polish translation is not ready yet, showing English."
   },
   "LaunchDiagnostics": {
     "TitleSuccess": "Launch Diagnostics",
     "TitleFailure": "Launch Diagnostics — problem detected",
     "Progress.Starting": "Launching...",
-    "Progress.Observing": "Observing process...",
     "Progress.WaitingForGame": "Waiting for the game to start (may take a few minutes)...",
     "Summary.ProcessStartFailed": "Failed to start game process.",
     "Summary.ExitedEarly": "Game closed unexpectedly.",
@@ -2095,14 +2003,10 @@
     "Severity.Info": "Info",
     "Actions.OpenModFolder": "Open mod folder",
     "Actions.OpenLogs": "Open BepInEx logs",
-    "Actions.CopyDiagnosis": "Copy diagnosis",
     "Actions.CreateSupportBundle": "Create support bundle",
-    "Actions.ReinstallMod": "Reinstall mod",
     "Actions.OpenAiSupport": "SUSModder Help",
     "Actions.OpenFirewallTool": "Firewall tool",
-    "Actions.Close": "Close",
-    "Privacy.SupportBundleNotice": "Support bundle contains anonymized logs and metadata. It is not sent automatically.",
-    "AdminConsent.Explanation": "This operation requires administrator privileges. You will be prompted by User Account Control (UAC)."
+    "Actions.Close": "Close"
   },
   "AiSupport": {
     "Title": "SUSModder Help",
@@ -2115,27 +2019,14 @@
     "Result.Confidence": "Confidence",
     "Result.Steps": "Repair steps",
     "Result.RequiresAdmin": "Requires admin",
-    "Result.Warnings": "Warnings",
-    "Result.SafetyNotice": "Safety notice",
     "Actions.Helped": "It helped",
     "Actions.NotHelped": "Problem persists",
     "Actions.AcceptPrivacy": "I understand and accept",
     "Actions.GenerateReport": "Generate diagnostic report",
-    "Actions.JoinDiscord": "Join Discord",
-    "Actions.OpenFirewallRepair": "Firewall tool",
-    "Actions.OpenDefenderInstructions": "Defender instructions",
     "Actions.Dismiss": "Close",
     "Errors.Validation": "Problem description must be at least 20 characters.",
-    "Errors.RateLimited": "Too many requests. Try again in a minute.",
     "Errors.ServiceUnavailable": "Help service is unavailable. Try again later or generate a diagnostic report.",
-    "Errors.Timeout": "Request timed out. Check your internet connection.",
-    "Errors.UnknownActionIgnored": "Unknown action ignored."
-  },
-  "GameLaunch": {
-    "NoInstallPath": "No mod install path found.",
-    "GameStarted": "Game started",
-    "AmongUsExeNotFound": "Among Us.exe not found in mod folder.",
-    "LaunchErrorTitle": "Launch error"
+    "Errors.Timeout": "Request timed out. Check your internet connection."
   },
   "Security": {
     "DownloadHashMismatch": "The downloaded mod file SHA256 checksum does not match the expected value. Installation was blocked and the suspect file was deleted.",
@@ -2146,14 +2037,6 @@
   },
   "SecurityScan": {
     "ScannedByVirusTotal": "Security – VirusTotal",
-    "Clean": "Clean",
-    "Suspicious": "Suspicious",
-    "Malicious": "Malicious",
-    "Pending": "Awaiting scan",
-    "Unknown": "No data",
-    "Error": "Scan error",
-    "DetectionStats": "Detections",
-    "AiReview": "Additional AI review",
     "LastChecked": "Last checked",
     "OpenReport": "Open VirusTotal report",
     "NoReportAvailable": "Security report is not available for this mod.",
@@ -2162,7 +2045,6 @@
     "WarningIntro": "Mod \"{0}\" (version {1}) has been flagged as suspicious by VirusTotal.\n\nReview the details below before installing:",
     "WarningStatus": "Scan status: {0}",
     "WarningAiReview": "AI review: {0}",
-    "WarningAiReviewStatus": "AI review status: {0}",
     "WarningPermalink": "Full report: {0}",
     "BulkWarningTitle": "Security warning – multiple mods",
     "BulkWarningIntro": "The following mods have security warnings from VirusTotal:",
@@ -2180,5 +2062,11 @@
       "AiPending": "AI: analysis in progress…",
       "ClickToOpen": "Click to open the full report."
     }
+  },
+  "DatabaseUpdate": {
+    "Started": "Updating the database…",
+    "Succeeded": "Database update finished: version {0}.",
+    "Failed": "Database update at version {0} failed.",
+    "BootstrapFailed": "Preparing the database failed."
   }
 }

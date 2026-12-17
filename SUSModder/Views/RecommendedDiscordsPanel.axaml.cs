@@ -29,7 +29,7 @@ public partial class RecommendedDiscordsPanel : UserControl
         // F3b: dostęp do MainWindowViewModel (wzorzec AppSettingsViewModel.TryGetMainWindowViewModel)
         // — akcje zestawu reuse istniejące flow instalacji/aktualizacji.
         if (_viewModel.Host == null &&
-            (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow
+            Services.Desktop.GetMainWindow()
                 is MainWindow { DataContext: MainWindowViewModel mainVM })
         {
             _viewModel.Host = mainVM;

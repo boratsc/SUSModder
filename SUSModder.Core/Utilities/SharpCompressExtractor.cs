@@ -5,7 +5,7 @@ using SharpCompress.Readers;
 namespace SUSModder.Core.Utilities;
 
 /// <summary>
-/// Implementacja <see cref="IArchiveExtractor"/> oparta na SharpCompress.
+/// Ekstrakcja archiwów oparta na SharpCompress.
 /// Obsługuje 7z (z hasłem), ZIP, RAR i inne formaty.
 /// </summary>
 /// <remarks>
@@ -28,9 +28,13 @@ namespace SUSModder.Core.Utilities;
 /// O(n²) — każdy wpis dekompresuje od początku bloku.
 /// </para>
 /// </remarks>
-public class SharpCompressExtractor : IArchiveExtractor
+public class SharpCompressExtractor
 {
-    /// <inheritdoc />
+    // Od SharpCompress 0.50.9 limit słownika LZMA2 to 64 MiB, a archiwum vanilli (7z z naszego serwera, zaufane) ma 64 MiB + 44 B.
+    // Ustawienie jest globalne dla procesu i musi nastąpić przed otwarciem archiwum.
+    static SharpCompressExtractor() => SharpCompress.Common.DictionarySizeLimits.Lzma2 = 256L << 20;
+
+    /// <summary>Rozpakowuje archiwum do wskazanego katalogu.</summary>
     public async Task ExtractAsync(
         string archivePath,
         string extractPath,
@@ -56,7 +60,7 @@ public class SharpCompressExtractor : IArchiveExtractor
         var readerOptions = new ReaderOptions
         {
             Password = password,
-            LeaveStreamOpen = false,
+            LeaveStreamOpen = true, // strumienie otwieramy i zamykamy sami: wyjątek przy nierozpoznanym formacie nie może zostawić uchwytu (Windows: nie da się skasować katalogu temp)
             LookForHeader = true
         };
 
@@ -66,20 +70,24 @@ public class SharpCompressExtractor : IArchiveExtractor
             ct.ThrowIfCancellationRequested();
             // SharpCompress 0.50 no longer exposes compressed TARs through IArchive.
             // Keep content-based detection (downloads need not retain their extension).
-            if (ArchiveFactory.GetArchiveInformation(archivePath, readerOptions) is null)
+            bool isTarLike;
+            using (var probe = File.OpenRead(archivePath))
+                isTarLike = ArchiveFactory.GetArchiveInformation(probe, readerOptions) is null;
+            if (isTarLike)
             {
                 ExtractStreamingTar(archivePath, extractPath, readerOptions, options, progress, ct);
                 return;
             }
 
-            using var archive = ArchiveFactory.OpenArchive(archivePath, readerOptions);
+            using var archiveStream = File.OpenRead(archivePath);
+            using var archive = ArchiveFactory.OpenArchive(archiveStream, readerOptions);
 
             // Pre-compute całkowity rozmiar i liczbę plików
             long totalBytes = archive.TotalUncompressedSize;
             long totalFiles = archive.Entries.Count(e => !e.IsDirectory);
 
             ct.ThrowIfCancellationRequested();
-            progress?.Report(new ExtractionProgress(0, totalBytes, "Rozpakowywanie..."));
+            progress?.Report(new ExtractionProgress(0, totalBytes));
 
             long extractedBytes = 0;
             int fileIndex = 0;
@@ -118,8 +126,7 @@ public class SharpCompressExtractor : IArchiveExtractor
             }
 
             progress?.Report(new ExtractionProgress(
-                totalBytes, totalBytes,
-                $"Rozpakowano {totalFiles} plików"));
+                totalBytes, totalBytes));
 
         }, ct).ConfigureAwait(false);
     }
@@ -135,7 +142,8 @@ public class SharpCompressExtractor : IArchiveExtractor
         long totalBytes = 0;
         long totalFiles = 0;
         // As with archive.Entries, enumerate once for accurate progress totals.
-        using (var counter = ReaderFactory.OpenReader(archivePath, readerOptions))
+        using (var counterStream = File.OpenRead(archivePath))
+        using (var counter = ReaderFactory.OpenReader(counterStream, readerOptions))
         {
             if (counter.Type != ArchiveType.Tar)
                 throw new InvalidFormatException("Unsupported archive format.");
@@ -152,11 +160,12 @@ public class SharpCompressExtractor : IArchiveExtractor
         }
 
         ct.ThrowIfCancellationRequested();
-        progress?.Report(new ExtractionProgress(0, totalBytes, "Rozpakowywanie..."));
-        using var reader = ReaderFactory.OpenReader(archivePath, readerOptions);
+        progress?.Report(new ExtractionProgress(0, totalBytes));
+        using var readerStream = File.OpenRead(archivePath);
+        using var reader = ReaderFactory.OpenReader(readerStream, readerOptions);
         ExtractReader(reader, extractPath, options, totalBytes, totalFiles, progress, ct);
         progress?.Report(new ExtractionProgress(
-            totalBytes, totalBytes, $"Rozpakowano {totalFiles} plików"));
+            totalBytes, totalBytes));
     }
 
     private static void ExtractReader(

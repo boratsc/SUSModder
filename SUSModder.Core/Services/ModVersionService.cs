@@ -76,51 +76,6 @@ namespace SUSModder.Core.Services
             }
         }
 
-        public async Task<ModVersionHistory?> GetSpecificVersionAsync(int modId, int versionId)
-        {
-            var versions = await GetVersionHistoryAsync(modId);
-            return versions.FirstOrDefault(v => v.VersionId == versionId);
-        }
-
-        public async Task<List<(int VersionId, string DisplayText)>> GetAvailableVersionsForUIAsync(int modId)
-        {
-            try
-            {
-                var versions = await GetVersionHistoryAsync(modId);
-                return versions
-                    .Select(v => (v.VersionId, v.DisplayText))
-                    .ToList();
-            }
-            catch (Exception ex)
-            {
-                _log.Write($"[ERROR] Błąd w GetAvailableVersionsForUIAsync: {ex.Message}");
-                return new List<(int, string)>();
-            }
-        }
-
-        public async Task<bool> IsNewerVersionAvailableAsync(int modId, string currentVersion)
-        {
-            try
-            {
-                var versions = await GetVersionHistoryAsync(modId);
-                if (versions.Count == 0)
-                    return false;
-
-                var latestVersion = versions.First().ModVersion;
-                bool isNewer = !string.Equals(latestVersion, currentVersion, StringComparison.OrdinalIgnoreCase);
-
-                if (isNewer)
-                    _log.Write($"[ModVersionService] Dostępna nowsza wersja dla moda {modId}: {currentVersion} → {latestVersion}");
-
-                return isNewer;
-            }
-            catch (Exception ex)
-            {
-                _log.Write($"[ERROR] Błąd w IsNewerVersionAvailableAsync: {ex.Message}");
-                return false;
-            }
-        }
-
         public void ClearCache(int? modId = null)
         {
             if (modId.HasValue)

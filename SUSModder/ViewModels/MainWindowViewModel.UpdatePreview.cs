@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -41,27 +42,6 @@ namespace SUSModder.ViewModels
             public IReadOnlyList<string> Skipped { get; init; } = Array.Empty<string>();
         }
 
-        /// <summary>
-        /// Buduje podsumowanie aktualizacji (wyłącznie odczyt).
-        /// Zwraca null, gdy nie udało się przygotować podsumowania.
-        /// </summary>
-        internal static async Task<UpdatePreview?> BuildUpdatePreviewAsync(ModUpdateInfo updateInfo)
-        {
-            if (updateInfo == null)
-                return null;
-
-            try
-            {
-                var service = UpdatePreviewService.CreateDefault();
-                return await service.BuildPreviewAsync(updateInfo);
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine(
-                    $"[UpdatePreview] Nie udało się przygotować podsumowania: {ex.Message}");
-                return null;
-            }
-        }
 
         /// <summary>
         /// Buduje podsumowania dla listy aktualizacji (np. jedno podsumowanie dla bulk).
@@ -74,29 +54,17 @@ namespace SUSModder.ViewModels
 
             try
             {
-                var service = UpdatePreviewService.CreateDefault();
+                var service = UpdatePreviewService.CreateDefault(App.GetService<IDiagnosticsOutput>());
                 return await service.BuildPreviewsAsync(updates);
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine(
+                AppDiagnostics.Write(
                     $"[UpdatePreview] Nie udało się przygotować podsumowań: {ex.Message}");
                 return Array.Empty<UpdatePreview>();
             }
         }
 
-        /// <summary>
-        /// Sprawdza, czy wersja docelowa pobrana do instalacji nadal odpowiada
-        /// zatwierdzonej wersji z podsumowania. Różnica = wymagane ponowne potwierdzenie.
-        /// </summary>
-        internal static bool IsApprovedTargetStillValid(UpdatePreview preview, ModConfiguration? availableTarget)
-        {
-            if (preview == null)
-                return false;
-
-            return UpdateTargetRevalidator.Validate(preview, availableTarget).Status
-                == UpdateTargetValidationStatus.Valid;
-        }
 
         /// <summary>
         /// Rewalidacja przed wykonaniem operacji: pobiera świeży katalog z API
@@ -258,7 +226,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine(
+                AppDiagnostics.Write(
                     $"[UpdatePreview] Nie udało się pobrać katalogu: {ex.Message}");
                 return null;
             }

@@ -3,8 +3,10 @@
              xmlns:loc="using:SUSModder.Services.Localization"
              xmlns:ic="using:FluentIcons.Avalonia"
              xmlns:fic="using:FluentIcons.Common"
+             xmlns:vm="using:SUSModder.ViewModels"
              x:Class="SUSModder.Views.RepairOptionsPanel"
-             x:CompileBindings="False">
+             x:DataType="vm:MainWindowViewModel"
+             x:CompileBindings="True">
     <Grid>
         <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" Padding="0,0,10,0">
             <StackPanel Spacing="12">

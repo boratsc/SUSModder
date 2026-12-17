@@ -1,3 +1,4 @@
+using SUSModder.Core.Utilities;
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Net;
@@ -32,7 +33,7 @@ public sealed class IconAssetCache : IDisposable
         _decode = decodeValidator;
         _clock = timeProvider ?? TimeProvider.System;
         _budget = cacheBudgetBytes > 0 ? cacheBudgetBytes : throw new ArgumentOutOfRangeException(nameof(cacheBudgetBytes));
-        _root = directory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SUSModder", "cache", "icons");
+        _root = directory ?? AppPaths.Local("cache", "icons");
         // Custom handlers are for tests; production never follows redirects.
         _http = new HttpClient(handler ?? CreateHttpHandler()) { Timeout = TimeSpan.FromSeconds(20) };
         try

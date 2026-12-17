@@ -44,7 +44,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CatalogInspector] CompatibilityService: {ex.Message}");
+                AppDiagnostics.Write($"[CatalogInspector] CompatibilityService: {ex.Message}");
             }
         }
 
@@ -122,7 +122,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CatalogInspector] Compatible DLLs: {ex.Message}");
+                AppDiagnostics.Write($"[CatalogInspector] Compatible DLLs: {ex.Message}");
                 CatalogCompatibleDllLines.Clear();
             }
             finally

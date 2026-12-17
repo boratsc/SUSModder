@@ -1,6 +1,7 @@
+using System.Diagnostics;
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,7 +12,7 @@ namespace SUSModder.Core.Diagnostics.Launch;
 /// Bazowa implementacja nadzorcy uruchamiania gry.
 /// Wspólna dla Steam i Epic – różnice w sposobie startu procesu są w metodach wirtualnych.
 /// </summary>
-public abstract class LaunchSupervisor : ILaunchSupervisor
+public abstract class LaunchSupervisor
 {
     /// <summary>Domyślne okno stabilności procesu po starcie (Steam).</summary>
     protected static readonly TimeSpan DefaultObservationWindow = TimeSpan.FromSeconds(60);
@@ -26,6 +27,12 @@ public abstract class LaunchSupervisor : ILaunchSupervisor
     /// Grace po zakończeniu Legendary launch — gra (Unity) często startuje dopiero po wyjściu CLI.
     /// </summary>
     private static readonly TimeSpan PostLaunchAbortGrace = TimeSpan.FromMinutes(3);
+
+    /// <summary>
+    /// Nazwa procesu gry szukana przez obserwatora. Szew testowy: testy podstawiają nazwę, której na maszynie nie ma,
+    /// żeby nie zależeć od uruchomionego Among Us; produkcja zawsze używa domyślnej.
+    /// </summary>
+    protected virtual string GameProcessName => GameProcessObserver.DefaultProcessName;
 
     public async Task<LaunchResult> LaunchAndObserveAsync(
         LaunchContext context,
@@ -51,7 +58,18 @@ public abstract class LaunchSupervisor : ILaunchSupervisor
         try
         {
             // 2. Pre-launch hook (steam_appid.txt, SUStats, etc.)
-            await OnBeforeLaunchAsync(context, cancellationToken);
+            try
+            {
+                await OnBeforeLaunchAsync(context, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                result.DiagnosisCodes.Add(DiagnosisCode.ProcessStartFailed);
+                result.Severity = DiagnosisSeverity.Critical;
+                result.TechnicalSummary = $"Pre-launch hook failed: {ex.Message}";
+                result.IsSuccessful = false;
+                return result;
+            }
 
             // 3. Start procesu
             Process? process;
@@ -143,7 +161,7 @@ public abstract class LaunchSupervisor : ILaunchSupervisor
             var launchTask = launchAction(cancellationToken);
 
             var (found, exitedEarly, processId) = await GameProcessObserver.WaitAndObserveAsync(
-                GameProcessObserver.DefaultProcessName,
+                GameProcessName,
                 context.ExePath,
                 appearTimeout,
                 window,
@@ -203,7 +221,7 @@ public abstract class LaunchSupervisor : ILaunchSupervisor
                 t =>
                 {
                     if (t.IsFaulted && t.Exception != null)
-                        Debug.WriteLine($"[LaunchSupervisor] Background launch faulted: {t.Exception.GetBaseException().Message}");
+                        AppDiagnostics.Write($"[LaunchSupervisor] Background launch faulted: {t.Exception.GetBaseException().Message}");
                 },
                 TaskScheduler.Default);
         }
@@ -257,7 +275,7 @@ public abstract class LaunchSupervisor : ILaunchSupervisor
     {
         return GameProcessObserver.ObserveWithRestartGraceAsync(
             process,
-            GameProcessObserver.DefaultProcessName,
+            GameProcessName,
             exePathHint: null,
             window,
             DefaultRestartGrace,
@@ -273,7 +291,7 @@ public abstract class LaunchSupervisor : ILaunchSupervisor
         if (string.IsNullOrWhiteSpace(attempt.InstallPath))
             return;
 
-        var modPath = GetActualModPathStatic(attempt.InstallPath);
+        var modPath = SUSModder.Core.Utilities.PathSettings.GetActualModPath(attempt.InstallPath);
         var bepInExDir = Path.Combine(modPath, "BepInEx");
 
         if (!Directory.Exists(bepInExDir))
@@ -307,14 +325,6 @@ public abstract class LaunchSupervisor : ILaunchSupervisor
         result.BepInExCriticalLines.AddRange(errorResult.CriticalLines);
     }
 
-    private static string GetActualModPathStatic(string installPath)
-    {
-        var epicSubDir = Path.Combine(installPath, "AmongUs");
-        if (Directory.Exists(epicSubDir))
-            return epicSubDir;
-        return installPath;
-    }
-
     /// <summary>
     /// Zbiera i analizuje logi BepInEx po próbie uruchomienia.
     /// </summary>
@@ -335,7 +345,7 @@ public abstract class LaunchSupervisor : ILaunchSupervisor
         if (string.IsNullOrWhiteSpace(attempt.InstallPath))
             return;
 
-        var modPath = GetActualModPath(attempt.InstallPath);
+        var modPath = SUSModder.Core.Utilities.PathSettings.GetActualModPath(attempt.InstallPath);
         var pluginDir = Path.Combine(modPath, "BepInEx", "plugins");
 
         if (!Directory.Exists(pluginDir))
@@ -369,7 +379,7 @@ public abstract class LaunchSupervisor : ILaunchSupervisor
         try
         {
             var modPath = string.IsNullOrWhiteSpace(attempt.InstallPath)
-                ? null : GetActualModPath(attempt.InstallPath);
+                ? null : SUSModder.Core.Utilities.PathSettings.GetActualModPath(attempt.InstallPath);
 
             var diagnostics = new WindowsSecurityDiagnostics();
             var correlation = diagnostics.QueryDefenderEvents(
@@ -412,7 +422,6 @@ public abstract class LaunchSupervisor : ILaunchSupervisor
         else if (result.DiagnosisCodes.Contains(DiagnosisCode.BepInExLogMissing)
                  || result.DiagnosisCodes.Contains(DiagnosisCode.BepInExLogStale)
                  || result.DiagnosisCodes.Contains(DiagnosisCode.FirewallRuleMissingOrBlocked)
-                 || result.DiagnosisCodes.Contains(DiagnosisCode.ModVersionMismatch)
                  || result.DiagnosisCodes.Contains(DiagnosisCode.DefenderEventsUnavailable))
         {
             result.Severity = DiagnosisSeverity.Warning;
@@ -425,13 +434,4 @@ public abstract class LaunchSupervisor : ILaunchSupervisor
         result.IsSuccessful = result.Severity < DiagnosisSeverity.Critical;
     }
 
-    private static string GetActualModPath(string installPath)
-    {
-        // Struktura Epic: {installPath}/AmongUs
-        var epicSubDir = Path.Combine(installPath, "AmongUs");
-        if (Directory.Exists(epicSubDir))
-            return epicSubDir;
-
-        return installPath;
-    }
 }

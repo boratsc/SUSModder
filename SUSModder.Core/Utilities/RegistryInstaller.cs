@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using Microsoft.Win32;
 using System;
 using System.IO;
@@ -28,6 +29,14 @@ namespace SUSModder.Core.Utilities
                 return false;
             }
         }
+
+        /// <summary>
+        /// UninstallString dla instalacji bez deinstalatora: tylko komunikat w cmd. Ścieżka w cudzysłowie,
+        /// więc '&amp;' i '|' są literalne; '%' (nie do escapowania w cudzysłowie cmd) zamieniamy na '_',
+        /// bo inaczej rozwinąłby zmienną środowiskową w wyświetlanym tekście (SUS-57).
+        /// </summary>
+        internal static string BuildManualUninstallCommand(string installLocation) =>
+            $"cmd.exe /c echo Aby usunąć aplikację, usuń katalog: \"{installLocation.Replace('%', '_').Replace("\"", "")}\" && pause";
 
         /// <summary>
         /// Rejestruje aplikację w Windows "Dodaj/usuń programy"
@@ -67,7 +76,7 @@ namespace SUSModder.Core.Utilities
                     uninstallCommand = $"\"{velopackUpdateExe}\" uninstall";
                     key.SetValue("UninstallString", uninstallCommand);
                     key.SetValue("QuietUninstallString", $"\"{velopackUpdateExe}\" uninstall -s");
-                    System.Diagnostics.Debug.WriteLine($"[Registry] Velopack detected, using: {uninstallCommand}");
+                    AppDiagnostics.Write($"[Registry] Velopack detected, using: {uninstallCommand}");
                 }
                 else
                 {
@@ -77,15 +86,15 @@ namespace SUSModder.Core.Utilities
                     {
                         uninstallCommand = $"powershell.exe -ExecutionPolicy Bypass -File \"{uninstallScriptPath}\"";
                         key.SetValue("UninstallString", uninstallCommand);
-                        System.Diagnostics.Debug.WriteLine($"[Registry] Using uninstall.ps1: {uninstallCommand}");
+                        AppDiagnostics.Write($"[Registry] Using uninstall.ps1: {uninstallCommand}");
                     }
                     else
                     {
                         // Fallback - informuj użytkownika o ręcznym usunięciu
-                        uninstallCommand = $"cmd.exe /c echo Aby usunąć aplikację, usuń katalog: {installLocation} && pause";
+                        uninstallCommand = BuildManualUninstallCommand(installLocation);
                         key.SetValue("UninstallString", uninstallCommand);
                         key.SetValue("NoModify", 1, RegistryValueKind.DWord);
-                        System.Diagnostics.Debug.WriteLine($"[Registry] No uninstaller found, using manual message");
+                        AppDiagnostics.Write($"[Registry] No uninstaller found, using manual message");
                     }
                 }
 
@@ -102,24 +111,7 @@ namespace SUSModder.Core.Utilities
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Failed to register application: {ex.Message}");
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// Usuwa wpis aplikacji z rejestru
-        /// </summary>
-        public static bool UnregisterApplication()
-        {
-            try
-            {
-                Registry.CurrentUser.DeleteSubKeyTree(UNINSTALL_KEY, throwOnMissingSubKey: false);
-                return true;
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Failed to unregister application: {ex.Message}");
+                AppDiagnostics.Write($"Failed to register application: {ex.Message}");
                 return false;
             }
         }

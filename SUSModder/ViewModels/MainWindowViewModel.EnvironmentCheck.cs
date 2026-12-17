@@ -28,7 +28,7 @@ namespace SUSModder.ViewModels
             };
 
             var dialog = new EnvironmentCheckReportDialog(context, _localizationService);
-            var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+            var mainWindow = Services.Desktop.GetMainWindow();
             if (mainWindow == null)
             {
                 dialog.Show();

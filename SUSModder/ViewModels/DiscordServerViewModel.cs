@@ -1,4 +1,5 @@
-﻿using ReactiveUI;
+﻿using SUSModder.Core.Diagnostics;
+using ReactiveUI;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services.Localization;
 using Avalonia.Media.Imaging;
@@ -218,7 +219,7 @@ namespace SUSModder.ViewModels
 
             try
             {
-                System.Diagnostics.Debug.WriteLine($"[DiscordServerVM] Loading icon from: {IconPath}");
+                AppDiagnostics.Write($"[DiscordServerVM] Loading icon from: {IconPath}");
 
                 using var response = await _httpClient.GetAsync(IconPath);
                 if (response.IsSuccessStatusCode)
@@ -230,16 +231,16 @@ namespace SUSModder.ViewModels
 
                     IconBitmap = new Bitmap(memoryStream);
                     this.RaisePropertyChanged(nameof(HasIcon));
-                    System.Diagnostics.Debug.WriteLine($"[DiscordServerVM] Successfully loaded icon for: {Name}");
+                    AppDiagnostics.Write($"[DiscordServerVM] Successfully loaded icon for: {Name}");
                 }
                 else
                 {
-                    System.Diagnostics.Debug.WriteLine($"[DiscordServerVM] Failed to load icon for {Name}: HTTP {response.StatusCode}");
+                    AppDiagnostics.Write($"[DiscordServerVM] Failed to load icon for {Name}: HTTP {response.StatusCode}");
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[DiscordServerVM] Error loading icon for {Name}: {ex.Message}");
+                AppDiagnostics.Write($"[DiscordServerVM] Error loading icon for {Name}: {ex.Message}");
             }
             finally
             {

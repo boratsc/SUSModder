@@ -19,8 +19,6 @@ public sealed class BepInExLogAnalyzer
     // Maksymalna liczba zwracanych istotnych linii.
     private const int MaxCriticalLines = 500;
 
-    // Domyślna liczba dni – jeśli nie mamy startedAtUtc, bierzemy logi z ostatnich N godzin.
-    private static readonly TimeSpan DefaultLookback = TimeSpan.FromHours(2);
 
     // ── Wzorce benign (ignorowane) ──────────────────────────
     private static readonly HashSet<string> BenignMarkers = new(StringComparer.OrdinalIgnoreCase)
@@ -34,20 +32,6 @@ public sealed class BepInExLogAnalyzer
         "[Message:   BepInEx] BepInEx",                         // Informational
         "[Info   :   BepInEx]",                                 // Informational
         "[Info   :".Replace("   :", "   :"),                    // Fallback Info
-    };
-
-    // ── Wzorce krytyczne (realne awarie moda/BepInEx) ────────
-    private static readonly (string Marker, string Code)[] CriticalPatterns =
-    {
-        ("FileNotFoundException", DiagnosisCode.BepInExPluginLoadFailed),
-        ("DllNotFoundException", DiagnosisCode.BepInExPluginLoadFailed),
-        ("BadImageFormatException", DiagnosisCode.BepInExPluginLoadFailed),
-        ("Access to the path", DiagnosisCode.BepInExAccessDenied),
-        ("Access is denied", DiagnosisCode.BepInExAccessDenied),
-        ("UnauthorizedAccessException", DiagnosisCode.BepInExAccessDenied),
-        ("MissingMethodException", DiagnosisCode.BepInExPluginLoadFailed),
-        ("TypeLoadException", DiagnosisCode.BepInExPluginLoadFailed),
-        ("[Error  :".Replace("  :", "  :"), null!),             // Generic BepInEx error – reclassified niżej
     };
 
     /// <summary>
@@ -102,7 +86,10 @@ public sealed class BepInExLogAnalyzer
         // Dla małych plików czytaj całość
         if (fileInfo.Length <= MaxTailBytes)
         {
-            var allLines = File.ReadAllLines(filePath);
+            // FileShare.ReadWrite: BepInEx trzyma log otwarty do zapisu, ReadAllLines rzucałby IOException (log "Missing").
+            using var smallFs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var smallReader = new StreamReader(smallFs);
+            var allLines = smallReader.ReadToEnd().Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
             return FilterByTimestamp(allLines, startedAtUtc);
         }
 
@@ -140,9 +127,18 @@ public sealed class BepInExLogAnalyzer
     {
         var criticalCount = 0;
 
+        // HarmonyX skanuje assembly interop i loguje ReflectionTypeLoadException (wiele linii bez prefiksu "[").
+        // To szum przy starcie każdego moda IL2CPP, nie awaria pluginu.
+        var inHarmonyScanNoise = false;
+
         foreach (var line in lines)
         {
             if (string.IsNullOrWhiteSpace(line))
+                continue;
+
+            if (line.StartsWith('['))
+                inHarmonyScanNoise = line.Contains("HarmonyX] AccessTools.GetTypesFromAssembly");
+            if (inHarmonyScanNoise)
                 continue;
 
             // Sprawdź czy linia pasuje do benign markers
@@ -242,7 +238,8 @@ public sealed class BepInExLogAnalyzer
     {
         if (line.Contains("FileNotFoundException") || line.Contains("DllNotFoundException")
             || line.Contains("BadImageFormatException") || line.Contains("MissingMethodException")
-            || line.Contains("TypeLoadException"))
+            || line.Contains("TypeLoadException")
+            || line.Contains("Could not load file or assembly"))
             return DiagnosisCode.BepInExPluginLoadFailed;
 
         if (line.Contains("Access to the path") || line.Contains("Access is denied")

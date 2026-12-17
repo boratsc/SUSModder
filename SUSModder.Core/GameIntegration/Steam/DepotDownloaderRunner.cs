@@ -1,3 +1,4 @@
+using SUSModder.Core.Utilities;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Compression;
@@ -6,6 +7,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
+using SUSModder.Core.Services.Localization;
 
 namespace SUSModder.Core.GameIntegration.Steam;
 
@@ -26,9 +28,7 @@ public sealed partial class DepotDownloaderRunner
 
     private static readonly DdAccountConfigWriter ConfigWriter = new();
 
-    private static readonly string ToolsBaseDir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "SUSModder", "tools");
+    private static readonly string ToolsBaseDir = AppPaths.Local("tools");
 
     private static readonly string DepotDownloaderDir =
         Path.Combine(ToolsBaseDir, $"depotdownloader-{Version}");
@@ -118,7 +118,7 @@ public sealed partial class DepotDownloaderRunner
             "[DepotDownloader]",
             ct,
             pumpState,
-            process), ct);
+            () => process.StandardInput.Close()), ct);
 
         var stderrReader = Task.Run(() => PumpStreamAsync(
             process.StandardError.BaseStream,
@@ -127,32 +127,33 @@ public sealed partial class DepotDownloaderRunner
             "[DepotDownloader:ERR]",
             ct,
             pumpState,
-            process), ct);
+            () => process.StandardInput.Close()), ct);
 
         await RunToCompletionAsync(
             process,
             stdoutReader,
             stderrReader,
             outputLog,
-            log,
+            pumpState,
             ct,
             timeout ?? TimeSpan.FromMinutes(45));
     }
 
-    private sealed class StreamPumpState
+    internal sealed class StreamPumpState
     {
+        public readonly Lock Sync = new();
         public bool TwofaHandled;
         public int FilesDownloaded;
     }
 
-    private async Task PumpStreamAsync(
+    internal async Task PumpStreamAsync(
         Stream stream,
         StringBuilder outputLog,
         IDiagnosticsOutput? log,
         string prefix,
         CancellationToken ct,
         StreamPumpState state,
-        Process process)
+        Action closeInput)
     {
         var buffer = new byte[4096];
         var textBuf = new StringBuilder();
@@ -168,13 +169,20 @@ public sealed partial class DepotDownloaderRunner
 
                 var decoded = outputDecoder.Decode(buffer, bytesRead);
                 textBuf.Append(decoded);
-                outputLog.Append(decoded);
-
-                if (!state.TwofaHandled && ContainsTwoFactorPrompt(textBuf.ToString()))
+                var promptDetected = ContainsTwoFactorPrompt(textBuf.ToString());
+                bool handleTwofa;
+                lock (state.Sync)
                 {
-                    state.TwofaHandled = true;
+                    outputLog.Append(decoded);
+                    handleTwofa = promptDetected && !state.TwofaHandled;
+                    if (handleTwofa)
+                        state.TwofaHandled = true;
+                }
+
+                if (handleTwofa)
+                {
+                    try { closeInput(); } catch { }
                     log?.Write("[DepotDownloader] Wymagany kod Steam Guard — użyj logowania QR.");
-                    try { process.StandardInput.Close(); } catch { }
                     textBuf.Clear();
                     continue;
                 }
@@ -184,8 +192,10 @@ public sealed partial class DepotDownloaderRunner
                     if (line.StartsWith("[+]", StringComparison.Ordinal))
                     {
                         var fileName = line[3..].Trim();
-                        state.FilesDownloaded++;
-                        OnProgress?.Invoke(new DepotDownloadProgress(state.FilesDownloaded, fileName));
+                        int filesDownloaded;
+                        lock (state.Sync)
+                            filesDownloaded = ++state.FilesDownloaded;
+                        OnProgress?.Invoke(new DepotDownloadProgress(filesDownloaded, fileName));
                         return;
                     }
 
@@ -198,8 +208,11 @@ public sealed partial class DepotDownloaderRunner
                             out var percent))
                     {
                         var fileName = progressMatch.Groups["file"].Value.Trim();
+                        int filesDownloaded;
+                        lock (state.Sync)
+                            filesDownloaded = state.FilesDownloaded;
                         OnProgress?.Invoke(new DepotDownloadProgress(
-                            state.FilesDownloaded,
+                            filesDownloaded,
                             string.IsNullOrWhiteSpace(fileName) ? null : fileName,
                             percent));
                     }
@@ -250,7 +263,7 @@ public sealed partial class DepotDownloaderRunner
         Task stdoutReader,
         Task stderrReader,
         StringBuilder outputLog,
-        IDiagnosticsOutput? log,
+        StreamPumpState state,
         CancellationToken ct,
         TimeSpan timeout)
     {
@@ -259,6 +272,7 @@ public sealed partial class DepotDownloaderRunner
             var processTask = process.WaitForExitAsync(ct);
             var timeoutTask = Task.Delay(timeout, ct);
             var completed = await Task.WhenAny(processTask, timeoutTask);
+            ct.ThrowIfCancellationRequested();
 
             if (completed == timeoutTask)
             {
@@ -267,23 +281,25 @@ public sealed partial class DepotDownloaderRunner
                     $"DepotDownloader przekroczył limit czasu ({timeout.TotalMinutes:0} min).");
             }
 
-            await stdoutReader;
-            await stderrReader;
+            await processTask;
+            await Task.WhenAll(stdoutReader, stderrReader);
 
             ConfigWriter.BackupToCache();
 
             if (process.ExitCode != 0)
             {
-                var logText = outputLog.ToString();
+                string logText;
+                lock (state.Sync)
+                    logText = outputLog.ToString();
                 if (ContainsTwoFactorPrompt(logText))
                 {
-                    throw new InvalidOperationException(
-                        "Wymagane logowanie Steam (QR). Sesja wygasła — zaloguj się ponownie.");
+                    throw new DepotDownloaderExitedException(
+                        CoreText.Get("ModOperations.Vanilla.DepotDownloader.QrRequired"));
                 }
 
                 var errorDetail = ParseDdError(logText);
-                throw new InvalidOperationException(
-                    $"DepotDownloader zakończył się kodem {process.ExitCode}: {errorDetail}");
+                throw new DepotDownloaderExitedException(
+                    CoreText.GetFormatted("ModOperations.Vanilla.DepotDownloader.ExitCode", process.ExitCode, errorDetail));
             }
 
             var username = TryGetUsername(process.StartInfo.ArgumentList);
@@ -311,15 +327,15 @@ public sealed partial class DepotDownloaderRunner
     public static string ParseDdError(string output)
     {
         if (output.Contains("InvalidPassword", StringComparison.OrdinalIgnoreCase))
-            return "Nieprawidłowe hasło Steam lub wygasły token. Zaloguj się ponownie przez QR.";
+            return CoreText.Get("ModOperations.Vanilla.DepotDownloader.InvalidPassword");
         if (output.Contains("RateLimitExceeded", StringComparison.OrdinalIgnoreCase))
-            return "Zbyt wiele prób logowania. Poczekaj ok. 15 minut.";
+            return CoreText.Get("ModOperations.Vanilla.DepotDownloader.RateLimit");
         if (output.Contains("not available from this account", StringComparison.OrdinalIgnoreCase))
-            return "Twoje konto Steam nie posiada Among Us w bibliotece.";
+            return CoreText.Get("ModOperations.Vanilla.DepotDownloader.NotOwned");
         if (output.Contains("TwoFactorCodeMismatch", StringComparison.OrdinalIgnoreCase))
-            return "Nieprawidłowy kod Steam Guard.";
+            return CoreText.Get("ModOperations.Vanilla.DepotDownloader.TwoFactorMismatch");
         if (output.Contains("AccountLogonDenied", StringComparison.OrdinalIgnoreCase))
-            return "Steam Guard odrzucił logowanie. Zaloguj się ponownie przez QR.";
+            return CoreText.Get("ModOperations.Vanilla.DepotDownloader.LogonDenied");
 
         var lastLines = output.Split('\n').Where(l => !string.IsNullOrWhiteSpace(l)).TakeLast(3);
         return string.Join(" | ", lastLines);
@@ -460,18 +476,16 @@ public sealed partial class DepotDownloaderRunner
                 await downloadStream.CopyToAsync(fileStream, ct);
             }
 
-            using var sha = SHA256.Create();
-            await using var verifyStream = File.OpenRead(tmpPath);
-            var hash = await sha.ComputeHashAsync(verifyStream, ct);
-            var actualHex = Convert.ToHexString(hash).ToLowerInvariant();
+            var actualHex = await Sha256Verifier.ComputeFileHexAsync(tmpPath, ct);
             if (!string.Equals(actualHex, expectedSha256, StringComparison.OrdinalIgnoreCase))
             {
-                File.Delete(tmpPath);
+                try { File.Delete(tmpPath); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
                 throw new InvalidOperationException(
                     $"Weryfikacja DepotDownloader nie powiodła się: oczekiwano {expectedSha256}, otrzymano {actualHex}");
             }
 
-            verifyStream.Close();
             File.Move(tmpPath, zipPath, overwrite: true);
             ZipFile.ExtractToDirectory(zipPath, DepotDownloaderDir, overwriteFiles: true);
             File.Delete(zipPath);
@@ -494,3 +508,9 @@ public sealed partial class DepotDownloaderRunner
         }
     }
 }
+
+/// <summary>
+/// Błąd zgłoszony dopiero po potwierdzonym wyjściu procesu DepotDownloader (zaczekano na exit i strumienie):
+/// proces nie pisze już do katalogu pobierania. Przerwanie przez Kill bez czekania nie używa tego typu.
+/// </summary>
+public sealed class DepotDownloaderExitedException(string message) : InvalidOperationException(message);

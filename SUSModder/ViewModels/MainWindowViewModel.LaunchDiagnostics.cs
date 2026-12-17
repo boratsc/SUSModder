@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -376,7 +375,7 @@ public partial class MainWindowViewModel
 
     public async Task AnalyzeProblemAsync()
     {
-        if (string.IsNullOrWhiteSpace(AiSupportProblem) || AiSupportProblem.Length < 10)
+        if (string.IsNullOrWhiteSpace(AiSupportProblem) || AiSupportProblem.Length < SUSModder.Core.Api.Support.SupportDiagnosticContextBuilder.MinProblemLength)
         {
             AiSupportResultSummary = _localizationService.Get("AiSupport.Errors.Validation");
             return;
@@ -458,7 +457,7 @@ public partial class MainWindowViewModel
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[AiSupport] Error: {ex.Message}");
+            AppDiagnostics.Write($"[AiSupport] Error: {ex.Message}");
             AiSupportResultSummary = _localizationService.Get("AiSupport.Errors.ServiceUnavailable");
         }
         finally
@@ -500,7 +499,7 @@ public partial class MainWindowViewModel
         var modConfig = GetCurrentModConfig();
         if (modConfig != null && !string.IsNullOrWhiteSpace(modConfig.InstallPath))
         {
-            Process.Start("explorer.exe", modConfig.InstallPath);
+            Services.Desktop.OpenFolder(modConfig.InstallPath);
         }
     }
 
@@ -514,7 +513,7 @@ public partial class MainWindowViewModel
         {
             var bepInExDir = Path.Combine(modConfig.InstallPath, "BepInEx");
             if (Directory.Exists(bepInExDir))
-                Process.Start("explorer.exe", bepInExDir);
+                Services.Desktop.OpenFolder(bepInExDir);
         }
     }
 
@@ -531,16 +530,14 @@ public partial class MainWindowViewModel
     {
         if (_lastLaunchResult == null) return;
 
-        var outputDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "SUSModder", "support");
+        var outputDir = SUSModder.Core.Utilities.AppPaths.Roaming("support");
 
         var bundleService = new SupportBundleService();
         var bundlePath = await bundleService.GenerateBundleAsync(_lastLaunchResult, outputDir, anonymize: true);
 
         if (bundlePath != null)
         {
-            Process.Start("explorer.exe", $"/select,\"{bundlePath}\"");
+            Services.Desktop.RevealInExplorer(bundlePath);
         }
     }
 

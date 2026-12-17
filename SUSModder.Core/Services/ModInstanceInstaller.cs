@@ -17,7 +17,7 @@ namespace SUSModder.Core.Services
     /// <summary>
     /// Tworzy i utrzymuje lokalne instancje modpacków bez nadpisywania katalogowego InstallPath moda.
     /// </summary>
-    public sealed class ModInstanceInstaller
+    public sealed partial class ModInstanceInstaller
     {
         private readonly IModInstanceRepository _instances;
         private readonly DllReleaseResolver? _resolver;
@@ -84,22 +84,37 @@ namespace SUSModder.Core.Services
             userCallbacks ??= new ModManagerUserCallbacks();
 
             var installPath = ResolveInstallPath(displayName, requestedInstallPath);
+            // Równoległa instalacja do tego samego katalogu odpada od razu, inaczej jej sprzątanie skasowałoby cudze pliki.
+            using var pathClaim = ClaimInstallPath(installPath);
             EnsurePathCanBeUsedForNewInstance(installPath);
 
-            log.Write($"[ModInstanceInstaller] Instaluję instancję '{displayName}' do: {installPath}");
-            var installResult = await _fullModInstaller.InstallAsync(
-                fullMod,
-                installPath,
-                platform,
-                progress,
-                log,
-                userCallbacks,
-                onSpeedUpdate);
+            // Naprawa sprząta własnymi siłami (potrzebuje plików do wznowienia), reszta nie zostawia osieroconego katalogu.
+            var cleanupOnFailure = !ModInstanceOrigins.IsRepairInProgress(string.IsNullOrWhiteSpace(origin) ? "manual" : origin.Trim());
+            var targetExisted = Directory.Exists(installPath);
 
-            if (!installResult.Success)
+            log.Write($"[ModInstanceInstaller] Instaluję instancję '{displayName}' do: {installPath}");
+            try
             {
-                throw new InvalidOperationException(
-                    installResult.ErrorMessage ?? "mod_instance_install_failed");
+                var installResult = await _fullModInstaller.InstallAsync(
+                    fullMod,
+                    installPath,
+                    platform,
+                    progress,
+                    log,
+                    userCallbacks,
+                    onSpeedUpdate);
+
+                if (!installResult.Success)
+                {
+                    throw new InvalidOperationException(
+                        installResult.ErrorMessage ?? "mod_instance_install_failed");
+                }
+            }
+            catch
+            {
+                if (cleanupOnFailure)
+                    CleanupFailedNewInstall(installPath, targetExisted, log);
+                throw;
             }
 
             var now = DateTime.UtcNow.ToString("O");
@@ -122,26 +137,36 @@ namespace SUSModder.Core.Services
                 UpdatedAt = now
             };
 
-            _instances.AddInstance(instance);
+            try
+            {
+                _instances.AddInstance(instance);
+            }
+            catch
+            {
+                // Pliki są już na dysku, a wpisu nie ma: bez sprzątania ponowna próba trafiłaby na mod_instance_target_not_empty.
+                if (cleanupOnFailure)
+                    CleanupFailedNewInstall(installPath, targetExisted, log);
+                throw;
+            }
             try
             {
                 await SaveInstallationMapV2Async(instance, fullMod, log);
             }
             catch (Exception ex)
             {
-                // Naprawa tworzy tymczasowy nowy wpis; bez mapy nie może być gotowym zestawem ani osieroconym duplikatem.
-                if (ModInstanceOrigins.IsRepairInProgress(instance.Origin))
+                // Bez mapy wpis nie ma dowodu własności (aktualizacje odmówią), a wołający i tak traktują wyjątek jako
+                // porażkę instalacji: wpis nie może zostać w bazie. Naprawa tworzy tymczasowy wpis, który też znika.
+                try
                 {
-                    try
-                    {
-                        _instances.DeleteInstance(instance.InstanceId);
-                    }
-                    catch (Exception rollbackEx)
-                    {
-                        log.Write($"[ModInstanceInstaller] Nie udało się cofnąć wpisu naprawy {instance.InstanceId}: {rollbackEx.Message}");
-                    }
-                    throw new RepairInstallationMapSaveException(instance, ex);
+                    _instances.DeleteInstance(instance.InstanceId);
                 }
+                catch (Exception rollbackEx)
+                {
+                    log.Write($"[ModInstanceInstaller] Nie udało się cofnąć wpisu {instance.InstanceId}: {rollbackEx.Message}");
+                }
+                if (ModInstanceOrigins.IsRepairInProgress(instance.Origin))
+                    throw new RepairInstallationMapSaveException(instance, ex);
+                CleanupFailedNewInstall(installPath, targetExisted, log);
                 throw;
             }
 
@@ -205,16 +230,6 @@ namespace SUSModder.Core.Services
             return pending;
         }
 
-        /// <summary>
-        /// Zapis mapy padł dopiero po utworzeniu/aktualizacji wpisu naprawy. Wyjątek niesie ID i katalog tej próby,
-        /// dzięki czemu wywołujący może usunąć także częściowy plik mapy, ale tylko we wcześniej pustym celu.
-        /// </summary>
-        internal sealed class RepairInstallationMapSaveException(ModInstance instance, Exception innerException)
-            : Exception(innerException.Message, innerException)
-        {
-            public ModInstance Instance { get; } = instance;
-        }
-
         private static void EnsureRepairFolderBelongsToInstance(string path, string instanceId)
         {
             if (!Directory.Exists(path))
@@ -231,19 +246,9 @@ namespace SUSModder.Core.Services
                 }
             }
 
-            var pending = new Stack<string>();
-            pending.Push(path);
-            while (pending.Count > 0)
-            {
-                foreach (var entry in Directory.EnumerateFileSystemEntries(pending.Pop()))
-                {
-                    var attributes = File.GetAttributes(entry);
-                    if (attributes.HasFlag(FileAttributes.ReparsePoint))
-                        throw new InvalidOperationException("mod_pack_repair_path_is_link");
-                    if (attributes.HasFlag(FileAttributes.Directory))
-                        pending.Push(entry);
-                }
-            }
+            // Wspólny skan o semantyce kanonu (błąd IO = "jest link", fail-closed).
+            if (RepairSessionCopyGuard.HasAnyReparsePoint(path))
+                throw new InvalidOperationException("mod_pack_repair_path_is_link");
         }
 
         public async Task<ModInstanceDll> InstallDllToInstanceAsync(
@@ -300,7 +305,7 @@ namespace SUSModder.Core.Services
             return row;
         }
 
-        public async Task RenameInstanceAsync(string instanceId, string displayName, IDiagnosticsOutput? log = null)
+        public async Task<RenameInstanceResult> RenameInstanceAsync(string instanceId, string displayName, IDiagnosticsOutput? log = null)
         {
             if (string.IsNullOrWhiteSpace(displayName))
                 throw new ArgumentException("mod_instance_display_name_required", nameof(displayName));
@@ -311,7 +316,19 @@ namespace SUSModder.Core.Services
 
             _instances.RenameInstance(instanceId, displayName.Trim());
             instance.DisplayName = displayName.Trim();
-            await UpdateInstallationMapMetadataAsync(instance, log);
+            try
+            {
+                return new RenameInstanceResult(await UpdateInstallationMapMetadataAsync(instance));
+            }
+            catch (DirectoryNotFoundException)
+            {
+                return new RenameInstanceResult(RenameMapStatus.Missing);
+            }
+            catch (Exception ex)
+            {
+                log.Write("[ModInstanceInstaller] Nie udało się zaktualizować mapy po zmianie nazwy.");
+                return new RenameInstanceResult(RenameMapStatus.Failed, ex);
+            }
         }
 
         public async Task DeleteInstanceAsync(
@@ -340,16 +357,36 @@ namespace SUSModder.Core.Services
         /// Chroni przed skasowaniem cudzego folderu (mapa z innym InstanceId).
         /// Brak mapy lub puste InstanceId nie blokuje usuwania — tylko log + best-effort heal.
         /// </summary>
-        private static async Task EnsureSafeToDeleteInstanceFilesAsync(ModInstance instance, IDiagnosticsOutput log)
+        internal static async Task EnsureSafeToDeleteInstanceFilesAsync(ModInstance instance, IDiagnosticsOutput log)
         {
-            var (map, mapDirectory) = await LoadInstallationMapForInstanceAsync(instance.InstallPath);
-
-            if (map != null &&
-                !string.IsNullOrWhiteSpace(map.InstanceId) &&
-                !string.Equals(map.InstanceId, instance.InstanceId, StringComparison.OrdinalIgnoreCase))
+            var rootMap = await InstallationMapManager.ReadStrictAsync(instance.InstallPath);
+            InstallationMap? nestedMap;
+            var nestedDirectory = Path.Combine(instance.InstallPath, "AmongUs");
+            try
             {
-                throw new InvalidOperationException("mod_instance_delete_map_mismatch");
+                File.GetAttributes(nestedDirectory);
             }
+            catch (FileNotFoundException)
+            {
+                nestedDirectory = string.Empty;
+            }
+            catch (DirectoryNotFoundException)
+            {
+                nestedDirectory = string.Empty;
+            }
+            nestedMap = string.IsNullOrEmpty(nestedDirectory)
+                ? null
+                : await InstallationMapManager.ReadStrictAsync(nestedDirectory);
+
+            foreach (var candidate in new[] { rootMap, nestedMap })
+            {
+                if (candidate != null && !string.IsNullOrWhiteSpace(candidate.InstanceId) &&
+                    !string.Equals(candidate.InstanceId, instance.InstanceId, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("mod_instance_delete_map_mismatch");
+            }
+
+            var map = rootMap ?? nestedMap;
+            var mapDirectory = rootMap != null ? instance.InstallPath : nestedDirectory;
 
             if (map == null)
             {
@@ -360,16 +397,32 @@ namespace SUSModder.Core.Services
             if (string.IsNullOrWhiteSpace(map.InstanceId) && !string.IsNullOrWhiteSpace(mapDirectory))
             {
                 log.Write($"[ModInstanceInstaller] Mapa bez InstanceId przy usuwaniu {instance.InstanceId} — dopisuję i kontynuuję.");
+                var mismatch = false;
                 try
                 {
-                    map.InstanceId = instance.InstanceId;
-                    map.Version = string.IsNullOrWhiteSpace(map.Version) ? "2.0" : map.Version;
-                    await InstallationMapManager.SaveInstallationMapAsync(mapDirectory, map);
+                    var status = await InstallationMapManager.UpdateInstallationMapAsync(mapDirectory, current =>
+                    {
+                        if (!string.IsNullOrWhiteSpace(current.InstanceId))
+                        {
+                            mismatch = !string.Equals(current.InstanceId, instance.InstanceId, StringComparison.OrdinalIgnoreCase);
+                            return false;
+                        }
+
+                        current.InstanceId = instance.InstanceId;
+                        current.Version = string.IsNullOrWhiteSpace(current.Version) ? "2.0" : current.Version;
+                        return true;
+                    });
+                    if (status == InstallationMapManager.UpdateStatus.Missing)
+                        throw new InvalidOperationException("mod_instance_delete_map_changed");
                 }
                 catch (Exception ex)
                 {
                     log.Write($"[ModInstanceInstaller] Nie udało się dopisać InstanceId do mapy: {ex.Message}");
+                    throw;
                 }
+
+                if (mismatch)
+                    throw new InvalidOperationException("mod_instance_delete_map_mismatch");
             }
         }
 
@@ -422,12 +475,43 @@ namespace SUSModder.Core.Services
             log ??= NoOpDiagnosticsOutput.Instance;
             userCallbacks ??= new ModManagerUserCallbacks();
 
+            // Dwie aktualizacje tej samej instancji naraz przenosiłyby ten sam katalog do kopii,
+            // instalowały i cofały na sobie nawzajem (SUS-4). Druga dostaje odmowę zamiast czekać,
+            // bo jej plan (wiersze DLL, wersja) pochodzi sprzed pierwszej.
+            if (!TryEnterInstanceUpdate(instanceId))
+                throw new InvalidOperationException("mod_instance_update_in_progress");
+            try
+            {
+                await UpdateInstanceCoreAsync(instanceId, updatedFullMod, catalogMods, platform, progress, log,
+                    userCallbacks, onSpeedUpdate, dllIdsHandledByCaller);
+            }
+            finally
+            {
+                ExitInstanceUpdate(instanceId);
+            }
+        }
+
+        private async Task UpdateInstanceCoreAsync(
+            string instanceId,
+            ModConfiguration updatedFullMod,
+            IReadOnlyList<ModConfiguration> catalogMods,
+            string platform,
+            IProgressReporter progress,
+            IDiagnosticsOutput log,
+            ModManagerUserCallbacks userCallbacks,
+            Action<string>? onSpeedUpdate,
+            IReadOnlySet<int>? dllIdsHandledByCaller)
+        {
             var instance = _instances.GetInstance(instanceId)
                 ?? throw new InvalidOperationException("mod_instance_not_found");
 
             var installPath = instance.InstallPath;
             if (string.IsNullOrWhiteSpace(installPath))
                 throw new InvalidOperationException("mod_instance_missing_install_path");
+
+            // Przerwana wcześniej aktualizacja (crash/kill) musi zostać domknięta, zanim ta sama
+            // instancja zostanie znowu przeniesiona do kopii - inaczej stan z dysku i z bazy się rozjedzie.
+            instance = RecoverInterruptedUpdate(instance, log);
 
             var dllRows = _instances.GetDlls(instanceId).ToList();
             var dllAutoUpdateFlags = await CaptureDllAutoUpdateFlagsAsync(instance);
@@ -441,9 +525,30 @@ namespace SUSModder.Core.Services
             var oldAmongVersion = instance.AmongVersion;
             var oldUpdatedAt = instance.UpdatedAt;
             var databaseUpdateAttempted = false;
+            var journalPath = UpdateJournalPath(installPath);
             if (Directory.Exists(installPath))
             {
-                Directory.Move(installPath, backupPath);
+                // Dziennik przed przeniesieniem: po crashu wiadomo, czyja jest kopia i czy baza
+                // zdążyła przyjąć nową wersję.
+                WriteUpdateJournal(journalPath, new InstanceUpdateJournal
+                {
+                    InstanceId = instance.InstanceId,
+                    BackupPath = backupPath,
+                    OldVersion = oldVersion,
+                    OldAmongVersion = oldAmongVersion,
+                    NewVersion = updatedFullMod.ModVersion ?? oldVersion,
+                    NewAmongVersion = updatedFullMod.AmongVersion ?? oldAmongVersion,
+                    Phase = InstanceUpdateJournal.PhaseInstalling
+                });
+                try
+                {
+                    Directory.Move(installPath, backupPath);
+                }
+                catch
+                {
+                    TryDeleteFile(journalPath, log);
+                    throw;
+                }
                 hasBackup = true;
             }
             else if (File.Exists(installPath))
@@ -465,6 +570,9 @@ namespace SUSModder.Core.Services
                     onSpeedUpdate);
                 if (!result.Success)
                     throw new InvalidOperationException(result.ErrorMessage ?? "mod_instance_install_failed");
+                // Jak w ModInstallTransaction: sukces bez żadnych plików to porażka, kopia jest wtedy jedyną kopią danych.
+                if (!(Directory.Exists(installPath) && Directory.EnumerateFileSystemEntries(installPath).Any()))
+                    throw new InvalidOperationException("mod_instance_install_empty");
 
                 instance.FullModVersion = updatedFullMod.ModVersion ?? instance.FullModVersion;
                 instance.AmongVersion = updatedFullMod.AmongVersion ?? instance.AmongVersion;
@@ -472,6 +580,8 @@ namespace SUSModder.Core.Services
                 await SaveInstallationMapV2Async(instance, updatedFullMod, log);
                 databaseUpdateAttempted = true;
                 _instances.UpdateInstance(instance);
+                if (hasBackup)
+                    MarkUpdateJournalCommitted(journalPath, log);
             }
             catch (Exception updateException)
             {
@@ -481,8 +591,9 @@ namespace SUSModder.Core.Services
                 var rollbackErrors = new List<Exception>();
                 try
                 {
+                    // Zapis kompensujący przywraca też UpdatedAt (UpdateInstance stemplowałby bieżący czas).
                     if (databaseUpdateAttempted)
-                        _instances.UpdateInstance(instance);
+                        _instances.RestoreInstance(instance);
                 }
                 catch (Exception ex)
                 {
@@ -499,6 +610,9 @@ namespace SUSModder.Core.Services
                 {
                     rollbackErrors.Add(ex);
                 }
+                // Dziennik zostaje, gdy pliki nie wróciły: następna aktualizacja domknie stan.
+                if (rollbackErrors.Count == 0 && hasBackup)
+                    TryDeleteFile(journalPath, log);
                 if (rollbackErrors.Count > 0)
                     throw new IOException($"mod_instance_restore_failed: backup={backupPath}; cause={updateException.Message}; rollback={string.Join("; ", rollbackErrors.Select(e => e.Message))}",
                         new AggregateException(new[] { updateException }.Concat(rollbackErrors)));
@@ -511,6 +625,8 @@ namespace SUSModder.Core.Services
             foreach (var row in dllRows.Where(row => row.DllModId is int id && dllIdsHandledByCaller?.Contains(id) == true))
                 _instances.RemoveDll(row.Id);
 
+            // Kopia starej wersji jest jedynym źródłem dodatków, których nie udało się przywrócić.
+            var dllRestoreIncomplete = false;
             if (_dllInstaller != null && dllRows.Count > 0)
             {
                 var dllIndex = 0;
@@ -523,6 +639,7 @@ namespace SUSModder.Core.Services
                     if (dllMod == null)
                     {
                         _instances.RemoveDll(row.Id);
+                        dllRestoreIncomplete = true;
                         log.Write($"[ModInstanceInstaller] Ostrzeżenie: nie przywrócono DLL#{row.DllModId}, brak w katalogu.");
                         continue;
                     }
@@ -535,6 +652,7 @@ namespace SUSModder.Core.Services
                         if (resolution?.Kind != DllResolutionKind.Matched || resolution.PinnedConfig == null)
                         {
                             _instances.RemoveDll(row.Id);
+                            dllRestoreIncomplete = true;
                             log.Write($"[ModInstanceInstaller] Ostrzeżenie: nie przywrócono DLL {row.DllName}: {resolution?.Kind.ToString() ?? "ServerUnavailable"}.");
                             continue;
                         }
@@ -545,6 +663,7 @@ namespace SUSModder.Core.Services
                     catch (Exception ex)
                     {
                         _instances.RemoveDll(row.Id);
+                        dllRestoreIncomplete = true;
                         log.Write($"[ModInstanceInstaller] Ostrzeżenie: nie udało się przywrócić DLL {row.DllName}: {ex.Message}");
                     }
                 }
@@ -554,14 +673,23 @@ namespace SUSModder.Core.Services
             log.Write($"[ModInstanceInstaller] Zaktualizowano instancję {instance.InstanceId} do {instance.FullModVersion}.");
             if (hasBackup)
             {
-                try
+                if (dllRestoreIncomplete)
                 {
-                    Directory.Delete(backupPath, recursive: true);
+                    // Kopia zostaje; skan pozostałości przy starcie pokaże ją użytkownikowi.
+                    log.Write($"[ModInstanceInstaller] Nie wszystkie DLL wróciły - zachowuję kopię poprzedniej wersji: {backupPath}");
                 }
-                catch (Exception ex)
+                else
                 {
-                    log.Write($"[ModInstanceInstaller] Nie udało się usunąć kopii {backupPath}: {ex.Message}");
+                    try
+                    {
+                        Directory.Delete(backupPath, recursive: true);
+                    }
+                    catch (Exception ex)
+                    {
+                        log.Write($"[ModInstanceInstaller] Nie udało się usunąć kopii {backupPath}: {ex.Message}");
+                    }
                 }
+                TryDeleteFile(journalPath, log);
             }
         }
 
@@ -584,195 +712,17 @@ namespace SUSModder.Core.Services
 
         internal static async Task ApplyDllAutoUpdateFlagAsync(string installPath, int dllModId, bool autoUpdateEnabled)
         {
-            var map = await InstallationMapManager.LoadInstallationMapAsync(installPath);
-            var dll = map?.InstalledDlls.FirstOrDefault(d => d.ModId == dllModId);
-            if (map == null || dll == null)
+            if (string.IsNullOrEmpty(installPath) || !Directory.Exists(installPath))
                 return;
 
-            dll.AutoUpdateEnabled = autoUpdateEnabled;
-            await InstallationMapManager.SaveInstallationMapAsync(installPath, map);
-        }
-
-        public async Task<ModInstance> CloneInstanceAsync(
-            string sourceInstanceId,
-            ModInstanceCloneOptions options,
-            IProgressReporter? progress = null,
-            IDiagnosticsOutput? log = null)
-        {
-            if (options == null) throw new ArgumentNullException(nameof(options));
-            if (string.IsNullOrWhiteSpace(options.NewDisplayName))
-                throw new ArgumentException("mod_instance_display_name_required", nameof(options));
-
-            log ??= NoOpDiagnosticsOutput.Instance;
-            progress ??= NoOpProgressReporter.Instance;
-
-            var source = _instances.GetInstance(sourceInstanceId)
-                ?? throw new InvalidOperationException("mod_instance_not_found");
-
-            if (!Directory.Exists(source.InstallPath))
-                throw new DirectoryNotFoundException("mod_instance_source_missing");
-
-            var sourceMap = await InstallationMapManager.LoadInstallationMapAsync(source.InstallPath);
-            if (sourceMap != null &&
-                !string.IsNullOrWhiteSpace(sourceMap.InstanceId) &&
-                !string.Equals(sourceMap.InstanceId, source.InstanceId, StringComparison.OrdinalIgnoreCase))
+            await InstallationMapManager.UpdateInstallationMapAsync(installPath, map =>
             {
-                throw new InvalidOperationException("mod_instance_clone_map_mismatch");
-            }
-
-            var newDisplayName = options.NewDisplayName.Trim();
-            var targetPath = ResolveInstallPath(newDisplayName, requestedInstallPath: null);
-            EnsurePathCanBeUsedForNewInstance(targetPath);
-
-            log.Write($"[ModInstanceInstaller] Klonuję '{source.DisplayName}' → '{newDisplayName}' ({targetPath})");
-            progress.Report(10, "copy");
-            CopyDirectoryRecursive(source.InstallPath, targetPath);
-
-            var sourceDllRows = _instances.GetDlls(sourceInstanceId);
-            if (!options.CopyDlls)
-            {
-                foreach (var dll in sourceDllRows)
-                    TryDeleteDllFile(targetPath, dll.InstalledPath);
-            }
-
-            var now = DateTime.UtcNow.ToString("O");
-            var clone = new ModInstance
-            {
-                InstanceId = Guid.NewGuid().ToString("D"),
-                DisplayName = newDisplayName,
-                BaseModId = source.BaseModId,
-                BaseModName = source.BaseModName,
-                FullModVersion = source.FullModVersion,
-                AmongVersion = source.AmongVersion,
-                Platform = source.Platform,
-                InstallPath = targetPath,
-                Origin = "clone",
-                SourcePackCode = source.SourcePackCode,
-                PinnedVersion = options.CopyPinnedVersion ? source.PinnedVersion : null,
-                AutoUpdateEnabled = options.CopyPinnedVersion && source.AutoUpdateEnabled,
-                Notes = source.Notes,
-                CreatedAt = now,
-                UpdatedAt = now
-            };
-
-            _instances.AddInstance(clone);
-
-            if (options.CopyDlls)
-            {
-                foreach (var dll in sourceDllRows)
-                {
-                    _instances.AddDll(new ModInstanceDll
-                    {
-                        InstanceId = clone.InstanceId,
-                        DllModId = dll.DllModId,
-                        DllName = dll.DllName,
-                        DllVersion = dll.DllVersion,
-                        Source = dll.Source,
-                        Sha256 = dll.Sha256,
-                        VtStatus = dll.VtStatus,
-                        InstalledPath = dll.InstalledPath,
-                        CreatedAt = now
-                    });
-                }
-            }
-
-            if (options.CopyTouConfig)
-            {
-                foreach (var cfg in _instances.GetConfigs(sourceInstanceId))
-                {
-                    _instances.AddConfig(new ModInstanceConfig
-                    {
-                        InstanceId = clone.InstanceId,
-                        ConfigType = cfg.ConfigType,
-                        ConfigName = cfg.ConfigName,
-                        ConfigJson = cfg.ConfigJson,
-                        CreatedAt = now,
-                        UpdatedAt = now
-                    });
-                }
-            }
-
-            progress.Report(90, "map");
-            await SaveClonedInstallationMapAsync(source, clone, options, sourceMap, log);
-
-            log.Write($"[ModInstanceInstaller] Sklonowano instancję {clone.InstanceId} ({clone.DisplayName}).");
-            progress.Report(100, "done");
-            return clone;
-        }
-
-        private static async Task SaveClonedInstallationMapAsync(
-            ModInstance source,
-            ModInstance clone,
-            ModInstanceCloneOptions options,
-            InstallationMap? sourceMap,
-            IDiagnosticsOutput log)
-        {
-            var map = await InstallationMapManager.LoadInstallationMapAsync(clone.InstallPath) ?? new InstallationMap();
-            map.Version = "2.0";
-            map.InstanceId = clone.InstanceId;
-            map.DisplayName = clone.DisplayName;
-            map.Origin = "clone";
-            map.SourcePackCode = clone.SourcePackCode;
-            map.Platform = clone.Platform;
-            map.InstalledAt = DateTime.Now;
-            map.InstalledBy = string.IsNullOrWhiteSpace(map.InstalledBy) ? "SUSModder" : map.InstalledBy;
-
-            if (sourceMap?.FullMod != null)
-            {
-                map.FullMod = new FullModInstallation
-                {
-                    ModId = sourceMap.FullMod.ModId,
-                    ModName = sourceMap.FullMod.ModName,
-                    ModVersion = sourceMap.FullMod.ModVersion,
-                    AmongVersion = sourceMap.FullMod.AmongVersion,
-                    InstallPath = clone.InstallPath,
-                    InstalledFrom = sourceMap.FullMod.InstalledFrom,
-                    LastUpdated = DateTime.Now,
-                    AutoUpdateEnabled = clone.AutoUpdateEnabled,
-                    PinnedInstallVersion = clone.PinnedVersion
-                };
-            }
-
-            map.Metadata ??= new InstallationMetadata();
-            map.Metadata.Notes = clone.Notes;
-
-            if (!options.CopyDlls)
-                map.InstalledDlls = new List<DllModInstallation>();
-            else if (sourceMap?.InstalledDlls != null)
-                map.InstalledDlls = sourceMap.InstalledDlls.Select(d => new DllModInstallation
-                {
-                    ModId = d.ModId,
-                    ModName = d.ModName,
-                    ModVersion = d.ModVersion,
-                    InstallPath = d.InstallPath,
-                    InstalledFrom = d.InstalledFrom,
-                    InstalledAt = d.InstalledAt,
-                    LastUpdated = DateTime.Now
-                }).ToList();
-
-            await InstallationMapManager.SaveInstallationMapAsync(clone.InstallPath, map);
-            log.Write($"[ModInstanceInstaller] Zapisano mapę sklonowanej instancji: {clone.InstallPath}");
-        }
-
-        private static void CopyDirectoryRecursive(string sourceDir, string targetDir)
-        {
-            var sourceFull = Path.GetFullPath(sourceDir);
-            var targetFull = Path.GetFullPath(targetDir);
-            Directory.CreateDirectory(targetFull);
-
-            foreach (var dir in Directory.GetDirectories(sourceFull, "*", SearchOption.AllDirectories))
-            {
-                var relative = Path.GetRelativePath(sourceFull, dir);
-                Directory.CreateDirectory(Path.Combine(targetFull, relative));
-            }
-
-            foreach (var file in Directory.GetFiles(sourceFull, "*", SearchOption.AllDirectories))
-            {
-                var relative = Path.GetRelativePath(sourceFull, file);
-                var dest = Path.Combine(targetFull, relative);
-                Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-                File.Copy(file, dest, overwrite: true);
-            }
+                var dll = map.InstalledDlls.FirstOrDefault(d => d.ModId == dllModId);
+                if (dll == null)
+                    return false;
+                dll.AutoUpdateEnabled = autoUpdateEnabled;
+                return true;
+            });
         }
 
         private static void TryDeleteDllFile(string installPath, string? relativePath)
@@ -851,6 +801,49 @@ namespace SUSModder.Core.Services
             return string.IsNullOrWhiteSpace(sanitized) ? "Modpack" : sanitized;
         }
 
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> ActiveInstallPaths =
+            new(StringComparer.OrdinalIgnoreCase);
+
+        // shortcut: blokada tylko w obrębie procesu (dwa uruchomienia aplikacji nadal mogłyby się ścigać), do ewentualnego pliku-blokady.
+        private static IDisposable ClaimInstallPath(string installPath)
+        {
+            var key = Path.TrimEndingDirectorySeparator(Path.GetFullPath(installPath));
+            if (!ActiveInstallPaths.TryAdd(key, 0))
+                throw new IOException("mod_instance_target_not_empty");
+            return new PathClaim(key);
+        }
+
+        private sealed class PathClaim(string key) : IDisposable
+        {
+            public void Dispose() => ActiveInstallPaths.TryRemove(key, out _);
+        }
+
+        /// <summary>Usuwa to, co stworzyła nieudana próba: cały katalog, a jeśli istniał (pusty) przed próbą, tylko jego zawartość.</summary>
+        private static void CleanupFailedNewInstall(string installPath, bool targetExisted, IDiagnosticsOutput log)
+        {
+            try
+            {
+                if (!Directory.Exists(installPath))
+                    return;
+                if (!targetExisted)
+                {
+                    Directory.Delete(installPath, recursive: true);
+                    return;
+                }
+                foreach (var entry in Directory.EnumerateFileSystemEntries(installPath).ToList())
+                {
+                    if (Directory.Exists(entry) && !FileSystemUtilities.IsReparsePoint(entry))
+                        Directory.Delete(entry, recursive: true);
+                    else
+                        File.Delete(entry);
+                }
+            }
+            catch (Exception ex)
+            {
+                log.Write($"[ModInstanceInstaller] Nie udało się posprzątać po nieudanej instalacji {installPath}: {ex.Message}");
+            }
+        }
+
         private static void EnsurePathCanBeUsedForNewInstance(string installPath)
         {
             if (Directory.Exists(installPath) && Directory.EnumerateFileSystemEntries(installPath).Any())
@@ -897,21 +890,26 @@ namespace SUSModder.Core.Services
             log.Write($"[ModInstanceInstaller] Zapisano Installation Map v2: {instance.InstallPath}");
         }
 
-        private static async Task UpdateInstallationMapMetadataAsync(ModInstance instance, IDiagnosticsOutput log)
+        private static async Task<RenameMapStatus> UpdateInstallationMapMetadataAsync(ModInstance instance)
         {
-            var map = await InstallationMapManager.LoadInstallationMapAsync(instance.InstallPath);
-            if (map == null)
-            {
-                log.Write($"[ModInstanceInstaller] Brak Installation Map dla instancji {instance.InstanceId}.");
-                return;
-            }
+            if (string.IsNullOrEmpty(instance.InstallPath))
+                return RenameMapStatus.Missing;
 
-            map.Version = "2.0";
-            map.InstanceId = instance.InstanceId;
-            map.DisplayName = instance.DisplayName;
-            map.Origin = instance.Origin;
-            map.SourcePackCode = instance.SourcePackCode;
-            await InstallationMapManager.SaveInstallationMapAsync(instance.InstallPath, map);
+            var status = await InstallationMapManager.UpdateInstallationMapAsync(instance.InstallPath, map =>
+            {
+                if (!string.IsNullOrWhiteSpace(map.InstanceId) &&
+                    !string.Equals(map.InstanceId, instance.InstanceId, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("mod_instance_map_mismatch");
+                map.Version = "2.0";
+                map.InstanceId = instance.InstanceId;
+                map.DisplayName = instance.DisplayName;
+                map.Origin = instance.Origin;
+                map.SourcePackCode = instance.SourcePackCode;
+                return true;
+            });
+            return status == InstallationMapManager.UpdateStatus.Missing
+                ? RenameMapStatus.Missing
+                : RenameMapStatus.Updated;
         }
 
         private static string TryGetRelativePath(string root, string path)
@@ -924,18 +922,6 @@ namespace SUSModder.Core.Services
             {
                 return path;
             }
-        }
-
-        private sealed class NoOpProgressReporter : IProgressReporter
-        {
-            public static readonly NoOpProgressReporter Instance = new();
-            public void Report(int percent, string? message = null) { }
-        }
-
-        private sealed class NoOpDiagnosticsOutput : IDiagnosticsOutput
-        {
-            public static readonly NoOpDiagnosticsOutput Instance = new();
-            public void Write(string line) { }
         }
     }
 }

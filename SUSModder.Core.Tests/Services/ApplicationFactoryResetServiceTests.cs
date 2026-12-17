@@ -36,7 +36,8 @@ public class ApplicationFactoryResetServiceTests
             // Reszta ustawień/plików/katalogów skasowana.
             Assert.False(File.Exists(Path.Combine(dir, "user-settings.json")));
             Assert.False(File.Exists(Path.Combine(dir, "susmodder.db")));
-            Assert.False(File.Exists(Path.Combine(dir, ApplicationFactoryResetService.PendingResetFlagFileName)));
+            // Flagę kasuje dopiero CompletePendingApplicationDataResetIfNeeded po pełnym sukcesie.
+            Assert.True(File.Exists(Path.Combine(dir, ApplicationFactoryResetService.PendingResetFlagFileName)));
             Assert.False(Directory.Exists(logs.FullName));
             Assert.True(Directory.Exists(dir));
         }

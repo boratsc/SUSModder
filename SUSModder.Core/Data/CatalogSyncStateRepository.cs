@@ -1,10 +1,11 @@
 using System;
+using System.Globalization;
 using Microsoft.Data.Sqlite;
 using SUSModder.Core.Models;
 
 namespace SUSModder.Core.Data;
 
-public sealed class CatalogSyncStateRepository : ICatalogSyncStateRepository
+public sealed class CatalogSyncStateRepository
 {
     private readonly DatabaseService _db;
 
@@ -32,9 +33,9 @@ public sealed class CatalogSyncStateRepository : ICatalogSyncStateRepository
             Key = reader.GetString(0),
             ETag = reader.IsDBNull(1) ? null : reader.GetString(1),
             LastModified = reader.IsDBNull(6) ? null : reader.GetString(6),
-            LastSuccessUtc = reader.IsDBNull(2) ? null : DateTime.Parse(reader.GetString(2)),
+            LastSuccessUtc = reader.IsDBNull(2) ? null : DateTime.Parse(reader.GetString(2), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
             FailureCount = reader.IsDBNull(3) ? 0 : reader.GetInt32(3),
-            NextAllowedAttemptUtc = reader.IsDBNull(4) ? null : DateTime.Parse(reader.GetString(4)),
+            NextAllowedAttemptUtc = reader.IsDBNull(4) ? null : DateTime.Parse(reader.GetString(4), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
             SchemaVersion = reader.IsDBNull(5) ? 0 : reader.GetInt32(5)
         };
     }

@@ -4,7 +4,7 @@ using Microsoft.Data.Sqlite;
 
 namespace SUSModder.Core.Data;
 
-public sealed class CompatibilityCacheRepository : ICompatibilityCacheRepository
+public sealed class CompatibilityCacheRepository
 {
     private readonly DatabaseService _db;
 

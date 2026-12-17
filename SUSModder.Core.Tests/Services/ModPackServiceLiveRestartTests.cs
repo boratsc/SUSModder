@@ -8,6 +8,7 @@ using SUSModder.Core.Api;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
 using SUSModder.Core.Utilities;
+using SUSModder.Core.Tests.Support;
 
 namespace SUSModder.Core.Tests.Services;
 
@@ -160,7 +161,7 @@ public class ModPackServiceLiveRestartTests
 
         var handler = new CountingStripAuthorizationHandler();
         var http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) };
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var api = new SUSModderApiClient(config, log, http);
         return new RestartFixture(apiBase, creatorHash, storePath, config, http, api, log, handler);
     }
@@ -181,12 +182,12 @@ public class ModPackServiceLiveRestartTests
         public IConfiguration Config { get; }
         public HttpClient Http { get; }
         public SUSModderApiClient Api { get; }
-        public TestDiagnosticsOutput Log { get; }
+        public RecordingDiagnosticsOutput Log { get; }
         public int RequestCount => _handler.RequestCount;
         public int AuthOverHttpCount => _handler.AuthOverHttpCount;
 
         public RestartFixture(string baseUrl, string creatorHash, string storePath, IConfiguration config,
-            HttpClient http, SUSModderApiClient api, TestDiagnosticsOutput log, CountingStripAuthorizationHandler handler)
+            HttpClient http, SUSModderApiClient api, RecordingDiagnosticsOutput log, CountingStripAuthorizationHandler handler)
         {
             BaseUrl = baseUrl;
             CreatorHash = creatorHash;

@@ -1,5 +1,5 @@
+using SUSModder.Core.Diagnostics;
 using System;
-using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
@@ -48,7 +48,7 @@ namespace SUSModder.ViewModels
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[SteamLoginCheck] Auto: wyjątek ({ex.Message}).");
+                    AppDiagnostics.Write($"[SteamLoginCheck] Auto: wyjątek ({ex.Message}).");
                 }
             });
         }
@@ -78,10 +78,10 @@ namespace SUSModder.ViewModels
             {
                 result = await RunSteamLoginCheckOnceAsync();
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 await ShowErrorDialogAsync(
-                    string.Format(_localizationService.Get("UI.Repair.Error"), ex.Message),
+                    _localizationService.Get("UI.Repair.Error"),
                     _localizationService.Get("Dialogs.Error.Title"));
                 return;
             }
@@ -117,10 +117,10 @@ namespace SUSModder.ViewModels
                 {
                     result = await RunSteamLoginCheckOnceAsync(allowUnknownBranch: true);
                 }
-                catch (Exception ex)
+                catch (Exception)
                 {
                     await ShowErrorDialogAsync(
-                        string.Format(_localizationService.Get("UI.Repair.Error"), ex.Message),
+                        _localizationService.Get("UI.Repair.Error"),
                         _localizationService.Get("Dialogs.Error.Title"));
                     return;
                 }
@@ -193,7 +193,7 @@ namespace SUSModder.ViewModels
             {
                 var verifier = new SteamHeadlessLoginVerifier();
                 var result = await verifier.RunAsync(_activeSteamLoginCheck.Token, allowUnknownBranch);
-                System.Diagnostics.Debug.WriteLine(
+                AppDiagnostics.Write(
                     $"[SteamLoginCheck] Wynik: {result.Status} (log: {result.LogPath ?? "-"}, " +
                     $"zamknięto: {result.OwnInstanceStopped}, niepotwierdzony: {result.OwnInstanceUnconfirmed}).");
                 return result;
@@ -247,14 +247,7 @@ namespace SUSModder.ViewModels
         /// <summary>Otwiera stronę Among Us w Steam (best-effort) — akcja przy wersji testowej (beta).</summary>
         private static void TryOpenSteamForBeta()
         {
-            try
-            {
-                Process.Start(new ProcessStartInfo(SteamLinks.AmongUsGameProperties) { UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[SteamLoginCheck] Nie udało się otworzyć Steam: {ex.Message}");
-            }
+            Services.Desktop.OpenUrl(SteamLinks.AmongUsGameProperties);
         }
 
         /// <summary>
@@ -270,25 +263,18 @@ namespace SUSModder.ViewModels
         /// </summary>
         private void TryOpenSteamLoginCheckLog(string logPath)
         {
-            try
+            if (!System.IO.File.Exists(logPath))
             {
-                if (!System.IO.File.Exists(logPath))
+                // Plik mógł zniknąć — otwórz przynajmniej folder Logs.
+                var dir = System.IO.Path.GetDirectoryName(logPath);
+                if (dir != null && System.IO.Directory.Exists(dir))
                 {
-                    // Plik mógł zniknąć — otwórz przynajmniej folder Logs.
-                    var dir = System.IO.Path.GetDirectoryName(logPath);
-                    if (dir != null && System.IO.Directory.Exists(dir))
-                    {
-                        Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true });
-                        return;
-                    }
+                    Services.Desktop.OpenFolder(dir);
+                    return;
                 }
+            }
 
-                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{logPath}\"") { UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[SteamLoginCheck] Nie udało się otworzyć logu: {ex.Message}");
-            }
+            Services.Desktop.RevealInExplorer(logPath);
         }
     }
 }

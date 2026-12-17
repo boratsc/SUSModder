@@ -608,21 +608,13 @@ public sealed class ModPackWizardEngine
         CustomDllRows.Count > 0 || (UseGithubDllSources && GithubDllRows.Count > 0) ||
         (UsingCustomFull && EntryMode != ModPackWizardEntryMode.ShareExisting && SharesOnline);
 
-    public static string FormatSize(long bytes)
-    {
-        if (bytes < 1024) return $"{bytes} B";
-        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:F1} KB";
-        return $"{bytes / (1024.0 * 1024.0):F1} MB";
-    }
+    public static string FormatSize(long bytes) => SUSModder.Core.Storage.StorageSizeFormatter.Format(bytes);
 
     // ── Podsumowanie / wykonanie ─────────────────────────────────────────
     public IReadOnlyList<ModPackWizardStage> Stages => _stages;
     public bool ExecutionStarted { get; private set; }
     public bool ExecutionFinished { get; private set; }
 
-    /// <summary>Wykonanie zatrzymanie/powodziło się częściowo — primary = ponów lub wznowij.</summary>
-    public bool ExecutionNeedsRetry => ExecutionStarted && !IsExecuting && Stages.Any(s =>
-        s.State is ModPackWizardStageState.Failed or ModPackWizardStageState.Stopped or ModPackWizardStageState.Pending);
 
     public bool ExecutionAllDone => Stages.Count > 0 && Stages.All(s =>
         s.State is ModPackWizardStageState.Done or ModPackWizardStageState.Skipped);
@@ -667,7 +659,6 @@ public sealed class ModPackWizardEngine
 
     public string? ResultPackCode { get; set; }
     public string? ResultShareUrl { get; set; }
-    public string? ResultErrorCode { get; set; }
 
     /// <summary>
     /// Nieodwracalna utrata tokenu właściciela (OWNER_TOKEN_STORE_FAILED albo brak tokenu w trakcie
@@ -754,7 +745,6 @@ public sealed class ModPackWizardEngine
         }
         ExecutionStarted = true;
         ExecutionFinished = false;
-        ResultErrorCode = null;
         OwnerTokenWriteLost = false;
         RaiseChanged();
     }
@@ -985,23 +975,4 @@ public sealed class ModPackWizardEngine
     }
 
     private void RaiseChanged() => Changed?.Invoke();
-
-    public ModPackWizardSummary BuildSummary()
-    {
-        return new ModPackWizardSummary
-        {
-            MainLine = SummaryMainLine,
-            AddonLines = SummaryAddonLines,
-            OutOfCatalogLines = SummaryOutOfCatalogLines,
-            SharesOnline = SharesOnline,
-            CreatesLocalInstance = CreatesLocalInstance,
-            IncludesTouConfig = IsTouConfigAvailable && IncludeTouConfig,
-            TtlDays = TtlDays,
-            CreatorName = CreatorName,
-            DiscordInvite = DiscordInvite,
-            UploadScope = SharesOnline
-                ? "ModPacks.Wizard.Summary.UploadNotice"
-                : null
-        };
-    }
 }

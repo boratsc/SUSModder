@@ -40,16 +40,3 @@ public sealed class SusModderApiError
     [JsonPropertyName("message")]
     public string Message { get; init; } = string.Empty;
 }
-
-public sealed class SusModderApiException : Exception
-{
-    public string ErrorCode { get; }
-    public int StatusCode { get; }
-
-    public SusModderApiException(string errorCode, string message, int statusCode)
-        : base(message)
-    {
-        ErrorCode = errorCode;
-        StatusCode = statusCode;
-    }
-}

@@ -32,17 +32,17 @@ namespace SUSModder.ViewModels
                 var userSettings = _userSettingsService.LoadUserSettings();
                 if (!string.IsNullOrEmpty(userSettings.Mode))
                 {
-                    System.Diagnostics.Debug.WriteLine($"[Platform Detection] Found Mode in user-settings: {userSettings.Mode}");
+                    AppDiagnostics.Write($"[Platform Detection] Found Mode in user-settings: {userSettings.Mode}");
                     return userSettings.Mode.ToLower();
                 }
 
                 // Jeśli nie znaleziono, zwróć steam jako domyślny
-                System.Diagnostics.Debug.WriteLine("[Platform Detection] No user settings found, defaulting to steam");
+                AppDiagnostics.Write("[Platform Detection] No user settings found, defaulting to steam");
                 return "steam";
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Platform Detection] Error: {ex.Message}");
+                AppDiagnostics.Write($"[Platform Detection] Error: {ex.Message}");
                 return "steam"; // Domyślnie Steam
             }
         }
@@ -79,7 +79,7 @@ namespace SUSModder.ViewModels
 
                 if (!Directory.Exists(config.InstallPath))
                 {
-                    System.Diagnostics.Debug.WriteLine($"[RefreshModsList] Mod '{config.ModName}' InstallPath not found, clearing: {config.InstallPath}");
+                    AppDiagnostics.Write($"[RefreshModsList] Mod '{config.ModName}' InstallPath not found, clearing: {config.InstallPath}");
                     config.InstallPath = null;
                 }
             }
@@ -233,6 +233,8 @@ namespace SUSModder.ViewModels
                 deferIfToolModalOpen: false);
         }
 
+        internal Task ModProbesTask { get; private set; } = Task.CompletedTask;
+
         private async Task RefreshModsListAsync(
             bool checkUpdates = true,
             List<ModConfiguration>? preloadedConfigs = null,
@@ -241,7 +243,7 @@ namespace SUSModder.ViewModels
         {
             if (_activeInstallationsCount > 0)
             {
-                System.Diagnostics.Debug.WriteLine($"[RefreshModsListAsync] Pomijam odświeżenie — {_activeInstallationsCount} aktywnych instalacji");
+                AppDiagnostics.Write($"[RefreshModsListAsync] Pomijam odświeżenie - {_activeInstallationsCount} aktywnych instalacji");
                 return;
             }
 
@@ -249,7 +251,7 @@ namespace SUSModder.ViewModels
             {
                 _pendingModsListRefresh = true;
                 _pendingModsListRefreshCheckUpdates = checkUpdates;
-                System.Diagnostics.Debug.WriteLine("[RefreshModsListAsync] Odłożono — otwarty panel narzędziowy");
+                AppDiagnostics.Write("[RefreshModsListAsync] Odłożono - otwarty panel narzędziowy");
                 return;
             }
 
@@ -318,17 +320,19 @@ namespace SUSModder.ViewModels
                     }
                 });
 
-                System.Diagnostics.Debug.WriteLine(
+                AppDiagnostics.Write(
                     $"[RefreshModsListAsync] UI: {Mods.Count} modów (configs={configs.Count}, full+vanilla={sortedConfigs.Count})");
 
                 // Sprawdź dostępność ról dla wszystkich modów w tle (nie blokuj UI)
-                _ = Task.Run(async () =>
+                var modsSnapshot = await Dispatcher.UIThread.InvokeAsync(() => Mods.ToList());
+                // Zadanie zostaje w polu tylko po to, żeby testy mogły poczekać, aż skończy zmieniać stan modów.
+                ModProbesTask = Task.Run(async () =>
                 {
                     try
                     {
                         var rolesService = new RolesService();
                         
-                        foreach (var mod in Mods.ToList())
+                        foreach (var mod in modsSnapshot)
                         {
                             if (!string.IsNullOrWhiteSpace(mod.InstallPath))
                             {
@@ -389,7 +393,7 @@ namespace SUSModder.ViewModels
                             // Pomiń Vanilla - nie ma ról
                             if (mod.IsVanilla)
                             {
-                                System.Diagnostics.Debug.WriteLine($"[Roles Check] {mod.Name} - Vanilla, HasRoles = false");
+                                AppDiagnostics.Write($"[Roles Check] {mod.Name} - Vanilla, HasRoles = false");
                                 await Dispatcher.UIThread.InvokeAsync(() =>
                                 {
                                     mod.HasRoles = false;
@@ -398,9 +402,9 @@ namespace SUSModder.ViewModels
                             }
 
                             // Sprawdź czy mod ma role w API
-                            System.Diagnostics.Debug.WriteLine($"[Roles Check] Checking roles for {mod.Name} (ID: {mod.Id})...");
+                            AppDiagnostics.Write($"[Roles Check] Checking roles for {mod.Name} (ID: {mod.Id})...");
                             bool hasRoles = await rolesService.CheckIfHasRolesAsync(mod.Id);
-                            System.Diagnostics.Debug.WriteLine($"[Roles Check] {mod.Name} (ID: {mod.Id}) - HasRoles = {hasRoles}");
+                            AppDiagnostics.Write($"[Roles Check] {mod.Name} (ID: {mod.Id}) - HasRoles = {hasRoles}");
                             
                             await Dispatcher.UIThread.InvokeAsync(() =>
                             {
@@ -410,7 +414,7 @@ namespace SUSModder.ViewModels
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"Błąd podczas sprawdzania dostępności ról: {ex.Message}");
+                        AppDiagnostics.Write($"Błąd podczas sprawdzania dostępności ról: {ex.Message}");
                     }
                 });
 
@@ -422,7 +426,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Błąd podczas odświeżania listy modów: {ex.Message}");
+                AppDiagnostics.Write($"Błąd podczas odświeżania listy modów: {ex.Message}");
             }
         }
 
@@ -440,11 +444,11 @@ namespace SUSModder.ViewModels
                 await RefreshModsListAsync();
                 this.RaisePropertyChanged(nameof(IsDeveloperMode));
 
-                System.Diagnostics.Debug.WriteLine($"Application refreshed with new settings - ModsInstallPath: {PathSettings.ModsInstallPath}, DeveloperMode: {DeveloperModeSettings.IsEnabled}");
+                AppDiagnostics.Write($"Application refreshed with new settings - ModsInstallPath: {PathSettings.ModsInstallPath}, DeveloperMode: {DeveloperModeSettings.IsEnabled}");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error refreshing after settings change: {ex.Message}");
+                AppDiagnostics.Write($"Error refreshing after settings change: {ex.Message}");
             }
         }
 
@@ -453,7 +457,7 @@ namespace SUSModder.ViewModels
         {
             public void Write(string message)
             {
-                System.Diagnostics.Debug.WriteLine($"[ModUpdater] {message}");
+                AppDiagnostics.Write($"[ModUpdater] {message}");
             }
         }
     }

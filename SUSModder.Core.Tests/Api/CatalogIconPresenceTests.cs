@@ -1,10 +1,9 @@
 using System.Net;
-using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using SUSModder.Core.Api;
 using SUSModder.Core.Api.Models;
-using SUSModder.Core.Diagnostics;
+using SUSModder.Core.Tests.Support;
 
 namespace SUSModder.Core.Tests.Api;
 
@@ -102,7 +101,7 @@ public class CatalogIconPresenceTests
 
     private static SUSModderApiClient CreateApi(string json, string relativePath = "catalog")
     {
-        var handler = new StubHandler(json);
+        var handler = new FakeHttpMessageHandler(_ => FakeHttpMessageHandler.Json(HttpStatusCode.OK, json));
         var httpClient = new HttpClient(handler);
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -112,29 +111,6 @@ public class CatalogIconPresenceTests
             })
             .Build();
 
-        return new SUSModderApiClient(configuration, new NullDiagnostics(), httpClient);
-    }
-
-    private sealed class NullDiagnostics : IDiagnosticsOutput
-    {
-        public void Write(string message) { }
-    }
-
-    private sealed class StubHandler : HttpMessageHandler
-    {
-        private readonly string _json;
-
-        public StubHandler(string json) => _json = json;
-
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken)
-        {
-            var response = new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(_json, Encoding.UTF8, "application/json")
-            };
-            return Task.FromResult(response);
-        }
+        return new SUSModderApiClient(configuration, new NullDiagnosticsOutput(), httpClient);
     }
 }

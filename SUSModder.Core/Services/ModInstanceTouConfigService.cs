@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Threading;
 using SUSModder.Core.Data;
 using SUSModder.Core.Models;
+using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.Services
 {
@@ -21,10 +22,7 @@ namespace SUSModder.Core.Services
 
         public static string GetGlobalTouSettingsPath()
             => SettingsPathOverride
-               ?? Path.Combine(
-                   Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                   @"AppData\LocalLow\Innersloth\Among Us",
-                   DefaultConfigName);
+               ?? AppPaths.AmongUsData(DefaultConfigName);
 
         public static void ApplyJsonToGlobalFile(string configJson)
         {

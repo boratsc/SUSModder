@@ -46,7 +46,7 @@ namespace SUSModder.Core.Utilities
         public static void RefreshSettings()
         {
             _cachedModsInstallPath = null;
-            System.Diagnostics.Debug.WriteLine("PathSettings cache cleared - will reload on next access");
+            SUSModder.Core.Diagnostics.AppDiagnostics.Write("PathSettings cache cleared - will reload on next access");
         }
 
         public static string GetDefaultModsPath()
@@ -82,38 +82,9 @@ namespace SUSModder.Core.Utilities
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error reading ModsInstallPath: {ex.Message}");
+                SUSModder.Core.Diagnostics.AppDiagnostics.Write($"Error reading ModsInstallPath: {ex.Message}");
                 _cachedModsInstallPath = _defaultModsPath;
                 return _cachedModsInstallPath;
-            }
-        }
-
-        private static void SavePathToConfig()
-        {
-            try
-            {
-                var json = File.ReadAllText(_configFilePath);
-                var jsonObj = Newtonsoft.Json.JsonConvert.DeserializeObject(json) as Newtonsoft.Json.Linq.JObject;
-
-                if (jsonObj == null)
-                {
-                    jsonObj = new Newtonsoft.Json.Linq.JObject();
-                }
-
-                if (jsonObj["AppSettings"] == null)
-                {
-                    jsonObj["AppSettings"] = new Newtonsoft.Json.Linq.JObject();
-                }
-
-                jsonObj["AppSettings"]!["ModsInstallPath"] = _modsInstallPath;
-
-                string output = Newtonsoft.Json.JsonConvert.SerializeObject(jsonObj, Newtonsoft.Json.Formatting.Indented);
-                File.WriteAllText(_configFilePath, output);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Błąd podczas zapisywania ścieżki do konfiguracji: {ex.Message}");
-                // Można dodać logowanie błędu
             }
         }
 

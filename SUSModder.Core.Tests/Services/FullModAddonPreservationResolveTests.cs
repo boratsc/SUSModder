@@ -4,6 +4,7 @@ using SUSModder.Core.Api;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Tests.Support;
 
 namespace SUSModder.Core.Tests.Services;
 
@@ -16,7 +17,7 @@ public class FullModAddonPreservationResolveTests
     public async Task RestoreUsesOnlyResolvedRelease(int status, string body, bool matched)
     {
         var handler = new Handler(status, body);
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var resolver = new DllReleaseResolver(new SUSModderApiClient(new ConfigurationBuilder().Build(), log, new HttpClient(handler)));
         var dll = new ModConfiguration { Id = 5, ModType = "dll", ModName = "DLL", ModVersion = "9.0" };
         ModConfiguration? installed = null;
@@ -47,7 +48,7 @@ public class FullModAddonPreservationResolveTests
                     FullMod = new FullModInstallation { ModId = 7, AmongVersion = "2024.1" }
                 });
             var handler = new Handler(200, "{\"data\":null}");
-            var log = new TestDiagnosticsOutput();
+            var log = new RecordingDiagnosticsOutput();
             var resolver = new DllReleaseResolver(new SUSModderApiClient(new ConfigurationBuilder().Build(), log, new HttpClient(handler)));
             var service = new FullModAddonPreservationService(() => new List<ModConfiguration> { new() { Id = 5, ModType = "dll" } },
                 (_, _, _) => Task.FromResult<string?>(null), log, resolver);

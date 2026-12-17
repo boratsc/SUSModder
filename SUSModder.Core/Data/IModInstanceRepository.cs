@@ -23,6 +23,12 @@ namespace SUSModder.Core.Data
         List<ModInstance> GetInstancesForBaseMod(int baseModId);
         void AddInstance(ModInstance instance);
         void UpdateInstance(ModInstance instance);
+
+        /// <summary>
+        /// Zapis kompensujący po nieudanej operacji: zapisuje wiersz z jego własnym UpdatedAt,
+        /// bez stemplowania bieżącego czasu (UpdateInstance by go nadpisał).
+        /// </summary>
+        void RestoreInstance(ModInstance instance) => UpdateInstance(instance);
         void DeleteInstance(string instanceId);
         void RenameInstance(string instanceId, string displayName);
         void UpdateLastLaunched(string instanceId);

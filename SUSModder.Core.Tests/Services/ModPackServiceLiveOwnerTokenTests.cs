@@ -8,6 +8,7 @@ using SUSModder.Core.Api;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
 using SUSModder.Core.Utilities;
+using SUSModder.Core.Tests.Support;
 
 namespace SUSModder.Core.Tests.Services;
 
@@ -329,7 +330,7 @@ public class ModPackServiceLiveOwnerTokenTests
 
         var handler = new StripAuthorizationOverHttpHandler();
         var http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) };
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
         var api = new SUSModderApiClient(config, log, http);
         return new LiveFixture(apiBase, creatorHash, storePath, config, http, api, log, handler);
     }
@@ -346,11 +347,11 @@ public class ModPackServiceLiveOwnerTokenTests
         public IConfiguration Config { get; }
         public HttpClient Http { get; }
         public SUSModderApiClient Api { get; }
-        public TestDiagnosticsOutput Log { get; }
+        public RecordingDiagnosticsOutput Log { get; }
         public int AuthOverHttpCount => _handler.AuthOverHttpCount;
 
         public LiveFixture(string baseUrl, string creatorHash, string storePath, IConfiguration config,
-            HttpClient http, SUSModderApiClient api, TestDiagnosticsOutput log, StripAuthorizationOverHttpHandler handler)
+            HttpClient http, SUSModderApiClient api, RecordingDiagnosticsOutput log, StripAuthorizationOverHttpHandler handler)
         {
             BaseUrl = baseUrl;
             CreatorHash = creatorHash;

@@ -27,9 +27,18 @@ namespace SUSModder.Core.Data
         void UpdateMod(ModConfiguration mod);
 
         /// <summary>
-        /// Dodaje nowy mod do bazy.
+        /// Odczyt-zmiana-zapis na aktualnych wierszach: <paramref name="mutate"/> dostaje świeże kopie
+        /// wszystkich wierszy i zwraca te, które zmienił; zapisywane są tylko one. Chroni przed cofnięciem
+        /// danych zapisanych w międzyczasie przez synchronizację katalogu (zapis migawki sprzed operacji).
         /// </summary>
-        void AddMod(ModConfiguration mod);
+        int UpdateMods(System.Func<List<ModConfiguration>, IEnumerable<ModConfiguration>> mutate)
+        {
+            var rows = GetAllMods().ConvertAll(m => m.Copy());
+            var changed = new List<ModConfiguration>(mutate(rows));
+            if (changed.Count > 0)
+                SaveAllMods(changed);
+            return changed.Count;
+        }
 
         /// <summary>
         /// Usuwa mod z bazy po Id.
@@ -37,19 +46,9 @@ namespace SUSModder.Core.Data
         void DeleteMod(int id);
 
         /// <summary>
-        /// Wstawia lub aktualizuje mod (UPSERT).
-        /// </summary>
-        void UpsertMod(ModConfiguration mod);
-
-        /// <summary>
         /// Czyści cache w pamięci.
         /// </summary>
         void ClearCache();
-
-        /// <summary>
-        /// Asynchronicznie pobiera konfigurację z API i merguje z lokalną.
-        /// </summary>
-        Task<List<ModConfiguration>> FetchAndMergeFromApiAsync();
 
         /// <summary>
         /// Odświeża konfigurację z API. Zwraca true jeśli były zmiany.

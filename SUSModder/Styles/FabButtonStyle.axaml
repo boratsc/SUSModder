@@ -5,7 +5,7 @@
 
     <!-- Overlay/backdrop for menu -->
     <Style Selector="Border.fab-overlay">
-        <Setter Property="Background" Value="#80000000"/>
+        <Setter Property="Background" Value="{DynamicResource ScrimSoftBrush}"/>
         <Setter Property="Opacity" Value="0"/>
         <Setter Property="IsVisible" Value="False"/>
         <Setter Property="Transitions">
@@ -85,7 +85,7 @@
         <Setter Property="Margin" Value="0,4"/>
         <Setter Property="Padding" Value="0"/>
         <Setter Property="CornerRadius" Value="8"/>
-        <Setter Property="Background" Value="#1035373C"/>
+        <Setter Property="Background" Value="{DynamicResource FabMenuGroupFaintBrush}"/>
     </Style>
 
     <Style Selector="Button.fab-menu-subitem">

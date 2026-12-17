@@ -1,4 +1,4 @@
-using System.Diagnostics;
+using SUSModder.Core.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -59,7 +59,7 @@ public static class CredentialProtector
         byte[] encrypted = ProtectedData.Protect(plainBytes, null, DataProtectionScope.CurrentUser);
         string result = Convert.ToBase64String(encrypted);
 
-        Debug.WriteLine($"[CredentialProtector] DPAPI Protect: {MaskValue(plaintext)} -> base64({result.Length})");
+        AppDiagnostics.Write($"[CredentialProtector] DPAPI Protect: {plaintext.Length} znaków -> base64({result.Length})");
         return result;
     }
 
@@ -72,12 +72,12 @@ public static class CredentialProtector
             byte[] plainBytes = ProtectedData.Unprotect(encrypted, null, DataProtectionScope.CurrentUser);
             string result = Encoding.UTF8.GetString(plainBytes);
 
-            Debug.WriteLine($"[CredentialProtector] DPAPI Unprotect: ok ({MaskValue(result)})");
+            AppDiagnostics.Write($"[CredentialProtector] DPAPI Unprotect: ok ({result.Length} znaków)");
             return result;
         }
-        catch (CryptographicException ex)
+        catch (Exception ex) when (ex is CryptographicException or FormatException)
         {
-            Debug.WriteLine($"[CredentialProtector] DPAPI Unprotect failed: {ex.Message}");
+            AppDiagnostics.Write($"[CredentialProtector] DPAPI Unprotect failed: {ex.Message}");
             throw new CredentialProtectionException(
                 "Nie udało się odszyfrować zapisanych danych logowania (DPAPI). " +
                 "Wyloguj się i zaloguj ponownie przez Discord.",
@@ -89,14 +89,4 @@ public static class CredentialProtector
     // Key derivation should use a user-specific secret, not machine-id.
     // See: DOC/PLAN/2026-05-27-implement-discord-oauth2-pkce.md
 
-    /// <summary>
-    /// Maskuje wrażliwe dane do logów: pierwsze 8 znaków + "..."
-    /// </summary>
-    private static string MaskValue(string value)
-    {
-        if (string.IsNullOrEmpty(value))
-            return "(empty)";
-
-        return value.Length <= 8 ? value + "..." : value[..8] + "...";
-    }
 }

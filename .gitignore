@@ -498,6 +498,8 @@ $RECYCLE.BIN/
 CLAUDE.md
 .claude/*.backup
 *.bak*
+# Private scratch projects kept outside any build/test globbing
+/GitHub/
 
 # Generated API smoke-test outputs
 SKRYPTY/Test/api-e2e-results-*.json

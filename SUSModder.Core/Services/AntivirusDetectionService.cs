@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -138,7 +139,7 @@ namespace SUSModder.Core.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[AntivirusDetection] Failed to query antivirus products: {ex.Message}");
+                AppDiagnostics.Write($"[AntivirusDetection] Failed to query antivirus products: {ex.Message}");
                 return false;
             }
         }
@@ -167,7 +168,7 @@ namespace SUSModder.Core.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[AntivirusDetection] Failed to query installed applications: {ex.Message}");
+                AppDiagnostics.Write($"[AntivirusDetection] Failed to query installed applications: {ex.Message}");
                 return false;
             }
         }

@@ -1,6 +1,7 @@
 using SUSModder.Core.Data;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Tests.Support;
 
 namespace SUSModder.Core.Tests.Services;
 
@@ -9,7 +10,8 @@ namespace SUSModder.Core.Tests.Services;
 [Collection("Mod pack installation")]
 public class ModInstanceTouConfigServiceTests : IDisposable
 {
-    private readonly string _tempDir;
+    private readonly TempDirectory _tempDirectory = new();
+    private string _tempDir => _tempDirectory.Path;
     private readonly string _globalPath;
     private readonly string? _previousSettingsPathOverride;
 
@@ -17,7 +19,6 @@ public class ModInstanceTouConfigServiceTests : IDisposable
     {
         // Ścieżka globalnego configu jest wstrzykiwana instancyjnie na unikalny sandbox tego testu:
         // żaden realny `AppData\LocalLow` ani zmienna procesu nie bierze udziału.
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
         _globalPath = Path.Combine(_tempDir, "LocalLow", "Innersloth", "Among Us", ModInstanceTouConfigService.DefaultConfigName);
         AssertSandboxed(_globalPath);
         _previousSettingsPathOverride = ModInstanceTouConfigService.SettingsPathOverride;
@@ -207,8 +208,7 @@ public class ModInstanceTouConfigServiceTests : IDisposable
         ModInstanceTouConfigService.SettingsPathOverride = _previousSettingsPathOverride;
         try
         {
-            if (Directory.Exists(_tempDir))
-                Directory.Delete(_tempDir, recursive: true);
+            _tempDirectory.Dispose();
         }
         catch
         {

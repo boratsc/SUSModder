@@ -1,19 +1,7 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 
 namespace SUSModder.Core.Models
 {
-    public class AmongTokensResponse
-    {
-        [JsonPropertyName("success")]
-        public bool Success { get; set; }
-
-        [JsonPropertyName("count")]
-        public int Count { get; set; }
-
-        [JsonPropertyName("tokens")]
-        public List<AmongToken> Tokens { get; set; } = new();
-    }
-
     public class AmongToken
     {
         [JsonPropertyName("id")]

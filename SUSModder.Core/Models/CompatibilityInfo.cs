@@ -70,22 +70,9 @@ namespace SUSModder.Core.Models
             CompatibilityStatusExtensions.FromApiCode(StatusCode);
 
         /// <summary>
-        /// Pomocnicza właściwość - opis dla UI
-        /// </summary>
-        [JsonIgnore]
-        public string Description => Status.GetDescription();
-
-        /// <summary>
         /// Pomocnicza właściwość - emoji dla UI
         /// </summary>
         [JsonIgnore]
         public string Emoji => Status.GetEmoji();
-
-        /// <summary>
-        /// Pomocnicza właściwość - formatowana data testu
-        /// </summary>
-        [JsonIgnore]
-        public string FormattedTestedDate =>
-            TestedDate?.ToString("yyyy-MM-dd") ?? "Brak danych";
     }
 }

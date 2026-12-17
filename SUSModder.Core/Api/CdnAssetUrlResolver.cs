@@ -20,7 +20,7 @@ public static class CdnAssetUrlResolver
 
     if (path.StartsWith("/api/v2/", StringComparison.OrdinalIgnoreCase))
     {
-      var apiBase = NormalizeBaseUrl(apiV2BaseUrl) ?? "https://susmodder.app/api/v2";
+      var apiBase = NormalizeBaseUrl(apiV2BaseUrl) ?? ApiV2Defaults.BaseUrl;
       var suffix = path["/api/v2".Length..];
       return $"{apiBase}{suffix}";
     }

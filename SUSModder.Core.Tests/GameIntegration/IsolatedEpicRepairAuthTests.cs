@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading.Tasks;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.GameIntegration;
+using SUSModder.Core.Tests.Support;
 using SUSModder.Core.Utilities;
 using Xunit;
 
@@ -221,7 +222,7 @@ public class IsolatedEpicRepairAuthTests
         sandbox.WriteIsolatedMetadata(MetadataWithBaseUrls);
         var epic = new EpicVersionManager(
             sandbox.Output,
-            new NoUserInteraction(),
+            new NullEpicUserInteraction(),
             (arguments, timeout, onOutput) => Task.FromResult(LegendaryRunResult.Success()),
             manifestDirectory: sandbox.ManifestDirectory);
 
@@ -251,7 +252,7 @@ public class IsolatedEpicRepairAuthTests
         var operationRoot = sandbox.CreatePrivateOperationRoot();
         var epic = new EpicVersionManager(
             sandbox.Output,
-            new NoUserInteraction(),
+            new NullEpicUserInteraction(),
             (arguments, timeout, onOutput) => Task.FromResult(LegendaryRunResult.Success()),
             manifestDirectory: sandbox.ManifestDirectory);
 
@@ -303,7 +304,7 @@ public class IsolatedEpicRepairAuthTests
         var operationRoot = sandbox.CreatePrivateOperationRoot();
         var epic = new EpicVersionManager(
             sandbox.Output,
-            new NoUserInteraction(),
+            new NullEpicUserInteraction(),
             (arguments, timeout, onOutput) => Task.FromResult(LegendaryRunResult.Success()),
             manifestDirectory: sandbox.ManifestDirectory);
 
@@ -530,11 +531,4 @@ public class IsolatedEpicRepairAuthTests
         }
     }
 
-    private sealed class NoUserInteraction : IEpicUserInteraction
-    {
-        public bool Confirm(string message) => false;
-        public void ShowError(string message) { }
-        public string? Prompt(string message, string title = "") => null;
-        public Task<string?> ShowEpicAuthDialogAsync(string browserUrl) => Task.FromResult<string?>(null);
-    }
 }

@@ -5,6 +5,7 @@ using SUSModder.Core.Configuration;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
 using Xunit;
+using SUSModder.Core.Tests.Support;
 
 namespace SUSModder.Core.Tests.Services;
 
@@ -64,7 +65,7 @@ public class DllReleaseResolverTests
         Assert.Equal("\"new\"", result.ETag);
     }
 
-    private static SUSModderApiClient Create(Handler handler) => new(new ConfigurationBuilder().Build(), new TestDiagnosticsOutput(), new HttpClient(handler));
+    private static SUSModderApiClient Create(Handler handler) => new(new ConfigurationBuilder().Build(), new RecordingDiagnosticsOutput(), new HttpClient(handler));
     private sealed class Handler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
     {
         public Uri? Uri { get; private set; }

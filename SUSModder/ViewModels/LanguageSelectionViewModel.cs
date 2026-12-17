@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Windows.Input;
 using ReactiveUI;
@@ -42,7 +43,7 @@ namespace SUSModder.ViewModels
                 // Zapisz wybrany język do user-settings.json
                 _userSettingsService.UpdateUserSetting(settings => settings.Language = languageCode);
 
-                // Zastosuj zmianę w LocalizationService
+                // Zastosuj zmianę w TYM SAMYM LocalizationService co widoki i start (jedna instancja w DI)
                 var locService = App.GetService<ILocalizationService>();
                 if (locService != null && locService.IsCultureAvailable(languageCode))
                 {
@@ -54,7 +55,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Błąd przy zapisywaniu języka: {ex.Message}");
+                AppDiagnostics.Write($"Błąd przy zapisywaniu języka: {ex.Message}");
                 // W przypadku błędu, zamknij dialog z domyślnym językiem
                 _dialog.Close("pl");
             }

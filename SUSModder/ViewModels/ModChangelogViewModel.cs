@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -156,7 +157,7 @@ public class ModChangelogViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[ModChangelogVM] Unexpected error: {ex.Message}");
+            AppDiagnostics.Write($"[ModChangelogVM] Unexpected error: {ex.Message}");
             State = ModChangelogState.Error;
             StatusMessage = _localizationService.Get("ModChangelog.Error");
         }

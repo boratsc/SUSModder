@@ -36,18 +36,18 @@ public sealed record StorageCleanupPlanRequest
 /// </summary>
 public sealed class StorageCleanupPlanner : IDisposable
 {
-    private readonly IStorageSizeMeasurementService _measurement;
+    private readonly StorageSizeMeasurementService _measurement;
     private readonly IStorageFileSystemProbe _probe;
     private readonly bool _ownsMeasurement;
 
     /// <summary>Tworzy planer. Bez podanego serwisu używa własnej instancji pomiarowej.</summary>
-    public StorageCleanupPlanner(IStorageSizeMeasurementService? measurement = null)
+    public StorageCleanupPlanner(StorageSizeMeasurementService? measurement = null)
         : this(measurement, DefaultStorageFileSystemProbe.Instance)
     {
     }
 
     /// <summary>Wariant dla testów — pozwala podstawić deterministyczny probe systemu plików.</summary>
-    internal StorageCleanupPlanner(IStorageSizeMeasurementService? measurement, IStorageFileSystemProbe probe)
+    internal StorageCleanupPlanner(StorageSizeMeasurementService? measurement, IStorageFileSystemProbe probe)
     {
         ArgumentNullException.ThrowIfNull(probe);
 
@@ -420,6 +420,26 @@ public sealed class StorageCleanupPlanner : IDisposable
                             // Traktujemy go jako dane nieklasyfikowane i zaznaczamy plan jako niepełny.
                             drafts.Add(UnclassifiedDraft(versionEntry.FullName, vanillaRoot));
                             enumerationFailed = true;
+                            continue;
+                        }
+
+                        if (versionEntry.Name.StartsWith(VanillaCacheService.StagingPrefix, StringComparison.Ordinal)
+                            || versionEntry.Name.StartsWith(VanillaCacheService.InvalidPrefix, StringComparison.Ordinal))
+                        {
+                            // Pozostałość po przerwanym pobraniu albo odłożony niepoprawny cache — nie jest rozpakowanym cache.
+                            drafts.Add(new PlanEntryDraft
+                            {
+                                Entry = new StorageCleanupEntry
+                                {
+                                    Id = $"vanilla_leftover:{versionEntry.Name}",
+                                    Category = StorageCleanupCategory.VanillaCacheLeftover,
+                                    Path = versionEntry.FullName,
+                                    OwnerRoot = vanillaRoot,
+                                    Eligibility = StorageCleanupEligibility.MeasurementOnly,
+                                    SkipReason = StorageCleanupSkipReason.SafetyNotProven,
+                                    ReasonCode = StorageCleanupRules.ReasonVanillaCacheLeftover
+                                }
+                            });
                             continue;
                         }
 

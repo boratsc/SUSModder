@@ -13,6 +13,9 @@ namespace SUSModder.Tests.ViewModels;
 /// <summary>
 /// Wiersz „Moje zestawy": stan po naprawie (nowe InstanceId, odświeżenie w trakcie) i brak cichych przycisków.
 /// </summary>
+// Współdzieli statyczną lokalizację ModInstanceItem (ItemLabels.Initialize), więc nie może biec
+// równolegle z innymi klasami modyfikującymi ten sam stan.
+[Collection("Pack repair view")]
 public sealed class ModPackRepairRowStateTests
 {
     private static ModInstanceItem Item(string origin = ModInstanceOrigins.SharedPack) =>

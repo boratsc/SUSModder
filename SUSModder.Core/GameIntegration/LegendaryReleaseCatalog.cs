@@ -36,10 +36,6 @@ namespace SUSModder.Core.GameIntegration
         public static string AssetFor(LegendaryReleaseSource source) =>
             source == LegendaryReleaseSource.Upstream ? UpstreamWindowsAsset : HeroicWindowsAsset;
 
-        /// <summary>Czy asset jest dozwolonym assetem Windows x64 danego źródła.</summary>
-        public static bool IsAllowedAsset(LegendaryReleaseSource source, string? assetName) =>
-            !string.IsNullOrWhiteSpace(assetName) &&
-            string.Equals(assetName, AssetFor(source), StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

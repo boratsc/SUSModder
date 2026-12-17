@@ -1,6 +1,8 @@
-﻿using System.Collections.Generic;
+﻿using SUSModder.Core.Diagnostics;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using SUSModder.Core.Models;
+using SUSModder.Core.Services.Localization;
 using SUSModder.Core.Utilities;
 
 namespace SUSModder.Services
@@ -15,13 +17,13 @@ namespace SUSModder.Services
 
         public bool Confirm(string message, string title = "")
         {
-            System.Diagnostics.Debug.WriteLine($"[Installation] Confirm request: {message}");
+            AppDiagnostics.Write($"[Installation] Confirm request: {message}");
 
-            // Sprawdź czy to pytanie o retry
-            if (message.Contains("spróbować ponownie") || message.Contains("Czy chcesz spróbować"))
+            // Pytania o ponowienie rozpoznajemy po szablonach z lokalizacji (działa w każdym języku), a nie po słowach w komunikacie.
+            var retry = ClassifyRetry(message);
+            if (retry is { } kind)
             {
-                // Stwórz klucz na podstawie typu błędu
-                string errorKey = GetErrorKey(message);
+                string errorKey = kind.Key;
 
                 if (!_retryCounters.ContainsKey(errorKey))
                     _retryCounters[errorKey] = 0;
@@ -30,14 +32,14 @@ namespace SUSModder.Services
 
                 if (_retryCounters[errorKey] <= MAX_RETRIES)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[Installation] Auto-retry {_retryCounters[errorKey]}/{MAX_RETRIES} for: {errorKey}");
+                    AppDiagnostics.Write($"[Installation] Auto-retry {_retryCounters[errorKey]}/{MAX_RETRIES} for: {errorKey}");
                     return true; // Spróbuj ponownie
                 }
                 else
                 {
-                    System.Diagnostics.Debug.WriteLine($"[Installation] Max retries reached for: {errorKey}");
+                    AppDiagnostics.Write($"[Installation] Max retries reached for: {errorKey}");
                     // Rzuć wyjątek żeby przerwać instalację i pokazać błąd użytkownikowi
-                    throw new System.InvalidOperationException($"Przekroczono maksymalną liczbę prób ({MAX_RETRIES}) dla: {GetUserFriendlyError(message)}");
+                    throw new System.InvalidOperationException($"Przekroczono maksymalną liczbę prób ({MAX_RETRIES}) dla: {kind.Description}");
                 }
             }
 
@@ -45,30 +47,34 @@ namespace SUSModder.Services
             return true;
         }
 
-        private string GetErrorKey(string message)
+        private static (string Key, string Description)? ClassifyRetry(string message)
         {
-            if (message.Contains("vanilla")) return "vanilla_download";
-            if (message.Contains("moda")) return "mod_download";
-            if (message.Contains("rozpakowywania")) return "extract_error";
-            return "unknown_error";
+            if (Matches(message, "ModOperations.Install.Prompts.ModDownloadRetry")) return ("mod_download", "pobierania pliku moda");
+            if (Matches(message, "ModOperations.Vanilla.Prompts.Download7zRetry")) return ("vanilla_download", "pobierania pliku gry vanilla");
+            if (Matches(message, "ModOperations.Vanilla.Prompts.Extract7zRetry")) return ("extract_error", "rozpakowywania archiwum");
+            return null;
         }
 
-        private string GetUserFriendlyError(string message)
+        // Szablon może mieć jeden argument (nazwa moda) albo żadnego: porównujemy początek i koniec wokół miejsca na argument.
+        private static bool Matches(string message, string key)
         {
-            if (message.Contains("vanilla")) return "pobierania pliku gry vanilla";
-            if (message.Contains("moda")) return "pobierania pliku moda";
-            if (message.Contains("rozpakowywania")) return "rozpakowywania archiwum";
-            return "nieznanego błędu";
+            var template = CoreText.GetFormatted(key, "\0");
+            var slot = template.IndexOf('\0');
+            if (slot < 0)
+                return message == template;
+            var (head, tail) = (template[..slot], template[(slot + 1)..]);
+            return message.StartsWith(head, System.StringComparison.Ordinal)
+                && message.EndsWith(tail, System.StringComparison.Ordinal);
         }
 
         public void ShowInfo(string message, string title = "")
         {
-            System.Diagnostics.Debug.WriteLine($"[Installation] Info: {message}");
+            AppDiagnostics.Write($"[Installation] Info: {message}");
         }
 
         public void ShowError(string message, string title = "")
         {
-            System.Diagnostics.Debug.WriteLine($"[Installation] Error: {message}");
+            AppDiagnostics.Write($"[Installation] Error: {message}");
             // Rzuć wyjątek żeby błąd został obsłużony w głównym try/catch
             throw new System.InvalidOperationException(message);
         }

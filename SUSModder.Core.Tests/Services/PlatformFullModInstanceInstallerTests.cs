@@ -5,6 +5,7 @@ using SUSModder.Core.GameIntegration;
 using SUSModder.Core.Services;
 using SUSModder.Core.Utilities;
 using Xunit;
+using SUSModder.Core.Tests.Support;
 
 namespace SUSModder.Core.Tests.Services;
 
@@ -23,7 +24,7 @@ public class PlatformFullModInstanceInstallerTests
         var installer = new PlatformFullModInstanceInstaller(config);
         var mod = new ModConfiguration { Id = 1, ModName = "Test", ModVersion = "1.0" };
         var progress = new NoOpProgressReporter();
-        var log = new TestDiagnosticsOutput();
+        var log = new RecordingDiagnosticsOutput();
 
         var result = await installer.InstallAsync(mod, "C:\\Target", "xbox", progress, log, new ModManagerUserCallbacks());
 
@@ -39,7 +40,7 @@ public class PlatformFullModInstanceInstallerTests
         var installer = new PlatformFullModInstanceInstaller(steam, epic);
 
         var mod = new ModConfiguration { Id = 1, ModName = "Test", ModVersion = "1.0" };
-        var result = await installer.InstallAsync(mod, "C:\\Target", "steam", new NoOpProgressReporter(), new TestDiagnosticsOutput(), new ModManagerUserCallbacks());
+        var result = await installer.InstallAsync(mod, "C:\\Target", "steam", new NoOpProgressReporter(), new RecordingDiagnosticsOutput(), new ModManagerUserCallbacks());
 
         Assert.True(result.Success);
         Assert.Equal("steam", steam.LastPlatform);
@@ -54,7 +55,7 @@ public class PlatformFullModInstanceInstallerTests
         var installer = new PlatformFullModInstanceInstaller(steam, epic);
 
         var mod = new ModConfiguration { Id = 1, ModName = "Test", ModVersion = "1.0" };
-        var result = await installer.InstallAsync(mod, "C:\\Target", "epic", new NoOpProgressReporter(), new TestDiagnosticsOutput(), new ModManagerUserCallbacks());
+        var result = await installer.InstallAsync(mod, "C:\\Target", "epic", new NoOpProgressReporter(), new RecordingDiagnosticsOutput(), new ModManagerUserCallbacks());
 
         Assert.True(result.Success);
         Assert.Equal("epic", epic.LastPlatform);

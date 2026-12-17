@@ -1,21 +1,36 @@
 using System.Diagnostics;
+using System.Linq;
 using System.Net.Http.Headers;
 using Microsoft.Extensions.Configuration;
+using SUSModder.Core.Api;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.GameIntegration.Steam;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Services.Localization;
 using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.GameIntegration;
 
-public sealed class SteamVanillaProvider
+// Wejście pobrania vanilli (cache, wybór DepotDownloader/7z) i pomocnicy plików tymczasowych. Logika:
+// Depot (Steam/DepotDownloader), Fallback7z (paczka i rozpakowanie), Download (pobranie i publikacja archiwum).
+public sealed partial class SteamVanillaProvider
 {
     private readonly IConfiguration _configuration;
     private readonly AmongUsManifestService _manifestService;
     private readonly VanillaCacheService _cacheService;
     private readonly DepotDownloaderRunner _depotDownloader;
+    internal Func<string, string, string?, IProgress<ExtractionProgress>?, CancellationToken, Task>? ExtractForTests { get; set; }
+    internal Func<string, string, bool, IDiagnosticsOutput, CancellationToken, Task>? RunDownloadForTests { get; set; }
+    internal Action<string>? BeforeArchivePublishForTests { get; set; }
+    /// <summary>Testowy szew: zastępuje odczyt zapisanej sesji Steam z konfiguracji użytkownika.</summary>
+    internal Func<bool>? HasSavedCredentialsForTests { get; set; }
+    /// <summary>
+    /// Testowy szew pobrania: zapisuje własny plik tymczasowy i zwraca oczekiwany hash nagłówka
+    /// (lub <c>null</c>). Produkcyjna ścieżka nie jest przez to zmieniona.
+    /// </summary>
+    internal Func<string, CancellationToken, Task<string?>>? DownloadArchiveForTests { get; set; }
 
     public SteamVanillaProvider(IConfiguration configuration)
     {
@@ -38,7 +53,7 @@ public sealed class SteamVanillaProvider
         {
             log.Write("[Vanilla] Brak AmongVersion — nie można pobrać vanilli.");
             return VanillaAcquireResult.Fail(
-                "Brak wersji Among Us dla tego moda. Wybierz wersję gry (np. przy własnym modzie z GitHuba) i spróbuj ponownie.");
+                CoreText.Get("ModOperations.Vanilla.Errors.MissingAmongVersion"));
         }
 
         var storageVersion = AmongUsVersionHelper.ToStorageVersion(normalizedVersion);
@@ -54,9 +69,9 @@ public sealed class SteamVanillaProvider
         if (_cacheService.IsValidExtractedCache(extractedPath, manifest?.ManifestId))
         {
             log.Write($"[Vanilla] Cache hit: {extractedPath}");
-            _cacheService.TryDeleteArchiveWhenExtractedCacheValid(vanillaRoot, storageVersion, log.Write);
-            progress.Report(55, "Kopiowanie gry vanilla z cache...");
+            progress.Report(55, CoreText.Get("ModOperations.Vanilla.Progress.CopyingFromCache"));
             _cacheService.CopyExtractedToTarget(extractedPath, targetDirectory);
+            _cacheService.TryDeleteArchiveWhenExtractedCacheValid(vanillaRoot, storageVersion, log.Write);
             return VanillaAcquireResult.Ok(VanillaAcquireSource.CacheHit);
         }
 
@@ -67,6 +82,7 @@ public sealed class SteamVanillaProvider
             var ddResult = await TryDepotDownloaderAsync(
                 normalizedVersion,
                 storageVersion,
+                vanillaRoot,
                 extractedPath,
                 targetDirectory,
                 manifest!,
@@ -100,287 +116,32 @@ public sealed class SteamVanillaProvider
             progress,
             log,
             userCallbacks,
-            ct);
+            ct,
+            failedArchiveHash: null,
+            forceFreshDownload: false);
     }
 
-    private async Task<VanillaAcquireResult> TryDepotDownloaderAsync(
-        string amongVersion,
-        string storageVersion,
-        string extractedPath,
-        string targetDirectory,
-        SteamManifestInfo manifest,
-        IProgressReporter progress,
-        IDiagnosticsOutput log,
-        ModManagerUserCallbacks userCallbacks,
-        CancellationToken ct)
+    /// <summary>Prywatna ścieżka pobrania obok wspólnego archiwum (na tym samym woluminie dla atomowego publikowania).</summary>
+    private static string CreateDownloadTempPath(string archivePath) =>
+        Path.Combine(
+            Path.GetDirectoryName(archivePath)!,
+            $".{Path.GetFileName(archivePath)}.{Guid.NewGuid():N}.download");
+
+    /// <summary>
+    /// Usuwa wyłącznie świeżo utworzony plik pobrania o losowej nazwie. Nigdy nie dotyka wspólnego archiwum.
+    /// </summary>
+    private static void DeleteOwnDownloadTemp(string? tempPath, IDiagnosticsOutput log)
     {
-        var useQr = !_depotDownloader.HasSavedCredentials();
-
-        if (useQr)
-        {
-            if (userCallbacks.RunSteamQrDownloadAsync is null)
-            {
-                log.Write("[Vanilla] Brak obsługi QR auth w UI — fallback do 7z.");
-                return VanillaAcquireResult.Fail("fallback_7z");
-            }
-
-            progress.Report(12, "Logowanie Steam (QR)...");
-            var qrContext = new SteamQrDownloadContext
-            {
-                ExtractedCachePath = extractedPath,
-                ManifestId = manifest.ManifestId,
-                AmongVersion = amongVersion,
-                Progress = progress,
-                Log = log,
-                OnDepotProgress = p =>
-                {
-                    if (p.Percent.HasValue)
-                    {
-                        var mapped = 15 + (int)(p.Percent.Value * 40 / 100);
-                        progress.Report(mapped, $"Steam: {p.Percent.Value:0.#}% {p.LastFileName}");
-                    }
-                }
-            };
-
-            var qrOk = await userCallbacks.RunSteamQrDownloadAsync(qrContext);
-            if (!qrOk)
-            {
-                if (userCallbacks.ConfirmAsync is not null)
-                {
-                    var useFallback = await userCallbacks.ConfirmAsync(
-                        "Logowanie Steam zostało anulowane.\n\nCzy użyć kopii zapasowej SUSModder (paczka 7z)?",
-                        "Fallback vanilla");
-                    if (useFallback)
-                        return VanillaAcquireResult.Fail("fallback_7z");
-                }
-
-                return VanillaAcquireResult.Fail("Anulowano logowanie Steam.");
-            }
-
-            if (!_cacheService.IsValidExtractedCache(extractedPath, manifest.ManifestId))
-                return VanillaAcquireResult.Fail("Pobieranie ze Steam nie utworzyło cache vanilli.");
-
-            _cacheService.WriteMarker(
-                extractedPath, amongVersion, storageVersion,
-                VanillaAcquireSource.DepotDownloader, manifest.ManifestId, manifest.BuildId);
-
-            progress.Report(55, "Kopiowanie gry vanilla...");
-            _cacheService.CopyExtractedToTarget(extractedPath, targetDirectory);
-            return VanillaAcquireResult.Ok(VanillaAcquireSource.DepotDownloader);
-        }
+        if (string.IsNullOrEmpty(tempPath) || !File.Exists(tempPath))
+            return;
 
         try
         {
-            progress.Report(12, "Pobieranie gry vanilla ze Steam...");
-            _depotDownloader.OnProgress = p =>
-            {
-                if (p.Percent.HasValue)
-                {
-                    var mapped = 12 + (int)(p.Percent.Value * 43 / 100);
-                    progress.Report(mapped, $"Steam: {p.Percent.Value:0.#}% {p.LastFileName}");
-                }
-            };
-
-            await _depotDownloader.RunDownloadAsync(
-                extractedPath,
-                manifest.ManifestId,
-                useQrAuth: false,
-                log,
-                ct);
-
-            if (!_cacheService.IsValidExtractedCache(extractedPath, manifest.ManifestId))
-                return VanillaAcquireResult.Fail("DepotDownloader zakończył się bez plików gry.");
-
-            _cacheService.WriteMarker(
-                extractedPath, amongVersion, storageVersion,
-                VanillaAcquireSource.DepotDownloader, manifest.ManifestId, manifest.BuildId);
-
-            progress.Report(55, "Kopiowanie gry vanilla...");
-            _cacheService.CopyExtractedToTarget(extractedPath, targetDirectory);
-            return VanillaAcquireResult.Ok(VanillaAcquireSource.DepotDownloader);
+            File.Delete(tempPath);
         }
         catch (Exception ex)
         {
-            log.Write($"[Vanilla] DepotDownloader failed: {ex.Message}");
-
-            if (userCallbacks.ConfirmAsync is null)
-                return VanillaAcquireResult.Fail(ex.Message);
-
-            var useFallback = await userCallbacks.ConfirmAsync(
-                $"Nie udało się pobrać gry ze Steam:\n{ex.Message}\n\n" +
-                "Czy użyć kopii zapasowej SUSModder (paczka 7z)?",
-                "Fallback vanilla");
-
-            return useFallback
-                ? VanillaAcquireResult.Fail("fallback_7z")
-                : VanillaAcquireResult.Fail(ex.Message);
-        }
-    }
-
-    private async Task<VanillaAcquireResult> AcquireViaFallback7zAsync(
-        string amongVersion,
-        string storageVersion,
-        string vanillaRoot,
-        string extractedPath,
-        string targetDirectory,
-        SteamManifestInfo? manifest,
-        IProgressReporter progress,
-        IDiagnosticsOutput log,
-        ModManagerUserCallbacks userCallbacks,
-        CancellationToken ct)
-    {
-        var archivePath = VanillaCacheService.GetArchivePath(vanillaRoot, storageVersion);
-        var apiBaseUrl = (_configuration.GetSection("Configuration")["ApiV2BaseUrl"] ?? "https://susmodder.app/api/v2").TrimEnd('/');
-        var downloadUrl = $"{apiBaseUrl}/downloads/vanilla/{storageVersion}";
-
-        if (!File.Exists(archivePath))
-        {
-            progress.Report(10, "Pobieranie gry vanilla (fallback 7z)...");
-            log.Write($"[Vanilla] Pobieram 7z: {downloadUrl}");
-
-            var downloaded = await DownloadArchiveAsync(downloadUrl, archivePath, progress, log, userCallbacks, ct);
-            if (!downloaded)
-                return VanillaAcquireResult.Fail("Nie udało się pobrać paczki vanilla 7z.");
-        }
-        else
-        {
-            log.Write($"[Vanilla] Używam cache archiwum: {archivePath}");
-        }
-
-        if (!File.Exists(archivePath) || new FileInfo(archivePath).Length < 1000)
-            return VanillaAcquireResult.Fail("Paczka vanilla 7z jest nieprawidłowa lub pusta.");
-
-        if (_cacheService.IsValidExtractedCache(extractedPath, manifest?.ManifestId))
-        {
-            log.Write($"[Vanilla] Używam rozpakowanego cache: {extractedPath}");
-            _cacheService.TryDeleteArchiveWhenExtractedCacheValid(vanillaRoot, storageVersion, log.Write);
-            progress.Report(55, "Kopiowanie gry vanilla z cache...");
-            _cacheService.CopyExtractedToTarget(extractedPath, targetDirectory);
-            return VanillaAcquireResult.Ok(VanillaAcquireSource.Fallback7zCache);
-        }
-
-        try
-        {
-            if (Directory.Exists(extractedPath))
-                Directory.Delete(extractedPath, recursive: true);
-
-            Directory.CreateDirectory(extractedPath);
-            progress.Report(50, "Rozpakowywanie gry vanilla (7z)...");
-
-            var password = SecretProvider.Get7zPassword();
-            var extractor = new SharpCompressExtractor();
-
-            var extractionProgress = new Progress<ExtractionProgress>(p =>
-            {
-                int pct = p.PercentComplete.HasValue
-                    ? (int)p.PercentComplete.Value
-                    : p.TotalBytes > 0
-                        ? (int)(p.BytesExtracted * 100 / p.TotalBytes)
-                        : 0;
-
-                progress.Report(50 + pct * 5 / 100, $"Rozpakowywanie vanilla: {pct}%");
-            });
-
-            await extractor.ExtractAsync(archivePath, extractedPath, password, extractionProgress);
-
-            _cacheService.WriteMarker(
-                extractedPath,
-                amongVersion,
-                storageVersion,
-                VanillaAcquireSource.Fallback7z,
-                manifest?.ManifestId,
-                manifest?.BuildId);
-
-            _cacheService.TryDeleteArchiveWhenExtractedCacheValid(vanillaRoot, storageVersion, log.Write);
-
-            progress.Report(55, "Kopiowanie gry vanilla...");
-            _cacheService.CopyExtractedToTarget(extractedPath, targetDirectory);
-
-            return VanillaAcquireResult.Ok(VanillaAcquireSource.Fallback7z);
-        }
-        catch (Exception ex)
-        {
-            log.Write($"[Vanilla] Błąd rozpakowywania 7z: {ex.Message}");
-
-            try
-            {
-                if (File.Exists(archivePath))
-                    File.Delete(archivePath);
-            }
-            catch { }
-
-            if (userCallbacks.ConfirmAsync is null)
-                return VanillaAcquireResult.Fail(ex.Message);
-
-            var retry = await userCallbacks.ConfirmAsync(
-                $"Błąd rozpakowywania vanilla 7z:\n{ex.Message}\n\nSpróbować ponownie?",
-                "Błąd rozpakowywania");
-
-            if (!retry)
-                return VanillaAcquireResult.Fail(ex.Message);
-
-            return await AcquireViaFallback7zAsync(
-                amongVersion, storageVersion, vanillaRoot, extractedPath, targetDirectory,
-                manifest, progress, log, userCallbacks, ct);
-        }
-    }
-
-    private static async Task<bool> DownloadArchiveAsync(
-        string url,
-        string filePath,
-        IProgressReporter progress,
-        IDiagnosticsOutput log,
-        ModManagerUserCallbacks userCallbacks,
-        CancellationToken ct)
-    {
-        while (true)
-        {
-            ct.ThrowIfCancellationRequested();
-
-            try
-            {
-                using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
-                client.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", SecretProvider.GetDownloadToken());
-
-                using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
-                response.EnsureSuccessStatusCode();
-
-                var totalBytes = response.Content.Headers.ContentLength ?? 0;
-                var downloadedBytes = 0L;
-
-                await using var contentStream = await response.Content.ReadAsStreamAsync(ct);
-                await using var fileStream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None);
-
-                var buffer = new byte[8192];
-                int bytesRead;
-                while ((bytesRead = await contentStream.ReadAsync(buffer, ct)) > 0)
-                {
-                    await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead), ct);
-                    downloadedBytes += bytesRead;
-
-                    if (totalBytes > 0)
-                    {
-                        var pct = (int)(downloadedBytes * 100 / totalBytes);
-                        progress.Report(10 + pct * 35 / 100, "Pobieranie vanilla (7z)...");
-                    }
-                }
-
-                return true;
-            }
-            catch (Exception ex)
-            {
-                log.Write($"[Vanilla] Błąd pobierania 7z: {ex.Message}");
-
-                if (userCallbacks.ConfirmAsync is null)
-                    return false;
-
-                var retry = await userCallbacks.ConfirmAsync(
-                    "Wystąpił błąd podczas pobierania pliku vanilla. Czy chcesz spróbować ponownie?",
-                    "Błąd pobierania");
-
-                if (!retry)
-                    return false;
-            }
+            log.Write($"[Vanilla] Nie udało się usunąć pliku pobrania {tempPath}: {ex.Message}");
         }
     }
 }

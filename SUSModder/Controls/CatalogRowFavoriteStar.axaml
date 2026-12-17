@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SUSModder.ViewModels"
+             xmlns:loc="using:SUSModder.Services.Localization"
+             x:Class="SUSModder.Controls.CatalogRowFavoriteStar"
+             x:DataType="vm:ModItem">
+	<!-- SUS-51: gwiazdka ulubionych wiersza modu i DLL: hover/focus wiersza lub gdy ulubiony (stały slot 28px). -->
+	<Panel Width="28" Height="28">
+		<ToggleButton Classes="catalog-row-star"
+					  IsChecked="{Binding IsFavorite, Mode=OneWay}"
+					  Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ToggleFavoriteCommand}"
+					  CommandParameter="{Binding}"
+					  ToolTip.Tip="{loc:Localize UI.Favorites.Toggle}"
+					  AutomationProperties.Name="{loc:Localize UI.Favorites.Toggle}">
+			<ToggleButton.IsVisible>
+				<MultiBinding Converter="{x:Static BoolConverters.And}">
+					<Binding Path="CanFavorite"/>
+					<MultiBinding Converter="{x:Static BoolConverters.Or}">
+						<Binding Path="IsFavorite"/>
+						<Binding Path="$parent[ListBoxItem].IsPointerOver"/>
+						<Binding Path="$parent[ListBoxItem].IsKeyboardFocusWithin"/>
+					</MultiBinding>
+				</MultiBinding>
+			</ToggleButton.IsVisible>
+			<Panel>
+				<TextBlock Text="★" IsVisible="{Binding IsFavorite}"
+						   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+				<TextBlock Text="☆" IsVisible="{Binding IsFavorite, Converter={x:Static BoolConverters.Not}}"
+						   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+			</Panel>
+		</ToggleButton>
+	</Panel>
+</UserControl>

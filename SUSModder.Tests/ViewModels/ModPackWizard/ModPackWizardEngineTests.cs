@@ -692,27 +692,6 @@ public class ModPackWizardEngineTests
     }
 
     [Fact]
-    public void BuildSummary_ReflectsRealFlagsForRender()
-    {
-        var engine = new ModPackWizardEngine(ModPackWizardEntryMode.CreateAndShare, "epic");
-        engine.SetCatalogFullMods(new[] { Full(1, "ToU", "2023.6.13") });
-        engine.SetPackName("Zestaw PL", fromUser: true);
-        engine.SetAddonCatalog(new[] { Dll(10, "A", "2023.6.13"), Dll(11, "B") }, new[] { 10 });
-
-        var summary = engine.BuildSummary();
-        Assert.True(summary.SharesOnline);
-        Assert.True(summary.CreatesLocalInstance);
-        Assert.Contains("ToU", summary.MainLine);
-        Assert.Single(summary.AddonLines);
-        Assert.False(summary.IncludesTouConfig); // nowy zestaw bez snapshotu — nie kłamiemy
-        Assert.Equal("ModPacks.Wizard.Summary.UploadNotice", summary.UploadScope);
-
-        var personal = Local();
-        personal.SetCatalogFullMods(new[] { Full(1, "ToU") });
-        Assert.Null(personal.BuildSummary().UploadScope); // lokalnie nic nie lecim na serwer
-    }
-
-    [Fact]
     public void DirtyAndCloseConfirmation_Matrix()
     {
         var engine = Local();

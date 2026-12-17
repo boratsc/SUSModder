@@ -1,0 +1,93 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="using:SUSModder.Services.Localization"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:fic="using:FluentIcons.Common"
+             xmlns:views="using:SUSModder.Views"
+             x:Class="SUSModder.Views.FirewallModListView">
+
+    <!-- Treść FirewallModSelectionDialog (SUS-50): lista gier/modów; pełna ścieżka exe tylko w tooltipie. -->
+    <UserControl.Styles>
+        <!-- Style dla elementów listy -->
+        <Style Selector="ListBoxItem">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="2"/>
+        </Style>
+        
+        <Style Selector="ListBoxItem:selected">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        
+        <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        
+        <Style Selector="ListBoxItem:pointerover">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        
+        <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        
+        <!-- Podświetlenie zaznaczonego elementu -->
+        <Style Selector="ListBoxItem:selected Border.mod-item">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource TertiaryBackgroundBrush}"/>
+        </Style>
+        
+        <!-- Efekt hover -->
+        <Style Selector="ListBoxItem:pointerover Border.mod-item">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Opacity" Value="0.8"/>
+        </Style>
+    </UserControl.Styles>
+
+        <!-- Lista modów -->
+        <Border Background="{DynamicResource ModCardBackgroundBrush}"
+                BorderBrush="{DynamicResource ModCardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="4">
+            <ScrollViewer>
+                <ListBox x:Name="ModsListBox"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         SelectionMode="Single">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="views:FirewallModItem">
+                            <Border Classes="mod-item"
+                                    Background="{DynamicResource SecondaryBackgroundBrush}"
+                                    BorderBrush="{DynamicResource ModCardBorderBrush}"
+                                    BorderThickness="2"
+                                    CornerRadius="8"
+                                    Padding="12,10"
+                                    Margin="2"
+                                    ToolTip.Tip="{Binding ExePath}">
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <ic:SymbolIcon Grid.Column="0" 
+                                                   Symbol="{x:Static fic:Symbol.Cube}" 
+                                                   FontSize="20" 
+                                                   Foreground="{DynamicResource AccentBrush}"
+                                                   Margin="0,0,12,0"
+                                                   VerticalAlignment="Center"/>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock Text="{Binding Name}"
+                                                   FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        <!-- Pełna ścieżka exe wyłącznie w tooltipie (ToolTip.Tip na Border), zasada prostoty. -->
+                                        <TextBlock Text="{loc:Localize UI.Repair.Firewall.PredictedPathWarning}"
+                                                   IsVisible="{Binding IsPredicted}"
+                                                   FontSize="11"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource WarningTextBrush}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </ScrollViewer>
+        </Border>
+</UserControl>

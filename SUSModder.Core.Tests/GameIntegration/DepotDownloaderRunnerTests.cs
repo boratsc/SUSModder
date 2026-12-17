@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Text;
 using SUSModder.Core.GameIntegration;
 using SUSModder.Core.GameIntegration.Steam;
 
@@ -5,6 +7,59 @@ namespace SUSModder.Core.Tests.GameIntegration;
 
 public class DepotDownloaderRunnerTests
 {
+    [Fact]
+    public async Task PumpStreamAsync_ConcurrentStreams_PreserveLogAndCounts()
+    {
+        const int count = 500;
+        var runner = new DepotDownloaderRunner();
+        var state = new DepotDownloaderRunner.StreamPumpState();
+        var output = new StringBuilder();
+        var counts = new ConcurrentBag<int>();
+        runner.OnProgress = progress => counts.Add(progress.FilesDownloaded);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var first = string.Concat(Enumerable.Range(0, count).Select(i => $"[+] a{i}\n"));
+        var second = string.Concat(Enumerable.Range(0, count).Select(i => $"[+] b{i}\n"));
+
+        async Task Pump(string text)
+        {
+            await gate.Task;
+            using var stream = new MemoryStream(Encoding.ASCII.GetBytes(text));
+            await runner.PumpStreamAsync(stream, output, null, "[test]", CancellationToken.None, state, () => { });
+        }
+
+        var tasks = new[] { Task.Run(() => Pump(first)), Task.Run(() => Pump(second)) };
+        gate.SetResult();
+        await Task.WhenAll(tasks);
+
+        Assert.Equal(Enumerable.Range(1, count * 2), counts.Order());
+        Assert.Equal(first.Concat(second).Order(), output.ToString().Order());
+    }
+
+    [Fact]
+    public async Task PumpStreamAsync_ConcurrentPrompts_CloseInputOnce()
+    {
+        var runner = new DepotDownloaderRunner();
+        var state = new DepotDownloaderRunner.StreamPumpState();
+        var output = new StringBuilder();
+        var closes = 0;
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        async Task Pump()
+        {
+            await gate.Task;
+            using var stream = new MemoryStream(Encoding.ASCII.GetBytes("Two-factor code:"));
+            await runner.PumpStreamAsync(stream, output, null, "[test]", CancellationToken.None, state,
+                () => Interlocked.Increment(ref closes));
+        }
+
+        var tasks = new[] { Task.Run(Pump), Task.Run(Pump) };
+        gate.SetResult();
+        await Task.WhenAll(tasks);
+
+        Assert.Equal(1, closes);
+        Assert.Equal("Two-factor code:Two-factor code:", output.ToString());
+    }
+
     [Fact]
     public void BuildArgs_WithManifestAndSavedToken_IncludesManifestAndDepot()
     {

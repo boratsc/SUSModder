@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Linq;
 using System.Reactive.Threading.Tasks;
+using System.Threading;
 using System.Threading.Tasks;
 using SUSModder.Core.Models;
 using SUSModder.Tests.Support;
@@ -84,10 +85,13 @@ public sealed class CommunityChatOverlayTests
         var fake = TwoStageFake();
         using var vm = NewVm(fake);
         ChatToastPlan? plan = null;
-        vm.ChatToastsRequested += p => plan = p;
+        vm.ChatToastsRequested += p => Volatile.Write(ref plan, p);
 
         vm.Start();
-        await WaitUntilAsync(() => vm.NewMessageCount == 1, "badge nieprzeczytanych przy zamkniętym czacie");
+        // NewMessageCount jest ustawiane PRZED emisją toasta (RecomputeUnread) na wątku pollingu,
+        // więc czekamy na oba skutki, inaczej asercja planu wyprzedza zdarzenie (SUS-69).
+        await WaitUntilAsync(() => vm.NewMessageCount == 1 && Volatile.Read(ref plan) != null,
+            "badge nieprzeczytanych i toast przy zamkniętym czacie");
 
         Assert.True(vm.HasNewMessages);
         Assert.NotNull(plan);

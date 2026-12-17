@@ -1,9 +1,19 @@
 ﻿using System;
 using System.IO;
-using Newtonsoft.Json;
+using System.Text.Json.Nodes;
 
 namespace SUSModder.Core.Utilities
 {
+    /// <summary>Kod wyniku SetLobbyPlayers; tekst dla użytkownika buduje UI z plików lokalizacji.</summary>
+    public enum LobbySetError
+    {
+        None,
+        OutOfRange,
+        ConfigMissing,
+        InvalidFormat,
+        ProcessingFailed
+    }
+
     public static class LobbyUtils
     {
         public static string GenerateCustomCode(int value)
@@ -16,18 +26,23 @@ namespace SUSModder.Core.Utilities
         /// Ustawia liczbę graczy w plikach konfiguracyjnych ToU (obsługuje settings.amogus_TOU oraz settings.amogus_TOUMira).
         /// </summary>
         /// <param name="numPlayers">Liczba graczy (4-255)</param>
-        /// <param name="errorMessage">Zwraca komunikat błędu jeśli wystąpił</param>
+        /// <param name="error">Kod błędu, jeśli wystąpił (szczegóły wyjątku trafiają tylko do logu)</param>
         /// <returns>true jeśli sukces, false jeśli błąd</returns>
-        public static bool SetLobbyPlayers(int numPlayers, out string errorMessage)
+        public static bool SetLobbyPlayers(int numPlayers, out LobbySetError error)
         {
-            errorMessage = string.Empty;
+            string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            return SetLobbyPlayers(numPlayers, userProfile, out error);
+        }
+
+        internal static bool SetLobbyPlayers(int numPlayers, string userProfileBase, out LobbySetError error)
+        {
+            error = LobbySetError.None;
             if (numPlayers < 4 || numPlayers > 255)
             {
-                errorMessage = "Liczba graczy musi być w zakresie 4-255.";
+                error = LobbySetError.OutOfRange;
                 return false;
             }
 
-            string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             string[] fileNames = new[]
             {
                 @"AppData\LocalLow\Innersloth\Among Us\settings.amogus_TOU",
@@ -37,50 +52,72 @@ namespace SUSModder.Core.Utilities
             bool anyFileProcessed = false;
             foreach (var relativePath in fileNames)
             {
-                string filePath = Path.Combine(userProfile, relativePath);
+                string filePath = Path.Combine(userProfileBase, relativePath);
                 if (!File.Exists(filePath))
                     continue;
 
                 try
                 {
                     string jsonContent = File.ReadAllText(filePath);
-                    dynamic? settings = JsonConvert.DeserializeObject(jsonContent);
-                    if (settings == null)
+                    JsonNode? document;
+                    try
                     {
-                        errorMessage = $"Błąd podczas odczytu pliku konfiguracyjnego: {relativePath}";
+                        document = JsonNode.Parse(jsonContent);
+                    }
+                    catch (Exception ex)
+                    {
+                        SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[Lobby] Failed to process {relativePath}: {ex}");
+                        error = LobbySetError.InvalidFormat;
+                        continue;
+                    }
+
+                    if (document is null)
+                    {
+                        error = LobbySetError.InvalidFormat;
                         continue;
                     }
 
                     string customCode = GenerateCustomCode(numPlayers);
 
-                    string normalHostOptions = settings.multiplayer.normalHostOptions;
+                    if (document is not JsonObject root
+                        || root["multiplayer"] is not JsonObject multiplayer
+                        || multiplayer["normalHostOptions"] is not JsonValue optionsNode
+                        || !optionsNode.TryGetValue<string>(out var normalHostOptions))
+                    {
+                        error = LobbySetError.InvalidFormat;
+                        continue;
+                    }
+
                     if (normalHostOptions.Length < 12)
                     {
-                        errorMessage = $"Plik konfiguracyjny {relativePath} ma nieprawidłowy format.";
+                        error = LobbySetError.InvalidFormat;
                         continue;
                     }
 
                     string updatedNormalHostOptions = $"{normalHostOptions.Substring(0, 8)}{customCode}{normalHostOptions.Substring(12)}";
-                    settings.multiplayer.normalHostOptions = updatedNormalHostOptions;
+                    multiplayer["normalHostOptions"] = updatedNormalHostOptions;
 
-                    string updatedJsonContent = JsonConvert.SerializeObject(settings, Formatting.Indented);
+                    string updatedJsonContent = root.ToJsonString(JsonPresets.Indented);
                     File.WriteAllText(filePath, updatedJsonContent);
 
                     anyFileProcessed = true;
                 }
                 catch (Exception ex)
                 {
-                    errorMessage = $"Błąd podczas przetwarzania pliku {relativePath}: {ex.Message}";
+                    SUSModder.Core.Diagnostics.AppDiagnostics.Write($"[Lobby] Failed to process {relativePath}: {ex}");
+                    error = LobbySetError.ProcessingFailed;
                 }
             }
 
             if (!anyFileProcessed)
             {
-                if (string.IsNullOrEmpty(errorMessage))
-                    errorMessage = "Brak pliku konfiguracyjnego ToU - uruchom grę z modem, zamknij i spróbuj ponownie.";
+                if (error == LobbySetError.None)
+                    error = LobbySetError.ConfigMissing;
                 return false;
             }
 
+            // Zapis do choć jednego pliku to sukces; błąd drugiego pliku jest już w logu.
+            error = LobbySetError.None;
             return true;
         }
     }

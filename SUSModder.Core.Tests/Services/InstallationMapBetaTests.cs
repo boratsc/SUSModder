@@ -2,6 +2,8 @@ using System.Text.Json;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
 
+using SUSModder.Core.Tests.Support;
+
 namespace SUSModder.Core.Tests.Services;
 
 /// <summary>
@@ -10,13 +12,8 @@ namespace SUSModder.Core.Tests.Services;
 /// </summary>
 public class InstallationMapBetaTests : IDisposable
 {
-    private readonly string _tempDir;
-
-    public InstallationMapBetaTests()
-    {
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
-    }
+    private readonly TempDirectory _tempDirectory = new();
+    private string _tempDir => _tempDirectory.Path;
 
     [Fact]
     public async Task SaveAndLoad_PreservesBetaFlag()
@@ -94,8 +91,7 @@ public class InstallationMapBetaTests : IDisposable
     {
         try
         {
-            if (Directory.Exists(_tempDir))
-                Directory.Delete(_tempDir, recursive: true);
+            _tempDirectory.Dispose();
         }
         catch
         {

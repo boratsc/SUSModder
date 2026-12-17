@@ -20,14 +20,14 @@ namespace SUSModder.Core.Services
     {
         private readonly ISUSModderApiClient _apiClient;
         private readonly IDiagnosticsOutput _log;
-        private readonly ICompatibilityCacheRepository? _sqliteCache;
+        private readonly CompatibilityCacheRepository? _sqliteCache;
         private static readonly MemoryCache _cache = new MemoryCache(new MemoryCacheOptions());
         private const int CacheExpirationMinutes = 10;
 
         public CompatibilityService(
             IDiagnosticsOutput log,
             ISUSModderApiClient? apiClient = null,
-            ICompatibilityCacheRepository? sqliteCache = null)
+            CompatibilityCacheRepository? sqliteCache = null)
         {
             _log = log;
             _apiClient = apiClient ?? SUSModderApiClientProvider.TryGetDefault()
@@ -85,8 +85,8 @@ namespace SUSModder.Core.Services
                     .Where(e => EntryMatchesPair(e, dllModId, fullModId))
                     .ToList();
 
-                var compatInfo = CompatibilityMerger.PickForDllVersion(
-                    relevant.Count > 0 ? relevant : response.Data.Compatibilities, dllModVersion);
+                // Wpisy wyłącznie innej pary nie mówią nic o zapytanej parze: traktuj jak brak wpisu.
+                var compatInfo = CompatibilityMerger.PickForDllVersion(relevant, dllModVersion);
 
                 if (compatInfo is null)
                     return sqliteEntry?.ToCompatibilityInfo();
@@ -94,11 +94,12 @@ namespace SUSModder.Core.Services
                 _cache.Set(cacheKey, compatInfo, TimeSpan.FromMinutes(CacheExpirationMinutes));
                 return compatInfo;
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
+                // Timeout (cts.CancelAfter), nie anulowanie przez wywołującego.
                 return sqliteEntry?.ToCompatibilityInfo();
             }
-            catch (Exception)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 return sqliteEntry?.ToCompatibilityInfo();
             }
@@ -200,7 +201,9 @@ namespace SUSModder.Core.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[CompatibilityService] Error: {ex.Message}");
+                // Błąd diagnostyki nie może przerwać zwrócenia macierzy z SQLite.
+                try { _log.Write($"[CompatibilityService] Error: {ex.Message}"); }
+                catch (Exception logEx) { AppDiagnostics.Write($"[CompatibilityService] Log error: {logEx.Message}"); }
                 return sqliteMatrix;
             }
         }

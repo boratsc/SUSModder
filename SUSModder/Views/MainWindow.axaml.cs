@@ -1,10 +1,10 @@
+using SUSModder.Core.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using ReactiveUI.Avalonia.Reactive;
 using ReactiveUI;
 using SUSModder.ViewModels;
 using System;
-using System.Diagnostics;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.IO;
@@ -15,11 +15,13 @@ using System.Linq;
 using Avalonia.Media;
 using SUSModder.Core.Services;
 using SUSModder.Services;
+using SUSModder.Core.Services.Localization;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 using FluentIcons.Common;
 using FluentIcons.Avalonia;
 
@@ -27,7 +29,7 @@ namespace SUSModder.Views;
 
 public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
 {
-    // Dodaj komendy jako w�a�ciwo�ci
+    // Dodaj komendy jako właściwości
     public ReactiveCommand<Unit, Unit> RemoveSingleInstanceCommand { get; private set; } = null!;
     public ReactiveCommand<Unit, Unit> LaunchMultipleInstancesCommand { get; private set; } = null!;
 
@@ -430,12 +432,68 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
     // a Opened może zajść ponownie (np. Show() po ukryciu w tray).
     private bool _chatAnchorStartupApplied;
 
+    // Okno startuje z Width/Height z XAML (1270x960), co przekracza np. obszar roboczy 1280x800.
+    private void FitToWorkArea()
+    {
+        if (WindowState != WindowState.Normal || Screens.ScreenFromWindow(this) is not { } screen)
+            return;
+
+        var area = screen.WorkingArea;
+        var scale = RenderScaling;
+        Width = ChatDockingLayout.FitToWorkArea(Width, area.Width / scale);
+        Height = ChatDockingLayout.FitToWorkArea(Height, area.Height / scale);
+
+        var size = PixelSize.FromSize(new Size(Width, Height), scale);
+        Position = new PixelPoint(
+            Math.Max(area.X, Math.Min(Position.X, area.Right - size.Width)),
+            Math.Max(area.Y, Math.Min(Position.Y, area.Bottom - size.Height)));
+    }
+
+    // Overlaye (Tab zapętlony w XAML) przejmują fokus po pokazaniu, żeby Tab nie trafiał w elementy pod spodem.
+    private void TrapFocusInModalOverlays()
+    {
+        foreach (var overlay in this.GetLogicalDescendants().OfType<Border>().Where(b => b.Classes.Contains("tool-modal-overlay")))
+        {
+            overlay.GetObservable(IsVisibleProperty).Subscribe(visible =>
+            {
+                if (visible)
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() => FocusFirstIn(overlay), Avalonia.Threading.DispatcherPriority.Loaded);
+            });
+            if (overlay.IsVisible)
+                FocusFirstIn(overlay);
+        }
+    }
+
+    // Gdy fokus zniknął (np. zamknięty dialog nad nadal otwartym modalem), Tab startowałby od początku okna
+    // i trafiał pod modal. Wciągamy go z powrotem do najwyższego widocznego overlaya.
+    private void OnTabTunnel(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Tab)
+            return;
+        var overlay = this.GetLogicalDescendants().OfType<Border>()
+            .LastOrDefault(b => b.Classes.Contains("tool-modal-overlay") && b.IsVisible);
+        if (overlay == null || FocusManager?.GetFocusedElement() is Visual f && f.GetVisualAncestors().Contains(overlay))
+            return;
+        FocusFirstIn(overlay, NavigationMethod.Tab);
+        e.Handled = true;
+    }
+
+    private static void FocusFirstIn(Control overlay, NavigationMethod method = NavigationMethod.Unspecified)
+    {
+        var target = overlay.GetVisualDescendants().OfType<InputElement>()
+            .FirstOrDefault(c => c.Focusable && c.IsEffectivelyVisible && c.IsEffectivelyEnabled && c.IsTabStop);
+        (target ?? overlay).Focus(method);
+    }
+
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
         if (Design.IsDesignMode || _chatAnchorStartupApplied)
             return;
         _chatAnchorStartupApplied = true;
+        TrapFocusInModalOverlays();
+        AddHandler(KeyDownEvent, OnTabTunnel, RoutingStrategies.Tunnel);
+        FitToWorkArea();
 
         // Po restarcie preferencja jest już w VM, ale okno startuje wąskie — przywróć dokowanie.
         if (DataContext is MainWindowViewModel vm && vm.ChatAnchored)
@@ -695,6 +753,9 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
     {
         if (e.Key != Key.Escape)
             return;
+        // Escape należy do dialogu w nakładce (przycisk IsCancel), nie do warstw okna pod nim.
+        if (ModalOverlay.HasDialogs)
+            return;
         if (DataContext is not MainWindowViewModel vm)
             return;
 
@@ -761,140 +822,120 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
     {
         try
         {
-            // Sprawd� czy mamy wybrany mod
+            // Sprawdź czy mamy wybrany mod
             if (DataContext is not MainWindowViewModel vm || vm.SelectedMod == null)
             {
-                await ShowErrorDialogAsync("B��d", "Nie wybrano moda.");
+                await ShowErrorDialogAsync(L("MainWindow.ErrorTitle"), L("MainWindow.NoModSelectedMessage"));
                 return;
             }
 
             var selectedMod = vm.SelectedMod;
 
-            // Sprawd� czy mod jest zainstalowany
+            // Sprawdź czy mod jest zainstalowany
             if (string.IsNullOrEmpty(selectedMod.InstallPath) || !Directory.Exists(selectedMod.InstallPath))
             {
-                await ShowErrorDialogAsync("B��d", "Wybrany mod nie jest zainstalowany lub �cie�ka instalacji nie istnieje.");
+                await ShowErrorDialogAsync(L("MainWindow.ErrorTitle"), L("MainWindow.ModNotInstalledMessage"));
                 return;
             }
 
-            // Poka� dialog potwierdzenia
+            // Pokaż dialog potwierdzenia
             var confirmResult = await ShowConfirmDialogAsync(
-                $"Czy na pewno chcesz usun�� ograniczenie SingleInstance z moda '{selectedMod.Name}'?\n\n" +
-                "Ta operacja pozwoli na uruchomienie wielu kopii tego moda jednocze�nie.",
+                LF("MainWindow.SingleInstance.ConfirmMessage", selectedMod.Name),
                 "Potwierdzenie");
 
             if (!confirmResult)
                 return;
 
-            // �cie�ka do pliku boot.config
+            // Ścieżka do pliku boot.config
             string bootConfigPath = Path.Combine(selectedMod.InstallPath, "Among Us_Data", "boot.config");
 
             if (!File.Exists(bootConfigPath))
             {
-                await ShowErrorDialogAsync("B��d", $"Nie znaleziono pliku boot.config w �cie�ce:\n{bootConfigPath}");
+                await ShowErrorDialogAsync(L("MainWindow.ErrorTitle"), LF("MainWindow.SingleInstance.BootConfigNotFound", bootConfigPath));
                 return;
             }
 
-            // Wczytaj zawarto�� pliku
+            // Wczytaj zawartość pliku
             string[] lines = await File.ReadAllLinesAsync(bootConfigPath);
 
-            // Usu� linijki zawieraj�ce single-instance
+            // Usuń linijki zawierające single-instance
             var filteredLines = lines.Where(line =>
                 !line.Trim().StartsWith("single-instance=", StringComparison.OrdinalIgnoreCase))
                 .ToArray();
 
-            // Sprawd� czy co� zosta�o usuni�te
+            // Sprawdź czy coś zostało usunięte
             if (lines.Length == filteredLines.Length)
             {
-                await ShowInfoDialogAsync("Informacja",
-                    "Nie znaleziono linijki 'single-instance=' w pliku boot.config.\n" +
-                    "Mod prawdopodobnie ju� nie ma ograniczenia SingleInstance.");
+                await ShowInfoDialogAsync(L("MainWindow.MessageInfoTitle"),
+                    L("MainWindow.SingleInstance.NoLineFound"));
                 return;
             }
 
             // Zapisz zmodyfikowany plik
             await File.WriteAllLinesAsync(bootConfigPath, filteredLines);
 
-            await ShowInfoDialogAsync("Sukces",
-                $"Pomy�lnie usuni�to ograniczenie SingleInstance z moda '{selectedMod.Name}'.\n\n" +
-                "Teraz mo�esz uruchomi� wiele kopii tego moda jednocze�nie.");
+            await ShowInfoDialogAsync(L("Dialogs.Success.Title"),
+                LF("MainWindow.SingleInstance.Removed", selectedMod.Name));
 
-            Debug.WriteLine($"Successfully removed SingleInstance from mod: {selectedMod.Name}");
+            AppDiagnostics.Write($"Successfully removed SingleInstance from mod: {selectedMod.Name}");
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Error removing SingleInstance: {ex.Message}");
-            await ShowErrorDialogAsync("B��d", $"Nie uda�o si� usun�� SingleInstance:\n{ex.Message}");
+            AppDiagnostics.Write($"Error removing SingleInstance: {ex.Message}");
+            await ShowErrorDialogAsync(L("MainWindow.ErrorTitle"), L("MainWindow.SingleInstance.RemoveFailed"));
         }
     }
 
-    // Dodaj pomocnicze metody dla dialog�w
-    private async Task<bool> ShowConfirmDialogAsync(string message, string title)
-    {
-        if (DataContext is MainWindowViewModel vm)
-        {
-            return await vm.ShowInlineConfirmAsync(title, message);
-        }
+    // Pomocnicze metody lokalizacji dla dialogów
+    private static string L(string key) => App.GetService<ILocalizationService>().Get(key);
+    private static string LF(string key, params object[] args) => App.GetService<ILocalizationService>().GetFormatted(key, args);
+    private Task<bool> ShowConfirmDialogAsync(string message, string title) =>
+        DialogHost.ShowConfirmAsync(DataContext as MainWindowViewModel, null, title, message);
 
-        return false;
-    }
+    private Task ShowInfoDialogAsync(string title, string message) =>
+        DialogHost.ShowMessageAsync(DataContext as MainWindowViewModel, null, title, message);
 
-    private async Task ShowInfoDialogAsync(string title, string message)
-    {
-        if (DataContext is MainWindowViewModel vm)
-        {
-            await vm.ShowInlineMessageAsync(title, message);
-        }
-    }
-
-    private async Task ShowErrorDialogAsync(string title, string message)
-    {
-        if (DataContext is MainWindowViewModel vm)
-        {
-            await vm.ShowInlineErrorAsync(title, message);
-        }
-    }
+    private Task ShowErrorDialogAsync(string title, string message) => ShowInfoDialogAsync(title, message);
 
 
     private async Task LaunchMultipleInstancesAsync()
     {
         try
         {
-            // Sprawd� czy mamy wybrany mod
+            // Sprawdź czy mamy wybrany mod
             if (DataContext is not MainWindowViewModel vm || vm.SelectedMod == null)
             {
-                await ShowErrorDialogAsync("B��d", "Nie wybrano moda.");
+                await ShowErrorDialogAsync(L("MainWindow.ErrorTitle"), L("MainWindow.NoModSelectedMessage"));
                 return;
             }
 
             var selectedMod = vm.SelectedMod;
 
-            // Sprawd� czy mod jest zainstalowany
+            // Sprawdź czy mod jest zainstalowany
             if (string.IsNullOrEmpty(selectedMod.InstallPath) || !Directory.Exists(selectedMod.InstallPath))
             {
-                await ShowErrorDialogAsync("B��d", "Wybrany mod nie jest zainstalowany lub �cie�ka instalacji nie istnieje.");
+                await ShowErrorDialogAsync(L("MainWindow.ErrorTitle"), L("MainWindow.ModNotInstalledMessage"));
                 return;
             }
 
-            // Poka� dialog z wyborem ilo�ci instancji
+            // Pokaż dialog z wyborem liczby instancji
             var instanceCount = await ShowInstanceCountDialogAsync();
             if (instanceCount <= 0)
                 return;
 
-            // Poka� ostrze�enie dla Epic Games (je�li potrzebne)
-            var platform = vm.DeterminePlatform(); // U�yj metody z ViewModel je�li jest publiczna
+            // Pokaż ostrzeżenie dla Epic Games (jeśli potrzebne)
+            var platform = vm.DeterminePlatform(); // Użyj metody z ViewModel, jeśli jest publiczna
             if (platform.Equals("epic", StringComparison.OrdinalIgnoreCase))
             {
                 var confirmEpic = await ShowConfirmDialogAsync(
-                    $"Uruchamianie wielu instancji dla Epic Games mo�e by� niestabilne.\n\n" +
-                    $"Czy na pewno chcesz uruchomi� {instanceCount} instancji moda '{selectedMod.Name}'?",
-                    "Ostrze�enie - Epic Games");
+                    LF("MainWindow.MultipleInstances.EpicWarning", instanceCount, selectedMod.Name),
+                    L("MainWindow.MultipleInstances.EpicTitle"));
 
                 if (!confirmEpic)
                     return;
             }
 
-            // Uruchom wybrane ilo�ci instancji
+            // Uruchom wybraną liczbę instancji
             int successfulLaunches = 0;
             var errors = new List<string>();
 
@@ -902,67 +943,67 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
             {
                 try
                 {
-                    Debug.WriteLine($"Launching instance {i + 1} of {instanceCount} for mod: {selectedMod.Name}");
+                    AppDiagnostics.Write($"Launching instance {i + 1} of {instanceCount} for mod: {selectedMod.Name}");
 
-                    // Wywo�aj bezpo�rednio metod� Launch z ViewModel
+                    // Wywołaj bezpośrednio metodę Launch z ViewModel
                     await vm.LaunchAsync();
 
                     successfulLaunches++;
 
-                    // Pauza mi�dzy uruchomieniami (opr�cz ostatniej instancji)
+                    // Pauza między uruchomieniami (oprócz ostatniej instancji)
                     if (i < instanceCount - 1)
                     {
-                        await Task.Delay(2000); // Pauza dla stabilno�ci
+                        await Task.Delay(2000); // Pauza dla stabilności
                     }
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"Failed to launch instance {i + 1} of {selectedMod.Name}: {ex.Message}");
-                    errors.Add($"Instancja {i + 1}: {ex.Message}");
+                    AppDiagnostics.Write($"Failed to launch instance {i + 1} of {selectedMod.Name}: {ex.Message}");
+                    errors.Add(LF("MainWindow.MultipleInstances.InstanceError", i + 1, ex.Message));
                 }
             }
 
-            // Poka� wyniki
+            // Pokaż wyniki
             if (successfulLaunches == instanceCount)
             {
-                await ShowInfoDialogAsync("Sukces",
-                    $"Pomy�lnie uruchomiono wszystkie {instanceCount} instancji moda '{selectedMod.Name}'.");
+                await ShowInfoDialogAsync(L("Dialogs.Success.Title"),
+                    LF("MainWindow.MultipleInstances.AllLaunched", instanceCount, selectedMod.Name));
             }
             else if (successfulLaunches > 0)
             {
-                var errorMessage = $"Uruchomiono {successfulLaunches} z {instanceCount} instancji moda '{selectedMod.Name}'.";
+                var errorMessage = LF("MainWindow.MultipleInstances.SomeLaunched", successfulLaunches, instanceCount, selectedMod.Name);
                 if (errors.Any())
                 {
-                    errorMessage += $"\n\nB��dy:\n{string.Join("\n", errors)}";
+                    errorMessage += "\n\n" + L("MainWindow.MultipleInstances.ErrorsHeader") + "\n" + string.Join("\n", errors);
                 }
-                await ShowInfoDialogAsync("Cz�ciowy sukces", errorMessage);
+                await ShowInfoDialogAsync(L("MainWindow.MultipleInstances.PartialTitle"), errorMessage);
             }
             else
             {
-                var errorMessage = $"Nie uda�o si� uruchomi� �adnej instancji moda '{selectedMod.Name}'.";
+                var errorMessage = LF("MainWindow.MultipleInstances.NoneLaunched", selectedMod.Name);
                 if (errors.Any())
                 {
-                    errorMessage += $"\n\nB��dy:\n{string.Join("\n", errors)}";
+                    errorMessage += "\n\n" + L("MainWindow.MultipleInstances.ErrorsHeader") + "\n" + string.Join("\n", errors);
                 }
-                await ShowErrorDialogAsync("B��d", errorMessage);
+                await ShowErrorDialogAsync(L("MainWindow.ErrorTitle"), errorMessage);
             }
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Error launching multiple instances: {ex.Message}");
-            await ShowErrorDialogAsync("B��d", $"Nie uda�o si� uruchomi� wielu instancji:\n{ex.Message}");
+            AppDiagnostics.Write($"Error launching multiple instances: {ex.Message}");
+            await ShowErrorDialogAsync(L("MainWindow.ErrorTitle"), L("MainWindow.MultipleInstances.Failed"));
         }
     }
 
 
     private async Task<int> ShowInstanceCountDialogAsync()
     {
-        // Dialog z motywami aplikacji - zwi�kszone wymiary
+        // Dialog wyboru liczby instancji - zwiększone wymiary
         var dialog = new Window
         {
-            Title = "Ilo�� instancji",
-            Width = 400,  // Zwi�kszone z 350
-            Height = 280, // Zwi�kszone z 220
+            Title = L("MainWindow.MultipleInstances.InstanceCountTitle"),
+            Width = 400, // Zwiększone z 350
+            Height = 280, // Zwiększone z 220
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             CanResize = false,
             Background = this.FindResource("WindowBackgroundBrush") as IBrush
@@ -974,16 +1015,16 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
             BorderBrush = this.FindResource("BorderBrush") as IBrush,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
-            Margin = new Thickness(20), // Zwi�kszone z 15
-            Padding = new Thickness(25)  // Zwi�kszone z 20
+            Margin = new Thickness(20), // Zwiększone z 15
+            Padding = new Thickness(25) // Zwiększone z 20
         };
 
         var stackPanel = new StackPanel { Spacing = 25 };
 
-        // Nag��wek
+        // Nagłówek
         var headerText = new TextBlock
         {
-            Text = "Uruchom wiele instancji",
+            Text = L("MainWindow.MultipleInstances.Header"),
             FontSize = 16,
             FontWeight = Avalonia.Media.FontWeight.Bold,
             Foreground = this.FindResource("TextPrimaryBrush") as IBrush,
@@ -995,7 +1036,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         // Opis
         var descriptionText = new TextBlock
         {
-            Text = "Ile instancji chcesz uruchomi�?",
+            Text = L("MainWindow.MultipleInstances.Question"),
             FontSize = 12,
             Foreground = this.FindResource("TextSecondaryBrush") as IBrush,
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
@@ -1009,7 +1050,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
             Minimum = 1,
             Maximum = 255,
             Value = 2,
-            Increment = 1,  // Dodaj to - zwi�ksza/zmniejsza o 1
+            Increment = 1, // Dodaj to - zwiększa/zmniejsza o 1
             FormatString = "F0",  // Dodaj to - format bez miejsc po przecinku
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
             Width = 120,
@@ -1022,7 +1063,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         };
         stackPanel.Children.Add(numericUpDown);
 
-        // Panel przycisk�w
+        // Panel przycisków
         var buttonPanel = new StackPanel
         {
             Orientation = Avalonia.Layout.Orientation.Horizontal,
@@ -1050,7 +1091,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
         // Przycisk Anuluj z motywami
         var cancelButton = new Button
         {
-            Content = "Anuluj",
+            Content = L("UI.Buttons.Cancel"),
             Width = 90,
             Height = 32,
             Background = this.FindResource("SecondaryBackgroundBrush") as IBrush,
@@ -1075,7 +1116,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
 
 
 
-    // Reszta istniej�cych metod...
+    // Reszta istniejących metod...
     /// <summary>
     /// Ustawia opis z klikalnymi linkami w DescriptionPanel (StackPanel).
     /// </summary>
@@ -1123,7 +1164,7 @@ public partial class MainWindow : ReactiveWindow<MainWindowViewModel>
             btn.Classes.Add("link");
             btn.Click += (_, __) =>
             {
-                try { Process.Start(new ProcessStartInfo(link) { UseShellExecute = true }); } catch { }
+                Services.Desktop.OpenUrl(link);
             };
             panel.Children.Add(btn);
 

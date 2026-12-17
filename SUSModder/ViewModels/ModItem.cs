@@ -1,4 +1,5 @@
-﻿using System;
+using static SUSModder.ViewModels.GameVersionText;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using ReactiveUI;
@@ -8,7 +9,7 @@ using Velopack;
 
 namespace SUSModder.ViewModels
 {
-    public class ModItem : ReactiveObject
+    public class ModItem : CatalogRowItem
     {
         // ── Statyczny dostęp do lokalizacji (ustawiany raz przez ModItem.InitializeLocalization) ──
         private static ILocalizationService? _loc;
@@ -45,14 +46,12 @@ namespace SUSModder.ViewModels
         private string _installStatusMessage = string.Empty;
         private string? _downloadSpeed;
         private bool _showProgress = false;
-        private bool _isCheckedForBulk;
         private bool _hasUpdateAvailable;
         private string? _targetInstanceId;
         private string _installedInSummary = string.Empty;
         private int _installedInCount;
         private bool _isFavorite;
         private string _directorySizeText = string.Empty;
-        private string? _versionedIconKey;
         private string? _latestStableVersion;
         private string? _latestBetaVersion;
         private bool _isInstalledBeta;
@@ -163,18 +162,7 @@ namespace SUSModder.ViewModels
 
         public string BetaBadgeText => Loc?.Get("UI.Beta.Badge") ?? "BETA";
 
-        // Presentation-only assignment; never written back through ModItemAdapter to game/catalog data.
-        public string? VersionedIconKey
-        {
-            get => _versionedIconKey;
-            set
-            {
-                this.RaiseAndSetIfChanged(ref _versionedIconKey, value);
-                this.RaisePropertyChanged(nameof(IconSourceKey));
-            }
-        }
-
-        public string IconSourceKey => VersionedIconKey is { } key ? "susmodder-icon:" + key : PngFileName;
+        protected override string IconFallbackKey => PngFileName;
 
         public bool IsFavorite
         {
@@ -371,7 +359,6 @@ namespace SUSModder.ViewModels
                 this.RaisePropertyChanged(nameof(ShowBetaInstall));
                 this.RaisePropertyChanged(nameof(ShowNormalInstall));
                 this.RaisePropertyChanged(nameof(CanInstall));
-                this.RaisePropertyChanged(nameof(CanUninstall));
                 this.RaisePropertyChanged(nameof(IsPinnedVersionInstall));
                 this.RaisePropertyChanged(nameof(IsAutoUpdateToggleVisible));
                 this.RaisePropertyChanged(nameof(ShowStatusInstalled));
@@ -491,15 +478,11 @@ namespace SUSModder.ViewModels
                 this.RaisePropertyChanged(nameof(CanInstall));
                 this.RaisePropertyChanged(nameof(ShowBetaInstall));
                 this.RaisePropertyChanged(nameof(ShowNormalInstall));
-                this.RaisePropertyChanged(nameof(CanUninstall));
                 this.RaisePropertyChanged(nameof(ShowStatusBusy));
+                this.RaisePropertyChanged(nameof(ShowStatusUpdate));
+                this.RaisePropertyChanged(nameof(ShowStatusInstalled));
+                this.RaisePropertyChanged(nameof(ShowStatusNotInstalled));
             }
-        }
-
-        public bool IsCheckedForBulk
-        {
-            get => _isCheckedForBulk;
-            set => this.RaiseAndSetIfChanged(ref _isCheckedForBulk, value);
         }
 
         public bool HasUpdateAvailable
@@ -509,13 +492,14 @@ namespace SUSModder.ViewModels
             {
                 this.RaiseAndSetIfChanged(ref _hasUpdateAvailable, value);
                 this.RaisePropertyChanged(nameof(ShowStatusUpdate));
+                this.RaisePropertyChanged(nameof(ShowStatusInstalled));
             }
         }
 
-        public bool ShowStatusBusy => IsInstalling;
-        public bool ShowStatusUpdate => HasUpdateAvailable && !IsInstalling;
-        public bool ShowStatusInstalled => IsInstalled && !ShowStatusBusy && !ShowStatusUpdate;
-        public bool ShowStatusNotInstalled => !IsInstalled && !ShowStatusBusy;
+        public override bool ShowStatusBusy => IsInstalling;
+        public override bool ShowStatusUpdate => HasUpdateAvailable && !IsInstalling;
+        public override bool ShowStatusInstalled => IsInstalled && !ShowStatusBusy && !ShowStatusUpdate;
+        public override bool ShowStatusNotInstalled => !IsInstalled && !ShowStatusBusy;
         public bool IsBulkEligible => !IsVanilla && IsFullMod;
 
         public bool IsDllBulkEligible => IsDllMod;
@@ -536,80 +520,12 @@ namespace SUSModder.ViewModels
             set => this.RaiseAndSetIfChanged(ref _installedInSummary, value);
         }
 
-        private static string? NormalizeVersion(string? version)
-        {
-            if (string.IsNullOrWhiteSpace(version))
-                return null;
-
-            var value = version.Trim();
-            return value.Equals("unknown", StringComparison.OrdinalIgnoreCase) ||
-                   value.Equals("nieznana", StringComparison.OrdinalIgnoreCase) ||
-                   value.Equals("latest", StringComparison.OrdinalIgnoreCase)
-                ? null
-                : value;
-        }
-
-        private static bool SameVersion(string? left, string? right)
-        {
-            var normalizedLeft = NormalizeVersion(left)?.TrimStart('v', 'V');
-            var normalizedRight = NormalizeVersion(right)?.TrimStart('v', 'V');
-            return normalizedLeft != null && normalizedRight != null &&
-                   string.Equals(normalizedLeft, normalizedRight, StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static string? NormalizeGameVersion(string? version)
-        {
-            var value = NormalizeVersion(version);
-            if (value == null || value.Length > 50 ||
-                value.IndexOfAny(['/', '\\', '?', '#']) >= 0 ||
-                value.Any(char.IsControl))
-                return null;
-
-            var separator = value.Contains('.') ? '.' : '-';
-            if ((separator == '.' && value.Contains('-')) || (separator == '-' && value.Contains('.')))
-                return null;
-
-            var parts = value.Split(separator, StringSplitOptions.None);
-            if (parts.Length is < 2 or > 4 ||
-                parts[0].Length != 4 ||
-                parts.Any(part => part.Length == 0 || part.Any(character => !char.IsAsciiDigit(character))) ||
-                !int.TryParse(parts[0], out var year) || year is < 1 or > 9999 ||
-                !int.TryParse(parts[1], out var month) || month is < 1 or > 12)
-                return null;
-
-            if (parts.Length >= 3 &&
-                (!int.TryParse(parts[2], out var day) || day is < 1 || day > DateTime.DaysInMonth(year, month)))
-                return null;
-
-            return value;
-        }
-
-        private static bool SameGameVersion(string? left, string? right)
-        {
-            var normalizedLeft = NormalizeGameVersion(left);
-            var normalizedRight = NormalizeGameVersion(right);
-            if (normalizedLeft == null || normalizedRight == null)
-                return false;
-
-            static string Canonical(string value)
-            {
-                var parts = value.Split(['.', '-'], StringSplitOptions.None).Select(part =>
-                {
-                    var normalized = part.TrimStart('0');
-                    return normalized.Length == 0 ? "0" : normalized;
-                });
-                return string.Join('.', parts);
-            }
-
-            return string.Equals(Canonical(normalizedLeft), Canonical(normalizedRight), StringComparison.Ordinal);
-        }
-
         /// <summary>
         /// Wersja prezentowana w UI. Nie zmienia ModVersion, który jest źródłem instalacji/katalogu.
         /// Dla niezainstalowanego moda wybieramy stabilne wydanie katalogowe; dla zainstalowanego
         /// źródłem jest mapa instalacji albo świadomie przypięta wersja.
         /// </summary>
-        public string? DisplayVersion
+        public override string? DisplayVersion
         {
             get
             {
@@ -636,8 +552,6 @@ namespace SUSModder.ViewModels
                     : LatestStableVersion);
             }
         }
-
-        public bool HasDisplayVersion => DisplayVersion != null;
 
         private ModRelease? DisplayRelease
         {
@@ -680,18 +594,15 @@ namespace SUSModder.ViewModels
         public string? RequiredAmongVersion =>
             IsFullMod ? NormalizeGameVersion(DisplayRelease?.AmongVersion) : null;
 
-        public bool HasGameVersionMismatch =>
+        public override bool HasGameVersionMismatch =>
             IsInstalled &&
             IsFullMod &&
             InstalledAmongVersion != null &&
             RequiredAmongVersion != null &&
             !SameGameVersion(InstalledAmongVersion, RequiredAmongVersion);
 
-        public bool ShowInstalledGameVersionDetails => HasGameVersionMismatch;
-        public bool ShowRequiredGameVersionDetails => HasGameVersionMismatch;
-
         /// <summary>Wersja gry powiązana z prezentowanym wydaniem; brak danych = null.</summary>
-        public string? DisplayAmongVersion
+        public override string? DisplayAmongVersion
         {
             get
             {
@@ -722,8 +633,6 @@ namespace SUSModder.ViewModels
                     : null;
             }
         }
-
-        public bool ShowGameVersionDetails => !string.IsNullOrWhiteSpace(DisplayAmongVersion);
 
         private static bool UrlMatchesVersion(string? url, string? version)
         {
@@ -923,7 +832,6 @@ namespace SUSModder.ViewModels
 
         // Nowe właściwości dla kontroli przycisków
         public bool CanInstall => !IsInstalled && !IsInstalling;
-        public bool CanUninstall => IsInstalled && !IsInstalling;
 
         // ── VirusTotal / Security Scan (z configu / DB) ──
         private string? _vtScanStatus;

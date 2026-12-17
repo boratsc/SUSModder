@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Services;
+using SUSModder.Core.Services.Localization;
 
 namespace SUSModder.Core.Utilities;
 
@@ -107,7 +108,7 @@ public static class InstallPathWriteHelper
         if (!TryVerifyWriteAccess(extractPath))
         {
             throw new UnauthorizedAccessException(
-                $"Brak uprawnień zapisu w katalogu roboczym instalacji: {extractPath}");
+                CoreText.GetFormatted("ModOperations.Install.Errors.WorkDirNoWriteAccess", extractPath));
         }
     }
 

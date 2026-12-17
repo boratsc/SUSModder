@@ -96,12 +96,12 @@ namespace SUSModder.ViewModels
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"⚠️ Nie udało się zainicjalizować CompatibilityService: {ex.Message}");
+                    AppDiagnostics.Write($"⚠️ Nie udało się zainicjalizować CompatibilityService: {ex.Message}");
                     _compatibilityService = null;
                 }
             }
 
-            System.Diagnostics.Debug.WriteLine($"🔍 DllModSelectionViewModel - Mod docelowy: {targetMod?.ModName}, Platforma: {platform}");
+            AppDiagnostics.Write($"🔍 DllModSelectionViewModel - Mod docelowy: {targetMod?.ModName}, Platforma: {platform}");
 
             // Inicjalizacja asynchroniczna
             _ = InitializeAsync();
@@ -128,7 +128,7 @@ namespace SUSModder.ViewModels
             {
                 // 1. Wczytaj listę zainstalowanych DLL IDs
                 _initiallyInstalledDllIds = await _dllModificationService.GetInstalledDllIdsAsync(_targetMod);
-                System.Diagnostics.Debug.WriteLine($"✅ Zainstalowane DLL IDs: {string.Join(", ", _initiallyInstalledDllIds)}");
+                AppDiagnostics.Write($"✅ Zainstalowane DLL IDs: {string.Join(", ", _initiallyInstalledDllIds)}");
 
                 // 2. Załaduj kompatybilność w tle
                 await LoadCompatibilityDataAsync();
@@ -138,7 +138,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"❌ Błąd podczas inicjalizacji: {ex.Message}");
+                AppDiagnostics.Write($"❌ Błąd podczas inicjalizacji: {ex.Message}");
             }
         }
 
@@ -204,7 +204,7 @@ namespace SUSModder.ViewModels
             DllMods = new ObservableCollection<ModConfiguration>(sorted);
             UpdateActionButtonText();
             
-            System.Diagnostics.Debug.WriteLine($"✅ Załadowano {DllMods.Count} modów DLL (przefiltrowane i posortowane)");
+            AppDiagnostics.Write($"✅ Załadowano {DllMods.Count} modów DLL (przefiltrowane i posortowane)");
             
             return Task.CompletedTask;
         }
@@ -231,11 +231,11 @@ namespace SUSModder.ViewModels
 
             if (!toInstall.Any() && !toUninstall.Any())
             {
-                System.Diagnostics.Debug.WriteLine("⚠️ Brak zmian do zastosowania");
+                AppDiagnostics.Write("⚠️ Brak zmian do zastosowania");
                 return;
             }
 
-            System.Diagnostics.Debug.WriteLine($"🔧 Zmiany: Instalacja={toInstall.Count}, Usuwanie={toUninstall.Count}");
+            AppDiagnostics.Write($"🔧 Zmiany: Instalacja={toInstall.Count}, Usuwanie={toUninstall.Count}");
 
             var summaryLines = new List<string>();
             bool allSuccessful = true;
@@ -246,7 +246,7 @@ namespace SUSModder.ViewModels
             // Instalacja nowych
             foreach (var dllMod in toInstall)
             {
-                System.Diagnostics.Debug.WriteLine($"⬇️ Instalowanie: {dllMod.ModName}...");
+                AppDiagnostics.Write($"⬇️ Instalowanie: {dllMod.ModName}...");
                 var resolution = await new DllReleaseResolver(App.GetService<ISUSModderApiClient>())
                     .ResolveAsync(dllMod, amongVersion, Platform, null);
                 if (resolution.Kind != DllResolutionKind.Matched || resolution.PinnedConfig == null)
@@ -270,12 +270,12 @@ namespace SUSModder.ViewModels
                 
                 if (!string.IsNullOrEmpty(installedPath) && File.Exists(installedPath))
                 {
-                    summaryLines.Add($"✅ Zainstalowano: {dllMod.ModName}");
+                    summaryLines.Add(_localizationService.GetFormatted("DllManager.Summary.Installed", dllMod.ModName ?? ""));
                     dllMod.IsInstalled = true;
                 }
                 else
                 {
-                    summaryLines.Add($"❌ Błąd instalacji: {dllMod.ModName}");
+                    summaryLines.Add(_localizationService.GetFormatted("DllManager.Summary.InstallFailed", dllMod.ModName ?? ""));
                     allSuccessful = false;
                 }
             }
@@ -283,27 +283,27 @@ namespace SUSModder.ViewModels
             // Usuwanie
             foreach (var dllMod in toUninstall)
             {
-                System.Diagnostics.Debug.WriteLine($"�️ Usuwanie: {dllMod.ModName}...");
+                AppDiagnostics.Write($"�️ Usuwanie: {dllMod.ModName}...");
                 bool success = await _dllModificationService.UninstallDllFromModAsync(dllMod, _targetMod, Platform);
                 
                 if (success)
                 {
-                    summaryLines.Add($"✅ Usunięto: {dllMod.ModName}");
+                    summaryLines.Add(_localizationService.GetFormatted("DllManager.Summary.Removed", dllMod.ModName ?? ""));
                     dllMod.IsInstalled = false;
                 }
                 else
                 {
-                    summaryLines.Add($"❌ Błąd usuwania: {dllMod.ModName}");
+                    summaryLines.Add(_localizationService.GetFormatted("DllManager.Summary.RemoveFailed", dllMod.ModName ?? ""));
                     allSuccessful = false;
                 }
             }
 
             // Podsumowanie
             string statusEmoji = allSuccessful ? "✅" : "⚠️";
-            InstallationSummary = $"{statusEmoji} Operacje zakończone\n\n" + string.Join("\n", summaryLines);
+            InstallationSummary = _localizationService.GetFormatted("DllManager.Summary.Header", statusEmoji) + "\n\n" + string.Join("\n", summaryLines);
             IsInstallationComplete = true;
 
-            System.Diagnostics.Debug.WriteLine($"🏁 Zakończono operacje. Sukces: {allSuccessful}");
+            AppDiagnostics.Write($"🏁 Zakończono operacje. Sukces: {allSuccessful}");
         }
 
         // Dodaj właściwość Platform
@@ -341,35 +341,8 @@ namespace SUSModder.ViewModels
             return compatibility;
         }
 
-        /// <summary>
-        /// Zwraca emoji statusu kompatybilności dla danego moda DLL
-        /// </summary>
-        public string GetCompatibilityEmoji(ModConfiguration dllMod)
-        {
-            if (dllMod?.Id == null || !_compatibilityCache.TryGetValue(dllMod.Id, out var compat))
-                return CompatibilityStatus.NotTested.GetEmoji();
-            return CompatibilityDisplayHelper.GetEmoji(compat);
-        }
 
-        /// <summary>
-        /// Zwraca opis kompatybilności dla danego moda DLL
-        /// </summary>
-        public string GetCompatibilityDescription(ModConfiguration dllMod)
-        {
-            if (dllMod?.Id == null || !_compatibilityCache.TryGetValue(dllMod.Id, out var compat))
-                return _localizationService.Get("DllModSelection.UnknownCompatibility");
-            return CompatibilityDisplayHelper.GetStatusLabel(compat, _localizationService);
-        }
 
-        /// <summary>
-        /// Zwraca ostrzeżenie o kompatybilności jeśli potrzebne
-        /// </summary>
-        public string? GetCompatibilityWarning(ModConfiguration dllMod)
-        {
-            if (dllMod?.Id == null || !_compatibilityCache.TryGetValue(dllMod.Id, out var compat))
-                return null;
-            return CompatibilityDisplayHelper.GetWarning(compat, _localizationService);
-        }
 
         /// <summary>
         /// Ładuje kompatybilność dla wszystkich modów DLL w tle
@@ -378,16 +351,16 @@ namespace SUSModder.ViewModels
         {
             if (_compatibilityService == null || _targetMod?.Id == null)
             {
-                System.Diagnostics.Debug.WriteLine($"❌ LoadCompatibilityDataAsync: Early return - Service: {_compatibilityService != null}, TargetMod: {_targetMod != null}, Id: {_targetMod?.Id}");
+                AppDiagnostics.Write($"❌ LoadCompatibilityDataAsync: Early return - Service: {_compatibilityService != null}, TargetMod: {_targetMod != null}, Id: {_targetMod?.Id}");
                 return;
             }
 
             try
             {
-                System.Diagnostics.Debug.WriteLine($"🔍 Ładowanie macierzy kompatybilności dla moda FULL ID={_targetMod.Id}");
+                AppDiagnostics.Write($"🔍 Ładowanie macierzy kompatybilności dla moda FULL ID={_targetMod.Id}");
                 // The target's own main-mod version: an older version has its own statuses
                 var matrix = await _compatibilityService.GetCompatibilityMatrixForFullModAsync(_targetMod.Id, await GetTargetFullModVersionAsync());
-                System.Diagnostics.Debug.WriteLine($"✅ Załadowano dane kompatybilności dla {matrix.Count} modów DLL");
+                AppDiagnostics.Write($"✅ Załadowano dane kompatybilności dla {matrix.Count} modów DLL");
                 
                 foreach (var kvp in matrix)
                     _compatibilityCache[kvp.Key] = kvp.Value;
@@ -396,7 +369,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"❌ Błąd podczas ładowania kompatybilności: {ex.Message}");
+                AppDiagnostics.Write($"❌ Błąd podczas ładowania kompatybilności: {ex.Message}");
             }
         }
     }

@@ -1,0 +1,87 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:SUSModder.Views"
+             xmlns:local="using:SUSModder.Services.Localization"
+             x:Class="SUSModder.Views.ChangePresetNamesView"
+             x:DataType="views:ChangePresetNamesDialog">
+
+	<!-- Treść ChangePresetNamesDialog (SUS-50): lista plików presetów (stara nazwa -> nowa, edytowalna).
+	     DataContext = dialog (PresetFiles). -->
+	<!-- Lista plików - elastyczna wysokość -->
+	<Border Background="{DynamicResource ModCardBackgroundBrush}"
+                BorderBrush="{DynamicResource ModCardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="15">
+
+		<Grid RowDefinitions="Auto,*">
+			<!-- Nagłówek listy -->
+			<TextBlock Grid.Row="0"
+                           Text="{local:Localize ChangePresetNames.FilesListHeader}"
+                           FontSize="14" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextPrimaryBrush}"
+                           Margin="0,0,0,10"/>
+
+			<!-- Zawartość listy -->
+			<Panel Grid.Row="1">
+				<!-- Komunikat o braku plików -->
+				<TextBlock Text="{local:Localize ChangePresetNames.NoFiles}"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               FontStyle="Italic"
+                               TextAlignment="Center"
+                               VerticalAlignment="Center"
+                               IsVisible="{Binding !PresetFiles.Count}"/>
+
+				<!-- ScrollViewer z listą plików -->
+				<ScrollViewer VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  IsVisible="{Binding PresetFiles.Count}">
+					<ItemsControl ItemsSource="{Binding PresetFiles}">
+						<ItemsControl.ItemTemplate>
+							<DataTemplate>
+								<Border Background="{DynamicResource SecondaryBackgroundBrush}"
+                                            BorderBrush="{DynamicResource BorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="6"
+                                            Padding="12"
+                                            Margin="0,0,0,8">
+									<Grid ColumnDefinitions="*,Auto,*">
+										<!-- Oryginalna nazwa -->
+										<TextBlock Grid.Column="0"
+                                                       Text="{Binding OriginalName}"
+                                                       FontSize="13"
+                                                       FontFamily="Consolas"
+                                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       ToolTip.Tip="{Binding OriginalName}"/>
+
+										<!-- Strzałka -->
+										<TextBlock Grid.Column="1"
+                                                       Text=" → "
+                                                       FontSize="16"
+                                                       Foreground="{DynamicResource AccentBrush}"
+                                                       VerticalAlignment="Center"
+                                                       Margin="10,0"/>
+
+										<!-- Nowa nazwa (edytowalna) -->
+										<TextBox Grid.Column="2"
+                                                     Text="{Binding NewName}"
+                                                     FontSize="13"
+                                                     FontFamily="Consolas"
+                                                     Padding="8"
+                                                     MaxLength="30"
+                                                     VerticalAlignment="Center"
+                                                     Background="{DynamicResource WindowBackgroundBrush}"
+                                                     BorderThickness="1"/>
+									</Grid>
+								</Border>
+							</DataTemplate>
+						</ItemsControl.ItemTemplate>
+					</ItemsControl>
+				</ScrollViewer>
+			</Panel>
+		</Grid>
+	</Border>
+</UserControl>

@@ -65,21 +65,6 @@ namespace SUSModder.Core.Models
         }
 
         /// <summary>
-        /// Opis dla użytkownika
-        /// </summary>
-        public static string GetDescription(this CompatibilityStatus status)
-        {
-            return status switch
-            {
-                CompatibilityStatus.Favorite => "Polecany - działa idealnie",
-                CompatibilityStatus.Works => "Kompatybilny - działa poprawnie",
-                CompatibilityStatus.NotWork => "Niekompatybilny - nie działa",
-                CompatibilityStatus.NotTested => "Nieprzetestowany - brak informacji",
-                _ => "Nieznany"
-            };
-        }
-
-        /// <summary>
         /// Emoji dla statusu
         /// </summary>
         public static string GetEmoji(this CompatibilityStatus status)

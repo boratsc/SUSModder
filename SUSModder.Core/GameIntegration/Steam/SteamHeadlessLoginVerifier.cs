@@ -162,7 +162,7 @@ public sealed partial class SteamHeadlessLoginVerifier
     /// </summary>
     public static string DefaultLogPath()
     {
-        var dir = Path.Combine(UserSettingsService.GetAppDataFolder(), "Logs");
+        var dir = Path.Combine(UserSettingsService.GetAppDataFolder(), "logs");
         Directory.CreateDirectory(dir);
         var token = $"{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}";
         return Path.Combine(dir, $"steam-headless-{token}.log");

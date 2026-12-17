@@ -31,7 +31,6 @@ public sealed class SUSModderApiClient : ISUSModderApiClient
 
     private readonly HttpClient _httpClient;
     private readonly IDiagnosticsOutput _log;
-    private readonly bool _ownsHttpClient;
 
     public string BaseUrl { get; }
 
@@ -43,20 +42,23 @@ public sealed class SUSModderApiClient : ISUSModderApiClient
 
         var configSection = configuration.GetSection("Configuration");
         var configured = configSection["ApiV2BaseUrl"]
-            ?? "https://susmodder.app/api/v2";
+            ?? ApiV2Defaults.BaseUrl;
         BaseUrl = configured.TrimEnd('/');
         StaticAssetsBaseUrl = (configSection["BaseUrl"] ?? "https://susmodder.app/").TrimEnd('/');
 
-        if (httpClient is null)
-        {
-            _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-            _ownsHttpClient = true;
-        }
-        else
-        {
-            _httpClient = httpClient;
-        }
+        // Wspólny klient: nowy HttpClient na instancję zostawiał gniazda w TIME_WAIT. Nagłówki są per żądanie.
+        _httpClient = httpClient ?? SharedHttpClient;
     }
+
+    private static readonly Lazy<HttpClient> Shared = new(() =>
+        new HttpClient(CreateSharedHandler()) { Timeout = TimeSpan.FromSeconds(30) });
+
+    // API v2 nie używa cookies (sprawdzone w susmodder-backend), więc UseCookies=false.
+    internal static SocketsHttpHandler CreateSharedHandler() =>
+        new() { UseCookies = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5) };
+
+    /// <summary>Wspólny klient dla instancji bez wstrzykniętego HttpClient. Nigdy nie jest zwalniany.</summary>
+    internal static HttpClient SharedHttpClient => Shared.Value;
 
     public string BuildModDownloadUrl(int modId, string version, string platform, string arch = "x86")
     {
@@ -323,6 +325,9 @@ public sealed class SUSModderApiClient : ISUSModderApiClient
         }
     }
 
+    // Wersja nie zmienia się w trakcie procesu; Resolve czyta pliki, więc liczymy raz.
+    private static readonly Lazy<string> UserAgent = new(() => $"SUSModder/{AppVersionResolver.Resolve()}");
+
     public async Task<HttpResponseMessage> SendAsync(
         SusModderApiRequest request,
         CancellationToken cancellationToken = default)
@@ -330,7 +335,7 @@ public sealed class SUSModderApiClient : ISUSModderApiClient
         var url = BuildUrl(request.RelativePath, request.Query);
         using var httpRequest = new HttpRequestMessage(request.Method, url);
 
-        httpRequest.Headers.TryAddWithoutValidation("User-Agent", "SUSModder/3.0");
+        httpRequest.Headers.TryAddWithoutValidation("User-Agent", UserAgent.Value);
         if (!string.IsNullOrWhiteSpace(request.IfNoneMatch))
             httpRequest.Headers.TryAddWithoutValidation("If-None-Match", request.IfNoneMatch);
         if (!string.IsNullOrWhiteSpace(request.UserHash))
@@ -441,9 +446,8 @@ public sealed class SUSModderApiClient : ISUSModderApiClient
         return string.IsNullOrEmpty(queryString) ? url : $"{url}?{queryString}";
     }
 
+    // Klient jest wspólny albo wstrzyknięty, więc instancja nigdy go nie zwalnia.
     public void Dispose()
     {
-        if (_ownsHttpClient)
-            _httpClient.Dispose();
     }
 }

@@ -9,7 +9,6 @@ public sealed class SteamAppManifest
     public int? StateFlags { get; init; }
     public string? UserConfigBetaKey { get; init; }
     public string? MountedConfigBetaKey { get; init; }
-    public bool IsFullyInstalled => StateFlags.HasValue && (StateFlags.Value & 4) != 0;
 
     public static SteamAppManifest? TryRead(string path)
     {

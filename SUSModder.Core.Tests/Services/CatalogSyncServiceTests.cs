@@ -1,23 +1,20 @@
 using SUSModder.Core.Api;
 using SUSModder.Core.Api.Models;
+using Microsoft.Extensions.Configuration;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Data;
-using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Tests.Support;
 using Xunit;
+
+using NullDiagnosticsOutput = SUSModder.Core.Tests.Support.NullDiagnosticsOutput;
 
 namespace SUSModder.Core.Tests.Services;
 
 public class CatalogSyncServiceTests : IDisposable
 {
-    private readonly string _tempDir;
-
-    public CatalogSyncServiceTests()
-    {
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
-    }
+    private readonly TempDirectory _tempDirectory = new();
 
     [Fact]
     public async Task RefreshCatalogIfDueAsync_304_DoesNotModifyRepository()
@@ -38,10 +35,46 @@ public class CatalogSyncServiceTests : IDisposable
         };
 
         var service = CreateService(api, modRepo, syncState, compatCache);
-        var result = await service.RefreshCatalogIfDueAsync(force: true, cancellationToken: TestContext.Current.CancellationToken);
+        var result = await service.RefreshCatalogIfDueAsync(force: false, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(CatalogSyncStatus.NotModified, result.Status);
         Assert.Equal(0, modRepo.ApplyCount);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RefreshCatalogIfDueAsync_ExistingEtag_UsesConditionalRequestOnlyWhenNotForced(bool force)
+    {
+        await using var db = await CreateDatabaseAsync();
+        var modRepo = new RecordingModRepository(db);
+        var syncState = new CatalogSyncStateRepository(db);
+        const string etag = "\"existing\"";
+        syncState.SaveSuccess(CatalogSyncService.CatalogStateKey, etag, null, DateTime.UtcNow.AddDays(-1));
+        var requests = new List<string?>();
+        var api = new FakeApiClient
+        {
+            CatalogHandler = (_, sentEtag) =>
+            {
+                requests.Add(sentEtag);
+                return sentEtag == etag
+                    ? new SusModderApiResult<List<CatalogItemDto>> { StatusCode = 304, ETag = etag }
+                    : new SusModderApiResult<List<CatalogItemDto>>
+                    {
+                        StatusCode = 200,
+                        ETag = "\"new\"",
+                        Data = [new CatalogItemDto { Id = 1, Name = "One", Type = "full", CurrentVersion = "1", GitHubProjectUrl = "https://example.com/a.zip" }]
+                    };
+            }
+        };
+
+        var result = await CreateService(api, modRepo, syncState, new CompatibilityCacheRepository(db))
+            .RefreshCatalogIfDueAsync(force, TestContext.Current.CancellationToken);
+
+        Assert.Equal(force ? null : etag, Assert.Single(requests));
+        Assert.Equal(force ? CatalogSyncStatus.Updated : CatalogSyncStatus.NotModified, result.Status);
+        Assert.Equal(force ? 1 : 0, modRepo.ApplyCount);
+        Assert.Equal(force ? "\"new\"" : etag, syncState.Get(CatalogSyncService.CatalogStateKey)?.ETag);
     }
 
     [Fact]
@@ -175,7 +208,7 @@ public class CatalogSyncServiceTests : IDisposable
         var modRepo = new RecordingModRepository(db);
         var syncState = new CatalogSyncStateRepository(db);
         // Stary stan zapisany przed poprawką klienta: ETag bez cudzysłowów.
-        syncState.SaveSuccess(CatalogSyncService.CatalogStateKey, "abc", null, DateTime.UtcNow.AddMinutes(-10));
+        syncState.SaveSuccess(CatalogSyncService.CatalogStateKey, "abc", null, DateTime.UtcNow.AddDays(-1));
         string? sentEtag = null;
         var api = new FakeApiClient
         {
@@ -192,7 +225,7 @@ public class CatalogSyncServiceTests : IDisposable
         };
 
         var result = await CreateService(api, modRepo, syncState, new CompatibilityCacheRepository(db))
-            .RefreshCatalogIfDueAsync(true, TestContext.Current.CancellationToken);
+            .RefreshCatalogIfDueAsync(false, TestContext.Current.CancellationToken);
 
         // Stara wartość idzie w If-None-Match, a udana odpowiedź nadpisuje ją pełnym ETagiem
         // bez żadnej migracji.
@@ -606,6 +639,129 @@ public class CatalogSyncServiceTests : IDisposable
         Assert.False(service.IsIconMetadataStale("39"));
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(5)]
+    public async Task RefreshCatalog_ExplicitNullNameAndType_RejectedWithoutApply(int id)
+    {
+        await using var db = await CreateDatabaseAsync();
+        var modRepo = new RecordingModRepository(db);
+        var api = new FakeApiClient
+        {
+            CatalogHandler = (_, _) => new SusModderApiResult<List<CatalogItemDto>>
+            {
+                StatusCode = 200,
+                Data = [new CatalogItemDto { Id = id, Name = null!, Type = null!, CurrentVersion = "1", GitHubProjectUrl = "https://example.com" }]
+            },
+            PopularityHandler = () => new SusModderApiResult<List<CatalogPopularityItemDto>> { StatusCode = 404 }
+        };
+
+        var service = CreateService(api, modRepo, new CatalogSyncStateRepository(db), new CompatibilityCacheRepository(db));
+        var result = await service.RefreshCatalogIfDueAsync(true, TestContext.Current.CancellationToken);
+
+        // Pusta baza: katalog odrzucony, brak zapisu, jawny INVALID_RESPONSE.
+        Assert.Equal(CatalogSyncStatus.InvalidResponse, result.Status);
+        Assert.Equal(0, modRepo.ApplyCount);
+        Assert.Empty(modRepo.LocalMods);
+        Assert.NotNull(result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task RefreshCatalog_ExplicitNullNameAndType_KeepsLocalCatalog()
+    {
+        await using var db = await CreateDatabaseAsync();
+        var local = new ModConfiguration { Id = 1, ModName = "Town of Us", ModType = "full", ModVersion = "1.0", GitHubRepoOrLink = "https://example.com/a.zip" };
+        var modRepo = new RecordingModRepository(db) { LocalMods = [local] };
+        var syncState = new CatalogSyncStateRepository(db);
+        var api = new FakeApiClient
+        {
+            CatalogHandler = (_, _) => new SusModderApiResult<List<CatalogItemDto>>
+            {
+                StatusCode = 200,
+                Data = [new CatalogItemDto { Id = 2, Name = null!, Type = null!, CurrentVersion = "1", GitHubProjectUrl = "https://example.com" }]
+            },
+            PopularityHandler = () => new SusModderApiResult<List<CatalogPopularityItemDto>> { StatusCode = 404 }
+        };
+
+        var result = await CreateService(api, modRepo, syncState, new CompatibilityCacheRepository(db))
+            .RefreshCatalogIfDueAsync(true, TestContext.Current.CancellationToken);
+
+        Assert.Equal(CatalogSyncStatus.OfflineUsingCache, result.Status);
+        Assert.Equal(0, modRepo.ApplyCount);
+        Assert.Same(local, Assert.Single(modRepo.LocalMods));
+        Assert.Equal(1, syncState.Get(CatalogSyncService.CatalogStateKey)?.FailureCount);
+    }
+
+    [Fact]
+    public async Task RefreshCatalog_ExplicitNullNameOnly_Rejected()
+    {
+        await using var db = await CreateDatabaseAsync();
+        var modRepo = new RecordingModRepository(db);
+        var api = new FakeApiClient
+        {
+            CatalogHandler = (_, _) => new SusModderApiResult<List<CatalogItemDto>>
+            {
+                StatusCode = 200,
+                Data = [new CatalogItemDto { Id = 3, Name = null!, Type = "full", CurrentVersion = "1", GitHubProjectUrl = "https://example.com" }]
+            },
+            PopularityHandler = () => new SusModderApiResult<List<CatalogPopularityItemDto>> { StatusCode = 404 }
+        };
+
+        var result = await CreateService(api, modRepo, new CatalogSyncStateRepository(db), new CompatibilityCacheRepository(db))
+            .RefreshCatalogIfDueAsync(true, TestContext.Current.CancellationToken);
+
+        Assert.Equal(CatalogSyncStatus.InvalidResponse, result.Status);
+        Assert.Equal(0, modRepo.ApplyCount);
+    }
+
+    [Fact]
+    public async Task RefreshCatalog_ExplicitNullTypeOnly_RejectedWithoutApply()
+    {
+        await using var db = await CreateDatabaseAsync();
+        var modRepo = new RecordingModRepository(db);
+        var api = new FakeApiClient
+        {
+            CatalogHandler = (_, _) => new SusModderApiResult<List<CatalogItemDto>>
+            {
+                StatusCode = 200,
+                Data = [new CatalogItemDto { Id = 3, Name = "Example", Type = null!, CurrentVersion = "1", GitHubProjectUrl = "https://example.com" }]
+            },
+            PopularityHandler = () => new SusModderApiResult<List<CatalogPopularityItemDto>> { StatusCode = 404 }
+        };
+
+        var result = await CreateService(api, modRepo, new CatalogSyncStateRepository(db), new CompatibilityCacheRepository(db))
+            .RefreshCatalogIfDueAsync(true, TestContext.Current.CancellationToken);
+
+        Assert.Equal(CatalogSyncStatus.InvalidResponse, result.Status);
+        Assert.Equal(0, modRepo.ApplyCount);
+        Assert.Empty(modRepo.LocalMods);
+    }
+
+    [Fact]
+    public async Task RefreshCatalogIfDueAsync_ExplicitJsonNullNameAndType_RejectedViaRealDeserialization()
+    {
+        await using var db = await CreateDatabaseAsync();
+        var modRepo = new RecordingModRepository(db);
+        var api = new SUSModderApiClient(
+            new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Configuration:ApiV2BaseUrl"] = "https://example.test/v2",
+                    ["Configuration:BaseUrl"] = "https://example.test"
+                })
+                .Build(),
+            new NullDiagnosticsOutput(),
+            new HttpClient(new FakeHttpMessageHandler(_ => FakeHttpMessageHandler.Json(
+                System.Net.HttpStatusCode.OK,
+                """{"data":[{"id":1,"name":null,"type":null,"currentVersion":"1","gitHubProjectUrl":"https://example.com"}]}"""))));
+
+        var result = await CreateService(api, modRepo, new CatalogSyncStateRepository(db), new CompatibilityCacheRepository(db))
+            .RefreshCatalogIfDueAsync(true, TestContext.Current.CancellationToken);
+
+        Assert.Equal(CatalogSyncStatus.InvalidResponse, result.Status);
+        Assert.Equal(0, modRepo.ApplyCount);
+    }
+
     private static CatalogIconDto ValidIcon(string assetId, char hexChar) => new()
     {
         AssetId = assetId,
@@ -618,14 +774,14 @@ public class CatalogSyncServiceTests : IDisposable
     private static CatalogSyncService CreateService(
         ISUSModderApiClient api,
         IModRepository modRepo,
-        ICatalogSyncStateRepository syncState,
-        ICompatibilityCacheRepository compatCache,
-        IIconAssignmentRepository? iconAssignments = null) =>
-        new(api, modRepo, syncState, compatCache, new NullDiagnostics(), iconAssignments);
+        CatalogSyncStateRepository syncState,
+        CompatibilityCacheRepository compatCache,
+        IconAssignmentRepository? iconAssignments = null) =>
+        new(api, modRepo, syncState, compatCache, new NullDiagnosticsOutput(), iconAssignments);
 
     private async Task<DatabaseService> CreateDatabaseAsync()
     {
-        var dbPath = Path.Combine(_tempDir, $"{Guid.NewGuid():N}.db");
+        var dbPath = Path.Combine(_tempDirectory.Path, $"{Guid.NewGuid():N}.db");
         var db = new DatabaseService(dbPath);
         await db.InitializeAsync();
         return db;
@@ -635,18 +791,12 @@ public class CatalogSyncServiceTests : IDisposable
     {
         try
         {
-            if (Directory.Exists(_tempDir))
-                Directory.Delete(_tempDir, recursive: true);
+            _tempDirectory.Dispose();
         }
         catch
         {
             // ignore cleanup errors in tests
         }
-    }
-
-    private sealed class NullDiagnostics : IDiagnosticsOutput
-    {
-        public void Write(string message) { }
     }
 
     private sealed class RecordingModRepository : IModRepository
@@ -680,11 +830,8 @@ public class CatalogSyncServiceTests : IDisposable
 
         public void SaveAllMods(List<ModConfiguration> mods) => LocalMods = mods;
         public void UpdateMod(ModConfiguration mod) { }
-        public void AddMod(ModConfiguration mod) { }
         public void DeleteMod(int id) { }
-        public void UpsertMod(ModConfiguration mod) { }
         public void ClearCache() { }
-        public Task<List<ModConfiguration>> FetchAndMergeFromApiAsync() => Task.FromResult(LocalMods);
         public Task<bool> RefreshFromApiAsync() => Task.FromResult(false);
         public void SaveModVirusTotalData(int modId, string? scanStatus, string? permalink, string? lastCheckedAt, string? stats, string? aiReviewStatus, string? aiReviewSummary) { }
     }

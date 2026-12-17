@@ -1,8 +1,9 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
@@ -28,12 +29,151 @@ namespace SUSModder;
 
 /// <summary>
 /// Prosta implementacja IDiagnosticsOutput dla startu aplikacji (przed inicjalizacją UI).
-/// Przekierowuje komunikaty do Debug.WriteLine.
+/// Debug.WriteLine (tylko DEBUG) + plik logu %APPDATA%\SUSModder\logs\susmodder.log (SUS-38 faza 2).
 /// </summary>
 internal class DebugDiagnosticsOutput : IDiagnosticsOutput
 {
     public static readonly DebugDiagnosticsOutput Instance = new();
-    public void Write(string message) => System.Diagnostics.Debug.WriteLine($"[App/Diag] {message}");
+    private readonly FileDiagnosticsOutput _file = new(AppPaths.Roaming("logs", "susmodder.log"));
+
+    public void Write(string message)
+    {
+        System.Diagnostics.Debug.WriteLine($"[App/Diag] {message}"); // diag-fallback: sink nie może pisać do siebie
+#if !DEBUG
+        // W DEBUG wpis do okna konsoli trafia już przez DebugTraceListener (Debug.WriteLine), więc bez duplikatu.
+        // W Release Debug.WriteLine jest usuwane, więc okno konsoli dostaje wpis tą ścieżką.
+        SUSModder.Services.ConsoleLogger.WriteDiagnostic(message);
+#endif
+        _file.Write(message);
+    }
+}
+
+/// <summary>
+/// Odbiornik WYŁĄCZNIE statusu migracji bazy (SUS-40). Start uruchamia bazę z tym adapterem już po
+/// przygotowaniu języka (<see cref="SUSModder.Core.Data.StartupMigrationCoordinator"/>), więc każdy
+/// status od razu ma tekst z zasobów w języku użytkownika. Bufor jest mimo to ograniczony i chroniony
+/// zamkiem: późniejszy start/restart bazy nie może zgubić ani zdublować wcześniejszych wpisów.
+/// Zasoby lokalizacji są embedded, więc adapter nie potrzebuje kursora ani profilu użytkownika.
+/// Brak zasobów (uszkodzona instalacja) → domyślny język serwisu (polski) zamiast pustki. Gdy start
+/// zawiedzie, osobna ścieżka dopisuje błąd do error.log (nie kasuje istniejącego pliku).
+/// </summary>
+public sealed class DatabaseMigrationConsoleOutput : IDiagnosticsOutput, SUSModder.Core.Data.IMigrationStatusLog
+{
+    public static readonly DatabaseMigrationConsoleOutput Instance = new();
+
+    // Metryki migracji (najwyżej ~30 linii na start) – ciasna granica na wypadek przyszłych zmian.
+    private const int MaxPending = 64;
+
+    private readonly object _lock = new();
+    private readonly Queue<string> _pending = new();
+    private volatile ILocalizationService? _localization;
+
+    /// <summary>
+    /// Przechwytuje wyłącznie rozpoznane kody statusu (stały kod + numer wersji). Inne treści
+    /// są ignorowane – diagnostyka migracji niczego więcej nie loguje. Przed flush wpis czeka
+    /// w kolejce; po flush renderuje się od razu, w języku, który wybrano przy starcie.
+    /// </summary>
+    public void Write(string line)
+    {
+        if (line == null
+            || !(line.StartsWith(MigrationDiagnosticCodes.ErrorPrefix, StringComparison.Ordinal)
+                 || line.StartsWith(MigrationDiagnosticCodes.InfoPrefix, StringComparison.Ordinal)))
+            return;
+
+        lock (_lock)
+        {
+            if (_localization != null)
+            {
+                Render(line); // już po flush (restart/ponowna rejestracja) – od razu
+                return;
+            }
+            if (_pending.Count >= MaxPending)
+                _pending.Dequeue();
+            _pending.Enqueue(line);
+        }
+    }
+
+    /// <summary>
+    /// Ustawia język i dopisuje zapamiętane statusy. Wołane raz przy starcie, po wyborze języka.
+    /// Kolejne statusy (restart serwisu) renderują się od razu; powtórny flush nie duplikuje.
+    /// Poziomy z prefiksu kodu (stałe), nigdy z tłumaczenia.
+    /// </summary>
+    public void Flush(ILocalizationService localization)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        string[] codes;
+        lock (_lock)
+        {
+            _localization = localization; // od tej chwili Write renderuje od razu
+            codes = _pending.ToArray();
+            _pending.Clear();
+            foreach (var code in codes)
+                Render(code);
+        }
+    }
+
+    // Tekst z zasobów w języku z momentu flush; poziom zawsze z prefiksu kodu (stałe).
+    private void Render(string code)
+    {
+        var text = Format(code, _localization!);
+        if (text == null)
+            return;
+        ConsoleWindow.WriteLog(text,
+            code.StartsWith(MigrationDiagnosticCodes.ErrorPrefix, StringComparison.Ordinal)
+                ? LogLevel.Error
+                : LogLevel.Info);
+    }
+
+    /// <summary>
+    /// Kod protokołu → tekst z zasobów. Null dla kodu spoza protokołu (cisza, bez straszenia).
+    /// </summary>
+    public static string? Format(string code, ILocalizationService localization)
+    {
+        ArgumentNullException.ThrowIfNull(code);
+        ArgumentNullException.ThrowIfNull(localization);
+
+        if (code.StartsWith(MigrationDiagnosticCodes.ErrorPrefix, StringComparison.Ordinal))
+            return FormatError(code.Substring(MigrationDiagnosticCodes.ErrorPrefix.Length), localization);
+
+        if (code.StartsWith(MigrationDiagnosticCodes.InfoPrefix, StringComparison.Ordinal))
+        {
+            var body = code.Substring(MigrationDiagnosticCodes.InfoPrefix.Length);
+            if (body == "Start")
+                return localization.Get("DatabaseUpdate.Started");
+
+            const string migratedPrefix = "Migrated:";
+            if (body.StartsWith(migratedPrefix, StringComparison.Ordinal)
+                && int.TryParse(body.AsSpan(migratedPrefix.Length), out var version))
+                return localization.GetFormatted("DatabaseUpdate.Succeeded", version);
+        }
+
+        return null;
+    }
+
+    private static string? FormatError(string body, ILocalizationService localization)
+    {
+        const string failedPrefix = "Failed:";
+        if (body.StartsWith(failedPrefix, StringComparison.Ordinal))
+        {
+            if (!int.TryParse(body.AsSpan(failedPrefix.Length), out var version))
+                return null;
+            // Neutralnie: rollback jest best-effort, a SetUserVersion może zawieść już po trwałym
+            // commicie body – nie obiecujemy przywrócenia stanu ani dostępności error.log.
+            return localization.GetFormatted("DatabaseUpdate.Failed", version);
+        }
+
+        return body == "BootstrapFailed:"
+            ? localization.Get("DatabaseUpdate.BootstrapFailed")
+            : null;
+    }
+
+    /// <summary>Dla testów: tekst kodu z prawdziwych zasobów aplikacji w danej kulturze.</summary>
+    public static string? FormatFromResources(string code, string culture)
+    {
+        var localization = new LocalizationService();
+        localization.ChangeCulture(culture);
+        return Format(code, localization);
+    }
 }
 
 public partial class App : Application
@@ -45,11 +185,27 @@ public partial class App : Application
     private SplashWindow? _splashWindow;
     private static ServiceProvider? _serviceProvider;
     private TelemetryService? _telemetryService;
-    private DatabaseService? _databaseService;
-    private UserSettingsService? _dbUserSettingsService;
+
+    /// <summary>Ustawienia bieżącego startu (po przypięciu repozytorium); czytane przez pozostałe kroki.</summary>
+    public static UserSettingsService? StartupSettings { get; private set; }
+
+    /// <summary>
+    /// Serwis lokalizacji przygotowany przy starcie – TEN SAM obiekt co w DI (widoki, bindingi, status bazy).
+    /// </summary>
+    public static ILocalizationService? StartupLocalization { get; private set; }
+
+    /// <summary>Tekst postępu splasha w języku startu; fallback (polski) gdy serwisu jeszcze nie ma.</summary>
+    private static string SplashText(string key, string fallback) =>
+        (StartupLocalization ?? ResolveLocalizationFromServices())?.Get(key) ?? fallback;
+
+    /// <summary>Domyślny odczyt języka z DI (null przed zbudowaniem kontenera).</summary>
+    internal static Func<ILocalizationService?> ResolveLocalizationFromServices { get; set; } =
+        () => _serviceProvider?.GetService<ILocalizationService>();
 
     public override void Initialize()
     {
+        // SUS-38 faza 3: klasy statyczne Core (bez DI) logują tym samym sinkiem co reszta aplikacji.
+        SUSModder.Core.Diagnostics.AppDiagnostics.Current = DebugDiagnosticsOutput.Instance;
         AvaloniaXamlLoader.Load(this);
 #if DEBUG
         // Bridge for the standalone Avalonia Developer Tools (F12 in DEBUG).
@@ -74,8 +230,9 @@ public partial class App : Application
         // Rejestracja serwisu powiadomień toast
         services.AddSingleton<ToastService>();
 
-        // Rejestracja DatabaseService i repozytoriów SQLite
-        services.AddSingleton<DatabaseService>();
+        // Rejestracja DatabaseService i repozytoriów SQLite.
+        // Statusy migracji podaje start: InitializeAsync(adapter) – adapter ma już język użytkownika (SUS-40).
+        services.AddSingleton<DatabaseService>(_ => new DatabaseService());
         services.AddSingleton<IUserSettingsRepository>(sp =>
         {
             var db = sp.GetRequiredService<DatabaseService>();
@@ -85,39 +242,39 @@ public partial class App : Application
         {
             var db = sp.GetRequiredService<DatabaseService>();
             var api = sp.GetRequiredService<ISUSModderApiClient>();
-            return new ModRepository(db, api);
+            return new ModRepository(db, api, sp.GetRequiredService<IDiagnosticsOutput>());
         });
-        services.AddSingleton<ICatalogSyncStateRepository>(sp =>
+        services.AddSingleton<CatalogSyncStateRepository>(sp =>
         {
             var db = sp.GetRequiredService<DatabaseService>();
             return new CatalogSyncStateRepository(db);
         });
-        services.AddSingleton<ICompatibilityCacheRepository>(sp =>
+        services.AddSingleton<CompatibilityCacheRepository>(sp =>
         {
             var db = sp.GetRequiredService<DatabaseService>();
             return new CompatibilityCacheRepository(db);
         });
-        services.AddSingleton<IFavoriteModsRepository>(sp =>
-            new FavoriteModsRepository(sp.GetRequiredService<DatabaseService>()));
-        services.AddSingleton<IIconAssignmentRepository>(sp =>
-            new IconAssignmentRepository(sp.GetRequiredService<DatabaseService>()));
-        services.AddSingleton<SUSModder.Core.Storage.IStorageSizeMeasurementService>(_ =>
+        services.AddSingleton<FavoriteModsRepository>(sp =>
+            new FavoriteModsRepository(sp.GetRequiredService<DatabaseService>(), sp.GetRequiredService<IDiagnosticsOutput>()));
+        services.AddSingleton<IconAssignmentRepository>(sp =>
+            new IconAssignmentRepository(sp.GetRequiredService<DatabaseService>(), sp.GetRequiredService<IDiagnosticsOutput>()));
+        services.AddSingleton<SUSModder.Core.Storage.StorageSizeMeasurementService>(_ =>
             new SUSModder.Core.Storage.StorageSizeMeasurementService());
         services.AddSingleton<CatalogSyncService>(sp => new CatalogSyncService(
             sp.GetRequiredService<ISUSModderApiClient>(),
             sp.GetRequiredService<IModRepository>(),
-            sp.GetRequiredService<ICatalogSyncStateRepository>(),
-            sp.GetRequiredService<ICompatibilityCacheRepository>(),
+            sp.GetRequiredService<CatalogSyncStateRepository>(),
+            sp.GetRequiredService<CompatibilityCacheRepository>(),
             sp.GetRequiredService<IDiagnosticsOutput>(),
-            sp.GetRequiredService<IIconAssignmentRepository>()));
+            sp.GetRequiredService<IconAssignmentRepository>()));
         services.AddSingleton<CompatibilityService>(sp =>
         {
             var api = sp.GetRequiredService<ISUSModderApiClient>();
             var diag = sp.GetRequiredService<IDiagnosticsOutput>();
-            var cache = sp.GetRequiredService<ICompatibilityCacheRepository>();
+            var cache = sp.GetRequiredService<CompatibilityCacheRepository>();
             return new CompatibilityService(diag, api, cache);
         });
-        services.AddSingleton<ITouConfigRepository>(sp =>
+        services.AddSingleton<TouConfigRepository>(sp =>
         {
             var db = sp.GetRequiredService<DatabaseService>();
             return new TouConfigRepository(db);
@@ -128,40 +285,22 @@ public partial class App : Application
             return new ModInstanceRepository(db);
         });
 
-        // Rejestracja serwisu lokalizacji
-        services.AddSingleton<ILocalizationService>(sp =>
-        {
-            var locService = new LocalizationService();
-
-            // Odczytaj zapisany język z user settings (JSON fallback przed inicjalizacją bazy)
-            var userSettingsService = new UserSettingsService();
-            var userSettings = userSettingsService.LoadUserSettings();
-            var savedLanguage = userSettings.Language;
-
-            // Jeśli język jest ustawiony i dostępny, użyj go
-            if (!string.IsNullOrEmpty(savedLanguage) && locService.IsCultureAvailable(savedLanguage))
-            {
-                locService.ChangeCulture(savedLanguage);
-            }
-            // W przeciwnym razie pozostaw domyślny język "pl" z LocalizationService
-
-            return locService;
-        });
+        // Rejestracja serwisu lokalizacji. JEDNA instancja dla całej aplikacji: start (koordynator, status
+        // bazy, onboarding) i widoki pobierają TĘ SAMĄ referencję – wybór języka w dialogu nie może
+        // zostawić widoków w innym języku (SUS-40). Profil czyta WYŁĄCZNIE start, po migracji bazy i przez
+        // przypięte repozytorium; samo pobranie serwisu nie dotyka bazy.
+        services.AddSingleton<ILocalizationService>(_ => new LocalizationService());
 
         // Rejestracja diagnostyki
         services.AddSingleton<IDiagnosticsOutput>(_ => DebugDiagnosticsOutput.Instance);
 
         // Selektor wersji legendary.exe (Settings, tylko Epic).
-        // Backend: SUSModder.Core.GameIntegration.LegendaryVersionService (Core nie zna typów UI,
-        // więc adapter mapuje wyniki na kontrakt SUSModder.Services).
+        // UI używa kontraktu Core bezpośrednio — bez adaptera i lustrzanych typów.
         services.AddSingleton<SUSModder.Core.GameIntegration.ILegendaryVersionProvider>(
             sp => new SUSModder.Core.GameIntegration.LegendaryVersionService(
                 sp.GetRequiredService<IUserSettingsRepository>(),
                 httpClient: null,
                 sp.GetRequiredService<IDiagnosticsOutput>()));
-        services.AddSingleton<ILegendaryVersionService>(sp =>
-            new CoreLegendaryVersionService(
-                sp.GetRequiredService<SUSModder.Core.GameIntegration.ILegendaryVersionProvider>()));
 
         services.AddSingleton<ISUSModderApiClient>(sp =>
         {
@@ -218,7 +357,7 @@ public partial class App : Application
         services.AddSingleton<OAuthLoopbackListener>();
 
         // Rejestracja serwisów Discord OAuth2 (Core)
-        services.AddSingleton<IDiscordAuthRepository>(sp =>
+        services.AddSingleton<DiscordAuthRepository>(sp =>
         {
             var db = sp.GetRequiredService<DatabaseService>();
             return new DiscordAuthRepository(db);
@@ -228,14 +367,14 @@ public partial class App : Application
             var db = sp.GetRequiredService<DatabaseService>();
             return new SustatsCredentialsRepository(db);
         });
-        services.AddSingleton<IDiscordOAuthService>(sp =>
+        services.AddSingleton<DiscordOAuthService>(sp =>
         {
             var config = sp.GetRequiredService<IConfiguration>();
-            var authRepo = sp.GetRequiredService<IDiscordAuthRepository>();
+            var authRepo = sp.GetRequiredService<DiscordAuthRepository>();
             var diag = sp.GetRequiredService<IDiagnosticsOutput>();
             return new DiscordOAuthService(config, authRepo, diag);
         });
-        services.AddSingleton<IClairDiscordService>(sp =>
+        services.AddSingleton<ClairDiscordService>(sp =>
         {
             var config = sp.GetRequiredService<IConfiguration>();
             var diag = sp.GetRequiredService<IDiagnosticsOutput>();
@@ -244,6 +383,7 @@ public partial class App : Application
 
         _serviceProvider = services.BuildServiceProvider();
         SUSModderApiClientProvider.SetDefault(_serviceProvider.GetRequiredService<ISUSModderApiClient>());
+        CoreText.SetDefault(_serviceProvider.GetRequiredService<ILocalizationService>());
         CatalogSyncServiceProvider.SetDefault(_serviceProvider.GetRequiredService<CatalogSyncService>());
     }
 
@@ -272,10 +412,67 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
+    /// <summary>
+    /// Język startu na instancji z DI: wybrany po migracji, a przy awarii bazy tylko wcześniej znany
+    /// (bez profilu) – inaczej zostaje domyślny polski. Ta SAMA instancja jest serwisem widoków, więc
+    /// ustawiony tu język obowiązuje całe UI. Zasoby są embedded – bez czytania profilu i bazy.
+    /// </summary>
+    internal static ILocalizationService PrepareStartupLocalization(ILocalizationService localization, string? language)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        if (!string.IsNullOrEmpty(language) && localization.IsCultureAvailable(language))
+            localization.ChangeCulture(language);
+        return localization; // brak/nieznany język → domyślny polski serwisu
+    }
+
+    /// <summary>
+    /// Start działa na wątku roboczym (Task.Run), a <c>ChangeCulture</c> od razu wysyła PropertyChanged do
+    /// bindingów Avalonii (m.in. <c>Splash.Loading</c>), których ReactiveObject nie przenosi na wątek UI.
+    /// Dlatego zmiana kultury idzie przez Dispatcher: splash dostaje właściwy język, a późniejsze
+    /// <c>ApplySavedCulture</c> nie ponawia powiadomienia (kultura już ustawiona) (SUS-68).
+    /// Parametry <paramref name="checkAccess"/>/<paramref name="invoke"/> pozwalają przetestować gałęzie bez Avalonii.
+    /// </summary>
+    internal static ILocalizationService PrepareStartupLocalizationOnUiThread(
+        ILocalizationService localization,
+        string? language,
+        Func<bool>? checkAccess = null,
+        Func<Func<ILocalizationService>, ILocalizationService>? invoke = null)
+    {
+        checkAccess ??= () => Dispatcher.UIThread.CheckAccess();
+        invoke ??= work => Dispatcher.UIThread.Invoke(work);
+        return checkAccess()
+            ? PrepareStartupLocalization(localization, language)
+            : invoke(() => PrepareStartupLocalization(localization, language));
+    }
+
+    /// <summary>Animacja postępu splasha; brak okna nie może zamienić <c>await null</c> w NullReferenceException.</summary>
+    private Task AnimateSplashAsync(double targetProgress) =>
+        _splashWindow?.AnimateProgressAsync(targetProgress) ?? Task.CompletedTask;
+
+    /// <summary>
+    /// Język znany bez bazy: z konfiguracji startu (<c>AppSettings.Language</c>), o ile aplikacja go
+    /// obsługuje. Wyłącznie podpowiedź dla awaryjnego statusu – żadnego profilu ani kultury systemu,
+    /// bo użytkownik mógł wcześniej wybrać inny język. Null → polski domyślny; funkcja nigdy nie rzuca.
+    /// </summary>
+    internal static string? KnownLanguageHint(ILocalizationService? localization)
+    {
+        if (localization == null)
+            return null;
+        try
+        {
+            var language = _serviceProvider?.GetService<IConfiguration>()?.GetSection("AppSettings:Language").Value;
+            return !string.IsNullOrWhiteSpace(language) && localization.IsCultureAvailable(language)
+                ? language
+                : null;
+        }
+        catch { return null; }
+    }
+
     private async Task InitializeApplicationAsync(IClassicDesktopStyleApplicationLifetime desktop)
     {
         // 3.1: inventory is read-only until cleanup shares identity/activity protection with installers.
         // Do not recursively delete workspaces belonging to another running instance at startup.
+        bool mainWindowShown = false;
 
         try
         {
@@ -284,53 +481,75 @@ public partial class App : Application
             var forceOnboardingFlagPath = ApplicationFactoryResetService.ForceOnboardingFlagPath;
             var forceOnboarding = File.Exists(forceOnboardingFlagPath);
 
-            // KROK 0: Inicjalizacja bazy danych SQLite (przed ustawieniami)
+            // KROK 0: baza → repozytorium → język → status. Koordynator w Core trzyma tę kolejność
+            // (test pokrywa sekwencję bez UI): przed migracją nic nie czyta ustawień, repozytorium jest
+            // przypinane tylko po udanej inicjalizacji, a status ma język wybrany z repo (SUS-40).
             _splashWindow?.UpdateProgress(0.0, "Inicjalizacja bazy danych...");
-            _databaseService = _serviceProvider?.GetService<DatabaseService>();
-            if (_databaseService != null)
+            var database = _serviceProvider?.GetService<DatabaseService>();
+            var userSettingsRepo = _serviceProvider?.GetService<IUserSettingsRepository>();
+            // Jedna instancja z DI dla startu, statusów bazy i widoków (bez tworzenia drugiej).
+            var startupLocalization = ResolveLocalizationFromServices();
+            StartupLocalization = startupLocalization;
+            if (database != null)
             {
-                await _databaseService.InitializeAsync();
-                System.Diagnostics.Debug.WriteLine("[App] Baza danych SQLite zainicjalizowana.");
+                await StartupMigrationCoordinator.RunAsync(
+                    database,
+                    DatabaseMigrationConsoleOutput.Instance,
+                    userSettingsRepo,
+                    getLanguage: () => new UserSettingsService(userSettingsRepo).LoadUserSettings().Language,
+                    prepareLocalization: language => PrepareStartupLocalizationOnUiThread(startupLocalization!, language),
+                    languageForFallback: KnownLanguageHint(startupLocalization),
+                    onLocalizationReady: _ => { });
+
+                AppDiagnostics.Write("[App] Baza danych SQLite zainicjalizowana.");
 
                 // Ustaw repozytoria w ConfigManager (migracja z JSON na SQLite)
                 var modRepo = _serviceProvider?.GetService<IModRepository>();
                 if (modRepo != null)
                 {
                     ConfigManager.SetRepository(modRepo);
-                    System.Diagnostics.Debug.WriteLine("[App] ConfigManager -> SQLite repository set.");
+                    AppDiagnostics.Write("[App] ConfigManager -> SQLite repository set.");
                 }
 
-                var touRepo = _serviceProvider?.GetService<ITouConfigRepository>();
+                var touRepo = _serviceProvider?.GetService<TouConfigRepository>();
                 if (touRepo != null)
                 {
                     ConfigManager.SetTouConfigRepository(touRepo);
-                    System.Diagnostics.Debug.WriteLine("[App] ConfigManager -> TouConfig repository set.");
+                    AppDiagnostics.Write("[App] ConfigManager -> TouConfig repository set.");
                 }
             }
 
             // Utwórz UserSettingsService z repozytorium SQLite (po inicjalizacji bazy)
-            var userSettingsRepo = _serviceProvider?.GetService<IUserSettingsRepository>();
-            _dbUserSettingsService = userSettingsRepo != null
+            StartupSettings = userSettingsRepo != null
                 ? new UserSettingsService(userSettingsRepo)
                 : new UserSettingsService();
 
-            // Ustaw domyślne repozytorium, aby wszystkie nowe UserSettingsService() używały SQLite
-            if (userSettingsRepo != null)
-            {
-                UserSettingsService.SetDefaultRepository(userSettingsRepo);
-                System.Diagnostics.Debug.WriteLine("[App] UserSettingsService default repository set (SQLite).");
-            }
-
-            await _splashWindow?.AnimateProgressAsync(0.1)!;
+            await AnimateSplashAsync(0.1);
 
             // KROK 1.5: Sprawdź czy język jest ustawiony, jeśli nie - pokaż dialog wyboru języka
-            var userSettingsService = _dbUserSettingsService;
+            var userSettingsService = StartupSettings!;
             if (forceOnboarding)
             {
                 userSettingsService.UpdateUserSetting(settings => settings.Language = string.Empty);
             }
 
             var currentLanguage = userSettingsService.LoadUserSettings().Language;
+
+            // Singleton lokalizacji mógł powstać wcześniej (splash) i odczytać ustawienia przed
+            // SetDefaultRepository, więc widzi pusty język. Zastosuj zapisany, obsługiwany język
+            // na Dispatcherze, aby poinformować już związane kontrolki. Pusty/nieobsługiwany -> PL.
+            if (!string.IsNullOrEmpty(currentLanguage))
+            {
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    var localization = _serviceProvider?.GetService<ILocalizationService>();
+                    if (localization != null)
+                    {
+                        StartupCultureApplier.ApplySavedCulture(localization, currentLanguage);
+                    }
+                });
+            }
+
             if (string.IsNullOrEmpty(currentLanguage))
             {
                 // Język nie jest ustawiony - pokaż dialog wyboru
@@ -338,7 +557,7 @@ public partial class App : Application
                 await Dispatcher.UIThread.InvokeAsync(async () =>
                 {
                     var languageDialog = new LanguageSelectionDialog();
-                    selectedLanguage = await languageDialog.ShowDialog<string>(_splashWindow);
+                    selectedLanguage = await languageDialog.ShowDialog<string>(_splashWindow!);
                 });
 
                 // Jeśli użytkownik zamknął dialog bez wyboru, użyj polskiego jako domyślnego
@@ -350,6 +569,12 @@ public partial class App : Application
                 // Dialog języka zapisuje ustawienia przez inny UserSettingsService (inna instancja).
                 // Odśwież cache bieżącej instancji, aby odczytać aktualną wartość z pliku.
                 userSettingsService.ClearCache();
+
+                // Najpierw zapis wyboru, dopiero potem język interfejsu: nieudany zapis nie może
+                // zostawić UI obiecującego język, którego przy kolejnym starcie nie będzie.
+                // To TEN SAM serwis co w DI (widoki i bindingi) oraz statusy bazy.
+                if (startupLocalization != null)
+                    PrepareStartupLocalizationOnUiThread(startupLocalization, userSettingsService.LoadUserSettings().Language);
             }
 
             // KROK 1.6: Sprawdź czy platforma jest ustawiona, jeśli nie - pokaż dialog wyboru platformy
@@ -366,7 +591,7 @@ public partial class App : Application
                 await Dispatcher.UIThread.InvokeAsync(async () =>
                 {
                     var platformDialog = new PlatformSelectionDialog();
-                    await platformDialog.ShowDialog<string>(_splashWindow);
+                    await platformDialog.ShowDialog<string>(_splashWindow!);
                 });
 
                 // Dialog platformy zapisuje ustawienia przez inny UserSettingsService (inna instancja).
@@ -425,15 +650,15 @@ public partial class App : Application
             }
 
             // KROK 2: Inicjalizacja ConsoleLogger (20%)
-            _splashWindow?.UpdateProgress(0.1, "Uruchamianie logowania...");
+            _splashWindow?.UpdateProgress(0.1, SplashText("Splash.Progress.Logging", "Uruchamianie logowania..."));
             await Dispatcher.UIThread.InvokeAsync(() => ConsoleLogger.Initialize());
 
             // Telemetria jest teraz inicjalizowana po pokazaniu MainWindow (Point 1 optymalizacji)
 
-            await _splashWindow?.AnimateProgressAsync(0.2)!;
+            await AnimateSplashAsync(0.2);
 
             // KROK 3: Tworzenie MainWindow i ViewModel (40%)
-            _splashWindow?.UpdateProgress(0.2, "Ładowanie interfejsu...");
+            _splashWindow?.UpdateProgress(0.2, SplashText("Splash.Progress.Interface", "Ładowanie interfejsu..."));
             MainWindow? mainWindow = null;
             MainWindowViewModel? viewModel = null;
 
@@ -449,7 +674,7 @@ public partial class App : Application
                 _ = viewModel.InitializeServicesAsync();
             }
 
-            await _splashWindow?.AnimateProgressAsync(0.4)!;
+            await AnimateSplashAsync(0.4);
 
             if (mainWindow == null || viewModel == null)
             {
@@ -457,23 +682,24 @@ public partial class App : Application
             }
 
             // KROK 4: Asynchroniczna inicjalizacja danych w ViewModel (90%)
-            _splashWindow?.UpdateProgress(0.4, "Ładowanie konfiguracji...");
+            _splashWindow?.UpdateProgress(0.4, SplashText("Splash.Progress.Config", "Ładowanie konfiguracji..."));
             await viewModel.InitializeApplicationAsync((progress, status) =>
             {
                 // Callback do aktualizacji progressu (0.0 - 1.0 mapowane na 40% - 90%)
                 var mappedProgress = 0.4 + (progress * 0.5);
                 _splashWindow?.UpdateProgress(mappedProgress, status);
             });
-            await _splashWindow?.AnimateProgressAsync(0.9)!;
+            await AnimateSplashAsync(0.9);
 
             // KROK 5: Zamiana okien (100%)
-            _splashWindow?.UpdateProgress(0.9, "Finalizacja...");
-            await _splashWindow?.AnimateProgressAsync(1.0)!;
+            _splashWindow?.UpdateProgress(0.9, SplashText("Splash.Progress.Finalizing", "Finalizacja..."));
+            await AnimateSplashAsync(1.0);
 
             await Dispatcher.UIThread.InvokeAsync(async () =>
             {
                 desktop.MainWindow = mainWindow;
                 mainWindow.Show();
+                mainWindowShown = true;
 
                 // Zamknij splash z fade out
                 if (_splashWindow != null)
@@ -518,16 +744,101 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Błąd podczas inicjalizacji aplikacji: {ex.Message}");
+            AppDiagnostics.Write($"Błąd podczas inicjalizacji aplikacji: {ex.Message}");
 
-            // W przypadku błędu, pokaż error i zamknij
+            string? logPath = null;
+            try
+            {
+                var directory = SUSModder.Core.Utilities.AppPaths.Roaming();
+                Directory.CreateDirectory(directory);
+                var path = Path.Combine(directory, "error.log");
+                // Jeden zapis: oryginalna treść bez zmian + opcjonalna linia numeru migracji.
+                // null => zapis nieudany, więc UI nie obiecuje pliku, którego nie ma.
+                logPath = AppendStartupError(path, ex) ? path : null;
+            }
+            catch (Exception logError)
+            {
+                AppDiagnostics.Write($"[Startup] Could not write error log: {logError}");
+            }
+
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                _splashWindow?.Close();
-                // TODO: Pokaż dialog błędu
+                try
+                {
+                    // Ten sam język co status startu; bez serwisu startowego – z DI (ten sam singleton),
+                    // a ostatecznie nowa instancja tylko dla samego komunikatu.
+                    ILocalizationService? localization = StartupLocalization;
+                    if (localization == null)
+                    {
+                        try
+                        {
+                            localization = ResolveLocalizationFromServices();
+                        }
+                        catch (Exception localizationError)
+                        {
+                            AppDiagnostics.Write($"[Startup] Could not load saved language: {localizationError}");
+                        }
+                    }
+                    localization ??= new LocalizationService();
+                    var message = mainWindowShown
+                        ? logPath != null
+                            ? localization.GetFormatted("Errors.StartupPartialWithLog", logPath)
+                            : localization.Get("Errors.StartupPartialNoLog")
+                        : logPath != null
+                            ? localization.GetFormatted("Errors.StartupFailedWithLog", logPath)
+                            : localization.Get("Errors.StartupFailedNoLog");
+                    if (OperatingSystem.IsWindows())
+                        MessageBoxW(IntPtr.Zero, message, "SUSModder", mainWindowShown ? 0x00002030u : 0x00002010u);
+                    else
+                        Console.Error.WriteLine(message); // diag-fallback: komunikat dla użytkownika na stderr, nie log
+                }
+                catch (Exception displayError)
+                {
+                    AppDiagnostics.Write($"[Startup] Could not show error: {displayError}");
+                }
+                finally
+                {
+                    if (!mainWindowShown)
+                    {
+                        _splashWindow?.Close();
+                        desktop.Shutdown();
+                    }
+                }
             });
         }
     }
+
+    /// <summary>
+    /// Dopisuje wpis diagnostyczny startu do <paramref name="path"/> jednym zapisem: dotychczasowa
+    /// linia z wyjątkiem i, tylko gdy wyjątek jest oznaczony, krótka linia numeru nieudanej migracji
+    /// albo osobno etykieta nieudanego bootstrapu schematu (bez mylącego numeru).
+    /// </summary>
+    /// <returns><c>true</c> gdy plik zapisano; <c>false</c> gdy zapis się nie udał.</returns>
+    public static bool AppendStartupError(string path, Exception exception)
+    {
+        try
+        {
+            var text = $"{DateTimeOffset.Now:O} {exception}{System.Environment.NewLine}";
+            try
+            {
+                if (MigrationFailureInfo.TryGetVersion(exception, out var migrationVersion))
+                    text += $"[DatabaseService] Nieudana migracja schematu: v{migrationVersion}{System.Environment.NewLine}";
+                else if (MigrationFailureInfo.IsBootstrapFailure(exception))
+                    text += $"[DatabaseService] Nieudane przygotowanie bazy danych.{System.Environment.NewLine}";
+            }
+            catch { /* Opcjonalne metadane nie mogą blokować podstawowego logu. */ }
+            File.AppendAllText(path, text);
+            return true;
+        }
+        catch (Exception logError)
+        {
+            AppDiagnostics.Write($"[Startup] Could not write error log: {logError}");
+            return false;
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, ExactSpelling = true)]
+    private static extern int MessageBoxW(IntPtr owner, string text, string caption, uint type);
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private void InitializeTelemetry()
@@ -535,11 +846,11 @@ public partial class App : Application
         try
         {
             var configuration = GetService<IConfiguration>();
-            _telemetryService = new TelemetryService(configuration);
+            _telemetryService = new TelemetryService(configuration, diagnostics: GetService<IDiagnosticsOutput>());
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Failed to initialize telemetry: {ex.Message}");
+            AppDiagnostics.Write($"Failed to initialize telemetry: {ex.Message}");
         }
     }
 
@@ -563,7 +874,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[App] Błąd podczas monitu Among Us: {ex.Message}");
+            AppDiagnostics.Write($"[App] Błąd podczas monitu Among Us: {ex.Message}");
         }
 
         // Aktualizacje startują PRZED koordynatorem środowiska: modal propozycji (pokazywany
@@ -578,7 +889,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[App] Błąd podczas sprawdzania środowiska: {ex.Message}");
+            AppDiagnostics.Write($"[App] Błąd podczas sprawdzania środowiska: {ex.Message}");
         }
 
         // Główna pętla wystartowała — dopiero teraz bezpieczny headless-test logowania Steam
@@ -595,7 +906,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[App] Błąd planowania testu logowania Steam: {ex.Message}");
+            AppDiagnostics.Write($"[App] Błąd planowania testu logowania Steam: {ex.Message}");
         }
     }
 
@@ -681,7 +992,7 @@ public partial class App : Application
                 result.Signature,
                 StringComparison.OrdinalIgnoreCase))
         {
-            Debug.WriteLine("[App] Ostrzeżenie antywirusowe już potwierdzone dla bieżącego zestawu AV.");
+            AppDiagnostics.Write("[App] Ostrzeżenie antywirusowe już potwierdzone dla bieżącego zestawu AV.");
             return;
         }
 
@@ -722,14 +1033,14 @@ public partial class App : Application
     {
         try
         {
-            _splashWindow?.UpdateProgress(0.1, "Sprawdzanie logowania Epic Games...");
+            _splashWindow?.UpdateProgress(0.1, SplashText("Splash.Progress.EpicCheck", "Sprawdzanie logowania Epic Games..."));
 
             var diagnostics = new StartupDiagnosticsOutput();
             var userInteraction = new StartupEpicUserInteraction(_splashWindow);
             var epicManager = new EpicVersionManager(diagnostics, userInteraction);
 
             // Pobierz legendary.exe jeśli nie istnieje
-            _splashWindow?.UpdateProgress(0.1, "Przygotowywanie Epic Games...");
+            _splashWindow?.UpdateProgress(0.1, SplashText("Splash.Progress.EpicPrepare", "Przygotowywanie Epic Games..."));
             await epicManager.EnsureLegendaryExistsAsync();
 
             // Uszkodzony lub nieznany plik naprawiamy przed logowaniem, nigdy go nie uruchamiając.
@@ -743,24 +1054,44 @@ public partial class App : Application
                     var repair = await legendaryProvider.EnsureInstalledAsync();
                     if (!repair.Success)
                     {
-                        Debug.WriteLine($"[App] Nie udało się przygotować Legendary: {repair.ErrorCode}");
+                        AppDiagnostics.Write($"[App] Nie udało się przygotować Legendary: {repair.ErrorCode}");
                         return;
                     }
                 }
             }
 
             // Sprawdź status logowania
-            _splashWindow?.UpdateProgress(0.12, "Weryfikacja sesji Epic Games...");
+            _splashWindow?.UpdateProgress(0.12, SplashText("Splash.Progress.EpicVerify", "Weryfikacja sesji Epic Games..."));
             bool isLoggedIn = await epicManager.CheckAuthStatusAsync();
 
             if (isLoggedIn)
             {
-                Debug.WriteLine("[App] Epic Games: sesja aktywna, kontynuuję start aplikacji.");
+                AppDiagnostics.Write("[App] Epic Games: sesja aktywna, kontynuuję start aplikacji.");
+                return;
+            }
+
+            if (epicManager.RequiresAppRestart)
+            {
+                // Sprawdzenie sesji przekroczyło limit i legendary jest zablokowany do restartu: logowanie
+                // też zostałoby zablokowane, więc dialog logowania wracałby w pętli. Start trwa dalej,
+                // a uruchomienie gry Epic pokaże komunikat o wymaganym restarcie. Użytkownik dostaje
+                // osobne okno z instrukcją, zamiast cichego pominięcia.
+                AppDiagnostics.Write("[App] Epic Games: legendary zablokowany po timeoutcie, pokazuję instrukcję restartu.");
+                await Dispatcher.UIThread.InvokeAsync(async () =>
+                {
+                    var localization = StartupLocalization ?? ResolveLocalizationFromServices();
+                    var dialog = new MessageDialog(
+                        localization?.Get("Dialogs.EpicLoginRequired.RestartTitle") ?? "SUSModder",
+                        localization?.Get("Dialogs.EpicLoginRequired.RestartMessage")
+                            ?? "Epic Games: restart SUSModder after making sure legendary.exe is not running.");
+                    if (_splashWindow != null)
+                        await dialog.ShowDialog(_splashWindow);
+                });
                 return;
             }
 
             // Sesja nieaktywna – pokaż dialog w pętli
-            Debug.WriteLine("[App] Epic Games: brak aktywnej sesji, wyświetlam EpicLoginRequiredDialog.");
+            AppDiagnostics.Write("[App] Epic Games: brak aktywnej sesji, wyświetlam EpicLoginRequiredDialog.");
 
             while (true)
             {
@@ -777,29 +1108,29 @@ public partial class App : Application
                 if (dialogResult == "login")
                 {
                     // Próba logowania przez EpicAuthDialog
-                    _splashWindow?.UpdateProgress(0.12, "Logowanie do Epic Games...");
+                    _splashWindow?.UpdateProgress(0.12, SplashText("Splash.Progress.EpicLogin", "Logowanie do Epic Games..."));
                     bool loginSuccess = await epicManager.LoginAsync();
 
                     if (loginSuccess)
                     {
-                        Debug.WriteLine("[App] Epic Games: logowanie pomyślne.");
+                        AppDiagnostics.Write("[App] Epic Games: logowanie pomyślne.");
                         return;
                     }
 
                     // Logowanie nie powiodło się - pokaż dialog ponownie (pętla kontynuuje)
-                    Debug.WriteLine("[App] Epic Games: logowanie nieudane, wyświetlam dialog ponownie.");
+                    AppDiagnostics.Write("[App] Epic Games: logowanie nieudane, wyświetlam dialog ponownie.");
                 }
                 else if (dialogResult == "steam")
                 {
                     // Zmień tryb na Steam
                     userSettingsService.UpdateUserSetting(settings => settings.Mode = "steam");
-                    Debug.WriteLine("[App] Zmieniono tryb na Steam.");
+                    AppDiagnostics.Write("[App] Zmieniono tryb na Steam.");
                     return;
                 }
                 else
                 {
                     // "close" lub null (dialog zamknięty) – zamknij aplikację
-                    Debug.WriteLine("[App] Użytkownik wybrał zamknięcie aplikacji.");
+                    AppDiagnostics.Write("[App] Użytkownik wybrał zamknięcie aplikacji.");
                     await Dispatcher.UIThread.InvokeAsync(() =>
                     {
                         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
@@ -813,7 +1144,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[App] Błąd podczas weryfikacji Epic auth: {ex.Message}");
+            AppDiagnostics.Write($"[App] Błąd podczas weryfikacji Epic auth: {ex.Message}");
             // Nie blokujemy startu aplikacji w przypadku błędu weryfikacji
         }
     }
@@ -829,7 +1160,7 @@ public partial class App : Application
     {
         public void Write(string message)
         {
-            Debug.WriteLine($"[EpicStartup] {message}");
+            AppDiagnostics.Write($"[EpicStartup] {message}");
         }
     }
 
@@ -850,7 +1181,7 @@ public partial class App : Application
 
         public void ShowError(string message)
         {
-            Debug.WriteLine($"[EpicStartup] Error: {message}");
+            AppDiagnostics.Write($"[EpicStartup] Error: {message}");
         }
 
         public string? Prompt(string message, string title = "") => null;

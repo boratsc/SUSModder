@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using ReactiveUI;
 using System.Reactive;
 using System.Reactive.Linq;
@@ -18,8 +19,13 @@ using SUSModder.Core.Configuration;
 using SUSModder.Core.Services.Localization;
 using SUSModder.Views;
 using SUSModder.Services;
+using SUSModder.ViewModels.Helpers;
+using LegendaryReleaseException = SUSModder.Core.GameIntegration.LegendaryReleaseException;
+using LegendaryReleaseInfo = SUSModder.Core.GameIntegration.LegendaryReleaseInfo;
+using LegendarySwitchResult = SUSModder.Core.GameIntegration.LegendarySwitchResult;
+using LegendaryErrorCodes = SUSModder.Core.GameIntegration.LegendaryErrorCodes;
+using ILegendaryVersionProvider = SUSModder.Core.GameIntegration.ILegendaryVersionProvider;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Threading;
 
 namespace SUSModder.ViewModels
@@ -32,6 +38,7 @@ namespace SUSModder.ViewModels
         private string _modsInstallPath = string.Empty;
         private bool _developerMode = false;
         private string _updateChannel = "release";
+        private bool _settingsLoadFailed;
         private string _gameMode = "steam";
         private LanguageOption? _selectedLanguage;
         private string _originalModsInstallPath = string.Empty;
@@ -82,13 +89,9 @@ namespace SUSModder.ViewModels
 
             _availableUpdateChannels = BuildUpdateChannelOptions();
 
-            // Załaduj obecne ustawienia
+            // Załaduj obecne ustawienia (jeden odczyt; błąd nie może przerwać budowy głównego okna)
             LoadCurrentSettings();
 
-            // Załaduj kanał aktualizacji
-            var userSettings = _userSettingsService.LoadUserSettings();
-            _updateChannel = userSettings.UpdateChannel;
-            _originalUpdateChannel = _updateChannel;
             _selectedUpdateChannel = AvailableUpdateChannels.FirstOrDefault(c => c.Code == _updateChannel);
             this.RaisePropertyChanged(nameof(SelectedUpdateChannel));
             this.RaisePropertyChanged(nameof(AvailableUpdateChannels));
@@ -98,21 +101,21 @@ namespace SUSModder.ViewModels
             {
                 var currentCulture = _localizationService?.CurrentCulture ?? "pl";
 
-                Console.WriteLine($"[AppSettingsViewModel] CurrentCulture z serwisu: {currentCulture}");
-                Console.WriteLine($"[AppSettingsViewModel] Dostępne języki: {string.Join(", ", AvailableLanguages.Select(l => $"{l.DisplayName}({l.Code})"))}");
+                AppDiagnostics.Write($"[AppSettingsViewModel] CurrentCulture z serwisu: {currentCulture}");
+                AppDiagnostics.Write($"[AppSettingsViewModel] Dostępne języki: {string.Join(", ", AvailableLanguages.Select(l => $"{l.DisplayName}({l.Code})"))}");
 
                 _selectedLanguage = AvailableLanguages.FirstOrDefault(l => l.Code == currentCulture);
 
                 if (_selectedLanguage == null)
                 {
-                    Console.WriteLine($"[AppSettingsViewModel] Nie znaleziono języka dla kodu: {currentCulture}, ustawiam domyślny");
+                    AppDiagnostics.Write($"[AppSettingsViewModel] Nie znaleziono języka dla kodu: {currentCulture}, ustawiam domyślny");
                     _selectedLanguage = AvailableLanguages[0];
                 }
 
                 _originalLanguage = currentCulture;
 
-                Console.WriteLine($"[AppSettingsViewModel] Ustawiono SelectedLanguage: {_selectedLanguage?.DisplayName} ({_selectedLanguage?.Code})");
-                Console.WriteLine($"[AppSettingsViewModel] SelectedLanguage == null? {_selectedLanguage == null}");
+                AppDiagnostics.Write($"[AppSettingsViewModel] Ustawiono SelectedLanguage: {_selectedLanguage?.DisplayName} ({_selectedLanguage?.Code})");
+                AppDiagnostics.Write($"[AppSettingsViewModel] SelectedLanguage == null? {_selectedLanguage == null}");
 
                 // Ważne: powiadom UI o ustawieniu początkowej wartości
                 this.RaisePropertyChanged(nameof(SelectedLanguage));
@@ -120,8 +123,8 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[AppSettingsViewModel] BŁĄD przy inicjalizacji języka: {ex.Message}");
-                Console.WriteLine($"[AppSettingsViewModel] Stack trace: {ex.StackTrace}");
+                AppDiagnostics.Write($"[AppSettingsViewModel] BŁĄD przy inicjalizacji języka: {ex.Message}");
+                AppDiagnostics.Write($"[AppSettingsViewModel] Stack trace: {ex.StackTrace}");
                 _selectedLanguage = AvailableLanguages[0];
                 this.RaisePropertyChanged(nameof(SelectedLanguage));
                 this.RaisePropertyChanged(nameof(AvailableLanguages));
@@ -261,7 +264,6 @@ namespace SUSModder.ViewModels
             set
             {
                 this.RaiseAndSetIfChanged(ref _telemetryEnabled, value);
-                OnTelemetryEnabledChanged(value);
                 CheckForChanges();
             }
         }
@@ -313,7 +315,7 @@ namespace SUSModder.ViewModels
 
         #region Epic: selektor wersji narzędzia legendary.exe
 
-        private ILegendaryVersionService? _legendaryVersionService;
+        private ILegendaryVersionProvider? _legendaryVersionService;
         private CancellationTokenSource? _legendaryLoadCts;
         private LegendaryReleaseInfo? _legendaryApplied;
         private LegendaryReleaseInfo? _legendarySelected;
@@ -458,7 +460,7 @@ namespace SUSModder.ViewModels
             IsLegendaryChecking = true;
             try
             {
-                _legendaryVersionService ??= App.GetService<ILegendaryVersionService>();
+                _legendaryVersionService ??= App.GetService<ILegendaryVersionProvider>();
                 var state = await _legendaryVersionService.GetStateAsync();
                 _legendaryStateLoaded = true;
                 _legendaryPinned = state.Pinned;
@@ -478,7 +480,7 @@ namespace SUSModder.ViewModels
             catch (Exception ex)
             {
                 // Brak stanu = brak zgadywania trybu — sekcja zostaje zablokowana, użytkownik widzi błąd i retry.
-                Debug.WriteLine($"[LegendaryVersion] Nie udało się wczytać stanu: {ex.Message}");
+                AppDiagnostics.Write($"[LegendaryVersion] Nie udało się wczytać stanu: {ex.Message}");
                 HasLegendaryStateError = true;
             }
             finally
@@ -581,14 +583,15 @@ namespace SUSModder.ViewModels
         }
 
         /// <summary>release = null → powrót do wydania przypiętego.</summary>
-        private async Task RunLegendarySwitchAsync(ILegendaryVersionService service, LegendaryReleaseInfo? release, string targetDisplay)
+        private async Task RunLegendarySwitchAsync(ILegendaryVersionProvider service, LegendaryReleaseInfo? release, string targetDisplay)
         {
             _legendarySwitchDisplay = targetDisplay;
             _legendarySwitchPhaseCode = null;
             IsLegendarySwitching = true;
             try
             {
-                var result = await service.SwitchAsync(
+                var result = await SwitchLegendaryAsync(
+                    service,
                     release,
                     new Progress<string>(code =>
                     {
@@ -621,15 +624,36 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
+                AppDiagnostics.Write($"[LegendaryVersion] {ex}");
                 await ShowErrorAsync(
                     L("Dialogs.Error.Title"),
-                    LF("Settings.LegendaryVersion.Errors.Unknown", ex.Message));
+                    LF("Settings.LegendaryVersion.Errors.Unknown", "unknown"));
                 RaiseLegendaryMode();
             }
             finally
             {
                 _legendarySwitchPhaseCode = null;
                 IsLegendarySwitching = false;
+            }
+        }
+
+        /// <summary>
+        /// Wywołuje providera SwitchAsync i zamienia <see cref="LegendaryReleaseException"/> (błąd API GitHub,
+        /// np. brak sieci) na <see cref="LegendarySwitchResult"/> z jego stabilnym kodem błędu — zamiast propagować wyjątek.
+        /// </summary>
+        internal static async Task<LegendarySwitchResult> SwitchLegendaryAsync(
+            ILegendaryVersionProvider service,
+            LegendaryReleaseInfo? release,
+            IProgress<string>? progress = null,
+            CancellationToken ct = default)
+        {
+            try
+            {
+                return await service.SwitchAsync(release, progress, ct);
+            }
+            catch (LegendaryReleaseException ex)
+            {
+                return new LegendarySwitchResult(false, ex.ErrorCode);
             }
         }
 
@@ -653,17 +677,17 @@ namespace SUSModder.ViewModels
         {
             get
             {
-                Console.WriteLine($"[AppSettingsViewModel] SelectedLanguage GET: {_selectedLanguage?.DisplayName} ({_selectedLanguage?.Code})");
+                AppDiagnostics.Write($"[AppSettingsViewModel] SelectedLanguage GET: {_selectedLanguage?.DisplayName} ({_selectedLanguage?.Code})");
                 return _selectedLanguage;
             }
             set
             {
-                Console.WriteLine($"[AppSettingsViewModel] SelectedLanguage SET: {value?.DisplayName} ({value?.Code})");
+                AppDiagnostics.Write($"[AppSettingsViewModel] SelectedLanguage SET: {value?.DisplayName} ({value?.Code})");
                 var oldValue = _selectedLanguage;
                 this.RaiseAndSetIfChanged(ref _selectedLanguage, value);
                 if (oldValue != value && value != null)
                 {
-                    Console.WriteLine($"[AppSettingsViewModel] Język zmieniony z {oldValue?.Code} na {value.Code}");
+                    AppDiagnostics.Write($"[AppSettingsViewModel] Język zmieniony z {oldValue?.Code} na {value.Code}");
                     OnLanguageChanged();
                     CheckForChanges();
                 }
@@ -686,7 +710,7 @@ namespace SUSModder.ViewModels
             this.RaisePropertyChanged(nameof(LegendarySwitchStatus));
             this.RaisePropertyChanged(nameof(LegendaryStateError));
 
-            System.Diagnostics.Debug.WriteLine($"Język zmieniony na: {_selectedLanguage.Code}");
+            AppDiagnostics.Write($"Język zmieniony na: {_selectedLanguage.Code}");
         }
 
         public bool HasUnsavedChanges
@@ -694,8 +718,6 @@ namespace SUSModder.ViewModels
             get => _hasUnsavedChanges;
             set => this.RaiseAndSetIfChanged(ref _hasUnsavedChanges, value);
         }
-
-        public string WindowTitle => HasUnsavedChanges ? "Ustawienia aplikacji *" : "Ustawienia aplikacji";
 
         private List<UpdateChannelOption> BuildUpdateChannelOptions()
         {
@@ -747,14 +769,19 @@ namespace SUSModder.ViewModels
                 _originalChatAnchored = _chatAnchored;
 
                 // Załaduj GameMode z user settings
-                _gameMode = userSettings.Mode;
+                // Świeża baza ma tryb "" (kolumna mode DEFAULT ''): pokazujemy i porównujemy domyślny Steam, żeby wybór Steama nie był "zmianą".
+                _gameMode = string.IsNullOrEmpty(userSettings.Mode) ? "steam" : userSettings.Mode;
                 _originalGameMode = _gameMode;
 
-                System.Diagnostics.Debug.WriteLine($"Loaded current settings - ModsInstallPath: {_modsInstallPath}, DeveloperMode: {_developerMode}, GameMode: {_gameMode}");
+                _updateChannel = userSettings.UpdateChannel;
+                _originalUpdateChannel = _updateChannel;
+
+                AppDiagnostics.Write($"Loaded current settings - ModsInstallPath: {_modsInstallPath}, DeveloperMode: {_developerMode}, GameMode: {_gameMode}");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error loading settings: {ex.Message}");
+                AppDiagnostics.Write($"Error loading settings: {ex.Message}");
+                _settingsLoadFailed = true;
                 _modsInstallPath = PathSettings.DefaultModsPath;
                 _originalModsInstallPath = _modsInstallPath;
                 _developerMode = false;
@@ -770,29 +797,6 @@ namespace SUSModder.ViewModels
             }
         }
 
-        private void LoadGameModeFromAppSettings()
-        {
-            // Ta metoda jest już nieużywana - GameMode jest wczytywany z UserSettings
-            try
-            {
-                var userSettings = _userSettingsService.LoadUserSettings();
-                _gameMode = userSettings.Mode;
-                _originalGameMode = _gameMode;
-
-                // Powiadom o zmianie właściwości radio buttonów
-                this.RaisePropertyChanged(nameof(IsSteamMode));
-                this.RaisePropertyChanged(nameof(IsEpicMode));
-
-                System.Diagnostics.Debug.WriteLine($"Loaded GameMode: {_gameMode}");
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Error loading GameMode: {ex.Message}");
-                _gameMode = "steam";
-                _originalGameMode = "steam";
-            }
-        }
-
         private void CheckForChanges()
         {
             HasUnsavedChanges = !string.Equals(_modsInstallPath, _originalModsInstallPath, StringComparison.OrdinalIgnoreCase) ||
@@ -805,7 +809,6 @@ namespace SUSModder.ViewModels
                                _showQuickLaunchInTray != _originalShowQuickLaunchInTray ||
                                _preferDepotDownloader != _originalPreferDepotDownloader ||
                                _chatAnchored != _originalChatAnchored;
-            this.RaisePropertyChanged(nameof(WindowTitle));
         }
 
         private void LoadTelemetrySettings()
@@ -820,63 +823,10 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Failed to load telemetry settings: {ex.Message}");
+                AppDiagnostics.Write($"Failed to load telemetry settings: {ex.Message}");
+                _settingsLoadFailed = true;
                 _telemetryEnabled = true;
                 _originalTelemetryEnabled = true;
-            }
-        }
-
-        private void OnTelemetryEnabledChanged(bool enabled)
-        {
-            try
-            {
-                var exeDir = Path.GetDirectoryName(Environment.ProcessPath) ?? Environment.CurrentDirectory;
-                var appSettingsPath = Path.Combine(exeDir, "appsettings.json");
-
-                if (File.Exists(appSettingsPath))
-                {
-                    var jsonContent = File.ReadAllText(appSettingsPath);
-                    var jsonDocument = JsonDocument.Parse(jsonContent);
-                    var root = jsonDocument.RootElement;
-
-                    var updatedSettings = new Dictionary<string, object>();
-
-                    foreach (var property in root.EnumerateObject())
-                    {
-                        if (property.Name == "Configuration")
-                        {
-                            var configuration = new Dictionary<string, object>();
-
-                            foreach (var configProperty in property.Value.EnumerateObject())
-                            {
-                                if (configProperty.Name == "TelemetryEnabled")
-                                {
-                                    configuration[configProperty.Name] = enabled;
-                                }
-                                else
-                                {
-                                    configuration[configProperty.Name] = GetJsonValue(configProperty.Value);
-                                }
-                            }
-
-                            updatedSettings[property.Name] = configuration;
-                        }
-                        else
-                        {
-                            updatedSettings[property.Name] = GetJsonValue(property.Value);
-                        }
-                    }
-
-                    var options = new JsonSerializerOptions { WriteIndented = true };
-                    var updatedJson = JsonSerializer.Serialize(updatedSettings, options);
-                    File.WriteAllText(appSettingsPath, updatedJson);
-
-                    System.Diagnostics.Debug.WriteLine($"Telemetry {(enabled ? "enabled" : "disabled")}");
-                }
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Failed to save telemetry setting: {ex.Message}");
             }
         }
 
@@ -884,13 +834,13 @@ namespace SUSModder.ViewModels
         {
             try
             {
-                var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                var mainWindow = Services.Desktop.GetMainWindow();
                 if (mainWindow?.StorageProvider == null)
                     return;
 
                 var options = new FolderPickerOpenOptions
                 {
-                    Title = "Wybierz katalog instalacji modów",
+                    Title = _localizationService?.Get("Settings.Paths.ModsInstallPath.PickerTitle") ?? "Wybierz katalog instalacji modów",
                     AllowMultiple = false
                 };
 
@@ -909,26 +859,39 @@ namespace SUSModder.ViewModels
                 if (result?.Count > 0)
                 {
                     ModsInstallPath = result[0].Path.LocalPath;
-                    System.Diagnostics.Debug.WriteLine($"Selected folder: {ModsInstallPath}");
+                    AppDiagnostics.Write($"Selected folder: {ModsInstallPath}");
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error in folder picker: {ex.Message}");
-                await ShowErrorAsync("Błąd podczas wybierania folderu", ex.Message);
+                AppDiagnostics.Write($"Error in folder picker: {ex}");
+                await ShowErrorAsync(_localizationService?.Get("Settings.Paths.ModsInstallPath.PickerErrorTitle") ?? "Błąd podczas wybierania folderu", _localizationService?.Get("Errors.OperationFailed") ?? "Operacja nie powiodła się. Szczegóły zapisano w logu.");
             }
         }
 
 
         private async Task SaveSettings()
         {
+            // Po nieudanym odczycie panel pokazuje wartości zastępcze - zapis nadpisałby nimi ustawienia użytkownika.
+            if (_settingsLoadFailed)
+            {
+                await ShowErrorAsync(_localizationService?.Get("AppSettings.SaveError") ?? "Błąd zapisu",
+                    _localizationService?.Get("AppSettings.LoadFailed") ?? "Nie udało się wczytać ustawień. Uruchom aplikację ponownie.");
+                return;
+            }
+            if (InstallActivity.IsBusy)
+            {
+                await ShowErrorAsync(_localizationService?.Get("AppSettings.ValidationError") ?? "Błąd",
+                    _localizationService?.Get("AppSettings.InstallInProgress") ?? "Trwa instalacja lub aktualizacja. Poczekaj na jej zakończenie, a potem zmień folder.");
+                return;
+            }
             try
             {
                 // Walidacja ścieżki
                 if (string.IsNullOrWhiteSpace(ModsInstallPath))
                 {
-                    var title = _localizationService?.Get("AppSettings.ValidationError") ?? "Validation error";
-                    var message = _localizationService?.Get("Settings.Paths.ModsInstallPath.Empty") ?? "Mods install path cannot be empty.";
+                    var title = _localizationService?.Get("AppSettings.ValidationError") ?? "Błąd walidacji";
+                    var message = _localizationService?.Get("Settings.Paths.ModsInstallPath.Empty") ?? "Ścieżka instalacji modów nie może być pusta";
                     await ShowErrorAsync(title, message);
                     return;
                 }
@@ -936,7 +899,7 @@ namespace SUSModder.ViewModels
                 var modsPathValidation = ModsInstallPathGuard.Validate(ModsInstallPath);
                 if (!modsPathValidation.IsValid)
                 {
-                    var title = _localizationService?.Get("AppSettings.ValidationError") ?? "Validation error";
+                    var title = _localizationService?.Get("AppSettings.ValidationError") ?? "Błąd walidacji";
                     var message = GetLocalizedValidationMessage(modsPathValidation.ErrorCode);
                     await ShowErrorAsync(title, message);
                     return;
@@ -954,9 +917,10 @@ namespace SUSModder.ViewModels
                 }
                 catch (Exception ex)
                 {
-                    var title = _localizationService?.Get("AppSettings.AccessError") ?? "Access error";
-                    var messageTemplate = _localizationService?.Get("AppSettings.CannotAccessDirectory") ?? "Cannot create or access directory:\n{0}\n\nError: {1}";
-                    var message = string.Format(messageTemplate, ModsInstallPath, ex.Message);
+                    var title = _localizationService?.Get("AppSettings.AccessError") ?? "Błąd dostępu";
+                    AppDiagnostics.Write($"Cannot access mods directory: {ex}");
+                    var messageTemplate = _localizationService?.Get("AppSettings.CannotAccessDirectory") ?? "Nie można utworzyć lub uzyskać dostępu do katalogu:\n{0}\n\nSzczegóły zapisano w logu.";
+                    var message = string.Format(messageTemplate, ModsInstallPath);
                     await ShowErrorAsync(title, message);
                     return;
                 }
@@ -990,6 +954,7 @@ namespace SUSModder.ViewModels
                 _originalDeveloperMode = DeveloperMode;
                 _originalUpdateChannel = UpdateChannel;
                 _originalGameMode = GameMode;
+                _originalLanguage = _selectedLanguage?.Code ?? _originalLanguage;
                 _originalTelemetryEnabled = TelemetryEnabled;
                 _originalMinimizeToTray = MinimizeToTray;
                 _originalShowQuickLaunchInTray = ShowQuickLaunchInTray;                _originalPreferDepotDownloader = PreferDepotDownloader;
@@ -1011,16 +976,19 @@ namespace SUSModder.ViewModels
                     // Powiadom o zmianie trybu gry przed restartem
                     GameModeChanged?.Invoke();
                     
-                    await ShowInfoAsync("Restart wymagany", 
-                        "Zmiana trybu gry wymaga restartu aplikacji.\n\nAplikacja zostanie zrestartowana automatycznie.");
+                    await ShowInfoAsync(
+                        _localizationService?.Get("AppSettings.ModeRestartTitle") ?? "Trzeba uruchomić aplikację ponownie",
+                        _localizationService?.Get("AppSettings.ModeRestartMessage")
+                            ?? "Zmieniono platformę gry. Aplikacja uruchomi się ponownie, aby zastosować zmianę.");
 
-                    // Restart aplikacji
-                    Process.Start(new ProcessStartInfo
+                    // Restart aplikacji; gdy nowa instancja nie wystartuje, aplikacja zostaje otwarta i mówimy o tym użytkownikowi
+                    if (!Services.Desktop.RestartApp())
                     {
-                        FileName = Environment.ProcessPath!,
-                        UseShellExecute = true
-                    });
-                    Environment.Exit(0);
+                        await ShowErrorAsync(
+                            _localizationService?.Get("AppSettings.RestartFailedTitle") ?? "Nie udało się uruchomić aplikacji ponownie",
+                            _localizationService?.Get("AppSettings.RestartFailedMessage")
+                                ?? "Zmiany zostały zapisane, ale nowa instancja aplikacji nie wystartowała. Zamknij aplikację i uruchom ją ręcznie, aby zastosować zmiany.");
+                    }
                 }
                 else
                 {
@@ -1030,17 +998,27 @@ namespace SUSModder.ViewModels
                         GameModeChanged?.Invoke();
                     }
                     
-                    await ShowInfoAsync("Sukces", "Ustawienia zostały zapisane pomyślnie.\n\nZmiany będą widoczne przy następnych operacjach.");
+                    await ShowInfoAsync(
+                        _localizationService?.Get("AppSettings.SaveSuccessTitle") ?? "Ustawienia zapisane",
+                        _localizationService?.Get("AppSettings.SaveSuccessMessage")
+                            ?? "Twoje zmiany zostały zapisane.");
                 }
 
-                System.Diagnostics.Debug.WriteLine($"Settings saved successfully. ModsInstallPath: {ModsInstallPath}, DeveloperMode: {DeveloperMode}, GameMode: {GameMode}");
+                AppDiagnostics.Write($"Settings saved successfully. ModsInstallPath: {ModsInstallPath}, DeveloperMode: {DeveloperMode}, GameMode: {GameMode}");
+            }
+            catch (SUSModder.Core.Data.UserSettingsConflictException)
+            {
+                var title = _localizationService?.Get("AppSettings.SaveError") ?? "Błąd zapisu";
+                var message = _localizationService?.Get("AppSettings.SettingsConflict")
+                    ?? "Ustawienia zmieniły się w innym miejscu. Uruchom aplikację ponownie, a następnie wprowadź zmianę jeszcze raz.";
+                await ShowErrorAsync(title, message);
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error saving settings: {ex.Message}");
-                var title = _localizationService?.Get("AppSettings.SaveError") ?? "Save error";
-                var message = _localizationService?.Get("AppSettings.SaveErrorMessage") ?? "Failed to save settings.";
-                await ShowErrorAsync(title, string.Format(message, ex.Message));
+                AppDiagnostics.Write($"Error saving settings: {ex}");
+                var title = _localizationService?.Get("AppSettings.SaveError") ?? "Błąd zapisu";
+                var message = _localizationService?.Get("AppSettings.SaveErrorMessage") ?? "Nie udało się zapisać ustawień. Szczegóły zapisano w logu.";
+                await ShowErrorAsync(title, message);
             }
         }
 
@@ -1049,105 +1027,23 @@ namespace SUSModder.ViewModels
             return errorCode switch
             {
                 ModsInstallPathGuard.ErrorEmpty =>
-                    _localizationService?.Get("Settings.Paths.ModsInstallPath.Empty") ?? "Mods install path cannot be empty.",
+                    _localizationService?.Get("Settings.Paths.ModsInstallPath.Empty") ?? "Ścieżka instalacji modów nie może być pusta",
                 ModsInstallPathGuard.ErrorInvalidPath =>
-                    _localizationService?.Get("Settings.Paths.ModsInstallPath.Invalid") ?? "Invalid path.",
+                    _localizationService?.Get("Settings.Paths.ModsInstallPath.Invalid") ?? "Nieprawidłowa ścieżka",
                 ModsInstallPathGuard.ErrorProgramFiles or
                 ModsInstallPathGuard.ErrorSteamGameInstall or
                 ModsInstallPathGuard.ErrorGameInstallDirectory =>
-                    _localizationService?.Get("Settings.Paths.ModsInstallPath.ProtectedLocation") ?? "The mods install folder cannot be under Program Files, a Steam game folder, or an Among Us installation.",
+                    _localizationService?.Get("Settings.Paths.ModsInstallPath.ProtectedLocation") ?? "Katalog instalacji modów nie może znajdować się w Program Files, folderze gry Steam ani w instalacji Among Us.",
                 ModsInstallPathGuard.ErrorNotWritable =>
-                    _localizationService?.Get("Settings.Paths.ModsInstallPath.NotWritable") ?? "The selected folder is not writable. Choose a folder in your user profile.",
-                _ => "Unknown validation error."
+                    _localizationService?.Get("Settings.Paths.ModsInstallPath.NotWritable") ?? "Brak uprawnień zapisu w wybranym katalogu. Wybierz folder w profilu użytkownika (np. %APPDATA%\\Among Us - Mody).",
+                _ => GetUnknownFolderValidationMessage(_localizationService?.Get("Settings.Paths.ModsInstallPath.Unknown"))
             };
         }
 
-        private async Task SaveAllSettingsToAppSettings()
-        {
-            try
-            {
-                string exeDir = Path.GetDirectoryName(Environment.ProcessPath) ?? Environment.CurrentDirectory;
-                string appSettingsPath = Path.Combine(exeDir, "appsettings.json");
-
-                // Wczytaj istniejący plik
-                string jsonContent = await File.ReadAllTextAsync(appSettingsPath);
-                var jsonDocument = JsonDocument.Parse(jsonContent);
-                var root = jsonDocument.RootElement;
-
-                // Stwórz nowy obiekt z zaktualizowanymi ustawieniami
-                var updatedSettings = new Dictionary<string, object>();
-
-                foreach (var property in root.EnumerateObject())
-                {
-                    if (property.Name == "AppSettings")
-                    {
-                        var appSettings = new Dictionary<string, object>();
-
-                        foreach (var appProperty in property.Value.EnumerateObject())
-                        {
-                            if (appProperty.Name == "ModsInstallPath")
-                            {
-                                appSettings[appProperty.Name] = ModsInstallPath;
-                            }
-                            else
-                            {
-                                appSettings[appProperty.Name] = GetJsonValue(appProperty.Value);
-                            }
-                        }
-
-                        updatedSettings[property.Name] = appSettings;
-                    }
-                    else if (property.Name == "Configuration")
-                    {
-                        var configuration = new Dictionary<string, object>();
-
-                        foreach (var configProperty in property.Value.EnumerateObject())
-                        {
-                            if (configProperty.Name == "Mode")
-                            {
-                                configuration[configProperty.Name] = GameMode;
-                            }
-                            else
-                            {
-                                configuration[configProperty.Name] = GetJsonValue(configProperty.Value);
-                            }
-                        }
-
-                        updatedSettings[property.Name] = configuration;
-                    }
-                    else
-                    {
-                        updatedSettings[property.Name] = GetJsonValue(property.Value);
-                    }
-                }
-
-                // Zapisz zaktualizowany plik
-                var options = new JsonSerializerOptions { WriteIndented = true };
-                string updatedJson = JsonSerializer.Serialize(updatedSettings, options);
-                await File.WriteAllTextAsync(appSettingsPath, updatedJson);
-
-                System.Diagnostics.Debug.WriteLine($"Updated appsettings.json with ModsInstallPath: {ModsInstallPath} and GameMode: {GameMode}");
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Error updating appsettings.json: {ex.Message}");
-                throw;
-            }
-        }
-
-        private object GetJsonValue(JsonElement element)
-        {
-            return element.ValueKind switch
-            {
-                JsonValueKind.String => element.GetString() ?? string.Empty,
-                JsonValueKind.Number => element.TryGetInt32(out int intValue) ? intValue : element.GetDouble(),
-                JsonValueKind.True => true,
-                JsonValueKind.False => false,
-                JsonValueKind.Object => element.EnumerateObject().ToDictionary(p => p.Name, p => GetJsonValue(p.Value)),
-                JsonValueKind.Array => element.EnumerateArray().Select(GetJsonValue).ToArray(),
-                _ => element.ToString()
-            };
-        }
+        internal static string GetUnknownFolderValidationMessage(string? localized) =>
+            string.IsNullOrWhiteSpace(localized) || localized == "[Settings.Paths.ModsInstallPath.Unknown]"
+                ? "Nie udało się sprawdzić folderu."
+                : localized;
 
         private void ResetToDefault()
         {
@@ -1164,45 +1060,19 @@ namespace SUSModder.ViewModels
             }
         }
 
-        private async Task ShowErrorAsync(string title, string message)
-        {
-            if (TryGetMainWindowViewModel(out var mainWindowViewModel))
-            {
-                await mainWindowViewModel.ShowInlineErrorAsync(title, message);
-                return;
-            }
+        private Task ShowErrorAsync(string title, string message) => ShowInfoAsync(title, message);
 
-            var parentWindow = GetParentWindow();
-            if (parentWindow != null)
-            {
-                var dialog = new MessageDialog(title, message);
-                await dialog.ShowDialog(parentWindow);
-            }
-        }
-
-        private async Task ShowInfoAsync(string title, string message)
-        {
-            if (TryGetMainWindowViewModel(out var mainWindowViewModel))
-            {
-                await mainWindowViewModel.ShowInlineMessageAsync(title, message);
-                return;
-            }
-
-            var parentWindow = GetParentWindow();
-            if (parentWindow != null)
-            {
-                var dialog = new MessageDialog(title, message);
-                await dialog.ShowDialog(parentWindow);
-            }
-        }
+        private Task ShowInfoAsync(string title, string message) =>
+            DialogHost.ShowMessageAsync(DialogHost.GetMainWindowViewModel(), GetParentWindow(), title, message);
 
         /// <summary>Potwierdzenie operacji na legendary. Brak hosta dialogów = brak zgody (operacja wstrzymana).</summary>
         private async Task<bool> ShowConfirmAsync(string title, string message)
         {
-            if (TryGetMainWindowViewModel(out var mainWindowViewModel))
+            var mainWindowViewModel = DialogHost.GetMainWindowViewModel();
+            if (mainWindowViewModel != null)
                 return await mainWindowViewModel.ShowInlineConfirmAsync(title, message);
 
-            Debug.WriteLine($"[AppSettingsViewModel] Brak MainWindow do pokazania potwierdzenia: {message}");
+            AppDiagnostics.Write($"[AppSettingsViewModel] Brak MainWindow do pokazania potwierdzenia: {message}");
             return false;
         }
 
@@ -1211,34 +1081,19 @@ namespace SUSModder.ViewModels
             if (_control is Window window)
                 return window;
             
-            return (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
-        }
-
-        private bool TryGetMainWindowViewModel(out MainWindowViewModel mainWindowViewModel)
-        {
-            mainWindowViewModel = null!;
-
-            if ((Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow is MainWindow mainWindow &&
-                mainWindow.DataContext is MainWindowViewModel vm)
-            {
-                mainWindowViewModel = vm;
-                return true;
-            }
-
-            return false;
+            return Services.Desktop.GetMainWindow();
         }
 
         private async Task FactoryResetAsync()
         {
             try
             {
-                string appSettingsPath = ApplicationPaths.AppSettingsPath;
                 var factoryResetService = new ApplicationFactoryResetService();
                 var directoriesToDelete = factoryResetService.CollectDataPathsToDelete();
 
                 // Pokaż dedykowany dialog potwierdzenia
                 var dialog = new FactoryResetConfirmDialog(directoriesToDelete);
-                var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                var mainWindow = Services.Desktop.GetMainWindow();
 
                 if (mainWindow != null)
                 {
@@ -1256,64 +1111,21 @@ namespace SUSModder.ViewModels
                 factoryResetService.DeleteRuntimeConfigFile();
                 factoryResetService.ScheduleApplicationDataResetOnNextStartup();
 
-                // Wyczyść Configuration:Mode z appsettings.json - dzięki temu migracja
-                // przy starcie nie odczyta starego trybu i wymusi dialog wyboru platformy
-                if (File.Exists(appSettingsPath))
+                // Restart aplikacji; przy porażce zostajemy otwarci (reset dokończy się przy następnym starcie)
+                if (!Services.Desktop.RestartApp())
                 {
-                    try
-                    {
-                        var json = await File.ReadAllTextAsync(appSettingsPath);
-                        using var doc = JsonDocument.Parse(json);
-                        using var stream = new System.IO.MemoryStream();
-                        using var writer = new System.Text.Json.Utf8JsonWriter(stream, new System.Text.Json.JsonWriterOptions { Indented = true });
-
-                        writer.WriteStartObject();
-                        foreach (var section in doc.RootElement.EnumerateObject())
-                        {
-                            if (section.Name == "Configuration")
-                            {
-                                writer.WritePropertyName("Configuration");
-                                writer.WriteStartObject();
-                                foreach (var prop in section.Value.EnumerateObject())
-                                {
-                                    if (prop.Name == "Mode")
-                                    {
-                                        writer.WriteString("Mode", string.Empty);
-                                    }
-                                    else
-                                    {
-                                        prop.WriteTo(writer);
-                                    }
-                                }
-                                writer.WriteEndObject();
-                            }
-                            else
-                            {
-                                section.WriteTo(writer);
-                            }
-                        }
-                        writer.WriteEndObject();
-                        writer.Flush();
-
-                        await File.WriteAllBytesAsync(appSettingsPath, stream.ToArray());
-                    }
-                    catch
-                    {
-                        // Nie blokuj resetu jeśli nie udało się wyczyścić Mode z appsettings.json
-                    }
+                    await ShowErrorAsync(
+                        _localizationService?.Get("Tools.FactoryReset.RestartFailedTitle") ?? "Nie udało się uruchomić aplikacji ponownie",
+                        _localizationService?.Get("Tools.FactoryReset.RestartFailedMessage")
+                            ?? "Mody zostały usunięte, a reset ustawień dokończy się przy następnym starcie. Zamknij aplikację i uruchom ją ręcznie.");
                 }
-
-                // Restart aplikacji
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = Environment.ProcessPath!,
-                    UseShellExecute = true
-                });
-                Environment.Exit(0);
             }
             catch (Exception ex)
             {
-                await ShowErrorAsync("Błąd resetu", $"Wystąpił błąd podczas resetowania aplikacji:\n{ex.Message}");
+                AppDiagnostics.Write($"[FactoryReset] {ex}");
+                await ShowErrorAsync(
+                    _localizationService?.Get("Tools.FactoryReset.ErrorTitle") ?? "Reset nie zakończył się",
+                    _localizationService?.Get("Tools.FactoryReset.ErrorMessage") ?? "Reset aplikacji nie zakończył się prawidłowo. Niektóre pliki mogły zostać już usunięte. Szczegóły zapisano w logu.");
             }
         }
     }

@@ -20,7 +20,6 @@ using System.Threading.Tasks;
 using System.IO;
 using SUSModder.Core.GameIntegration;
 using System.Collections.Generic;
-using System.Diagnostics;
 using SUSModder.Services;
 using System.Windows.Input;
 using SUSModder.ViewModels.Helpers;
@@ -114,8 +113,58 @@ namespace SUSModder.ViewModels
         /// </summary>
         private void SyncIsAnyModInstalling()
         {
-            IsAnyModInstalling = _activeInstallationsCount > 0;
+            // Licznik czytany i flaga ustawiana razem na wątku UI: spóźniony zapis z wątku puli (kolejka, aktualizacja
+            // w tle) nie nadpisze nowszej wartości, bo każde Post czyta licznik dopiero w chwili wykonania.
+            void Apply() => IsAnyModInstalling = System.Threading.Volatile.Read(ref _activeInstallationsCount) > 0;
+            if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+                Apply();
+            else
+                Avalonia.Threading.Dispatcher.UIThread.Post(Apply);
         }
+
+        /// <summary>
+        /// Rejestruje instalację w liczniku widoku i w <see cref="InstallActivity"/> (blokada zapisu ustawień).
+        /// Wołać w tej samej operacji, która rezerwuje kartę; każde wejście zwalnia <see cref="ExitInstallation"/> w finally.
+        /// </summary>
+        private void EnterInstallation()
+        {
+            System.Threading.Interlocked.Increment(ref _activeInstallationsCount);
+            InstallActivity.Enter();
+            SyncIsAnyModInstalling();
+        }
+
+        private void ExitInstallation()
+        {
+            InstallActivity.Exit();
+            System.Threading.Interlocked.Decrement(ref _activeInstallationsCount);
+            SyncIsAnyModInstalling();
+        }
+
+        // SUS-66: jedna operacja na mod naraz. IsInstalling tego nie zapewnia: aktualizacja moda wchodzi
+        // tylko po rezerwacji (OperationOptions.IgnoreTargetBusy). Rezerwuje wyłącznie OperationRunner.
+        private readonly SUSModder.Core.Utilities.ModOperationReservations _modReservations = new();
+
+        // SUS-49: wspólna obwiednia operacji (rezerwacja + blokada karty + licznik + sprzątanie + siatka na wyjątki).
+        private SUSModder.Core.Utilities.OperationRunner? _operationRunner;
+        private SUSModder.Core.Utilities.OperationRunner Operations => _operationRunner ??= new(
+            action => Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(action).GetTask(),
+            _modReservations,
+            EnterInstallation,
+            ExitInstallation,
+            AppDiagnostics.Write);
+
+        /// <summary>Opcje operacji na zestawie: odmowa = toast, wyjątek = dialog z przyczyną z kodu Core (C9).</summary>
+        private SUSModder.Core.Utilities.OperationOptions PackOperation(
+            string errorTitle, Func<SUSModder.Core.Utilities.OperationOutcome, Task>? after = null) => new()
+        {
+            OnBusy = () =>
+            {
+                ToastService.ShowWarning(_localizationService.Get("ModPacks.PackOperationBusy"));
+                return Task.CompletedTask;
+            },
+            OnError = ex => ShowErrorDialogAsync(FormatPackInstanceError(ex), errorTitle),
+            After = after
+        };
 
         // Velopack update service - musi być jako pole aby móc reinicjalizować po zmianie kanału
         private VelopackUpdateService? _velopackUpdateService;
@@ -365,7 +414,6 @@ namespace SUSModder.ViewModels
         }
 
         public string SelectedDllModName => SelectedDllMod?.Name ?? string.Empty;
-        public string SelectedDllModPngFileName => SelectedDllMod?.PngFileName ?? string.Empty;
 
         public ObservableCollection<ModItem> AvailableFullMods
         {
@@ -595,7 +643,6 @@ namespace SUSModder.ViewModels
         public ReactiveCommand<Unit, Unit> CheckDllUpdatesCommand { get; }
         public ICommand OpenFolderCommand { get; }
         public ICommand CreateShortcutCommand { get; }
-    public ReactiveCommand<Unit, Unit> ShowDllModificationsCommand { get; }
     public ReactiveCommand<ModItem, Unit> SelectDllModCommand { get; }
     public ReactiveCommand<ModItem, Unit> InstallDllToModCommand { get; }
     public ReactiveCommand<ModItem, Unit> UninstallDllFromModCommand { get; }
@@ -682,7 +729,7 @@ public ReactiveCommand<Unit, Unit> CreateLocalPackCommand { get; } = null!;
 
             _diagnosticsOutput = new UIDiagnosticsOutput((message) =>
             {
-                System.Diagnostics.Debug.WriteLine($"[DLL Service] {message}");
+                AppDiagnostics.Write($"[DLL Service] {message}");
             });
 
             var configService = new ConfigService();
@@ -698,9 +745,9 @@ public ReactiveCommand<Unit, Unit> CreateLocalPackCommand { get; } = null!;
             TogglePaneCommand = ReactiveCommand.Create(TogglePane);
             InstallCommand = ReactiveCommand.Create(Install);
             InstallWithVersionSelectionCommand = ReactiveCommand.CreateFromTask(InstallWithVersionSelection);
-            UninstallCommand = ReactiveCommand.Create(Uninstall);
+            UninstallCommand = ReactiveCommand.CreateFromTask(UninstallAsync);
             LaunchCommand = ReactiveCommand.Create(Launch);
-            UpdateCommand = ReactiveCommand.Create(Update);
+            UpdateCommand = ReactiveCommand.CreateFromTask(UpdateSelectedModAsync);
             CheckDllUpdatesCommand = ReactiveCommand.CreateFromTask(CheckDllUpdates);
             CheckForAppUpdatesCommand = ReactiveCommand.CreateFromTask(CheckForAppUpdatesManuallyAsync);
                         CheckForModUpdatesFromMenuCommand = ReactiveCommand.CreateFromTask(async () =>
@@ -712,7 +759,6 @@ public ReactiveCommand<Unit, Unit> CreateLocalPackCommand { get; } = null!;
             ShowAdditionalActionsCommand = ReactiveCommand.Create(ShowAdditionalActions);
             OpenFolderCommand = ReactiveCommand.Create(OpenFolder);
             CreateShortcutCommand = ReactiveCommand.Create(CreateShortcut);
-            ShowDllModificationsCommand = ReactiveCommand.Create(ShowDllModifications);
             SelectDllModCommand = ReactiveCommand.Create<ModItem>(SelectDllMod);
             InstallDllToModCommand = ReactiveCommand.CreateFromTask<ModItem>(InstallDllToMod);
             UninstallDllFromModCommand = ReactiveCommand.CreateFromTask<ModItem>(UninstallDllFromMod);
@@ -758,13 +804,16 @@ public ReactiveCommand<Unit, Unit> CreateLocalPackCommand { get; } = null!;
 
             FixBlackScreenCommand.ThrownExceptions.Subscribe(HandleCommandError);
             CheckForAppUpdatesCommand.ThrownExceptions.Subscribe(HandleCommandError);
+            // SUS-49 C5: wyjątek spoza runnera to dialog, nie zamknięcie aplikacji przez domyślny handler ReactiveUI.
+            UninstallCommand.ThrownExceptions.Subscribe(HandleCommandError);
+            UpdateCommand.ThrownExceptions.Subscribe(HandleCommandError);
 
-            System.Diagnostics.Debug.WriteLine("[MainWindowViewModel] Starting Discord icon preloader...");
+            AppDiagnostics.Write("[MainWindowViewModel] Starting Discord icon preloader...");
             _ = Task.Run(async () =>
             {
-                System.Diagnostics.Debug.WriteLine("[MainWindowViewModel] Preloader task started");
+                AppDiagnostics.Write("[MainWindowViewModel] Preloader task started");
                 await DiscordIconPreloader.PreloadDiscordIconsAsync();
-                System.Diagnostics.Debug.WriteLine("[MainWindowViewModel] Preloader task completed");
+                AppDiagnostics.Write("[MainWindowViewModel] Preloader task completed");
             });
 
             // ClearEpicLogsOnStartup przeniesione do InitializeServicesAsync (tworzy ciężki EpicVersionManager)
@@ -786,10 +835,18 @@ public ReactiveCommand<Unit, Unit> CreateLocalPackCommand { get; } = null!;
 
                 SelectedMod = mod;
 
-                if (!string.IsNullOrEmpty(mod.InstallPath))
-                    await LaunchModItemAsync(mod);
-                else
-                    await InstallModItemAsync(mod, showPostInstallFlow: true);
+                // SUS-49 C5: async lambda = async void; wyjątek nie może zamknąć aplikacji.
+                try
+                {
+                    if (!string.IsNullOrEmpty(mod.InstallPath))
+                        await LaunchModItemAsync(mod);
+                    else
+                        await InstallModItemAsync(mod, showPostInstallFlow: true);
+                }
+                catch (Exception ex)
+                {
+                    HandleCommandError(ex);
+                }
             });
         }
 
@@ -809,19 +866,28 @@ public ReactiveCommand<Unit, Unit> CreateLocalPackCommand { get; } = null!;
             IsFabModPackActionsExpanded = !IsFabModPackActionsExpanded;
         }
 
+        private ReactiveCommand<TParam, Unit> ReportingErrors<TParam>(ReactiveCommand<TParam, Unit> command)
+        {
+            command.ThrownExceptions.Subscribe(HandleCommandError);
+            return command;
+        }
+
         private void HandleCommandError(Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Command error: {ex.Message}");
+            AppDiagnostics.Write($"Command error: {ex.Message}");
 
             Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(async () =>
             {
                 try
                 {
-                    await ShowErrorDialogAsync($"Wystąpił błąd: {ex.Message}", "Błąd");
+                    AppDiagnostics.Write($"[HandleCommandError] {ex}");
+                    await ShowErrorDialogAsync(
+                        _localizationService.Get("Dialogs.Error.CommandMessage"),
+                        _localizationService.Get("Dialogs.Error.Title"));
                 }
                 catch (Exception innerEx)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Error showing error dialog: {innerEx.Message}");
+                    AppDiagnostics.Write($"Error showing error dialog: {innerEx.Message}");
                 }
             });
         }
@@ -859,6 +925,7 @@ public ReactiveCommand<Unit, Unit> CreateLocalPackCommand { get; } = null!;
             _toggleFavoriteCommand?.Dispose();
             _toggleFavoritesFilterCommand?.Dispose();
             _localizationService.PropertyChanged -= OnLibraryLanguageChanged;
+            AppSettingsViewModel.GameModeChanged -= LoadWindowTitle;
 
             GC.SuppressFinalize(this);
         }

@@ -15,6 +15,9 @@ namespace SUSModder.Tests.ViewModels;
 /// Wpis wstrzymany naprawą (<c>repair_in_progress</c>): nie jest gotowym zestawem, widać go po restarcie
 /// i można ponowić naprawę. Rekord zachowuje kod paczki, więc ponowienie odnajduje ten sam zestaw.
 /// </summary>
+// Współdzieli statyczną lokalizację ModInstanceItem (ItemLabels.Initialize), więc nie może biec
+// równolegle z innymi klasami modyfikującymi ten sam stan.
+[Collection("Pack repair view")]
 public sealed class ModPackRepairPausedTests
 {
     private static ModInstance Paused() => new()

@@ -15,6 +15,12 @@ public static class Sha256Verifier
         return Convert.ToHexString(hash).ToLowerInvariant();
     }
 
+    public static string ComputeFileHex(string filePath)
+    {
+        using var stream = File.OpenRead(filePath);
+        return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
+    }
+
     public static async Task<string> ComputeFileHexAsync(string filePath, CancellationToken ct = default)
     {
         await using var stream = File.OpenRead(filePath);
@@ -43,38 +49,6 @@ public static class Sha256Verifier
         {
             return false;
         }
-    }
-
-    /// <summary>
-    /// Verifies file SHA256. Returns false for missing/malformed expected hash or mismatch.
-    /// On mismatch, deletes <paramref name="filePath"/> when <paramref name="deleteOnMismatch"/> is true.
-    /// </summary>
-    public static async Task<bool> VerifyFileAsync(
-        string filePath,
-        string? expectedSha256,
-        bool deleteOnMismatch = true,
-        CancellationToken ct = default)
-    {
-        if (string.IsNullOrWhiteSpace(expectedSha256))
-            return false;
-
-        var normalizedExpected = expectedSha256.Trim().ToLowerInvariant();
-        if (normalizedExpected.Length != 64)
-            return false;
-
-        if (!File.Exists(filePath))
-            return false;
-
-        var actualHash = await ComputeFileHexAsync(filePath, ct);
-        if (string.Equals(actualHash, normalizedExpected, StringComparison.OrdinalIgnoreCase))
-            return true;
-
-        if (deleteOnMismatch)
-        {
-            try { File.Delete(filePath); } catch { /* best effort */ }
-        }
-
-        return false;
     }
 
     /// <summary>

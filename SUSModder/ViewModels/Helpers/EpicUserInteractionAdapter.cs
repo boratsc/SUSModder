@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using SUSModder.Core.GameIntegration;
 using SUSModder.Core.Services;
 using SUSModder.Views;
@@ -20,32 +21,32 @@ namespace SUSModder.ViewModels.Helpers
 
         public bool Confirm(string message)
         {
-            System.Diagnostics.Debug.WriteLine($"🔍 DEBUG: EpicUserInteractionAdapter.Confirm called with: {message}");
-            System.Diagnostics.Debug.WriteLine($"[EpicUserInteractionAdapter] Auto-confirm: {message}");
+            AppDiagnostics.Write($"🔍 DEBUG: EpicUserInteractionAdapter.Confirm called with: {message}");
+            AppDiagnostics.Write($"[EpicUserInteractionAdapter] Auto-confirm: {message}");
             return true;
         }
 
         public void ShowError(string message)
         {
-            System.Diagnostics.Debug.WriteLine($"🔍 DEBUG: EpicUserInteractionAdapter.ShowError called with: {message}");
-            System.Diagnostics.Debug.WriteLine($"[EpicUserInteractionAdapter] Error: {message}");
+            AppDiagnostics.Write($"🔍 DEBUG: EpicUserInteractionAdapter.ShowError called with: {message}");
+            AppDiagnostics.Write($"[EpicUserInteractionAdapter] Error: {message}");
         }
 
         public string? Prompt(string message, string title = "")
         {
-            System.Diagnostics.Debug.WriteLine($"🔍 DEBUG: EpicUserInteractionAdapter.Prompt called with: {message}");
+            AppDiagnostics.Write($"🔍 DEBUG: EpicUserInteractionAdapter.Prompt called with: {message}");
             return _userInteractionService.Prompt(message, title);
         }
 
         public async Task<string?> ShowEpicAuthDialogAsync(string browserUrl)
         {
-            System.Diagnostics.Debug.WriteLine($"🔍 DEBUG: EpicUserInteractionAdapter.ShowEpicAuthDialogAsync called with URL: {browserUrl}");
+            AppDiagnostics.Write($"🔍 DEBUG: EpicUserInteractionAdapter.ShowEpicAuthDialogAsync called with URL: {browserUrl}");
 
             // WAŻNE: Sprawdź czy jesteśmy na UI thread
             if (Dispatcher.UIThread.CheckAccess())
             {
                 // Już jesteśmy na UI thread - wywołaj bezpośrednio (async)
-                System.Diagnostics.Debug.WriteLine($"🔍 DEBUG: Already on UI thread - showing dialog directly");
+                AppDiagnostics.Write($"🔍 DEBUG: Already on UI thread - showing dialog directly");
 
                 var dialog = new EpicAuthDialog(browserUrl);
 
@@ -62,17 +63,17 @@ namespace SUSModder.ViewModels.Helpers
 
                 if (dialogResult == true && dialog.DataContext is EpicAuthDialogViewModel vm)
                 {
-                    System.Diagnostics.Debug.WriteLine($"🔍 DEBUG: Dialog returned result");
+                    AppDiagnostics.Write($"🔍 DEBUG: Dialog returned result");
                     return vm.Result;
                 }
 
-                System.Diagnostics.Debug.WriteLine($"🔍 DEBUG: Dialog cancelled or no result");
+                AppDiagnostics.Write($"🔍 DEBUG: Dialog cancelled or no result");
                 return null;
             }
             else
             {
                 // Nie jesteśmy na UI thread - użyj Dispatcher (async)
-                System.Diagnostics.Debug.WriteLine($"🔍 DEBUG: Not on UI thread - using Dispatcher");
+                AppDiagnostics.Write($"🔍 DEBUG: Not on UI thread - using Dispatcher");
 
                 return await Dispatcher.UIThread.InvokeAsync(async () =>
                 {
@@ -89,11 +90,11 @@ namespace SUSModder.ViewModels.Helpers
 
                     if (dialogResult == true && dialog.DataContext is EpicAuthDialogViewModel vm)
                     {
-                        System.Diagnostics.Debug.WriteLine($"🔍 DEBUG: Dialog returned result from Dispatcher");
+                        AppDiagnostics.Write($"🔍 DEBUG: Dialog returned result from Dispatcher");
                         return vm.Result;
                     }
 
-                    System.Diagnostics.Debug.WriteLine($"🔍 DEBUG: Dialog cancelled from Dispatcher");
+                    AppDiagnostics.Write($"🔍 DEBUG: Dialog cancelled from Dispatcher");
                     return null;
                 });
             }

@@ -13,6 +13,7 @@ using SUSModder.Core.Data;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.GameIntegration;
 using SUSModder.Core.Models;
+using SUSModder.Core.Services.Localization;
 using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.Services
@@ -41,12 +42,10 @@ namespace SUSModder.Core.Services
         private readonly HttpClient _httpClient;
         private readonly IConfiguration _configuration;
         private readonly ConfigService _configService;
-        private readonly DllModificationService _dllService;
         private readonly ModInstanceInstaller? _instanceInstaller;
         private readonly IModInstanceRepository? _instanceRepository;
         private readonly IDiagnosticsOutput _log;
         private readonly EpicVersionManager? _epicVersionManager;
-        private readonly LegendaryCommandRunner? _legendaryRunner;
         private readonly ModVersionPinResolver _pinResolver;
         private readonly string _apiV2BaseUrl;
 
@@ -163,14 +162,12 @@ namespace SUSModder.Core.Services
             _httpClient = httpClient ?? HttpClient;
             _configuration = configuration;
             _configService = configService;
-            _dllService = dllService;
             _log = log;
             _instanceInstaller = instanceInstaller;
             _instanceRepository = instanceRepository;
             _epicVersionManager = epicVersionManager;
             _pinResolver = new ModVersionPinResolver(log, versionService);
-            _legendaryRunner = legendaryRunner;
-            _apiV2BaseUrl = (_configuration["Configuration:ApiV2BaseUrl"] ?? "https://susmodder.app/api/v2").TrimEnd('/');
+            _apiV2BaseUrl = (_configuration["Configuration:ApiV2BaseUrl"] ?? ApiV2Defaults.BaseUrl).TrimEnd('/');
 
             if (epicVersionManagerFactory != null)
             {
@@ -180,6 +177,9 @@ namespace SUSModder.Core.Services
                 EnableEpicRepairWithRunner(lazyManager, useConfigRunner: false);
             }
         }
+
+        /// <summary>Kod wyniku: użytkownik anulował instalację/aktualizację zestawu (nie błąd).</summary>
+        public const string CancelledErrorCode = "mod_pack_install_cancelled";
 
         public async Task<ModPackInstallResult> InstallPackAsync(
             ModPack pack,
@@ -193,7 +193,7 @@ namespace SUSModder.Core.Services
                 return await InstallPackAsNewInstanceAsync(
                     pack, platform, progress, modManagerCallbacks, displayName, ct);
 
-            return await InstallPackLegacyAsync(pack, platform, progress, modManagerCallbacks, ct);
+            throw new InvalidOperationException("ModPackInstaller requires an instance installer; legacy install path removed (SUS-48).");
         }
 
         /// <summary>
@@ -389,6 +389,13 @@ namespace SUSModder.Core.Services
                 progress?.Report((100, "done"));
                 return result;
             }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                _log.Write("[ModPackInstaller] UpdateExistingInstanceAsync: cancelled");
+                result.Success = false;
+                result.ErrorMessage = CancelledErrorCode;
+                return result;
+            }
             catch (Exception ex)
             {
                 _log.Write($"[ModPackInstaller] UpdateExistingInstanceAsync: {ex.Message}");
@@ -501,7 +508,7 @@ namespace SUSModder.Core.Services
 
             try
             {
-                progress?.Report((5, "Instalacja moda głównego..."));
+                progress?.Report((5, CoreText.Get("ModPacks.Progress.InstallingMainMod")));
                 var progressReporter = new TupleProgressReporter(progress, 5, 45);
                 var diag = new SimpleDiagnostics(_log);
                 var callbacks = modManagerCallbacks ?? new ModManagerUserCallbacks();
@@ -548,7 +555,7 @@ namespace SUSModder.Core.Services
                     }
 
                     var pct = dllProgressBase + (dllIndex * 25 / Math.Max(1, dllCount));
-                    progress?.Report((pct, $"Instalacja {dllMod.ModName}..."));
+                    progress?.Report((pct, CoreText.GetFormatted("ModPacks.Progress.InstallingDll", dllMod.ModName)));
 
                     try
                     {
@@ -572,7 +579,7 @@ namespace SUSModder.Core.Services
                         continue;
                     }
 
-                    progress?.Report((78, $"Pobieranie {ext.FileName}..."));
+                    progress?.Report((78, CoreText.GetFormatted("ModPacks.Progress.DownloadingFile", ext.FileName)));
                     var ok = await InstallExternalDllAsync(pack.PackCode, ext, targetMod, ct);
                     if (ok)
                         result.InstalledMods.Add(ext.FileName);
@@ -582,7 +589,7 @@ namespace SUSModder.Core.Services
 
                 if (pack.TouConfig.HasValue && pack.TouConfig.Value.ValueKind != JsonValueKind.Undefined)
                 {
-                    progress?.Report((90, "Stosowanie configu ToU..."));
+                    progress?.Report((90, CoreText.Get("ModPacks.Progress.ApplyingTouConfig")));
                     ModInstanceTouConfigService.ApplyJsonToGlobalFile(pack.TouConfig.Value);
                     if (!string.IsNullOrEmpty(result.InstanceId) && _instanceRepository != null)
                         ModInstanceTouConfigService.SaveSnapshot(_instanceRepository, result.InstanceId, pack.TouConfig.Value);
@@ -590,177 +597,14 @@ namespace SUSModder.Core.Services
                 }
 
                 result.Success = result.FailedMods.Count == 0 || result.InstalledMods.Count > 0;
-                progress?.Report((100, "Gotowe"));
+                progress?.Report((100, CoreText.Get("ModPacks.Progress.Done")));
                 return result;
             }
-            catch (Exception ex)
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
-                _log.Write($"[ModPackInstaller] {ex.Message}");
+                _log.Write("[ModPackInstaller] InstallPackAsNewInstanceAsync: cancelled");
                 result.Success = false;
-                result.ErrorMessage = ex.Message;
-                return result;
-            }
-        }
-
-        private async Task<ModPackInstallResult> InstallPackLegacyAsync(
-            ModPack pack,
-            string platform,
-            IProgress<(int percent, string message)>? progress,
-            ModManagerUserCallbacks? modManagerCallbacks,
-            CancellationToken ct)
-        {
-            var result = new ModPackInstallResult();
-
-            var usingCustomFull = pack.HasCustomFullMod;
-            var customFull = pack.CustomFullMod;
-
-            if (!usingCustomFull && pack.FullMod == null)
-            {
-                result.ErrorMessage = "Brak moda głównego.";
-                return result;
-            }
-
-            var allConfigs = _configService.LoadConfig();
-            ModConfiguration fullModConfig;
-
-            if (usingCustomFull)
-            {
-                if (string.IsNullOrWhiteSpace(customFull!.DownloadUrl))
-                {
-                    result.ErrorMessage = "custom_full_download_missing";
-                    return result;
-                }
-
-                if (!TryBuildCustomFullModConfig(pack, customFull, out var built, out var buildError))
-                {
-                    result.ErrorMessage = buildError;
-                    return result;
-                }
-
-                fullModConfig = built!;
-            }
-            else
-            {
-                var resolved = await TryResolveFullModConfigAsync(pack, ct);
-                if (resolved.Config == null)
-                {
-                    result.ErrorMessage = resolved.Error ?? "mod_pack_full_mod_not_in_catalog";
-                    result.FailedMods.Add(pack.ModName ?? $"mod#{pack.FullMod!.Id}");
-                    return result;
-                }
-                fullModConfig = resolved.Config;
-            }
-
-            try
-            {
-                progress?.Report((5, "Instalacja moda głównego..."));
-
-                if (string.IsNullOrEmpty(fullModConfig.InstallPath))
-                {
-                    var modManager = new ModManager(_configuration);
-                    var progressReporter = new SimpleProgressReporter(p => progress?.Report((5 + p / 2, "Pobieranie moda głównego...")));
-                    var diag = new SimpleDiagnostics(_log);
-                    var callbacks = modManagerCallbacks ?? new ModManagerUserCallbacks();
-
-                    var installResult = await modManager.ModifyAsync(
-                        fullModConfig,
-                        allConfigs,
-                        progressReporter,
-                        diag,
-                        callbacks,
-                        platform);
-                    if (!installResult.Success)
-                    {
-                        result.Success = false;
-                        result.ErrorMessage = installResult.ErrorMessage ?? "Nie udało się zainstalować moda głównego.";
-                        result.FailedMods.Add(fullModConfig.ModName ?? "full mod");
-                        return result;
-                    }
-
-                    allConfigs = _configService.LoadConfig();
-                    fullModConfig = allConfigs.FirstOrDefault(c => c.Id == fullModConfig.Id) ?? fullModConfig;
-                    result.InstalledMods.Add(fullModConfig.ModName ?? "full mod");
-                }
-                else
-                {
-                    result.SkippedMods.Add(fullModConfig.ModName ?? "full mod");
-                }
-
-                if (string.IsNullOrEmpty(fullModConfig.InstallPath))
-                {
-                    result.Success = false;
-                    result.ErrorMessage = "Nie udało się zainstalować moda głównego.";
-                    result.FailedMods.Add(fullModConfig.ModName ?? "full mod");
-                    return result;
-                }
-
-                var dllProgressBase = 50;
-                var dllCount = pack.DllMods.Count;
-                var dllIndex = 0;
-                foreach (var dllEntry in pack.DllMods)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    dllIndex++;
-                    var dllMod = allConfigs.FirstOrDefault(c => c.Id == dllEntry.DllModId);
-                    if (dllMod == null)
-                    {
-                        result.FailedMods.Add($"DLL#{dllEntry.DllModId}");
-                        continue;
-                    }
-
-                    var pct = dllProgressBase + (dllIndex * 20 / Math.Max(1, dllCount));
-                    progress?.Report((pct, $"Instalacja {dllMod.ModName}..."));
-
-                    if (_dllService.IsDllInstalledInMod(dllMod, fullModConfig, platform))
-                    {
-                        result.SkippedMods.Add(dllMod.ModName ?? $"DLL#{dllEntry.DllModId}");
-                        continue;
-                    }
-
-                    if (RequiresDllResolution(dllEntry.DllModVersion))
-                    {
-                        var installedMap = await InstallationMapManager.LoadInstallationMapAsync(fullModConfig.InstallPath);
-                        var resolved = (await ResolveUnpinnedDllAsync(dllMod, installedMap?.FullMod?.AmongVersion, platform, ct)).PinnedConfig;
-                        if (resolved == null)
-                        {
-                            result.FailedMods.Add(dllMod.ModName ?? $"DLL#{dllEntry.DllModId}");
-                            continue;
-                        }
-                        dllMod = resolved;
-                    }
-                    var installResult = await _dllService.InstallDllToModAsync(dllMod, fullModConfig, platform);
-                    if (installResult != null)
-                        result.InstalledMods.Add(dllMod.ModName ?? $"DLL#{dllEntry.DllModId}");
-                    else
-                        result.FailedMods.Add(dllMod.ModName ?? $"DLL#{dllEntry.DllModId}");
-                }
-
-                foreach (var ext in EnumerateExternalDlls(pack))
-                {
-                    ct.ThrowIfCancellationRequested();
-                    if (!string.Equals(ext.VtStatus, "clean", StringComparison.OrdinalIgnoreCase))
-                    {
-                        result.FailedMods.Add(ext.FileName);
-                        continue;
-                    }
-
-                    progress?.Report((75, $"Pobieranie {ext.FileName}..."));
-                    var ok = await InstallExternalDllAsync(pack.PackCode, ext, fullModConfig, ct);
-                    if (ok)
-                        result.InstalledMods.Add(ext.FileName);
-                    else
-                        result.FailedMods.Add(ext.FileName);
-                }
-
-                if (pack.TouConfig.HasValue && pack.TouConfig.Value.ValueKind != JsonValueKind.Undefined)
-                {
-                    progress?.Report((90, "Stosowanie configu ToU..."));
-                    ModInstanceTouConfigService.ApplyJsonToGlobalFile(pack.TouConfig.Value);
-                    result.InstalledMods.Add("ToU config");
-                }
-
-                result.Success = result.FailedMods.Count == 0 || result.InstalledMods.Count > 0;
-                progress?.Report((100, "Gotowe"));
+                result.ErrorMessage = CancelledErrorCode;
                 return result;
             }
             catch (Exception ex)
@@ -879,6 +723,12 @@ namespace SUSModder.Core.Services
         {
             try
             {
+                if (!Sha256Verifier.IsWellFormedHash(ext.Sha256))
+                {
+                    _log.Write($"[ModPackInstaller] External DLL without valid SHA256 rejected: {ext.FileName}");
+                    return false;
+                }
+
                 var downloadUrl = ext.DownloadUrl;
                 if (string.IsNullOrEmpty(downloadUrl))
                 {
@@ -899,8 +749,7 @@ namespace SUSModder.Core.Services
                 }
 
                 var bytes = await response.Content.ReadAsByteArrayAsync(ct);
-                if (!string.IsNullOrWhiteSpace(ext.Sha256) &&
-                    !Sha256Verifier.VerifyBytes(bytes, ext.Sha256))
+                if (!Sha256Verifier.VerifyBytes(bytes, ext.Sha256))
                 {
                     _log.Write($"[ModPackInstaller] External DLL SHA256 mismatch: {ext.FileName}");
                     return false;
@@ -934,7 +783,7 @@ namespace SUSModder.Core.Services
                 _log.Write($"[ModPackInstaller] External DLL saved: {safeDest}");
                 return true;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
                 _log.Write($"[ModPackInstaller] External DLL error: {ex.Message}");
                 return false;
@@ -1036,13 +885,6 @@ namespace SUSModder.Core.Services
 
             safePath = fullDest;
             return true;
-        }
-
-        private sealed class SimpleProgressReporter : IProgressReporter
-        {
-            private readonly Action<int> _onProgress;
-            public SimpleProgressReporter(Action<int> onProgress) => _onProgress = onProgress;
-            public void Report(int percent, string? message = null) => _onProgress(percent);
         }
 
         private sealed class TupleProgressReporter : IProgressReporter

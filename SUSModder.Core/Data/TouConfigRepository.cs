@@ -7,9 +7,9 @@ namespace SUSModder.Core.Data
 {
     /// <summary>
     /// Repozytorium dla zapisanych konfiguracji ToU (tabela tou_configs).
-    /// Zastępuje touConfigsBase.json używający dynamic + Newtonsoft.Json.
+    /// Zastępuje dawny plik touConfigsBase.json.
     /// </summary>
-    public class TouConfigRepository : ITouConfigRepository
+    public class TouConfigRepository
     {
         private readonly DatabaseService _db;
 

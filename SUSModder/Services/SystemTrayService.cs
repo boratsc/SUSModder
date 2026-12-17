@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using SUSModder.Core.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -7,7 +9,6 @@ using SUSModder.Core.Services;
 using SUSModder.Core.Services.Localization;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -87,7 +88,7 @@ namespace SUSModder.Services
                 }
             };
 
-            Debug.WriteLine("[SystemTrayService] Zainicjalizowano");
+            AppDiagnostics.Write("[SystemTrayService] Zainicjalizowano");
         }
 
         public void SetUnreadCount(int count)
@@ -125,9 +126,9 @@ namespace SUSModder.Services
                         _badgeIcons[key] = icon = NotificationBadgeRenderer.RenderOverlayIcon(label);
                     overlay = icon.Handle;
                 }
-                Marshal.GetDelegateForFunctionPointer<SetOverlayIconDelegate>(Marshal.ReadIntPtr(Marshal.ReadIntPtr(_taskbarList, 0), 18 * IntPtr.Size))(_taskbarList, hwnd, overlay, label == null ? null : $"{count} new messages");
+                Marshal.GetDelegateForFunctionPointer<SetOverlayIconDelegate>(Marshal.ReadIntPtr(Marshal.ReadIntPtr(_taskbarList, 0), 18 * IntPtr.Size))(_taskbarList, hwnd, overlay, label == null ? null : _localizationService?.GetFormatted("SystemTray.UnreadOverlay", count) ?? $"{count} new messages");
             }
-            catch (Exception ex) { Debug.WriteLine($"[SystemTrayService] Taskbar badge: {ex.Message}"); }
+            catch (Exception ex) { AppDiagnostics.Write($"[SystemTrayService] Taskbar badge: {ex.Message}"); }
         }
 
         [UnmanagedFunctionPointer(CallingConvention.StdCall)]
@@ -149,7 +150,7 @@ namespace SUSModder.Services
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[SystemTrayService] avares icon.ico: {ex.Message}");
+                AppDiagnostics.Write($"[SystemTrayService] avares icon.ico: {ex.Message}");
             }
 
             try
@@ -160,7 +161,7 @@ namespace SUSModder.Services
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[SystemTrayService] Assets/icon.ico: {ex.Message}");
+                AppDiagnostics.Write($"[SystemTrayService] Assets/icon.ico: {ex.Message}");
             }
 
             try
@@ -176,10 +177,10 @@ namespace SUSModder.Services
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[SystemTrayService] ExtractAssociatedIcon: {ex.Message}");
+                AppDiagnostics.Write($"[SystemTrayService] ExtractAssociatedIcon: {ex.Message}");
             }
 
-            Debug.WriteLine("[SystemTrayService] Fallback: SystemIcons.Application");
+            AppDiagnostics.Write("[SystemTrayService] Fallback: SystemIcons.Application");
             return SystemIcons.Application;
         }
 
@@ -193,7 +194,7 @@ namespace SUSModder.Services
 
             _isVisible = true;
             _notifyIcon.Visible = true;
-            Debug.WriteLine("[SystemTrayService] Ikonka widoczna w zasobniku");
+            AppDiagnostics.Write("[SystemTrayService] Ikonka widoczna w zasobniku");
         }
 
         /// <summary>
@@ -206,7 +207,7 @@ namespace SUSModder.Services
 
             _isVisible = false;
             _notifyIcon.Visible = false;
-            Debug.WriteLine("[SystemTrayService] Ikonka ukryta z zasobnika");
+            AppDiagnostics.Write("[SystemTrayService] Ikonka ukryta z zasobnika");
         }
 
         /// <summary>
@@ -296,7 +297,7 @@ namespace SUSModder.Services
         {
             _recentMods.Clear();
             _recentMods.AddRange(mods.Take(3));
-            Debug.WriteLine($"[SystemTrayService] Zaktualizowano listę modów: {_recentMods.Count} pozycji");
+            AppDiagnostics.Write($"[SystemTrayService] Zaktualizowano listę modów: {_recentMods.Count} pozycji");
         }
 
         /// <summary>
@@ -330,7 +331,7 @@ namespace SUSModder.Services
                 {
                     var modItem = new ToolStripMenuItem($"🚀 {mod.Name}")
                     {
-                        ToolTipText = $"Uruchom {mod.Name}"
+                        ToolTipText = _localizationService?.GetFormatted("SystemTray.ContextMenu.LaunchMod", mod.Name) ?? $"Launch {mod.Name}"
                     };
                     var capturedId = mod.Id;
                     var capturedInstanceId = mod.InstanceId;
@@ -380,7 +381,7 @@ namespace SUSModder.Services
             _trayIcon = null;
             _contextMenu = null;
             _recentMods.Clear();
-            Debug.WriteLine("[SystemTrayService] Zniszczono");
+            AppDiagnostics.Write("[SystemTrayService] Zniszczono");
         }
     }
 

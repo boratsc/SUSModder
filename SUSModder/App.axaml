@@ -21,7 +21,6 @@
 		<StyleInclude Source="/Styles/LinkButtonStyle.axaml"/>
 		<StyleInclude Source="/Styles/FabButtonStyle.axaml"/>
 		<StyleInclude Source="/Styles/TooltipStyle.axaml"/>
-		<StyleInclude Source="/Controls/SkeletonCard.axaml"/>
 		<!-- E6: wspólny wzorzec modali — globalnie, bo okna dialogów mają własne Window.Styles -->
 		<StyleInclude Source="/Styles/ModalStyle.axaml"/>
 

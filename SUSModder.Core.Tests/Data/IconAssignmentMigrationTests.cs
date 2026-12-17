@@ -1,6 +1,9 @@
 using Microsoft.Data.Sqlite;
 using SUSModder.Core.Data;
 
+using SUSModder.Core.Tests.Support;
+using static SUSModder.Core.Tests.Support.MigrationTestQueries;
+
 namespace SUSModder.Core.Tests.Data;
 
 /// <summary>
@@ -12,18 +15,12 @@ public class IconAssignmentMigrationTests : IDisposable
 {
     private const int ExpectedSchemaVersion = 24;
 
-    private readonly string _tempDir;
-
-    public IconAssignmentMigrationTests()
-    {
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
-    }
+    private readonly TempDirectory _tempDir = new();
 
     [Fact]
     public async Task NewDatabase_CreatesIconAssignmentsTable_AndSetsLatestSchemaVersion()
     {
-        var dbPath = Path.Combine(_tempDir, "new.db");
+        var dbPath = Path.Combine(_tempDir.Path, "new.db");
 
         await using var db = new DatabaseService(dbPath);
         await db.InitializeAsync();
@@ -37,7 +34,7 @@ public class IconAssignmentMigrationTests : IDisposable
     [Fact]
     public async Task ExistingDatabase_AppliesIconMigration_WithoutLosingData()
     {
-        var dbPath = Path.Combine(_tempDir, "legacy-v14.db");
+        var dbPath = Path.Combine(_tempDir.Path, "legacy-v14.db");
         CreateLegacyDatabase(dbPath, userVersion: 14);
 
         await using var db = new DatabaseService(dbPath);
@@ -54,7 +51,7 @@ public class IconAssignmentMigrationTests : IDisposable
     [Fact]
     public async Task RepeatedInitialization_IsIdempotent_AndKeepsAssignments()
     {
-        var dbPath = Path.Combine(_tempDir, "repeat.db");
+        var dbPath = Path.Combine(_tempDir.Path, "repeat.db");
 
         await using (var first = new DatabaseService(dbPath))
         {
@@ -85,7 +82,7 @@ public class IconAssignmentMigrationTests : IDisposable
     [Fact]
     public async Task MigrationIsMonotonic_SchemaVersionNeverDecreases()
     {
-        var dbPath = Path.Combine(_tempDir, "monotonic.db");
+        var dbPath = Path.Combine(_tempDir.Path, "monotonic.db");
 
         await using var db = new DatabaseService(dbPath);
         await db.InitializeAsync();
@@ -101,7 +98,7 @@ public class IconAssignmentMigrationTests : IDisposable
     [Fact]
     public async Task FavoritesTableFromPreviousMigration_RemainsIntact()
     {
-        var dbPath = Path.Combine(_tempDir, "favorites-kept.db");
+        var dbPath = Path.Combine(_tempDir.Path, "favorites-kept.db");
 
         await using var db = new DatabaseService(dbPath);
         await db.InitializeAsync();
@@ -115,15 +112,7 @@ public class IconAssignmentMigrationTests : IDisposable
 
     public void Dispose()
     {
-        try
-        {
-            if (Directory.Exists(_tempDir))
-                Directory.Delete(_tempDir, recursive: true);
-        }
-        catch
-        {
-            // best-effort cleanup
-        }
+        try { _tempDir.Dispose(); } catch { }
     }
 
     private static void CreateLegacyDatabase(string dbPath, int userVersion)
@@ -165,23 +154,6 @@ public class IconAssignmentMigrationTests : IDisposable
         using var versionCmd = conn.CreateCommand();
         versionCmd.CommandText = $"PRAGMA user_version = {userVersion};";
         versionCmd.ExecuteNonQuery();
-    }
-
-    private static int GetUserVersion(DatabaseService db)
-    {
-        var conn = db.GetConnection();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = "PRAGMA user_version;";
-        return Convert.ToInt32(cmd.ExecuteScalar() ?? 0);
-    }
-
-    private static bool TableExists(DatabaseService db, string tableName)
-    {
-        var conn = db.GetConnection();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = @name;";
-        cmd.Parameters.AddWithValue("@name", tableName);
-        return Convert.ToInt32(cmd.ExecuteScalar() ?? 0) > 0;
     }
 
     private static bool ColumnExists(DatabaseService db, string table, string column)

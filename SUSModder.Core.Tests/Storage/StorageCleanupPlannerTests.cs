@@ -104,6 +104,29 @@ public class StorageCleanupPlannerTests
     }
 
     [Fact]
+    public async Task PlanAsync_ClassifiesStagingAndInvalidDirectories_AsLeftover_NotProtectedCache()
+    {
+        using var tree = new StorageTestTree();
+        CreateVanillaCache(tree, StorageVersion, withMarker: true);
+        var extractedRoot = Path.Combine(tree.Root, "Among Us - Vanilla", "extracted");
+        Directory.CreateDirectory(Path.Combine(extractedRoot, ".staging-v1-aaa", "payload"));
+        Directory.CreateDirectory(Path.Combine(extractedRoot, ".invalid-v1-bbb"));
+
+        var plan = await new StorageCleanupPlanner().PlanAsync(
+            new StorageCleanupPlanRequest { LibraryRoot = tree.Root }, TestContext.Current.CancellationToken);
+
+        var leftovers = plan.Entries.Where(e => e.Category == StorageCleanupCategory.VanillaCacheLeftover).ToArray();
+        Assert.Equal(2, leftovers.Length);
+        Assert.All(leftovers, e =>
+        {
+            Assert.Equal(StorageCleanupEligibility.MeasurementOnly, e.Eligibility);
+            Assert.Equal(StorageCleanupRules.ReasonVanillaCacheLeftover, e.ReasonCode);
+        });
+        var cache = Assert.Single(plan.Entries, e => e.Category == StorageCleanupCategory.VanillaExtractedCache);
+        Assert.EndsWith(StorageVersion, cache.Path);
+    }
+
+    [Fact]
     public async Task PlanAsync_DoesNotDeleteAnything()
     {
         using var tree = new StorageTestTree();

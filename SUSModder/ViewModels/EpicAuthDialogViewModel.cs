@@ -1,6 +1,6 @@
+using SUSModder.Core.Diagnostics;
 using ReactiveUI;
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reactive;
@@ -61,25 +61,24 @@ namespace SUSModder.ViewModels
             try
             {
                 bool isSupported = true; // NativeWebView is always supported on Windows with Avalonia 12
-                Debug.WriteLine($"[EpicAuthDialog] NativeWebView IsSupported (registry): {isSupported}");
+                AppDiagnostics.Write($"[EpicAuthDialog] NativeWebView IsSupported (registry): {isSupported}");
                 if (isSupported)
                     return true;
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[EpicAuthDialog] Błąd sprawdzania NativeWebView IsSupported: {ex.Message}");
+                AppDiagnostics.Write($"[EpicAuthDialog] Błąd sprawdzania NativeWebView IsSupported: {ex.Message}");
             }
 
             // Fallback: sprawdź czy runtime jest zainstalowany na dysku (brak wpisów w rejestrze)
             var runtimePath = FindNativeWebViewRuntimePath();
             if (runtimePath != null)
             {
-                Debug.WriteLine($"[EpicAuthDialog] NativeWebView Runtime znaleziony na dysku: {runtimePath}");
-                _NativeWebViewBrowserExecutableFolder = runtimePath;
+                AppDiagnostics.Write($"[EpicAuthDialog] NativeWebView Runtime znaleziony na dysku: {runtimePath}");
                 return true;
             }
 
-            Debug.WriteLine("[EpicAuthDialog] NativeWebView Runtime nie jest dostępny");
+            AppDiagnostics.Write("[EpicAuthDialog] NativeWebView Runtime nie jest dostępny");
             return false;
         }
 
@@ -110,13 +109,13 @@ namespace SUSModder.ViewModels
 
                     if (versionDir != null)
                     {
-                        Debug.WriteLine($"[EpicAuthDialog] Znaleziono NativeWebView Runtime: {versionDir}");
+                        AppDiagnostics.Write($"[EpicAuthDialog] Znaleziono NativeWebView Runtime: {versionDir}");
                         return basePath; // NativeWebView oczekuje ścieżki do folderu Application, nie do wersji
                     }
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"[EpicAuthDialog] Błąd szukania NativeWebView w {basePath}: {ex.Message}");
+                    AppDiagnostics.Write($"[EpicAuthDialog] Błąd szukania NativeWebView w {basePath}: {ex.Message}");
                 }
             }
 
@@ -127,8 +126,6 @@ namespace SUSModder.ViewModels
         /// Ścieżka do NativeWebView Runtime znaleziona na dysku (gdy rejestr nie ma wpisów).
         /// Null jeśli runtime wykryty przez rejestr (standardowa ścieżka).
         /// </summary>
-        internal string? NativeWebViewBrowserExecutableFolder => _NativeWebViewBrowserExecutableFolder;
-        private string? _NativeWebViewBrowserExecutableFolder;
 
         /// <summary>
         /// Czy dialog działa w trybie NativeWebView (embedded przeglądarka).
@@ -156,12 +153,21 @@ namespace SUSModder.ViewModels
         }
 
         /// <summary>
+        /// Ustawia lokalizowany status "Zaloguj się..." wyświetlany pod NativeWebView.
+        /// Wywoływane z code-behind zamiast twardego tekstu.
+        /// </summary>
+        public void ShowSignInStatus()
+        {
+            WebViewStatus = _localizationService.Get("Dialogs.EpicAuth.WebViewSignIn");
+        }
+
+        /// <summary>
         /// Wywoływane z code-behind gdy NativeWebView przechwyci kod autoryzacyjny z redirectu.
         /// </summary>
         /// <param name="authCode">Przechwycony authorization code z URL localhost/?code=XXX</param>
         public void SetWebViewAuthCode(string authCode)
         {
-            Debug.WriteLine($"[EpicAuthDialog] NativeWebView przechwycił kod: {authCode.Substring(0, Math.Min(10, authCode.Length))}...");
+            AppDiagnostics.Write($"[EpicAuthDialog] NativeWebView przechwycił kod: (długość: {authCode.Length})");
             WebViewStatus = _localizationService.Get("Dialogs.EpicAuth.WebViewCodeCaptured");
             Result = authCode;
             _window.Close(true);
@@ -172,7 +178,7 @@ namespace SUSModder.ViewModels
         /// </summary>
         public void FallbackToManualMode()
         {
-            Debug.WriteLine("[EpicAuthDialog] Przełączanie na tryb fallback (manual)");
+            AppDiagnostics.Write("[EpicAuthDialog] Przełączanie na tryb fallback (manual)");
             IsWebViewMode = false;
             this.RaisePropertyChanged(nameof(IsFallbackMode));
             _ = AutoOpenBrowserAfterDelay();
@@ -188,7 +194,7 @@ namespace SUSModder.ViewModels
                 for (int i = 5; i > 0; i--)
                 {
                     AutoOpenMessage = _localizationService.GetFormatted("Dialogs.EpicAuth.AutoOpenCountdown", i);
-                    Debug.WriteLine($"[EpicAuthDialog] Countdown: {i}");
+                    AppDiagnostics.Write($"[EpicAuthDialog] Countdown: {i}");
                     await Task.Delay(1000);
 
                     // Sprawdź czy dialog jest nadal otwarty
@@ -199,7 +205,7 @@ namespace SUSModder.ViewModels
                 // Otwórz przeglądarkę
                 if (_window.IsVisible && !_browserOpened)
                 {
-                    Debug.WriteLine("[EpicAuthDialog] Automatyczne otwieranie przeglądarki...");
+                    AppDiagnostics.Write("[EpicAuthDialog] Automatyczne otwieranie przeglądarki...");
                     AutoOpenMessage = _localizationService.Get("Dialogs.EpicAuth.BrowserOpened");
                     OpenBrowser();
                     
@@ -209,7 +215,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[EpicAuthDialog] Błąd podczas auto-open: {ex.Message}");
+                AppDiagnostics.Write($"[EpicAuthDialog] Błąd podczas auto-open: {ex.Message}");
             }
         }
 
@@ -224,7 +230,7 @@ namespace SUSModder.ViewModels
             _isMonitoringClipboard = true;
             _clipboardMonitorCts = new CancellationTokenSource();
 
-            Debug.WriteLine("[EpicAuthDialog] Rozpoczynam monitorowanie schowka...");
+            AppDiagnostics.Write("[EpicAuthDialog] Rozpoczynam monitorowanie schowka...");
             ClipboardMonitorStatus = _localizationService.Get("Dialogs.EpicAuth.ClipboardMonitoring");
 
             _ = MonitorClipboardAsync(_clipboardMonitorCts.Token);
@@ -239,7 +245,7 @@ namespace SUSModder.ViewModels
             _clipboardMonitorCts?.Cancel();
             _clipboardMonitorCts?.Dispose();
             _clipboardMonitorCts = null;
-            Debug.WriteLine("[EpicAuthDialog] Zatrzymano monitorowanie schowka");
+            AppDiagnostics.Write("[EpicAuthDialog] Zatrzymano monitorowanie schowka");
         }
 
         /// <summary>
@@ -268,7 +274,7 @@ namespace SUSModder.ViewModels
                         }
                         catch (Exception ex)
                         {
-                            Debug.WriteLine($"[EpicAuthDialog] Błąd odczytu schowka: {ex.Message}");
+                            AppDiagnostics.Write($"[EpicAuthDialog] Błąd odczytu schowka: {ex.Message}");
                         }
                     });
 
@@ -277,13 +283,13 @@ namespace SUSModder.ViewModels
                         clipboardText != _lastClipboardContent)
                     {
                         _lastClipboardContent = clipboardText;
-                        Debug.WriteLine($"[EpicAuthDialog] Wykryto nową zawartość schowka ({clipboardText.Length} znaków)");
+                        AppDiagnostics.Write($"[EpicAuthDialog] Wykryto nową zawartość schowka ({clipboardText.Length} znaków)");
 
                         // Sprawdź czy to może być kod autoryzacji
                         var extractedCode = ExtractAuthorizationCode(clipboardText);
                         if (extractedCode != null)
                         {
-                            Debug.WriteLine($"[EpicAuthDialog] Wykryto kod autoryzacji: {extractedCode.Substring(0, Math.Min(10, extractedCode.Length))}...");
+                            AppDiagnostics.Write($"[EpicAuthDialog] Wykryto kod autoryzacji: (długość: {extractedCode.Length})");
 
                             // Ustaw wartość w polu tekstowym i automatycznie zaloguj
                             await Dispatcher.UIThread.InvokeAsync(() =>
@@ -313,7 +319,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[EpicAuthDialog] Błąd monitorowania schowka: {ex.Message}");
+                AppDiagnostics.Write($"[EpicAuthDialog] Błąd monitorowania schowka: {ex.Message}");
             }
         }
 
@@ -339,7 +345,7 @@ namespace SUSModder.ViewModels
                     var code = codeElement.GetString();
                     if (!string.IsNullOrWhiteSpace(code))
                     {
-                        Debug.WriteLine($"[EpicAuthDialog] Wyciągnięto kod z JSON");
+                        AppDiagnostics.Write($"[EpicAuthDialog] Wyciągnięto kod z JSON");
                         return code;
                     }
                 }
@@ -368,14 +374,14 @@ namespace SUSModder.ViewModels
 
                         if (!string.IsNullOrWhiteSpace(code))
                         {
-                            Debug.WriteLine($"[EpicAuthDialog] Wyciągnięto kod z URL");
+                            AppDiagnostics.Write($"[EpicAuthDialog] Wyciągnięto kod z URL");
                             return code.Trim();
                         }
                     }
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"[EpicAuthDialog] Błąd parsowania URL: {ex.Message}");
+                    AppDiagnostics.Write($"[EpicAuthDialog] Błąd parsowania URL: {ex.Message}");
                 }
             }
 
@@ -388,7 +394,7 @@ namespace SUSModder.ViewModels
                 // Sprawdź czy to wygląda jak authorization code (alfanumeryczny)
                 if (Regex.IsMatch(cleanCode, @"^[a-zA-Z0-9]+$"))
                 {
-                    Debug.WriteLine($"[EpicAuthDialog] Użyto bezpośredniego kodu");
+                    AppDiagnostics.Write($"[EpicAuthDialog] Użyto bezpośredniego kodu");
                     return cleanCode;
                 }
             }
@@ -438,27 +444,22 @@ namespace SUSModder.ViewModels
 
         private void OpenBrowser()
         {
-            try
+            if (!_browserOpened)
             {
-                if (!_browserOpened)
+                if (Services.Desktop.OpenUrl(_browserUrl))
                 {
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = _browserUrl,
-                        UseShellExecute = true
-                    });
                     _browserOpened = true;
                     AutoOpenMessage = _localizationService.Get("Dialogs.EpicAuth.BrowserOpened");
-                    Debug.WriteLine("[EpicAuthDialog] Przeglądarka otwarta przez użytkownika lub auto-open");
-                    
+                    AppDiagnostics.Write("[EpicAuthDialog] Przeglądarka otwarta przez użytkownika lub auto-open");
+
                     // Rozpocznij monitorowanie schowka po ręcznym otwarciu przeglądarki
                     StartClipboardMonitoring();
                 }
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Błąd podczas otwierania przeglądarki: {ex.Message}");
-                AutoOpenMessage = _localizationService.Get("Dialogs.EpicAuth.BrowserOpenFailed");
+                else
+                {
+                    AppDiagnostics.Write("Błąd podczas otwierania przeglądarki.");
+                    AutoOpenMessage = _localizationService.Get("Dialogs.EpicAuth.BrowserOpenFailed");
+                }
             }
         }
 

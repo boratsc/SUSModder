@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using Microsoft.Data.Sqlite;
+using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 
 namespace SUSModder.Core.Data;
@@ -13,17 +14,19 @@ namespace SUSModder.Core.Data;
 /// dopiero po jego powodzeniu aktualizowany jest cache. Odczyty nie wykonują
 /// operacji sieciowych.
 /// </summary>
-public sealed class IconAssignmentRepository : IIconAssignmentRepository
+public sealed class IconAssignmentRepository
 {
     private readonly DatabaseService _db;
     private readonly object _lock = new();
+    private readonly IDiagnosticsOutput? _diagnostics;
 
     /// <summary>Cache w pamięci; null oznacza „nie wczytano jeszcze z bazy”.</summary>
     private Dictionary<string, IconAssignment>? _cache;
 
-    public IconAssignmentRepository(DatabaseService db)
+    public IconAssignmentRepository(DatabaseService db, IDiagnosticsOutput? diagnostics = null)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
+        _diagnostics = diagnostics;
     }
 
     /// <inheritdoc/>
@@ -129,26 +132,6 @@ public sealed class IconAssignmentRepository : IIconAssignmentRepository
     }
 
     /// <inheritdoc/>
-    public bool Purge(string assignmentKey)
-    {
-        if (string.IsNullOrWhiteSpace(assignmentKey))
-            return false;
-
-        lock (_lock)
-        {
-            var conn = _db.GetConnection();
-            using var cmd = conn.CreateCommand();
-            cmd.CommandText = "DELETE FROM icon_assignments WHERE assignment_key = @assignment_key;";
-            cmd.Parameters.AddWithValue("@assignment_key", assignmentKey);
-            var removed = cmd.ExecuteNonQuery() > 0;
-
-            EnsureLoaded();
-            _cache!.Remove(assignmentKey);
-            return removed;
-        }
-    }
-
-    /// <inheritdoc/>
     public void ClearCache()
     {
         lock (_lock)
@@ -195,7 +178,7 @@ public sealed class IconAssignmentRepository : IIconAssignmentRepository
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[IconAssignmentRepository] Błąd odczytu przypisań ikon: {ex.Message}");
+            _diagnostics.TryWrite($"[IconAssignmentRepository] Błąd odczytu przypisań ikon: {ex.Message}");
             throw;
         }
     }

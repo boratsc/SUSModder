@@ -56,11 +56,8 @@ public class ConfigServicePopularityTests
         public bool UpdatePopularity(IReadOnlyDictionary<int, int> popularityById) => false;
         public void SaveAllMods(List<ModConfiguration> mods) { }
         public void UpdateMod(ModConfiguration mod) { }
-        public void AddMod(ModConfiguration mod) { }
         public void DeleteMod(int id) { }
-        public void UpsertMod(ModConfiguration mod) { }
         public void ClearCache() { }
-        public Task<List<ModConfiguration>> FetchAndMergeFromApiAsync() => Task.FromResult(new List<ModConfiguration>());
         public Task<bool> RefreshFromApiAsync() => Task.FromResult(false);
         public void SaveModVirusTotalData(int modId, string? scanStatus, string? permalink, string? lastCheckedAt, string? stats, string? aiReviewStatus, string? aiReviewSummary) { }
     }

@@ -1,3 +1,4 @@
+using static SUSModder.ViewModels.GameVersionText;
 using System;
 using System.Globalization;
 using System.Linq;
@@ -12,7 +13,7 @@ namespace SUSModder.ViewModels
     /// <summary>
     /// Prezentacja lokalnej instancji modpacka w UI (Moje zestawy).
     /// </summary>
-    public class ModInstanceItem : ReactiveObject
+    public class ModInstanceItem : CatalogRowItem
     {
         // ── Statyczny dostęp do lokalizacji (jak w ModItem) ──
         private static ILocalizationService? _loc;
@@ -32,27 +33,15 @@ namespace SUSModder.ViewModels
         private int _progress;
         private string _statusMessage = string.Empty;
         private bool _hasUpdateAvailable;
-        private bool _isCheckedForBulk;
         private ModPackUpdateInfo? _packUpdateInfo;
         private ModPackRepairCheckResult? _repairCheck;
         private bool _isCheckingRepair;
         private bool _isRepairing;
         private bool _repairPaused;
         private bool _isRepairActionRunning;
-        private string? _versionedIconKey;
         private readonly ModConfiguration? _catalogMod;
 
-        public string? VersionedIconKey
-        {
-            get => _versionedIconKey;
-            set
-            {
-                this.RaiseAndSetIfChanged(ref _versionedIconKey, value);
-                this.RaisePropertyChanged(nameof(IconSourceKey));
-            }
-        }
-
-        public string IconSourceKey => VersionedIconKey is { } key ? "susmodder-icon:" + key : PngFileName;
+        protected override string IconFallbackKey => PngFileName;
 
         public ModInstanceItem(
             ModInstance instance,
@@ -91,75 +80,6 @@ namespace SUSModder.ViewModels
         public int DllCount { get; }
         public bool HasTouConfig { get; }
 
-        private static string? NormalizeVersion(string? version)
-        {
-            if (string.IsNullOrWhiteSpace(version))
-                return null;
-
-            var value = version.Trim();
-            return value.Equals("unknown", StringComparison.OrdinalIgnoreCase) ||
-                   value.Equals("nieznana", StringComparison.OrdinalIgnoreCase) ||
-                   value.Equals("latest", StringComparison.OrdinalIgnoreCase)
-                ? null
-                : value;
-        }
-
-        private static bool SameVersion(string? left, string? right)
-        {
-            var normalizedLeft = NormalizeVersion(left)?.TrimStart('v', 'V');
-            var normalizedRight = NormalizeVersion(right)?.TrimStart('v', 'V');
-            return normalizedLeft != null && normalizedRight != null &&
-                   string.Equals(normalizedLeft, normalizedRight, StringComparison.OrdinalIgnoreCase);
-        }
-
-        /// <summary>
-        /// Tylko do porównania: ta sama wersja gry zapisana kropkami albo myślnikami jest równa.
-        /// Niejednoznaczny zapis traktujemy jako nieznany.
-        /// </summary>
-        private static string? NormalizeGameVersion(string? version)
-        {
-            var value = NormalizeVersion(version);
-            if (value == null || value.Length > 50 ||
-                value.IndexOfAny(['/', '\\', '?', '#']) >= 0 ||
-                value.Any(char.IsControl))
-                return null;
-
-            var parts = value.Split(['.', '-'], StringSplitOptions.None);
-            if (parts.Length is < 2 or > 4 ||
-                parts[0].Length != 4 ||
-                parts.Any(part => part.Length == 0 || part.Any(character => !char.IsAsciiDigit(character))) ||
-                !int.TryParse(parts[0], out var year) || year is < 1 or > 9999 ||
-                !int.TryParse(parts[1], out var month) || month is < 1 or > 12)
-                return null;
-
-            if (parts.Length >= 3 &&
-                (!int.TryParse(parts[2], out var day) || day is < 1 || day > DateTime.DaysInMonth(year, month)))
-                return null;
-
-            return value;
-        }
-
-        private static bool SameGameVersion(string? left, string? right)
-        {
-            var normalizedLeft = NormalizeGameVersion(left);
-            var normalizedRight = NormalizeGameVersion(right);
-            if (normalizedLeft == null || normalizedRight == null)
-                return false;
-
-            static string Canonical(string value)
-            {
-                // Porównanie liczbowe: ta sama wersja gry zapisana kropkami i myślnikami jest równa.
-                var parts = value.Split(['.', '-'], StringSplitOptions.None).Select(part =>
-                {
-                    var normalized = part.TrimStart('0');
-                    return normalized.Length == 0 ? "0" : normalized;
-                });
-                return string.Join('.', parts);
-            }
-
-            return string.Equals(Canonical(normalizedLeft), Canonical(normalizedRight), StringComparison.Ordinal);
-        }
-
         private bool IsPinned =>
             !Instance.AutoUpdateEnabled &&
             !string.IsNullOrWhiteSpace(Instance.PinnedVersion) &&
@@ -176,10 +96,9 @@ namespace SUSModder.ViewModels
         /// Wersja zapisana przy zestawie, ale tylko gdy nie koliduje z przypiętą wersją.
         /// Nie poprawiamy danych istniejącej instancji w UI.
         /// </summary>
-        public string? DisplayVersion =>
+        public override string? DisplayVersion =>
             HasPinnedVersionConflict ? null : NormalizeVersion(FullModVersion);
 
-        public bool HasDisplayVersion => DisplayVersion != null;
         public bool ShowPinnedVersionInfo => IsPinned;
 
         private ModRelease? CatalogRelease
@@ -204,23 +123,18 @@ namespace SUSModder.ViewModels
 
         public string? RequiredAmongVersion => NormalizeGameVersion(CatalogRelease?.AmongVersion);
 
-        public bool HasGameVersionMismatch =>
+        public override bool HasGameVersionMismatch =>
             InstalledAmongVersion != null &&
             RequiredAmongVersion != null &&
             !SameGameVersion(InstalledAmongVersion, RequiredAmongVersion);
 
-        public bool ShowInstalledGameVersionDetails => HasGameVersionMismatch;
-        public bool ShowRequiredGameVersionDetails => HasGameVersionMismatch;
-
         /// <summary>
         /// Wersję gry pokazujemy tylko po rzeczywistym porównaniu z wydaniem o tej samej wersji moda.
         /// </summary>
-        public string? DisplayAmongVersion =>
+        public override string? DisplayAmongVersion =>
             RequiredAmongVersion != null && SameGameVersion(Instance.AmongVersion, RequiredAmongVersion)
                 ? RequiredAmongVersion
                 : null;
-
-        public bool ShowGameVersionDetails => !string.IsNullOrWhiteSpace(DisplayAmongVersion);
 
         public string Subtitle =>
             DisplayVersion == null
@@ -287,6 +201,7 @@ namespace SUSModder.ViewModels
             this.RaisePropertyChanged(nameof(IsRepairPausedCheckFailed));
             this.RaisePropertyChanged(nameof(PackStatusBadge));
             this.RaisePropertyChanged(nameof(ShowStatusInstalled));
+            this.RaisePropertyChanged(nameof(ShowStatusUpdate));
             this.RaisePropertyChanged(nameof(IsBulkEligible));
         }
 
@@ -605,20 +520,17 @@ namespace SUSModder.ViewModels
             set => this.RaiseAndSetIfChanged(ref _packUpdateChangesText, value);
         }
 
-        public bool ShowStatusBusy => IsBusy;
-        public bool ShowStatusInstalled => !IsBusy && !ShowStatusUpdate && !IsRepairPaused;
-        public bool ShowStatusNotInstalled => false;
+        public override bool ShowStatusBusy => IsBusy;
+        public override bool ShowStatusInstalled => !IsBusy && !ShowStatusUpdate && !IsRepairPaused;
+        public override bool ShowStatusNotInstalled => false;
         // Stan wstrzymany ma własną akcję (Ponów naprawę); aktualizacja nie jest dla niego prawdziwym stanem.
-        public bool ShowStatusUpdate => (HasUpdateAvailable || HasManifestPackUpdate) && !IsBusy && !IsRepairPaused;
+        public override bool ShowStatusUpdate => (HasUpdateAvailable || HasManifestPackUpdate) && !IsBusy && !IsRepairPaused;
         public bool IsInstalled => true;
 
         // Wstrzymany zestaw nie jest gotowy do gry - zbiorcze uruchamianie i aktualizacja go pomijają.
         public bool IsBulkEligible => !IsBusy && !IsRepairPaused;
 
-        public bool IsCheckedForBulk
-        {
-            get => _isCheckedForBulk;
-            set => this.RaiseAndSetIfChanged(ref _isCheckedForBulk, value);
-        }
+        /// <summary>Trwa operacja na plikach zestawu (aktualizacja, naprawa, uruchomienie): usuwanie i klonowanie czekają (SUS-49).</summary>
+        public bool IsFileOperationRunning => IsBusy || IsRepairing || IsRepairActionRunning;
     }
 }

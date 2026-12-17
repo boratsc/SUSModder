@@ -75,7 +75,7 @@ public sealed class DiscordOAuthPkceTests
         var result = DiscordOAuthPkce.ValidateState(null, "abc");
 
         Assert.False(result.IsValid);
-        Assert.Contains("Sesja OAuth", result.ErrorMessage);
+        Assert.Equal("DiscordAuth.OAuthSessionExpired", result.ErrorMessage);
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public sealed class DiscordOAuthPkceTests
         var result = DiscordOAuthPkce.ValidateState("abc", null);
 
         Assert.False(result.IsValid);
-        Assert.Contains("state", result.ErrorMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("DiscordAuth.OAuthStateMissing", result.ErrorMessage);
     }
 
     [Fact]
@@ -93,6 +93,6 @@ public sealed class DiscordOAuthPkceTests
         var result = DiscordOAuthPkce.ValidateState("expected", "other");
 
         Assert.False(result.IsValid);
-        Assert.Contains("Niezgodność", result.ErrorMessage);
+        Assert.Equal("DiscordAuth.OAuthStateMismatch", result.ErrorMessage);
     }
 }

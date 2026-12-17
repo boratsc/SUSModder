@@ -80,35 +80,4 @@ namespace SUSModder.Core.Models
         public CompatibilityModInfo? DllMod { get; set; }
     }
 
-    /// <summary>
-    /// Response z endpointu GET /api/compatibility
-    /// </summary>
-    public class CompatibilityResponse
-    {
-        [JsonPropertyName("success")]
-        public bool Success { get; set; }
-
-        [JsonPropertyName("query")]
-        public CompatibilityQuery? Query { get; set; }
-
-        [JsonPropertyName("count")]
-        public int Count { get; set; }
-
-        [JsonPropertyName("compatibilities")]
-        public List<CompatibilityEntry>? Compatibilities { get; set; }
-
-        /// <summary>
-        /// Pomocnicza właściwość - czy są jakieś wyniki
-        /// </summary>
-        [JsonIgnore]
-        public bool HasCompatibilities =>
-            Compatibilities?.Count > 0;
-
-        /// <summary>
-        /// Pomocnicza właściwość - pierwszy wynik (najczęściej szukamy tylko jednej pary)
-        /// </summary>
-        [JsonIgnore]
-        public CompatibilityEntry? FirstCompatibility =>
-            Compatibilities?.FirstOrDefault();
-    }
 }

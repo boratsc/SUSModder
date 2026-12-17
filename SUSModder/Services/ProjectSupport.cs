@@ -12,17 +12,6 @@ public static class ProjectSupport
 
     public static void Open()
     {
-        try
-        {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = SuppiUrl,
-                UseShellExecute = true
-            });
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[ProjectSupport] Nie udało się otworzyć linku: {ex.Message}");
-        }
+        Desktop.OpenUrl(SuppiUrl);
     }
 }

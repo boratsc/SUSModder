@@ -1,3 +1,5 @@
+using SUSModder.Core.Diagnostics;
+using SUSModder.Core.Services.Localization;
 using System;
 using System.Net;
 using System.Net.Sockets;
@@ -16,6 +18,13 @@ namespace SUSModder.Services
     {
         private TcpListener? _listener;
         private CancellationTokenSource? _cts;
+        private readonly ILocalizationService? _localization;
+
+        /// <summary>Kody błędów zgłaszane przez <see cref="ErrorOccurred"/> (tłumaczy je wywołujący, nie listener).</summary>
+        public const string StartFailedError = "listener_start_failed";
+        public const string MissingCodeError = "callback_missing_code";
+
+        public OAuthLoopbackListener(ILocalizationService? localization = null) => _localization = localization;
 
         /// <summary>Wywoływany po otrzymaniu kodu autoryzacyjnego (code, state).</summary>
         public event Action<string, string?>? CodeReceived;
@@ -23,11 +32,15 @@ namespace SUSModder.Services
         /// <summary>Wywoływany w przypadku błędu.</summary>
         public event Action<string>? ErrorOccurred;
 
+        // Szwy testowe (SUS-70): atrapa podklasy zgłasza callback bez gniazda TCP.
+        internal void RaiseCodeReceived(string code, string? state) => CodeReceived?.Invoke(code, state);
+        internal void RaiseErrorOccurred(string error) => ErrorOccurred?.Invoke(error);
+
     /// <summary>
     /// Startuje nasłuchiwanie na http://127.0.0.1:{port}/
     /// Może być wywołane wielokrotnie — tworzy nowy TcpListener za każdym razem.
     /// </summary>
-    public Task StartAsync(int port)
+    public virtual Task StartAsync(int port)
     {
         // Zatrzymaj poprzedni listener jeśli istnieje
         StopInternal();
@@ -38,13 +51,13 @@ namespace SUSModder.Services
         {
             _listener = new TcpListener(IPAddress.Loopback, port);
             _listener.Start();
-            System.Diagnostics.Debug.WriteLine($"[OAuthLoopbackListener] TcpListener started on 127.0.0.1:{port}");
+            AppDiagnostics.Write($"[OAuthLoopbackListener] TcpListener started on 127.0.0.1:{port}");
         }
         catch (Exception ex)
         {
             _listener = null;
-            System.Diagnostics.Debug.WriteLine($"[OAuthLoopbackListener] Failed to start: {ex.Message}");
-            ErrorOccurred?.Invoke($"Nie można uruchomić nasłuchiwania na porcie {port}: {ex.Message}");
+            AppDiagnostics.Write($"[OAuthLoopbackListener] Failed to start: {ex.Message}");
+            ErrorOccurred?.Invoke(StartFailedError);
             return Task.CompletedTask;
         }
 
@@ -88,7 +101,7 @@ namespace SUSModder.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[OAuthLoopbackListener] Listen loop error: {ex.Message}");
+                AppDiagnostics.Write($"[OAuthLoopbackListener] Listen loop error: {ex.Message}");
             }
         }
 
@@ -133,14 +146,18 @@ namespace SUSModder.Services
                     }
                 }
 
+                // Strona w przeglądarce w języku aplikacji; bez serwisu lokalizacji dwujęzyczna (PL / EN).
+                var title = _localization?.Get("DiscordAuth.CallbackTitle") ?? "Autoryzacja zakończona / Authorization complete";
+                var body = _localization?.Get("DiscordAuth.CallbackBody")
+                    ?? "Możesz zamknąć to okno i wrócić do aplikacji SUSModder. / You can close this window and return to SUSModder.";
+
                 // Zwróć response HTML
                 var html = "<!DOCTYPE html><html><head><meta charset='utf-8'><title>SUSModder</title>" +
                     "<style>body{font-family:Arial;text-align:center;padding:40px;background:#1a1a2e;color:#fff;}" +
                     "h1{color:#5865F2;}.card{background:#16213e;border-radius:8px;padding:20px;max-width:420px;margin:auto;}" +
                     "</style></head><body><div class='card'>" +
-                    "<h1>&#x2705; Autoryzacja zakończona</h1>" +
-                    "<p>Możesz zamknąć to okno i wrócić do aplikacji SUSModder.</p>" +
-                    "<p lang='en'>You can close this window and return to SUSModder.</p>" +
+                    $"<h1>&#x2705; {WebUtility.HtmlEncode(title)}</h1>" +
+                    $"<p>{WebUtility.HtmlEncode(body)}</p>" +
                     "</div></body></html>";
 
                 var responseBytes = Encoding.UTF8.GetBytes(html);
@@ -154,22 +171,22 @@ namespace SUSModder.Services
                 // Fire eventy
                 if (!string.IsNullOrEmpty(error))
                 {
-                    System.Diagnostics.Debug.WriteLine($"[OAuthLoopbackListener] Error received: {error}");
+                    AppDiagnostics.Write($"[OAuthLoopbackListener] Error received: {error}");
                     ErrorOccurred?.Invoke(error);
                 }
                 else if (!string.IsNullOrEmpty(code))
                 {
-                    System.Diagnostics.Debug.WriteLine("[OAuthLoopbackListener] Authorization code received.");
+                    AppDiagnostics.Write("[OAuthLoopbackListener] Authorization code received.");
                     CodeReceived?.Invoke(code, state);
                 }
                 else
                 {
-                    ErrorOccurred?.Invoke("Callback nie zawiera kodu autoryzacyjnego.");
+                    ErrorOccurred?.Invoke(MissingCodeError);
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[OAuthLoopbackListener] HandleClient error: {ex.Message}");
+                AppDiagnostics.Write($"[OAuthLoopbackListener] HandleClient error: {ex.Message}");
             }
             finally
             {
@@ -180,7 +197,7 @@ namespace SUSModder.Services
         public void Dispose()
         {
             StopInternal();
-            System.Diagnostics.Debug.WriteLine("[OAuthLoopbackListener] Disposed.");
+            AppDiagnostics.Write("[OAuthLoopbackListener] Disposed.");
         }
     }
 }

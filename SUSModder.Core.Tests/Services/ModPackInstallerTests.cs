@@ -189,75 +189,10 @@ public class ModPackInstallerTests
         Assert.Equal(string.Empty, safeDirectory);
     }
 
-    // --- SimpleDiagnostics tests ---
-
-    [Fact]
-    public void SimpleDiagnostics_WritesPrefixedMessage()
-    {
-        var output = new TestDiagnosticsOutput();
-        var diag = new PrivateSimpleDiagnostics(output);
-
-        diag.Write("test message");
-
-        Assert.Contains("[ModPackInstaller]", output.LastMessage);
-        Assert.Contains("test message", output.LastMessage);
-    }
-
-    [Fact]
-    public void SimpleDiagnostics_MultipleCalls_AllPrefixed()
-    {
-        var output = new TestDiagnosticsOutput();
-        var diag = new PrivateSimpleDiagnostics(output);
-
-        diag.Write("first");
-        diag.Write("second");
-
-        Assert.Contains("[ModPackInstaller]", output.LastMessage);
-    }
-
-    // --- SimpleProgressReporter tests ---
-
-    [Fact]
-    public void SimpleProgressReporter_ReportsPercent()
-    {
-        var reported = 0;
-        var reporter = new PrivateSimpleProgressReporter(p => reported = p);
-
-        reporter.Report(42);
-
-        Assert.Equal(42, reported);
-    }
 }
 
 /// <summary>
-/// Helper - zbiera ostatni log z IDiagnosticsOutput do assercji.
-/// </summary>
-internal class TestDiagnosticsOutput : IDiagnosticsOutput
-{
-    public string? LastMessage { get; private set; }
-    public List<string> Messages { get; } = new();
-
-    public void Write(string message)
-    {
-        LastMessage = message;
-        Messages.Add(message);
-    }
-}
-
-/// <summary>
-/// Dostęp do internal sealed class SimpleDiagnostics przez odbicie.
-/// ModPackInstaller zawiera prywatną klasę SimpleDiagnostics.
-/// Testujemy przez utworzenie instancji IDiagnosticsOutput.
-/// </summary>
-internal class PrivateSimpleDiagnostics : IDiagnosticsOutput
-{
-    private readonly IDiagnosticsOutput _inner;
-    public PrivateSimpleDiagnostics(IDiagnosticsOutput inner) => _inner = inner;
-    public void Write(string message) => _inner.Write($"[ModPackInstaller] {message}");
-}
-
-/// <summary>
-/// Dostęp do SimpleProgressReporter przez odbicie.
+/// Testowy reporter postępu używany w testach instalatora.
 /// </summary>
 internal class PrivateSimpleProgressReporter : IProgressReporter
 {

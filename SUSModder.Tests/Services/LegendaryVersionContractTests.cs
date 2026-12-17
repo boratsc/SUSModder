@@ -1,13 +1,16 @@
+using SUSModder.Core.GameIntegration;
 using SUSModder.Services;
+using SUSModder.ViewModels;
 using Xunit;
 
 namespace SUSModder.Tests.Services;
 
-// Kontrakt selektora wersji legendary.exe — tożsamość (Source, Tag, AssetName), mapa kodów błędów.
+// Kontrakt selektora wersji legendary.exe — tożsamość (Source, Tag, AssetName), mapa kodów, zgodność z Core.
+// UI używa typów Core bezpośrednio; jedynym elementem UI jest LegendaryPhaseCodes.MapToKey.
 public sealed class LegendaryVersionContractTests
 {
-    private static LegendaryReleaseInfo Upstream(string tag) => new(LegendaryReleaseSource.Upstream, tag);
-    private static LegendaryReleaseInfo Heroic(string tag) => new(LegendaryReleaseSource.Heroic, tag);
+    private static LegendaryReleaseInfo Upstream(string tag) => new(LegendaryReleaseSource.Upstream, tag, string.Empty, string.Empty);
+    private static LegendaryReleaseInfo Heroic(string tag) => new(LegendaryReleaseSource.Heroic, tag, string.Empty, string.Empty);
 
     [Fact]
     public void DisplayName_MakesSourceExplicit()
@@ -28,12 +31,12 @@ public sealed class LegendaryVersionContractTests
         const string UpstreamAsset = "legendary_windows_x64.exe";
         const string HeroicAsset = "legendary_windows_x86_64.exe";
         Assert.False(
-            new LegendaryReleaseInfo(LegendaryReleaseSource.Upstream, "0.21.1", UpstreamAsset)
-                .SameId(new LegendaryReleaseInfo(LegendaryReleaseSource.Heroic, "0.21.1", HeroicAsset)));
+            new LegendaryReleaseInfo(LegendaryReleaseSource.Upstream, "0.21.1", UpstreamAsset, "")
+                .SameId(new LegendaryReleaseInfo(LegendaryReleaseSource.Heroic, "0.21.1", HeroicAsset, "")));
 
         // PublishedAt nie wchodzi do tożsamości.
         Assert.True(new LegendaryReleaseInfo(LegendaryReleaseSource.Heroic, "0.20.43", HeroicAsset, "", DateTimeOffset.Parse("2026-04-22"))
-            .SameId(new LegendaryReleaseInfo(LegendaryReleaseSource.Heroic, "0.20.43", HeroicAsset)));
+            .SameId(new LegendaryReleaseInfo(LegendaryReleaseSource.Heroic, "0.20.43", HeroicAsset, "")));
     }
 
     [Theory]
@@ -59,23 +62,68 @@ public sealed class LegendaryVersionContractTests
         Assert.Equal(expectedKey, LegendaryPhaseCodes.MapToKey(code));
 
     [Fact]
-    public async Task CoreAdapter_MapsReleasesWithFullIdentity()
+    public void UiHelpers_UseCoreCodes_ValuesIdentical()
     {
-        // Adapter musi przenieść tożsamość repo+tag+asset oraz sumę kontrolną.
+        // UI nie trzyma własnych wartości kodów — bierze je wprost z Core (jeden zestaw stałych).
+        Assert.Equal(LegendaryProgressPhases.Download, LegendaryPhaseCodes.Downloading);
+        Assert.Equal(LegendaryProgressPhases.Verify, LegendaryPhaseCodes.Verifying);
+        Assert.Equal(LegendaryProgressPhases.Install, LegendaryPhaseCodes.Installing);
+    }
+
+    [Fact]
+    public async Task SwitchException_ReturnsStableErrorCode()
+    {
+        // Testujemy realną ścieżkę UI (SwitchLegendaryAsync używany przez RunLegendarySwitchAsync):
+        // wyjątek API GitHub zamieniany na stabilny kod błędu zamiast propagacji.
+        var provider = new FakeCoreProvider { ThrowOnSwitch = true };
+
+        var result = await AppSettingsViewModel.SwitchLegendaryAsync(
+            provider, null, ct: TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.Equal(LegendaryErrorCodes.GitHubUnavailable, result.ErrorCode);
+        Assert.Null(result.Installed);
+    }
+
+    [Fact]
+    public async Task SwitchSuccess_ForwardsReleaseProgressAndReturnsInstalled()
+    {
+        // Sukces: helper zwraca wynik providera bez zmian i przekazuje release oraz progress.
+        var release = Upstream("0.21.1");
+        var progress = new List<string>();
+        var provider = new FakeCoreProvider();
+
+        var result = await AppSettingsViewModel.SwitchLegendaryAsync(
+            provider,
+            release,
+            new InlineProgress(progress.Add),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        Assert.Null(result.ErrorCode);
+        Assert.Same(release, result.Installed);
+        Assert.Same(release, provider.LastSwitchRelease);
+        Assert.True(provider.LastSwitchHadProgress);
+        Assert.Equal(new[] { LegendaryProgressPhases.Download }, progress);
+    }
+
+    [Fact]
+    public async Task Releases_CarryFullIdentityAndSha()
+    {
+        // Release oferowany przez Core niesie pełną tożsamość repo+tag+asset oraz sumę kontrolną.
         var provider = new FakeCoreProvider
         {
             Releases =
             {
-                new SUSModder.Core.GameIntegration.LegendaryReleaseInfo(
-                    SUSModder.Core.GameIntegration.LegendaryReleaseSource.Upstream,
+                new LegendaryReleaseInfo(
+                    LegendaryReleaseSource.Upstream,
                     "0.21.1",
                     "legendary_windows_x64.exe",
                     "6be77857dc0a6dd33ea7442ce8b5291944ec6da53757f81ca95b57ce794baf5b")
             }
         };
 
-        var service = new CoreLegendaryVersionService(provider);
-        var releases = await service.GetReleasesAsync(TestContext.Current.CancellationToken);
+        var releases = await provider.GetReleasesAsync(TestContext.Current.CancellationToken);
 
         var release = Assert.Single(releases);
         Assert.Equal(LegendaryReleaseSource.Upstream, release.Source);
@@ -88,52 +136,62 @@ public sealed class LegendaryVersionContractTests
     }
 
     [Fact]
-    public async Task CoreAdapter_MapsApiFailureToStableErrorCode()
+    public async Task GetReleases_PropagatesApiFailure()
     {
+        // GetReleasesAsync nie jest owijany — wyjątek trafia do istniejącej obsługi UI (LoadError).
         var provider = new FakeCoreProvider { ThrowOnReleases = true };
-        var service = new CoreLegendaryVersionService(provider);
 
-        // Wyjątek Core mapujemy na stabilny kod, nie przepuszczamy go do UI.
-        var ex = await Assert.ThrowsAsync<SUSModder.Core.GameIntegration.LegendaryReleaseException>(
-            () => service.GetReleasesAsync(TestContext.Current.CancellationToken));
+        var ex = await Assert.ThrowsAsync<LegendaryReleaseException>(
+            () => provider.GetReleasesAsync(TestContext.Current.CancellationToken));
         Assert.Equal(LegendaryErrorCodes.GitHubUnavailable, ex.ErrorCode);
     }
 
-    private sealed class FakeCoreProvider : SUSModder.Core.GameIntegration.ILegendaryVersionProvider
+    private sealed class InlineProgress(Action<string> report) : IProgress<string>
     {
-        public List<SUSModder.Core.GameIntegration.LegendaryReleaseInfo> Releases { get; } = new();
+        public void Report(string value) => report(value);
+    }
+
+    private sealed class FakeCoreProvider : ILegendaryVersionProvider
+    {
+        public List<LegendaryReleaseInfo> Releases { get; } = new();
 
         public bool ThrowOnReleases { get; init; }
+        public bool ThrowOnSwitch { get; init; }
 
-        public Task<SUSModder.Core.GameIntegration.LegendaryVersionState> GetStateAsync(
-            CancellationToken ct = default) =>
-            Task.FromResult(new SUSModder.Core.GameIntegration.LegendaryVersionState(true, null, null, null));
+        public LegendaryReleaseInfo? LastSwitchRelease { get; private set; }
+        public bool LastSwitchHadProgress { get; private set; }
 
-        public Task<IReadOnlyList<SUSModder.Core.GameIntegration.LegendaryReleaseInfo>> GetReleasesAsync(
-            CancellationToken ct = default)
+        public Task<LegendaryVersionState> GetStateAsync(CancellationToken ct = default) =>
+            Task.FromResult(new LegendaryVersionState(true, null, null, null));
+
+        public Task<IReadOnlyList<LegendaryReleaseInfo>> GetReleasesAsync(CancellationToken ct = default)
         {
             if (ThrowOnReleases)
-                throw new SUSModder.Core.GameIntegration.LegendaryReleaseException(
-                    LegendaryErrorCodes.GitHubUnavailable,
-                    "GitHub niedostępny");
+                throw new LegendaryReleaseException(LegendaryErrorCodes.GitHubUnavailable, "GitHub niedostępny");
 
-            return Task.FromResult<IReadOnlyList<SUSModder.Core.GameIntegration.LegendaryReleaseInfo>>(Releases);
+            return Task.FromResult<IReadOnlyList<LegendaryReleaseInfo>>(Releases);
         }
 
-        public Task<SUSModder.Core.GameIntegration.LegendarySwitchResult> SwitchAsync(
-            SUSModder.Core.GameIntegration.LegendaryReleaseInfo? release,
+        public Task<LegendarySwitchResult> SwitchAsync(
+            LegendaryReleaseInfo? release,
+            IProgress<string>? progress = null,
+            CancellationToken ct = default)
+        {
+            LastSwitchRelease = release;
+            LastSwitchHadProgress = progress is not null;
+            if (ThrowOnSwitch)
+                throw new LegendaryReleaseException(LegendaryErrorCodes.GitHubUnavailable, "GitHub niedostępny");
+
+            progress?.Report(LegendaryProgressPhases.Download);
+            return Task.FromResult(new LegendarySwitchResult(true, Installed: release));
+        }
+
+        public Task<LegendarySwitchResult> EnsureInstalledAsync(
             IProgress<string>? progress = null,
             CancellationToken ct = default) =>
-            Task.FromResult(new SUSModder.Core.GameIntegration.LegendarySwitchResult(true));
+            Task.FromResult(new LegendarySwitchResult(true));
 
-        public Task<SUSModder.Core.GameIntegration.LegendarySwitchResult> EnsureInstalledAsync(
-            IProgress<string>? progress = null,
-            CancellationToken ct = default) =>
-            Task.FromResult(new SUSModder.Core.GameIntegration.LegendarySwitchResult(true));
-
-        public Task<SUSModder.Core.GameIntegration.LegendaryToolInspection> InspectInstalledAsync(
-            CancellationToken ct = default) =>
-            Task.FromResult(new SUSModder.Core.GameIntegration.LegendaryToolInspection(
-                SUSModder.Core.GameIntegration.LegendaryToolTrust.Missing, null, false));
+        public Task<LegendaryToolInspection> InspectInstalledAsync(CancellationToken ct = default) =>
+            Task.FromResult(new LegendaryToolInspection(LegendaryToolTrust.Missing, null, false));
     }
 }

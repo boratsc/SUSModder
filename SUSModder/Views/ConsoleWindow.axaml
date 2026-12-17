@@ -26,7 +26,7 @@
 		</Style>
 
 		<Style Selector="TextBlock.log-warning">
-			<Setter Property="Foreground" Value="#FFFF9800"/>
+			<Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
 		</Style>
 
 		<Style Selector="TextBlock.log-error">
@@ -57,7 +57,7 @@
                            x:Name="LogCountText"
                            Text="{local:Localize Console.EntriesCountSingular}"
                            FontSize="12"
-                           Foreground="#E0FFFFFF"
+                           Foreground="{DynamicResource TextPrimaryBrush}"
                            VerticalAlignment="Center"
                            HorizontalAlignment="Right"
                            Margin="10,0"/>
@@ -101,7 +101,7 @@
 				<ItemsControl x:Name="LogItemsControl"
                               Margin="10">
 					<ItemsControl.ItemTemplate>
-						<DataTemplate DataType="models:LogEntry">
+						<DataTemplate x:DataType="models:LogEntry" DataType="models:LogEntry">
 							<TextBlock Classes="log-entry"
                                        Text="{Binding Text}"
                                        Classes.log-info="{Binding IsInfo}"

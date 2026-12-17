@@ -4,17 +4,14 @@ using System.Text.Json;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Utilities;
 
+using SUSModder.Core.Tests.Support;
+
 namespace SUSModder.Core.Tests.Utilities;
 
 public class AppVersionResolverTests : IDisposable
 {
-    private readonly string _tempDir;
-
-    public AppVersionResolverTests()
-    {
-        _tempDir = Path.Combine(Path.GetTempPath(), "SUSModder.Core.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_tempDir);
-    }
+    private readonly TempDirectory _tempDirectory = new();
+    private string _tempDir => _tempDirectory.Path;
 
     [Fact]
     public void Resolve_WhenVersionJsonContainsBetaVersion_ReturnsBetaVersion()
@@ -67,8 +64,7 @@ public class AppVersionResolverTests : IDisposable
     {
         try
         {
-            if (Directory.Exists(_tempDir))
-                Directory.Delete(_tempDir, recursive: true);
+            _tempDirectory.Dispose();
         }
         catch
         {

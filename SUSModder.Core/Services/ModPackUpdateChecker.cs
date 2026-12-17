@@ -9,6 +9,7 @@ using SUSModder.Core.Configuration;
 using SUSModder.Core.Data;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
+using SUSModder.Core.Services.Localization;
 
 namespace SUSModder.Core.Services
 {
@@ -77,7 +78,7 @@ namespace SUSModder.Core.Services
             if (string.IsNullOrEmpty(instance.SourcePackCode))
             {
                 result.CheckSucceeded = false;
-                result.ErrorMessage = "Brak kodu paczki";
+                result.ErrorMessage = CoreText.Get("ModPacks.Errors.UpdateCheckNoCode");
                 return result;
             }
 
@@ -89,7 +90,7 @@ namespace SUSModder.Core.Services
                 if (remotePack == null)
                 {
                     result.CheckSucceeded = false;
-                    result.ErrorMessage = "Paczka nie istnieje lub wygasła";
+                    result.ErrorMessage = CoreText.Get("ModPacks.Errors.UpdateCheckPackNotFound");
                     _log.Write($"[ModPackUpdateChecker] {instance.DisplayName}: paczka {instance.SourcePackCode} nie istnieje");
                     return result;
                 }

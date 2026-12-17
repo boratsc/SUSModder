@@ -98,17 +98,6 @@ namespace SUSModder.Core.Models
         /// </summary>
         public int SelectedCount => SelectedLocations?.Count ?? 0;
 
-        /// <summary>
-        /// Całkowita liczba lokalizacji
-        /// </summary>
-        public int TotalLocations => InstallLocations?.Count ?? 0;
-
-        /// <summary>
-        /// Tekst dla UI z liczbą lokalizacji
-        /// </summary>
-        public string LocationsText =>
-            $"Zainstalowany w {TotalLocations} {GetLocationWord(TotalLocations)}";
-
         public event PropertyChangedEventHandler? PropertyChanged;
 
         protected virtual void OnPropertyChanged(string propertyName)
@@ -116,11 +105,5 @@ namespace SUSModder.Core.Models
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
         }
 
-        private static string GetLocationWord(int count)
-        {
-            if (count == 1) return "lokalizacji";
-            if (count >= 2 && count <= 4) return "lokalizacjach";
-            return "lokalizacjach";
-        }
     }
 }

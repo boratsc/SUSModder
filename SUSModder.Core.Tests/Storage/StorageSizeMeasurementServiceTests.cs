@@ -397,7 +397,7 @@ public class StorageSizeMeasurementServiceTests
     }
 
     [Fact]
-    public async Task Invalidate_MarksSnapshotAsStale_AndAllowsRecompute()
+    public async Task InvalidateUnder_MarksSnapshotAsStale_AndAllowsRecompute()
     {
         using var tree = new StorageTestTree();
         tree.CreateFile("a.bin", 100);
@@ -405,7 +405,7 @@ public class StorageSizeMeasurementServiceTests
         using var service = new StorageSizeMeasurementService();
 
         var first = await service.MeasureAsync(tree.Root, cancellationToken: TestContext.Current.CancellationToken);
-        service.Invalidate(tree.Root);
+        service.InvalidateUnder(tree.Root);
 
         var display = service.GetDisplaySnapshot(tree.Root);
         Assert.Equal(StorageSizeState.Stale, display.State);
@@ -428,7 +428,7 @@ public class StorageSizeMeasurementServiceTests
         var missing = await service.MeasureAsync(Path.Combine(tree.Root, "nie-ma-mnie"), cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(StorageSizeState.Unavailable, missing.State);
 
-        service.Invalidate(tree.Root);
+        service.InvalidateUnder(tree.Root);
 
         var display = service.GetDisplaySnapshot(Path.Combine(tree.Root, "nie-ma-mnie"));
 
@@ -482,7 +482,7 @@ public class StorageSizeMeasurementServiceTests
         var measurement = service.MeasureAsync(tree.Root, cancellationToken: TestContext.Current.CancellationToken);
         await Task.Delay(50, TestContext.Current.CancellationToken);
 
-        service.Invalidate(tree.Root);
+        service.InvalidateUnder(tree.Root);
 
         await measurement;
 
@@ -502,7 +502,7 @@ public class StorageSizeMeasurementServiceTests
         var first = service.MeasureAsync(tree.Root, cancellationToken: TestContext.Current.CancellationToken);
         await Task.Delay(40, TestContext.Current.CancellationToken);
 
-        service.Invalidate(tree.Root);
+        service.InvalidateUnder(tree.Root);
 
         var second = await service.MeasureAsync(tree.Root, cancellationToken: TestContext.Current.CancellationToken);
         await first;
@@ -511,74 +511,6 @@ public class StorageSizeMeasurementServiceTests
         Assert.True(probe.EnumerateCallCount >= 2);
         var firstResult = await first;
         Assert.True(second.Revision > firstResult.Revision);
-    }
-
-    [Fact]
-    public async Task MeasureManyAsync_DeduplicatesIdenticalRoots()
-    {
-        using var tree = new StorageTestTree();
-        tree.CreateFile("a.bin", 100);
-
-        using var service = new StorageSizeMeasurementService();
-
-        var measurement = await service.MeasureManyAsync(new[] { tree.Root, tree.Root, tree.Root }, cancellationToken: TestContext.Current.CancellationToken);
-
-        Assert.Single(measurement.IncludedRootPaths);
-        Assert.Equal(2, measurement.DeduplicatedRootPaths.Count);
-        Assert.Equal(100, measurement.TotalLogicalBytes);
-    }
-
-    [Fact]
-    public async Task MeasureManyAsync_DeduplicatesNestedRoots()
-    {
-        using var tree = new StorageTestTree();
-        tree.CreateFile("a.bin", 100);
-        tree.CreateFile("sub/b.bin", 200);
-
-        using var service = new StorageSizeMeasurementService();
-
-        var measurement = await service.MeasureManyAsync(new[] { tree.Root, Path.Combine(tree.Root, "sub") }, cancellationToken: TestContext.Current.CancellationToken);
-
-        Assert.Single(measurement.IncludedRootPaths);
-        Assert.Equal(300, measurement.TotalLogicalBytes);
-        Assert.Contains(measurement.DeduplicatedRootPaths, p => p.EndsWith("sub", StringComparison.OrdinalIgnoreCase));
-    }
-
-    [Fact]
-    public async Task MeasureManyAsync_CompletePlusUnavailable_IsPartial()
-    {
-        using var tree = new StorageTestTree();
-        tree.CreateFile("a.bin", 100);
-
-        using var service = new StorageSizeMeasurementService();
-
-        var measurement = await service.MeasureManyAsync(new[]
-        {
-            tree.Root,
-            // Ścieżka spoza mierzonego korzenia — inaczej zostałaby odrzucona jako zagnieżdżona.
-            Path.Combine(Path.GetTempPath(), "susmodder-storage-tests", Guid.NewGuid().ToString("N"))
-        }, cancellationToken: TestContext.Current.CancellationToken);
-
-        Assert.Equal(StorageSizeState.Partial, measurement.State);
-        Assert.Equal(1, measurement.UnavailableRootCount);
-        Assert.Equal(100, measurement.TotalLogicalBytes);
-        Assert.True(measurement.HasValue);
-    }
-
-    [Fact]
-    public async Task MeasureManyAsync_AllUnavailable_IsUnavailable()
-    {
-        using var tree = new StorageTestTree();
-        using var service = new StorageSizeMeasurementService();
-
-        var measurement = await service.MeasureManyAsync(new[]
-        {
-            Path.Combine(tree.Root, "nie-ma-1"),
-            Path.Combine(tree.Root, "nie-ma-2")
-        }, cancellationToken: TestContext.Current.CancellationToken);
-
-        Assert.Equal(StorageSizeState.Unavailable, measurement.State);
-        Assert.False(measurement.HasValue);
     }
 
     [Fact]
@@ -628,7 +560,7 @@ public class StorageSizeMeasurementServiceTests
         Assert.True(result.Revision > 0);
         Assert.True(revision >= result.Revision);
 
-        service.Invalidate(tree.Root);
+        service.InvalidateUnder(tree.Root);
 
         Assert.True(service.GetRevision(tree.Root) > revision);
     }

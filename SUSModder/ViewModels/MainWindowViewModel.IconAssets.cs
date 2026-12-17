@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
@@ -57,7 +58,7 @@ public partial class MainWindowViewModel
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"ICON_ASSIGNMENT_REFRESH_FAILED: {ex.Message}");
+            AppDiagnostics.Write($"ICON_ASSIGNMENT_REFRESH_FAILED: {ex.Message}");
         }
     }
 
@@ -105,7 +106,7 @@ public partial class MainWindowViewModel
                 }, token))).ConfigureAwait(false);
         }
         catch (OperationCanceledException) { }
-        catch (Exception) { System.Diagnostics.Debug.WriteLine("ICON_ASSIGNMENT_REFRESH_FAILED"); }
+        catch (Exception) { AppDiagnostics.Write("ICON_ASSIGNMENT_REFRESH_FAILED"); }
     }
 
     private void OnIconModelsAdded(object? sender, NotifyCollectionChangedEventArgs e)
@@ -165,7 +166,7 @@ public partial class MainWindowViewModel
             .Distinct().ToArray();
         try { await ModIconPreloader.ReconcileLegacyAssignmentsAsync(references, _iconAssetsCts.Token).ConfigureAwait(false); }
         catch (OperationCanceledException) { }
-        catch (Exception) { System.Diagnostics.Debug.WriteLine("ICON_CACHE_RECONCILE_FAILED"); }
+        catch (Exception) { AppDiagnostics.Write("ICON_CACHE_RECONCILE_FAILED"); }
     }
 
     private void OnCatalogIconAvailable(string key)
@@ -189,7 +190,6 @@ public partial class MainWindowViewModel
             selected.RaisePropertyChanged(nameof(ModItem.IconSourceKey));
         if (SelectedDllMod?.PngFileName == key || SelectedDllMod?.VersionedIconKey == key)
         {
-            this.RaisePropertyChanged(nameof(SelectedDllModPngFileName));
             this.RaisePropertyChanged(nameof(SelectedDllModIconSourceKey));
         }
     }

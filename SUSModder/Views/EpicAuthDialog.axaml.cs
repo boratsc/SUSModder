@@ -1,8 +1,8 @@
+using SUSModder.Core.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Input;
 using SUSModder.ViewModels;
 using System;
-using System.Diagnostics;
 using System.Threading.Tasks;
 using System.Web;
 
@@ -43,7 +43,7 @@ namespace SUSModder.Views
                 var webViewGrid = this.FindControl<Grid>("WebViewContainer");
                 if (webViewGrid == null)
                 {
-                    Debug.WriteLine("[EpicAuthDialog] Nie znaleziono kontenera WebViewContainer");
+                    AppDiagnostics.Write("[EpicAuthDialog] Nie znaleziono kontenera WebViewContainer");
                     _viewModel?.FallbackToManualMode();
                     return;
                 }
@@ -67,7 +67,7 @@ namespace SUSModder.Views
                     if (!e.IsSuccess) return;
 
                     if (_viewModel != null)
-                        _viewModel.WebViewStatus = "Zaloguj się na swoje konto Epic Games";
+                        _viewModel.ShowSignInStatus();
 
                     try
                     {
@@ -75,22 +75,22 @@ namespace SUSModder.Views
                         if (!currentUrl.Contains("/id/api/redirect", StringComparison.OrdinalIgnoreCase))
                             return;
 
-                        Debug.WriteLine("[EpicAuthDialog] NavigationCompleted na /id/api/redirect – próbuję InvokeScript");
+                        AppDiagnostics.Write("[EpicAuthDialog] NavigationCompleted na /id/api/redirect - próbuję InvokeScript");
 
                         // Najpierw test czy InvokeScript w ogóle działa
                         var testResult = await webView.InvokeScript("document.title");
-                        Debug.WriteLine($"[EpicAuthDialog] InvokeScript test (title): '{testResult}'");
+                        AppDiagnostics.Write($"[EpicAuthDialog] InvokeScript test (title): '{testResult}'");
 
                         // Dla JSON response (application/json) WebView może renderować w <pre> lub jako text/plain.
                         // Próbujemy różne selektory: <pre>, body.textContent, documentElement.textContent
                         var bodyText = await webView.InvokeScript(
                             "(document.querySelector('pre')?.textContent || document.body?.textContent || document.documentElement?.textContent || '').trim()");
 
-                        Debug.WriteLine($"[EpicAuthDialog] InvokeScript body (pierwsze 200 znaków): '{bodyText?.Substring(0, Math.Min(200, bodyText?.Length ?? 0))}'");
+                        AppDiagnostics.Write($"[EpicAuthDialog] InvokeScript body (długość: {bodyText?.Length ?? 0})");
 
                         if (string.IsNullOrWhiteSpace(bodyText))
                         {
-                            Debug.WriteLine("[EpicAuthDialog] Body puste – InvokeScript nie działa dla tego content-type");
+                            AppDiagnostics.Write("[EpicAuthDialog] Body puste - InvokeScript nie działa dla tego content-type");
                             return;
                         }
 
@@ -108,16 +108,16 @@ namespace SUSModder.Views
                         }
                         catch (System.Text.Json.JsonException)
                         {
-                            Debug.WriteLine("[EpicAuthDialog] Body nie jest JSON-stringiem, próbuję użyć surowego");
+                            AppDiagnostics.Write("[EpicAuthDialog] Body nie jest JSON-stringiem, próbuję użyć surowego");
                         }
 
                         if (!bodyText.StartsWith("{"))
                         {
-                            Debug.WriteLine($"[EpicAuthDialog] Body nie zaczyna się od '{{' – to nie JSON: {bodyText.Substring(0, Math.Min(100, bodyText.Length))}");
+                            AppDiagnostics.Write($"[EpicAuthDialog] Body nie zaczyna się od '{{' - to nie JSON (długość: {bodyText.Length})");
                             return;
                         }
 
-                        Debug.WriteLine($"[EpicAuthDialog] Body: {bodyText.Substring(0, Math.Min(300, bodyText.Length))}");
+                        AppDiagnostics.Write($"[EpicAuthDialog] Body (długość: {bodyText.Length})");
 
                         using var jsonDoc = System.Text.Json.JsonDocument.Parse(bodyText);
 
@@ -126,7 +126,7 @@ namespace SUSModder.Views
                             var authCode = codeProp.GetString();
                             if (!string.IsNullOrWhiteSpace(authCode))
                             {
-                                Debug.WriteLine("[EpicAuthDialog] Znaleziono authorizationCode!");
+                                AppDiagnostics.Write("[EpicAuthDialog] Znaleziono authorizationCode!");
                                 _viewModel?.SetWebViewAuthCode(authCode);
                                 return;
                             }
@@ -137,36 +137,36 @@ namespace SUSModder.Views
                             var sid = sidProp.GetString();
                             if (!string.IsNullOrWhiteSpace(sid))
                             {
-                                Debug.WriteLine("[EpicAuthDialog] Znaleziono sid!");
+                                AppDiagnostics.Write("[EpicAuthDialog] Znaleziono sid!");
                                 _viewModel?.SetWebViewAuthCode(sid);
                                 return;
                             }
                         }
 
-                        Debug.WriteLine("[EpicAuthDialog] JSON nie zawiera authorizationCode ani sid");
+                        AppDiagnostics.Write("[EpicAuthDialog] JSON nie zawiera authorizationCode ani sid");
                     }
                     catch (Exception invokeEx)
                     {
-                        Debug.WriteLine($"[EpicAuthDialog] Błąd InvokeScript: {invokeEx.Message}");
+                        AppDiagnostics.Write($"[EpicAuthDialog] Błąd InvokeScript: {invokeEx.Message}");
                     }
                 };
 
                 // Czekamy aż adapter WebView będzie gotowy, potem ładujemy URL
                 webView.AdapterCreated += async (sender, e) =>
                 {
-                    Debug.WriteLine("[EpicAuthDialog] NativeWebView zainicjalizowany pomyślnie – ładuję URL");
+                    AppDiagnostics.Write("[EpicAuthDialog] NativeWebView zainicjalizowany pomyślnie - ładuję URL");
 
                     if (_viewModel != null)
-                        _viewModel.WebViewStatus = "Zaloguj się na swoje konto Epic Games";
+                        _viewModel.ShowSignInStatus();
 
                     await Task.Delay(100);
-                    Debug.WriteLine($"[EpicAuthDialog] Ładowanie URL: {browserUrl}");
+                    AppDiagnostics.Write($"[EpicAuthDialog] Ładowanie URL: {browserUrl}");
                     webView.Source = new Uri(browserUrl);
                 };
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[EpicAuthDialog] Wyjątek: {ex.Message}");
+                AppDiagnostics.Write($"[EpicAuthDialog] Wyjątek: {ex.Message}");
                 _viewModel?.FallbackToManualMode();
             }
         }
@@ -176,18 +176,7 @@ namespace SUSModder.Views
         /// </summary>
         private void OnLegendaryLinkClick(object? sender, Avalonia.Input.PointerPressedEventArgs e)
         {
-            try
-            {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = "https://github.com/derrod/legendary",
-                    UseShellExecute = true
-                });
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"[EpicAuthDialog] Błąd otwierania linku: {ex.Message}");
-            }
+            Services.Desktop.OpenUrl("https://github.com/derrod/legendary");
         }
 
         /// <summary>
@@ -195,20 +184,9 @@ namespace SUSModder.Views
         /// </summary>
         private void OnOpenInExternalBrowser(object? sender, Avalonia.Input.PointerPressedEventArgs e)
         {
-            try
+            if (_viewModel != null)
             {
-                if (_viewModel != null)
-                {
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = _viewModel.BrowserUrl,
-                        UseShellExecute = true
-                    });
-                }
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"[EpicAuthDialog] Błąd otwierania przeglądarki: {ex.Message}");
+                Services.Desktop.OpenUrl(_viewModel.BrowserUrl);
             }
         }
 
@@ -221,7 +199,7 @@ namespace SUSModder.Views
             try
             {
                 var uri = e.Request!;
-                Debug.WriteLine($"[EpicAuthDialog] Nawigacja do: {uri?.Host}{uri?.PathAndQuery}");
+                AppDiagnostics.Write($"[EpicAuthDialog] Nawigacja do: {uri?.Host}{uri?.AbsolutePath}");
 
                 if (uri == null) return;
 
@@ -234,14 +212,14 @@ namespace SUSModder.Views
 
                     if (!string.IsNullOrWhiteSpace(authCode))
                     {
-                        Debug.WriteLine($"[EpicAuthDialog] Przechwycono kod z localhost: {authCode.Substring(0, Math.Min(10, authCode.Length))}...");
+                        AppDiagnostics.Write($"[EpicAuthDialog] Przechwycono kod z localhost: (długość: {authCode.Length})");
                         _viewModel?.SetWebViewAuthCode(authCode);
                     }
                 }
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[EpicAuthDialog] Błąd nawigacji: {ex.Message}");
+                AppDiagnostics.Write($"[EpicAuthDialog] Błąd nawigacji: {ex.Message}");
             }
         }
     }

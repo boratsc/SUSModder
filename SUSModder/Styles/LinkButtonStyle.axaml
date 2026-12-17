@@ -3,7 +3,7 @@
 
     <!-- Styl dla przycisku linkowego -->
     <Style Selector="Button.link">
-        <Setter Property="Foreground" Value="#80CFFF"/>
+        <Setter Property="Foreground" Value="{DynamicResource LinkBrush}"/>
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
@@ -18,7 +18,7 @@
 
     <!-- Link button hover effect -->
     <Style Selector="Button.link:pointerover">
-        <Setter Property="Foreground" Value="#B0DFFF"/>
+        <Setter Property="Foreground" Value="{DynamicResource LinkHoverBrush}"/>
     </Style>
 
     <!-- Link button disabled state -->

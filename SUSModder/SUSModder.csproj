@@ -30,27 +30,25 @@
   <ItemGroup>
     <AvaloniaResource Include="Themes\*.axaml" />
     <AvaloniaResource Include="Styles\*.axaml" />
-    <!-- SkeletonCard.axaml to Styles; UserControl ModCard kompilowany jako AvaloniaXaml -->
-    <AvaloniaResource Include="Controls\SkeletonCard.axaml" />
+    <!-- UserControl ModCard kompilowany jako AvaloniaXaml -->
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="12.1.4" />
-    <PackageReference Include="Avalonia.Desktop" Version="12.1.4" />
-    <PackageReference Include="Avalonia.Labs.Panels" Version="12.0.2" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.4" />
-    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.4" />
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
     <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3">
       <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
     </PackageReference>
     <PackageReference Include="EmojiToolkit" Version="17.0.0" />
-    <PackageReference Include="ReactiveUI.Avalonia.Reactive" Version="12.1.6" />
-    <PackageReference Include="FluentIcons.Avalonia" Version="2.1.344" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.13" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.13" />
-    <PackageReference Include="Xaml.Behaviors.Avalonia" Version="12.0.7" />
+    <PackageReference Include="ReactiveUI.Avalonia.Reactive" Version="12.1.9" />
+    <PackageReference Include="FluentIcons.Avalonia" Version="2.1.345" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
+    <PackageReference Include="Xaml.Behaviors.Avalonia" Version="12.2.0" />
     <PackageReference Include="Velopack" Version="1.2.161" />
-    <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.1" />
+    <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
   </ItemGroup>
   <ItemGroup>
     <AvaloniaXaml Remove="styles\*.axaml" />
@@ -77,13 +75,12 @@
     <ProjectReference Include="..\SUSModder.Core\SUSModder.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Seamy startu (jedna instancja języka) weryfikowane przez testy realnej konfiguracji. -->
+    <InternalsVisibleTo Include="SUSModder.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <AvaloniaResource Update="Styles\LinkButtonStyle.axaml">
       <SubType>Designer</SubType>
     </AvaloniaResource>
-  </ItemGroup>
-  <ItemGroup>
-    <Compile Update="Views\VelopackUpdateDialog.axaml.cs">
-      <DependentUpon>VelopackUpdateDialog.axaml</DependentUpon>
-    </Compile>
   </ItemGroup>
 </Project>

@@ -6,6 +6,8 @@ namespace SUSModder.E2E.Tests;
 /// Shared E2E test context — paths, cleanup, artifact management.
 /// All E2E tests use isolated directories under the test root.
 /// Set SUSMODDER_E2E_ROOT to override, otherwise uses %TEMP%\SUSModder-E2E-Tests.
+/// The root is rejected when it is a drive root, a Steam game folder, Program Files/Windows or %APPDATA%
+/// (real mods and app data live there). Each context cleans only its own run directory.
 /// Set SUSMODDER_E2E_NO_CLEANUP=1 to keep artifacts after tests.
 /// </summary>
 public sealed class E2ETestContext : IDisposable
@@ -16,6 +18,7 @@ public sealed class E2ETestContext : IDisposable
     public string ExtractDir { get; }
     public string InstallDir { get; }
     public string LogsDir { get; }
+    public string RunDir { get; }
     public bool NoCleanup { get; }
 
     public E2ETestContext(string? testSuiteName = null)
@@ -25,14 +28,22 @@ public sealed class E2ETestContext : IDisposable
             ? envRoot
             : Path.Combine(Path.GetTempPath(), "SUSModder-E2E-Tests");
 
+        RootDir = Path.GetFullPath(RootDir);
+        // Testy instalują i kasują pliki: nigdy w katalogu gry, Program Files, %APPDATA% ani w korzeniu dysku.
+        if (string.Equals(RootDir.TrimEnd('\\', '/'), Path.GetPathRoot(RootDir)?.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase)
+            || ModsInstallPathGuard.IsSteamGameInstallPath(RootDir)
+            || ModsInstallPathGuard.IsUnderProtectedSystemDirectory(RootDir)
+            || RootDir.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"SUSMODDER_E2E_ROOT is not a safe test directory: {RootDir}");
+
         NoCleanup = Environment.GetEnvironmentVariable("SUSMODDER_E2E_NO_CLEANUP") == "1";
 
         var suiteDir = string.IsNullOrWhiteSpace(testSuiteName)
             ? RootDir
             : Path.Combine(RootDir, testSuiteName);
 
-        var timestamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmss");
-        var runDir = Path.Combine(suiteDir, timestamp);
+        // Unikalny katalog na instancję kontekstu: klasy testów idą równolegle i sprzątają tylko swoje.
+        var runDir = RunDir = Path.Combine(suiteDir, $"{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..8]}");
 
         ArtifactsDir = Path.Combine(runDir, "artifacts");
         DownloadsDir = Path.Combine(runDir, "downloads");
@@ -73,11 +84,11 @@ public sealed class E2ETestContext : IDisposable
 
     public void Dispose()
     {
-        if (!NoCleanup && Directory.Exists(RootDir))
+        if (!NoCleanup && Directory.Exists(RunDir))
         {
             try
             {
-                Directory.Delete(RootDir, true);
+                Directory.Delete(RunDir, true);
             }
             catch
             {

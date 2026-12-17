@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Diagnostics;
+using SUSModder.Core.Services;
 using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.GameIntegration;
@@ -303,18 +304,10 @@ internal sealed class IsolatedEpicVersionManager : EpicVersionManager, IIsolated
         string.Equals(candidate, root, StringComparison.OrdinalIgnoreCase) ||
         candidate.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Porównanie pełnych ścieżek Windows (bez rozróżniania wielkości liter); błąd ścieżki = brak zgodności.</summary>
+    /// <summary>Porównanie ścieżek — deleguje do jedynej implementacji <see cref="InstallTargetBinding.Matches"/> (fail closed).</summary>
     private static bool PathsEqual(string left, string right)
-    {
-        try
-        {
-            return string.Equals(SafeFullPath(left), SafeFullPath(right), StringComparison.OrdinalIgnoreCase);
-        }
-        catch (Exception)
-        {
-            return false;
-        }
-    }
+        => !string.IsNullOrWhiteSpace(left) && !string.IsNullOrWhiteSpace(right) &&
+           InstallTargetBinding.Matches(left, right);
 
     /// <summary>Ten sam appId, dla którego base manager liczy rejestrację i metadane.</summary>
     private const string EpicAppId = "963137e4c29d4c79a81323b8fab03a40";

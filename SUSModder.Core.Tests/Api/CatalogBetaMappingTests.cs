@@ -4,9 +4,10 @@ using System.Text;
 using Microsoft.Extensions.Configuration;
 using SUSModder.Core.Api;
 using SUSModder.Core.Api.Models;
-using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+
+using NullDiagnosticsOutput = SUSModder.Core.Tests.Support.NullDiagnosticsOutput;
 
 namespace SUSModder.Core.Tests.Api;
 
@@ -237,7 +238,7 @@ public class CatalogBetaMappingTests
             })
             .Build();
 
-        return new SUSModderApiClient(configuration, new NullDiagnostics(), httpClient);
+        return new SUSModderApiClient(configuration, new NullDiagnosticsOutput(), httpClient);
     }
 
     [Fact]
@@ -256,7 +257,7 @@ public class CatalogBetaMappingTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Configuration:ApiV2BaseUrl"] = "https://example.test/v2" })
             .Build();
-        using var api = new SUSModderApiClient(configuration, new NullDiagnostics(), httpClient);
+        using var api = new SUSModderApiClient(configuration, new NullDiagnosticsOutput(), httpClient);
 
         var result = await api.GetCatalogAsync(ifNoneMatch: "W/\"abc\"", cancellationToken: TestContext.Current.CancellationToken);
 
@@ -264,10 +265,6 @@ public class CatalogBetaMappingTests
         Assert.Equal("W/\"abc\"", sent!.Headers.GetValues("If-None-Match").Single());
     }
 
-    private sealed class NullDiagnostics : IDiagnosticsOutput
-    {
-        public void Write(string message) { }
-    }
 
     private sealed class StubHandler : HttpMessageHandler
     {

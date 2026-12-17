@@ -14,7 +14,7 @@
 
     <Border CornerRadius="12" ClipToBounds="True">
         <Panel>
-            <Image Source="/Assets/splashscreen.jpg"
+            <Image x:Name="SplashImage" Source="/Assets/splashscreen.jpg"
                    Stretch="UniformToFill"
                    HorizontalAlignment="Stretch"
                    VerticalAlignment="Stretch"/>
@@ -23,7 +23,7 @@
             <Border Height="6"
                     VerticalAlignment="Bottom"
                     HorizontalAlignment="Stretch"
-                    Background="#30FFFFFF"
+                    Background="{DynamicResource SplashTrackBrush}"
                     CornerRadius="0,0,12,12">
                 <Border x:Name="ProgressBar"
                         HorizontalAlignment="Left"
@@ -32,9 +32,9 @@
                     <!-- Gradient złota palety: gold → goldHighlight → goldPressed -->
                     <Border.Background>
                         <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
-                            <GradientStop Color="#F7AE27" Offset="0.0" />
-                            <GradientStop Color="#FFCB58" Offset="0.5" />
-                            <GradientStop Color="#DC8D12" Offset="1.0" />
+                            <GradientStop Color="{DynamicResource AccentPrimaryColor}" Offset="0.0" />
+                            <GradientStop Color="{DynamicResource UpdateAlertColor}" Offset="0.5" />
+                            <GradientStop Color="{DynamicResource AccentMutedColor}" Offset="1.0" />
                         </LinearGradientBrush>
                     </Border.Background>
                 </Border>

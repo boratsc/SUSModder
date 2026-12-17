@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+using static SUSModder.Tests.Localization.LocalizationTestHelpers;
 using SUSModder.Core.Diagnostics.Environment;
 using SUSModder.Services.Localization;
 using SUSModder.ViewModels.Helpers;
@@ -56,10 +56,6 @@ public class EnvironmentCheckPresentationTests
 
     private static SelfCheckResult R(string id, SelfCheckStatus status, string code, params (string Key, string Value)[] data) =>
         new(id, status, code, data.ToDictionary(x => x.Key, x => x.Value));
-
-    private static string[] Placeholders(string value) =>
-        Regex.Matches(value, @"\{([A-Za-z0-9_]+)(?:[},:])")
-            .Select(m => m.Groups[1].Value).Distinct().Order().ToArray();
 
     [Fact]
     public void AllDynamicAndStaticKeys_ExistInPlAndEn_WithMatchingPlaceholders()

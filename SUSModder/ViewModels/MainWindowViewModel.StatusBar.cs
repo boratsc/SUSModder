@@ -1,3 +1,5 @@
+using SUSModder.ViewModels.Helpers;
+using SUSModder.Core.Diagnostics;
 using ReactiveUI;
 using SUSModder.Core.Api;
 using SUSModder.Core.Utilities;
@@ -200,13 +202,13 @@ public int AvailableUpdatesCount
             get => _availableUpdatesCount;
             set
             {
-                System.Diagnostics.Debug.WriteLine($"[FAB-DEBUG] AvailableUpdatesCount SET: {_availableUpdatesCount} -> {value}");
+                AppDiagnostics.Write($"[FAB-DEBUG] AvailableUpdatesCount SET: {_availableUpdatesCount} -> {value}");
                 this.RaiseAndSetIfChanged(ref _availableUpdatesCount, value);
                 this.RaisePropertyChanged(nameof(FabHasBadge));
                 this.RaisePropertyChanged(nameof(FabBadgeCount));
                 this.RaisePropertyChanged(nameof(FabBadgeTooltip));
                 this.RaisePropertyChanged(nameof(FabIconSymbol));
-                System.Diagnostics.Debug.WriteLine($"[FAB-DEBUG] After RaisePropertyChanged: FabHasBadge={FabHasBadge}, FabBadgeCount={FabBadgeCount}");
+                AppDiagnostics.Write($"[FAB-DEBUG] After RaisePropertyChanged: FabHasBadge={FabHasBadge}, FabBadgeCount={FabBadgeCount}");
             }
         }
 
@@ -298,7 +300,7 @@ public int AvailableUpdatesCount
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error updating mods statistics: {ex.Message}");
+                AppDiagnostics.Write($"Error updating mods statistics: {ex.Message}");
             }
         }
 
@@ -369,7 +371,7 @@ public int AvailableUpdatesCount
             var modsPath = PathSettings.ModsInstallPath;
             try
             {
-                var measurements = App.GetService<IStorageSizeMeasurementService>();
+                var measurements = App.GetService<StorageSizeMeasurementService>();
                 var result = await measurements.MeasureAsync(modsPath,
                     cancellationToken: _statusBarCts?.Token ?? CancellationToken.None).ConfigureAwait(false);
                 var disk = await Task.Run(() =>
@@ -421,11 +423,7 @@ public int AvailableUpdatesCount
             try
             {
                 // Załaduj konfigurację
-                var configBuilder = new ConfigurationBuilder()
-                    .SetBasePath(SUSModder.Core.Utilities.ApplicationPaths.GetApplicationDirectory())
-                    .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
-
-                var configuration = configBuilder.Build();
+                var configuration = _configuration ?? App.GetService<IConfiguration>();
 
                 var apiBaseUrl = configuration["Configuration:ApiV2BaseUrl"]?.TrimEnd('/');
                 ApiBaseUrl = apiBaseUrl ?? "Nie ustawiono";
@@ -462,7 +460,7 @@ public int AvailableUpdatesCount
                         }
                         catch (Exception ex)
                         {
-                            System.Diagnostics.Debug.WriteLine($"[Icons] Live refresh failed: {ex.Message}");
+                            AppDiagnostics.Write($"[Icons] Live refresh failed: {ex.Message}");
                         }
                     }
 
@@ -479,7 +477,7 @@ public int AvailableUpdatesCount
                             // Bez czekania, ale wyjątek musi być obserwowany (inak UnobservedTaskException).
                             _ = catalogSync.RefreshCompatibilityIfDueAsync(force: false)
                                 .ContinueWith(
-                                    t => System.Diagnostics.Debug.WriteLine(
+                                    t => AppDiagnostics.Write(
                                         $"[Compatibility] Live refresh failed: {t.Exception?.GetBaseException().Message}"),
                                     TaskContinuationOptions.OnlyOnFaulted);
                         }
@@ -509,7 +507,7 @@ public int AvailableUpdatesCount
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"API connection check failed: {ex.Message}");
+                AppDiagnostics.Write($"API connection check failed: {ex.Message}");
                 ApiStatus = ApiConnectionStatus.Offline;
                 LastApiCheck = DateTime.Now;
             }
@@ -527,7 +525,7 @@ public int AvailableUpdatesCount
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error fetching online users: {ex.Message}");
+                AppDiagnostics.Write($"Error fetching online users: {ex.Message}");
                 OnlineUsersCount = 0;
             }
         }
@@ -564,7 +562,7 @@ public int AvailableUpdatesCount
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"Auto-refresh API status error: {ex.Message}");
+                        AppDiagnostics.Write($"Auto-refresh API status error: {ex.Message}");
                     }
                 }
             }, token);
@@ -604,7 +602,7 @@ public int AvailableUpdatesCount
 
                     // Stwórz tooltip
                     var tooltipBuilder = new System.Text.StringBuilder();
-                    tooltipBuilder.AppendLine("Dostępne aktualizacje modów:");
+                    tooltipBuilder.AppendLine(_localizationService.Get("UI.StatusBar.AvailableUpdatesTooltipHeader"));
                     foreach (var update in result.InstalledModUpdates)
                     {
                         tooltipBuilder.AppendLine($"• {update.ModName}");
@@ -639,7 +637,7 @@ public int AvailableUpdatesCount
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error checking for mod updates in status bar: {ex.Message}");
+                AppDiagnostics.Write($"Error checking for mod updates in status bar: {ex.Message}");
                 AvailableUpdatesCount = 0;
                 AvailableUpdatesList.Clear();
                 AvailableUpdatesTooltip = string.Empty;
@@ -673,7 +671,7 @@ public int AvailableUpdatesCount
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"Auto-refresh mod updates error: {ex.Message}");
+                        AppDiagnostics.Write($"Auto-refresh mod updates error: {ex.Message}");
                     }
                 }
             });

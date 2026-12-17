@@ -104,7 +104,7 @@ namespace SUSModder.ViewModels
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[DllInspector] CompatibilityService: {ex.Message}");
+                    AppDiagnostics.Write($"[DllInspector] CompatibilityService: {ex.Message}");
                 }
             }
 
@@ -138,11 +138,6 @@ namespace SUSModder.ViewModels
             this.RaisePropertyChanged(nameof(IsModPanelVisible));
             this.RaisePropertyChanged(nameof(IsDllPanelVisible));
             this.RaisePropertyChanged(nameof(IsBrowserDetailPanelVisible));
-        }
-
-        private void ShowDllModifications()
-        {
-            ActiveBrowserTab = ModBrowserTab.DllAddons;
         }
 
         private void SelectDllMod(ModItem? dllMod)
@@ -250,11 +245,11 @@ namespace SUSModder.ViewModels
                         _browserSession.For(ModBrowserTab.DllAddons).ScrollOffset);
                 }
                 SubscribeToDllAutoUpdateChanges();
-                System.Diagnostics.Debug.WriteLine($"Loaded {DllMods.Count} DLL mods");
+                AppDiagnostics.Write($"Loaded {DllMods.Count} DLL mods");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error loading DLL mods: {ex.Message}");
+                AppDiagnostics.Write($"Error loading DLL mods: {ex.Message}");
             }
         }
 
@@ -389,7 +384,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error loading DLL targets: {ex.Message}");
+                AppDiagnostics.Write($"Error loading DLL targets: {ex.Message}");
             }
             finally
             {
@@ -497,7 +492,6 @@ namespace SUSModder.ViewModels
             this.RaisePropertyChanged(nameof(IsDllPanelVisible));
             this.RaisePropertyChanged(nameof(IsBrowserDetailPanelVisible));
             this.RaisePropertyChanged(nameof(SelectedDllModName));
-            this.RaisePropertyChanged(nameof(SelectedDllModPngFileName));
             this.RaisePropertyChanged(nameof(SelectedDllModVersion));
             this.RaisePropertyChanged(nameof(SelectedDllDescription));
             this.RaisePropertyChanged(nameof(SelectedDllInstalledInText));
@@ -612,16 +606,18 @@ namespace SUSModder.ViewModels
                 }
                 else
                 {
+                    // LastFailureCode to stan współdzielony serwisu: czytamy go od razu po wywołaniu.
                     await ShowErrorDialogAsync(
-                        _localizationService.Get("UI.DllManager.InstallFailed"),
+                        MapDownloadVerificationMessage(_dllModificationService.LastFailureCode)
+                            ?? _localizationService.Get("UI.DllManager.InstallFailed"),
                         _localizationService.Get("UI.DllManager.InstallTitle"));
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error installing DLL: {ex.Message}");
+                AppDiagnostics.Write($"Error installing DLL: {ex.Message}");
                 await ShowErrorDialogAsync(
-                    _localizationService.GetFormatted("UI.DllManager.InstallError", ex.Message),
+                    _localizationService.Get("UI.DllManager.InstallError"),
                     _localizationService.Get("UI.DllManager.InstallTitle"));
             }
             finally { NotifyStorageFilesChanged(); }
@@ -668,9 +664,9 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error uninstalling DLL: {ex.Message}");
+                AppDiagnostics.Write($"Error uninstalling DLL: {ex.Message}");
                 await ShowErrorDialogAsync(
-                    _localizationService.GetFormatted("UI.DllManager.UninstallError", ex.Message),
+                    _localizationService.Get("UI.DllManager.UninstallError"),
                     _localizationService.Get("UI.DllManager.UninstallTitle"));
             }
             finally { NotifyStorageFilesChanged(); }
@@ -750,7 +746,7 @@ namespace SUSModder.ViewModels
                 var updatedCount = await InstallationMapManager.SetDllAutoUpdateAsync(
                     dllItem.Id, fullMods, enabled);
 
-                System.Diagnostics.Debug.WriteLine(
+                AppDiagnostics.Write(
                     $"[DllAutoUpdate] Toggle {dllItem.Name} → {(enabled ? "ON" : "OFF")} ({updatedCount} lokalizacji)");
 
                 // Odśwież stan w UI
@@ -760,7 +756,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[DllAutoUpdate] Error toggling {dllItem.Name}: {ex.Message}");
+                AppDiagnostics.Write($"[DllAutoUpdate] Error toggling {dllItem.Name}: {ex.Message}");
             }
         }
 

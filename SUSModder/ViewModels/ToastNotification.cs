@@ -147,18 +147,6 @@ namespace SUSModder.ViewModels
             _ => "#2196F3"
         };
 
-        /// <summary>
-        /// Kolor tła na podstawie typu (lekko przezroczysty).
-        /// </summary>
-        public string BackgroundColor => Type switch
-        {
-            ToastType.Success => "#1A4CAF50",
-            ToastType.Warning => "#1AFF9800",
-            ToastType.Error => "#1AF44336",
-            ToastType.Info => "#1A2196F3",
-            ToastType.Chat => "#1AF7AE27",
-            _ => "#1A2196F3"
-        };
 
         public ToastNotification()
         {

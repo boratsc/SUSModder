@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reactive;
@@ -34,25 +33,46 @@ namespace SUSModder.ViewModels
         /// </summary>
         public async void LaunchModById(int modId)
         {
-            var configService = new ConfigService();
-            var configs = configService.LoadConfig();
-            var modConfig = configs.FirstOrDefault(c => c.Id == modId);
+            // SUS-49 C5: async void z zasobnika; wyjątek (np. odczyt bazy) to dialog, nie zamknięcie aplikacji.
+            try
+            {
+                var configService = new ConfigService();
+                var configs = configService.LoadConfig();
+                var modConfig = configs.FirstOrDefault(c => c.Id == modId);
 
-            if (modConfig == null)
-                return;
+                if (modConfig == null)
+                    return;
 
-            // Znajdź ModItem pasujący do konfiguracji
-            var modItem = Mods?.FirstOrDefault(m =>
-                m.Name == modConfig.ModName && m.ModType == modConfig.ModType);
+                // Znajdź ModItem pasujący do konfiguracji
+                var modItem = Mods?.FirstOrDefault(m =>
+                    m.Name == modConfig.ModName && m.ModType == modConfig.ModType);
 
-            if (modItem == null)
-                return;
+                if (modItem == null)
+                    return;
 
-            SelectedMod = modItem;
-            await LaunchModItemAsync(modItem);
+                SelectedMod = modItem;
+                await LaunchModItemAsync(modItem);
+            }
+            catch (Exception ex)
+            {
+                HandleCommandError(ex);
+            }
         }
 
-        private void Launch() => _ = LaunchModItemAsync(SelectedMod);
+        // SUS-49 C5: wcześniej Task z odrzuconym wynikiem gubił wyjątek z prologu (kliknięcie bez reakcji).
+        // Create zamiast CreateFromTask: start gry trwa (obserwacja procesu), a CreateFromTask wyłączyłby
+        // „Uruchom" na ten czas dla każdego moda, nie tylko uruchamianego.
+        private async void Launch()
+        {
+            try
+            {
+                await LaunchModItemAsync(SelectedMod);
+            }
+            catch (Exception ex)
+            {
+                HandleCommandError(ex);
+            }
+        }
 
         private ReactiveCommand<ModItem, Unit>? _quickLaunchCommand;
 
@@ -61,19 +81,21 @@ namespace SUSModder.ViewModels
         /// bez zmieniania zaznaczenia (nie otwiera panelu szczegółów).
         /// </summary>
         public ReactiveCommand<ModItem, Unit> QuickLaunchCommand =>
-            _quickLaunchCommand ??= ReactiveCommand.CreateFromTask<ModItem>(async mod =>
+            _quickLaunchCommand ??= ReportingErrors(ReactiveCommand.CreateFromTask<ModItem>(async mod =>
             {
                 if (mod is null || mod.IsInstalling)
                     return;
                 await LaunchModItemAsync(mod);
-            });
+            }));
 
         internal async Task LaunchModItemAsync(ModItem? modItem)
         {
             // 1) Walidacja wyboru
             if (modItem == null)
             {
-                await ShowErrorDialogAsync("Nie wybrano wersji gry do uruchomienia.", "Błąd");
+                await ShowErrorDialogAsync(
+                    _localizationService.Get("GameLaunch.NoModSelected"),
+                    _localizationService.Get("Dialogs.Error.Title"));
                 return;
             }
 
@@ -84,7 +106,9 @@ namespace SUSModder.ViewModels
 
             if (modConfig == null)
             {
-                await ShowErrorDialogAsync("Brak wybranej wersji do uruchomienia.", "Błąd");
+                await ShowErrorDialogAsync(
+                    _localizationService.Get("GameLaunch.NoVersionSelected"),
+                    _localizationService.Get("Dialogs.Error.Title"));
                 return;
             }
 
@@ -103,7 +127,9 @@ namespace SUSModder.ViewModels
                 modConfig = configService.LoadConfig().FirstOrDefault(c => c.ModName == modItem.Name);
                 if (modConfig == null)
                 {
-                    await ShowErrorDialogAsync("Brak wybranej wersji do uruchomienia.", "Błąd");
+                    await ShowErrorDialogAsync(
+                        _localizationService.Get("GameLaunch.NoVersionSelected"),
+                        _localizationService.Get("Dialogs.Error.Title"));
                     return;
                 }
             }
@@ -111,7 +137,9 @@ namespace SUSModder.ViewModels
             // Sprawdź czy mod jest zainstalowany
             if (string.IsNullOrEmpty(modConfig.InstallPath))
             {
-                await ShowErrorDialogAsync("Wybrany mod nie jest zainstalowany.", "Błąd");
+                await ShowErrorDialogAsync(
+                    _localizationService.Get("GameLaunch.ModNotInstalled"),
+                    _localizationService.Get("Dialogs.Error.Title"));
                 return;
             }
 
@@ -133,37 +161,45 @@ namespace SUSModder.ViewModels
         /// </summary>
         private async Task ContinueLaunchAsync(ModItem currentSelectedMod, ModConfiguration modConfig, string mode)
         {
-            // 2) Włączamy UI „busy"
-            currentSelectedMod.ShowProgress = true;
-            currentSelectedMod.IsInstalling = true; // Używamy tej flagi do wyłączenia przycisków
-
-            var statsChoice = await HandleSUStatsChoice(modConfig);
-            await RemoveApiSetFileIfExists(modConfig);
-
-            if (statsChoice == null)
+            // SUS-49 C2: ta sama rezerwacja co instalacja/aktualizacja/odinstalowanie. Bez niej uruchomienie z
+            // zasobnika startowało grę z katalogu w trakcie podmiany, a na końcu gasiło cudzą flagę zajętości.
+            // Runner trzyma kartę „busy" (przyciski wyłączone) i zwalnia rezerwację przy każdym wyjściu,
+            // także po anulowaniu decyzji SUStats.
+            await Operations.RunAsync(new ModItemOperationTarget(currentSelectedMod), new OperationOptions
             {
-                // Użytkownik anulował - przerwij uruchamianie
-                currentSelectedMod.ShowProgress = false;
-                currentSelectedMod.InstallProgress = 0;
-                currentSelectedMod.InstallStatusMessage = string.Empty;
-                currentSelectedMod.IsInstalling = false;
-                return;
-            }
+                OnBusy = () =>
+                {
+                    ToastService.ShowWarning(_localizationService.Get("ModOperations.ModBusy"));
+                    return Task.CompletedTask;
+                },
+                OnError = _ => ShowErrorDialogAsync(
+                    _localizationService.Get("GameLaunch.LaunchError"),
+                    _localizationService.Get("Dialogs.Error.Title"))
+            }, async () =>
+            {
+                var statsChoice = await HandleSUStatsChoice(modConfig);
 
-            if (statsChoice.Value)
-            {
-                // Użytkownik chce statystyki - utwórz plik
-                await CreateApiSetFileIfNeeded(modConfig);
-            }
-            else
-            {
-                // Użytkownik nie chce statystyk - usuń plik i wyczyść wybór
+                if (statsChoice == null)
+                {
+                    // Użytkownik anulował - przerwij uruchamianie (runner zdejmuje stan „busy")
+                    return OperationOutcome.Cancelled;
+                }
+
+                // Dopiero po decyzji: anulowanie nie może kasować istniejącego ApiSet.ini.
                 await RemoveApiSetFileIfExists(modConfig);
-                ClearSUStatsSelection();
-            }
 
-            try
-            {
+                if (statsChoice.Value)
+                {
+                    // Użytkownik chce statystyk - utwórz plik
+                    await CreateApiSetFileIfNeeded(modConfig);
+                }
+                else
+                {
+                    // Użytkownik nie chce statystyk - usuń plik i wyczyść wybór
+                    await RemoveApiSetFileIfExists(modConfig);
+                    ClearSUStatsSelection();
+                }
+
                 // 3) Ustalamy tryb uruchomienia
                 if (mode.Equals("epic", StringComparison.OrdinalIgnoreCase))
                 {
@@ -173,21 +209,9 @@ namespace SUSModder.ViewModels
                 {
                     await LaunchSteamGameAsync(currentSelectedMod, modConfig);
                 }
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[Launch] Exception: {ex.Message}");
-                await ShowErrorDialogAsync($"Błąd podczas uruchamiania gry: {ex.Message}", "Błąd uruchamiania");
-            }
-            finally
-            {
-                // 6) Wyłączamy UI „busy"
-                currentSelectedMod.ShowProgress = false;
-                currentSelectedMod.InstallProgress = 0;
-                currentSelectedMod.InstallStatusMessage = string.Empty;
-                currentSelectedMod.DownloadSpeed = null;
-                currentSelectedMod.IsInstalling = false;
-            }
+
+                return OperationOutcome.Succeeded;
+            });
         }
 
         /// <summary>
@@ -209,7 +233,7 @@ namespace SUSModder.ViewModels
 
             var diagnosticsOutput = new UIDiagnosticsOutput((message) =>
             {
-                System.Diagnostics.Debug.WriteLine($"[Launch Epic] {message}");
+                AppDiagnostics.Write($"[Launch Epic] {message}");
             });
 
             var epicUserInteraction = new EpicUserInteractionAdapter(_userInteractionService);
@@ -250,7 +274,7 @@ namespace SUSModder.ViewModels
             epicManager.LegendaryOutput += (message) =>
             {
                 Dispatcher.UIThread.InvokeAsync(() =>
-                    System.Diagnostics.Debug.WriteLine($"[Legendary] {message}")
+                    AppDiagnostics.Write($"[Legendary] {message}")
                 );
             };
 
@@ -296,7 +320,7 @@ namespace SUSModder.ViewModels
                     }
                     catch (Exception ex)
                     {
-                        Debug.WriteLine($"[Launch Epic] Prepare failed: {ex.Message}");
+                        AppDiagnostics.Write($"[Launch Epic] Prepare failed: {ex.Message}");
                     }
 
                     var failed = new LaunchResult
@@ -365,7 +389,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[Launch Epic] Supervisor failed: {ex.Message}");
+                AppDiagnostics.Write($"[Launch Epic] Supervisor failed: {ex.Message}");
 
                 var result = new LaunchResult
                 {
@@ -449,7 +473,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[Launch Steam] Supervisor failed: {ex.Message}");
+                AppDiagnostics.Write($"[Launch Steam] Supervisor failed: {ex.Message}");
 
                 var result = new LaunchResult
                 {
@@ -481,7 +505,7 @@ namespace SUSModder.ViewModels
             try
             {
                 var dialog = new EpicErrorDialog(modName, logContent);
-                var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                var mainWindow = Services.Desktop.GetMainWindow();
 
                 if (mainWindow != null)
                 {
@@ -490,9 +514,11 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error showing Epic error dialog: {ex.Message}");
+                AppDiagnostics.Write($"Error showing Epic error dialog: {ex.Message}");
                 // Fallback - pokaż standardowy dialog błędu
-                await ShowErrorDialogAsync($"Błąd uruchamiania gry Epic: {ex.Message}\n\nLog:\n{logContent}", "Błąd Epic Games");
+                await ShowErrorDialogAsync(
+                    string.Format(_localizationService.Get("GameLaunch.EpicLaunchError"), logContent),
+                    _localizationService.Get("GameLaunch.EpicErrorTitle"));
             }
         }
 
@@ -505,7 +531,7 @@ namespace SUSModder.ViewModels
                 // Sprawdź czy użytkownik wybrał jakiś serwer SUStats
                 if (!SUStatsConfigViewModel.HasSelectedServer)
                 {
-                    System.Diagnostics.Debug.WriteLine("[ApiSet] ⚠️ Brak wybranego serwera SUStats - pomijam tworzenie ApiSet.ini");
+                    AppDiagnostics.Write("[ApiSet] ⚠️ Brak wybranego serwera SUStats - pomijam tworzenie ApiSet.ini");
                     return;
                 }
 
@@ -513,23 +539,23 @@ namespace SUSModder.ViewModels
                 var serverData = SUStatsConfigViewModel.GetSelectedServerData();
                 if (!serverData.HasValue)
                 {
-                    System.Diagnostics.Debug.WriteLine("[ApiSet] ❌ Nie udało się pobrać danych wybranego serwera");
+                    AppDiagnostics.Write("[ApiSet] ❌ Nie udało się pobrać danych wybranego serwera");
                     return;
                 }
 
                 var (id, serverName, token, secret, endpoint) = serverData.Value;
-                System.Diagnostics.Debug.WriteLine($"[ApiSet] 📊 Tworzenie konfiguracji SUStats dla serwera: {serverName}");
+                AppDiagnostics.Write($"[ApiSet] 📊 Tworzenie konfiguracji SUStats dla serwera: {serverName}");
 
                 // Sprawdź czy mod jest zainstalowany
                 if (string.IsNullOrEmpty(modConfig.InstallPath))
                 {
-                    System.Diagnostics.Debug.WriteLine("[ApiSet] ❌ Mod nie jest zainstalowany - brak ścieżki instalacji");
+                    AppDiagnostics.Write("[ApiSet] ❌ Mod nie jest zainstalowany - brak ścieżki instalacji");
                     return;
                 }
 
                 if (!Directory.Exists(modConfig.InstallPath))
                 {
-                    System.Diagnostics.Debug.WriteLine($"[ApiSet] ❌ Katalog moda nie istnieje: {modConfig.InstallPath}");
+                    AppDiagnostics.Write($"[ApiSet] ❌ Katalog moda nie istnieje: {modConfig.InstallPath}");
                     return;
                 }
 
@@ -538,34 +564,34 @@ namespace SUSModder.ViewModels
                 
                 // Stwórz ścieżkę do BepInEx\plugins
                 string bepInExPluginsPath = Path.Combine(actualModPath, "BepInEx", "plugins");
-                System.Diagnostics.Debug.WriteLine($"[ApiSet] 📁 Ścieżka BepInEx\\plugins: {bepInExPluginsPath}");
+                AppDiagnostics.Write($"[ApiSet] 📁 Ścieżka BepInEx\\plugins: {bepInExPluginsPath}");
 
                 // Sprawdź czy katalog BepInEx\plugins istnieje
                 if (!Directory.Exists(bepInExPluginsPath))
                 {
-                    System.Diagnostics.Debug.WriteLine($"[ApiSet] ⚠️ Katalog BepInEx\\plugins nie istnieje: {bepInExPluginsPath}");
-                    System.Diagnostics.Debug.WriteLine("[ApiSet] 📁 Tworzenie katalogu BepInEx\\plugins...");
+                    AppDiagnostics.Write($"[ApiSet] ⚠️ Katalog BepInEx\\plugins nie istnieje: {bepInExPluginsPath}");
+                    AppDiagnostics.Write("[ApiSet] 📁 Tworzenie katalogu BepInEx\\plugins...");
 
                     try
                     {
                         Directory.CreateDirectory(bepInExPluginsPath);
-                        System.Diagnostics.Debug.WriteLine("[ApiSet] ✅ Katalog BepInEx\\plugins utworzony pomyślnie");
+                        AppDiagnostics.Write("[ApiSet] ✅ Katalog BepInEx\\plugins utworzony pomyślnie");
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"[ApiSet] ❌ Nie udało się utworzyć katalogu BepInEx\\plugins: {ex.Message}");
+                        AppDiagnostics.Write($"[ApiSet] ❌ Nie udało się utworzyć katalogu BepInEx\\plugins: {ex.Message}");
                         return;
                     }
                 }
 
                 // Ścieżka do pliku ApiSet.ini
                 string apiSetPath = Path.Combine(bepInExPluginsPath, "ApiSet.ini");
-                System.Diagnostics.Debug.WriteLine($"[ApiSet] 📄 Ścieżka pliku ApiSet.ini: {apiSetPath}");
+                AppDiagnostics.Write($"[ApiSet] 📄 Ścieżka pliku ApiSet.ini: {apiSetPath}");
 
                 // Diagnostics output do logowania
                 var diagnosticsOutput = new UIDiagnosticsOutput((message) =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"[ApiSet] {message}");
+                    AppDiagnostics.Write($"[ApiSet] {message}");
                 });
 
                 // Zapisz plik ApiSet.ini - używamy ApiSetManager z Core
@@ -581,18 +607,18 @@ namespace SUSModder.ViewModels
 
                 if (success)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[ApiSet] ✅ Konfiguracja SUStats zapisana pomyślnie");
-                    System.Diagnostics.Debug.WriteLine($"[ApiSet] 🎯 Serwer: {serverName}");
-                    System.Diagnostics.Debug.WriteLine($"[ApiSet] 📍 Lokalizacja: {apiSetPath}");
+                    AppDiagnostics.Write($"[ApiSet] ✅ Konfiguracja SUStats zapisana pomyślnie");
+                    AppDiagnostics.Write($"[ApiSet] 🎯 Serwer: {serverName}");
+                    AppDiagnostics.Write($"[ApiSet] 📍 Lokalizacja: {apiSetPath}");
                 }
                 else
                 {
-                    System.Diagnostics.Debug.WriteLine($"[ApiSet] ❌ Nie udało się zapisać konfiguracji SUStats");
+                    AppDiagnostics.Write($"[ApiSet] ❌ Nie udało się zapisać konfiguracji SUStats");
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[ApiSet] ❌ BŁĄD podczas tworzenia ApiSet.ini: {ex.Message}");
+                AppDiagnostics.Write($"[ApiSet] ❌ BŁĄD podczas tworzenia ApiSet.ini: {ex.Message}");
             }
         }
 
@@ -600,18 +626,18 @@ namespace SUSModder.ViewModels
         {
             try
             {
-                System.Diagnostics.Debug.WriteLine("[ApiSet] 🗑️ Sprawdzanie czy usunąć plik ApiSet.ini...");
+                AppDiagnostics.Write("[ApiSet] 🗑️ Sprawdzanie czy usunąć plik ApiSet.ini...");
 
                 // Sprawdź czy mod jest zainstalowany
                 if (string.IsNullOrEmpty(modConfig.InstallPath))
                 {
-                    System.Diagnostics.Debug.WriteLine("[ApiSet] ⚠️ Mod nie jest zainstalowany - brak ścieżki instalacji");
+                    AppDiagnostics.Write("[ApiSet] ⚠️ Mod nie jest zainstalowany - brak ścieżki instalacji");
                     return;
                 }
 
                 if (!Directory.Exists(modConfig.InstallPath))
                 {
-                    System.Diagnostics.Debug.WriteLine($"[ApiSet] ⚠️ Katalog moda nie istnieje: {modConfig.InstallPath}");
+                    AppDiagnostics.Write($"[ApiSet] ⚠️ Katalog moda nie istnieje: {modConfig.InstallPath}");
                     return;
                 }
 
@@ -622,12 +648,12 @@ namespace SUSModder.ViewModels
                 string bepInExPluginsPath = Path.Combine(actualModPath, "BepInEx", "plugins");
                 string apiSetPath = Path.Combine(bepInExPluginsPath, "ApiSet.ini");
 
-                System.Diagnostics.Debug.WriteLine($"[ApiSet] 📄 Sprawdzanie pliku: {apiSetPath}");
+                AppDiagnostics.Write($"[ApiSet] 📄 Sprawdzanie pliku: {apiSetPath}");
 
                 // Diagnostics output do logowania
                 var diagnosticsOutput = new UIDiagnosticsOutput((message) =>
                 {
-                    System.Diagnostics.Debug.WriteLine($"[ApiSet] {message}");
+                    AppDiagnostics.Write($"[ApiSet] {message}");
                 });
 
                 // Usuń plik ApiSet.ini jeśli istnieje - używamy ApiSetManager z Core
@@ -640,16 +666,16 @@ namespace SUSModder.ViewModels
 
                 if (success)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[ApiSet] ✅ Operacja usuwania zakończona pomyślnie");
+                    AppDiagnostics.Write($"[ApiSet] ✅ Operacja usuwania zakończona pomyślnie");
                 }
                 else
                 {
-                    System.Diagnostics.Debug.WriteLine($"[ApiSet] ❌ Nie udało się usunąć pliku ApiSet.ini");
+                    AppDiagnostics.Write($"[ApiSet] ❌ Nie udało się usunąć pliku ApiSet.ini");
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[ApiSet] ❌ BŁĄD podczas usuwania ApiSet.ini: {ex.Message}");
+                AppDiagnostics.Write($"[ApiSet] ❌ BŁĄD podczas usuwania ApiSet.ini: {ex.Message}");
             }
         }
 
@@ -660,7 +686,7 @@ namespace SUSModder.ViewModels
                 // Sprawdź czy użytkownik wybrał jakiś serwer SUStats
                 if (!SUStatsConfigViewModel.HasSelectedServer)
                 {
-                    System.Diagnostics.Debug.WriteLine("[SUStats Choice] ⚠️ Brak wybranego serwera SUStats - pomijam dialog");
+                    AppDiagnostics.Write("[SUStats Choice] ⚠️ Brak wybranego serwera SUStats - pomijam dialog");
                     return true; // Kontynuuj bez statystyk
                 }
 
@@ -668,16 +694,16 @@ namespace SUSModder.ViewModels
                 var serverData = SUStatsConfigViewModel.GetSelectedServerData();
                 if (!serverData.HasValue)
                 {
-                    System.Diagnostics.Debug.WriteLine("[SUStats Choice] ❌ Nie udało się pobrać danych serwera");
+                    AppDiagnostics.Write("[SUStats Choice] ❌ Nie udało się pobrać danych serwera");
                     return true; // Kontynuuj bez statystyk
                 }
 
                 var (id, serverName, token, secret, endpoint) = serverData.Value;
-                System.Diagnostics.Debug.WriteLine($"[SUStats Choice] 🤔 Pokazuję dialog wyboru dla serwera: {serverName}");
+                AppDiagnostics.Write($"[SUStats Choice] 🤔 Pokazuję dialog wyboru dla serwera: {serverName}");
 
                 // Pokaż dialog wyboru
                 var dialog = new SUStatsConfirmDialog(serverName);
-                var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+                var mainWindow = Services.Desktop.GetMainWindow();
 
                 if (mainWindow != null)
                 {
@@ -687,18 +713,18 @@ namespace SUSModder.ViewModels
                     {
                         if (dialog.UseStats)
                         {
-                            System.Diagnostics.Debug.WriteLine($"[SUStats Choice] ✅ Użytkownik wybrał: TAK - uruchom z statystykami");
+                            AppDiagnostics.Write($"[SUStats Choice] ✅ Użytkownik wybrał: TAK - uruchom z statystykami");
                             return true;
                         }
                         else
                         {
-                            System.Diagnostics.Debug.WriteLine($"[SUStats Choice] 🗑️ Użytkownik wybrał: NIE - skasuj i uruchom");
+                            AppDiagnostics.Write($"[SUStats Choice] 🗑️ Użytkownik wybrał: NIE - skasuj i uruchom");
                             return false;
                         }
                     }
                     else
                     {
-                        System.Diagnostics.Debug.WriteLine($"[SUStats Choice] ❌ Użytkownik anulował uruchamianie");
+                        AppDiagnostics.Write($"[SUStats Choice] ❌ Użytkownik anulował uruchamianie");
                         return null; // Anulowano
                     }
                 }
@@ -707,7 +733,7 @@ namespace SUSModder.ViewModels
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[SUStats Choice] ❌ BŁĄD podczas obsługi wyboru: {ex.Message}");
+                AppDiagnostics.Write($"[SUStats Choice] ❌ BŁĄD podczas obsługi wyboru: {ex.Message}");
                 return true; // W przypadku błędu - kontynuuj bez statystyk
             }
         }
@@ -794,7 +820,7 @@ namespace SUSModder.ViewModels
         {
             var configService = new ConfigService();
             _loadedConfigs = configService.LoadConfig();
-            GameLocator.TryRegisterSteamVanillaPath(_loadedConfigs, _configuration!, installDirectory);
+            GameLocator.TryRegisterSteamVanillaPath(_loadedConfigs, installDirectory);
             await RefreshModsListAsync(preloadedConfigs: _loadedConfigs);
         }
 
@@ -841,16 +867,16 @@ namespace SUSModder.ViewModels
         {
             try
             {
-                System.Diagnostics.Debug.WriteLine("[SUStats Choice] 🧹 Czyszczenie wyboru serwera SUStats...");
+                AppDiagnostics.Write("[SUStats Choice] 🧹 Czyszczenie wyboru serwera SUStats...");
 
                 // Wyczyść globalny wybór
                 SUStatsConfigViewModel.ClearGlobalSelection();
 
-                System.Diagnostics.Debug.WriteLine("[SUStats Choice] ✅ Wybór serwera SUStats wyczyszczony");
+                AppDiagnostics.Write("[SUStats Choice] ✅ Wybór serwera SUStats wyczyszczony");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[SUStats Choice] ❌ BŁĄD podczas czyszczenia wyboru: {ex.Message}");
+                AppDiagnostics.Write($"[SUStats Choice] ❌ BŁĄD podczas czyszczenia wyboru: {ex.Message}");
             }
         }
 

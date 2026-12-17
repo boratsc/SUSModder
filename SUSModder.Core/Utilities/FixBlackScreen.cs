@@ -9,8 +9,7 @@ namespace SUSModder.Core.Utilities
         // Synchroniczna wersja tylko do operacji na plikach
         public static void ExecuteFixCore()
         {
-            string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            string targetDirectory = Path.Combine(userProfile, @"AppData\LocalLow\Innersloth\Among Us");
+            string targetDirectory = AppPaths.AmongUsData();
 
             if (!Directory.Exists(targetDirectory))
             {
@@ -37,25 +36,5 @@ namespace SUSModder.Core.Utilities
             }
         }
 
-        // Stara wersja z UI - zachowaj dla kompatybilności
-        public static void ExecuteFix(IUserInteraction userInteraction)
-        {
-            bool confirmed = userInteraction.Confirm(
-                "Czy jesteś pewny, że chcesz zrestartować ustawienia gry?",
-                "Potwierdzenie"
-            );
-            if (!confirmed)
-                return;
-
-            try
-            {
-                ExecuteFixCore();
-                userInteraction.ShowInfo("Ustawienia gry zostały zresetowane.", "Sukces");
-            }
-            catch (Exception ex)
-            {
-                userInteraction.ShowError($"Wystąpił błąd podczas resetowania ustawień: {ex.Message}", "Błąd");
-            }
-        }
     }
 }

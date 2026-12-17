@@ -163,7 +163,6 @@ namespace SUSModder.Core.GameIntegration
             LegendaryReleaseInfo? selected = ReadSelectedRelease(settings);
 
             string? expectedSha = selected?.Sha256 ?? PinnedSha256;
-            bool isSelected = selected != null;
 
             string? installedSha = await ComputeInstalledShaAsync(ct);
             if (installedSha == null)
@@ -315,7 +314,7 @@ namespace SUSModder.Core.GameIntegration
             try
             {
                 RestorePrevious(_executablePath, _previousPath);
-                System.Diagnostics.Debug.WriteLine(
+                AppDiagnostics.Write(
                     "[Legendary] Odtworzono narzędzie z kopii zapasowej (zapis wyboru nie zdążył).");
                 return true;
             }
@@ -454,7 +453,7 @@ namespace SUSModder.Core.GameIntegration
                             RestorePrevious(_executablePath, _previousPath);
                         else
                             TryDelete(_executablePath);
-                        System.Diagnostics.Debug.WriteLine(
+                        AppDiagnostics.Write(
                             $"[Legendary] Zapis wyboru failed ({ex.Message}) — przywrócono poprzednią binarkę.");
                         return new LegendarySwitchResult(false, LegendaryErrorCodes.Failed);
                     }

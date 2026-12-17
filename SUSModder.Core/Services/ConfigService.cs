@@ -1,16 +1,29 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
 using SUSModder.Core.Configuration;
+using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 using SUSModder.Core.Repositories;
+using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.Services
 {
     public class ConfigService
     {
+        private readonly IDiagnosticsOutput? _diagnostics;
+
+        public ConfigService()
+        {
+        }
+
+        public ConfigService(IDiagnosticsOutput? diagnostics)
+        {
+            _diagnostics = diagnostics;
+        }
+
         /// <summary>
         /// Ładuje konfigurację modów z pliku config.json lub z API.
         /// </summary>
@@ -46,29 +59,7 @@ namespace SUSModder.Core.Services
             ConfigManager.SaveConfig(configs);
         }
 
-        /// <summary>
-        /// [DEPRECATED - SQLite Migration] appsettings.json jest read-only.
-        /// Tryb Mode jest teraz w user_settings. Użyj UserSettingsService.
-        /// </summary>
-        [Obsolete("appsettings.json jest read-only. Użyj UserSettingsService.", false)]
-        public void SaveConfigurationSetting(string key, string value)
-        {
-            // No-op – appsettings.json is now read-only
-        }
-        public string GetAppVersion()
-        {
-            try
-            {
-                var userSettingsService = new UserSettingsService();
-                var appVersion = userSettingsService.LoadAppVersion();
-                return appVersion.CurrentVersion;
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Error loading app version: {ex.Message}");
-                return "Nieznana";
-            }
-        }
+        public string GetAppVersion() => AppVersionInfo.GetAppVersion();
 
         public async Task<ModConfiguration?> CheckInstanceUpdateAsync(ModInstance instance)
         {
@@ -96,7 +87,7 @@ namespace SUSModder.Core.Services
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine(
+                        AppDiagnostics.Write(
                             $"[ConfigService] Nie udało się odczytać InstallationMap dla instancji {instance.InstanceId}: {ex.Message}");
                     }
                 }
@@ -104,20 +95,24 @@ namespace SUSModder.Core.Services
                 if (!IsNewerVersion(latestMod.ModVersion, installedVersion))
                     return null;
 
-                System.Diagnostics.Debug.WriteLine(
+                AppDiagnostics.Write(
                     $"[ConfigService] ✓ Aktualizacja instancji {instance.DisplayName}: {installedVersion} → {latestMod.ModVersion}");
                 return latestMod;
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine(
+                AppDiagnostics.Write(
                     $"[ConfigService] Błąd sprawdzania aktualizacji instancji {instance.InstanceId}: {ex.Message}");
                 return null;
             }
         }
 
+        /// <summary>Ustawiane przez CheckSingleModUpdateAsync, gdy katalog API nie odpowiedział (null z metody to wtedy nie "brak aktualizacji").</summary>
+        public bool CatalogUnavailable { get; private set; }
+
         public async Task<ModConfiguration?> CheckSingleModUpdateAsync(string modName)
         {
+            CatalogUnavailable = false;
             try
             {
                 var currentConfigs = LoadConfig();
@@ -128,7 +123,12 @@ namespace SUSModder.Core.Services
 
                 // Pobierz najnowszą konfigurację z API
                 var latestConfigs = await LoadConfigFromApiAsync();
-                var latestMod = StableUpdateTarget.Resolve(latestConfigs?.FirstOrDefault(c => c.ModName == modName));
+                if (latestConfigs == null || latestConfigs.Count == 0)
+                {
+                    CatalogUnavailable = true;
+                    return null;
+                }
+                var latestMod = StableUpdateTarget.Resolve(latestConfigs.FirstOrDefault(c => c.ModName == modName));
 
                 if (latestMod == null || latestMod.IsBeta)
                     return null;
@@ -144,12 +144,12 @@ namespace SUSModder.Core.Services
                         if (installMap?.FullMod != null && !string.IsNullOrEmpty(installMap.FullMod.ModVersion))
                         {
                             installedVersion = installMap.FullMod.ModVersion;
-                            System.Diagnostics.Debug.WriteLine($"[ConfigService] {modName} - rzeczywista wersja z InstallationMap: {installedVersion}");
+                            AppDiagnostics.Write($"[ConfigService] {modName} - rzeczywista wersja z InstallationMap: {installedVersion}");
                         }
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"[ConfigService] Nie udało się odczytać InstallationMap dla {modName}: {ex.Message}");
+                        _diagnostics.TryWrite($"[ConfigService] Nie udało się odczytać InstallationMap dla {modName}: {ex.Message}");
                         // Fallback do config.json
                     }
                 }
@@ -161,16 +161,16 @@ namespace SUSModder.Core.Services
                     latestMod.InstallPath = currentMod.InstallPath;
                     latestMod.LastUpdated = currentMod.LastUpdated;
 
-                    System.Diagnostics.Debug.WriteLine($"[ConfigService] ✓ Wykryto aktualizację: {modName} ({installedVersion} → {latestMod.ModVersion})");
+                    AppDiagnostics.Write($"[ConfigService] ✓ Wykryto aktualizację: {modName} ({installedVersion} → {latestMod.ModVersion})");
                     return latestMod;
                 }
 
-                System.Diagnostics.Debug.WriteLine($"[ConfigService] Brak aktualizacji dla {modName} (zainstalowana: {installedVersion}, najnowsza: {latestMod.ModVersion})");
+                AppDiagnostics.Write($"[ConfigService] Brak aktualizacji dla {modName} (zainstalowana: {installedVersion}, najnowsza: {latestMod.ModVersion})");
                 return null; // Brak aktualizacji
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error checking update for {modName}: {ex.Message}");
+                _diagnostics.TryWrite($"Error checking update for {modName}: {ex.Message}");
                 return null;
             }
         }
@@ -181,26 +181,17 @@ namespace SUSModder.Core.Services
             {
                 try
                 {
-                    var configs = LoadConfig();
-                    var existingMod = configs.FirstOrDefault(c => c.ModName == updatedMod.ModName);
-
+                    var existingMod = LoadConfig().FirstOrDefault(c => c.ModName == updatedMod.ModName);
                     if (existingMod != null)
-                    {
-                        var index = configs.IndexOf(existingMod);
                         updatedMod.Popularity30d = existingMod.Popularity30d;
-                        configs[index] = updatedMod;
-                    }
-                    else
-                    {
-                        configs.Add(updatedMod);
-                    }
 
-                    SaveConfig(configs);
+                    // Tylko ten wiersz (upsert): zapis całej listy z pamięci mógłby cofnąć inne mody.
+                    SaveConfig(new List<ModConfiguration> { updatedMod });
                     return true;
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Error updating config for {updatedMod.ModName}: {ex.Message}");
+                    _diagnostics.TryWrite($"Error updating config for {updatedMod.ModName}: {ex.Message}");
                     return false;
                 }
             });
@@ -208,35 +199,20 @@ namespace SUSModder.Core.Services
 
         internal static bool IsNewerVersion(string newVersion, string currentVersion)
         {
-            if (string.IsNullOrEmpty(newVersion) || string.IsNullOrEmpty(currentVersion))
-                return false;
-
-            try
-            {
-                // Prosta porównanie wersji - można rozszerzyć o bardziej zaawansowaną logikę
-                var newVer = new Version(newVersion.Replace("v", ""));
-                var currentVer = new Version(currentVersion.Replace("v", ""));
-
-                return newVer > currentVer;
-            }
-            catch
-            {
-                // Fallback - porównanie stringów
-                return string.Compare(newVersion, currentVersion, StringComparison.OrdinalIgnoreCase) > 0;
-            }
+            return VersionComparison.IsNewer(newVersion, currentVersion);
         }
-        public async Task<List<ModConfiguration>?> LoadConfigFromApiAsync()
+        public virtual async Task<List<ModConfiguration>?> LoadConfigFromApiAsync(IDiagnosticsOutput? log = null)
         {
             try
             {
                 // Użyj ConfigRepository do pobrania z API
                 var configRepo = new ConfigRepository();
 
-                return await configRepo.LoadConfigFromApiAsync();
+                return await configRepo.LoadConfigFromApiAsync(log);
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Error loading config from API: {ex.Message}");
+                log.TryWrite($"Error loading config from API: {ex.Message}");
                 return null;
             }
         }

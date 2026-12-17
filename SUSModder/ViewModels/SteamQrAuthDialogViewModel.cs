@@ -5,7 +5,6 @@ using System.Reactive;
 using System.Reactive.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Avalonia.Controls;
 using Avalonia.Threading;
 using ReactiveUI;
 using SUSModder.Core.GameIntegration.Steam;
@@ -14,9 +13,12 @@ using SUSModder.Core.Services.Localization;
 
 namespace SUSModder.ViewModels;
 
+/// <summary>
+/// Logowanie Steam kodem QR przez DepotDownloader. Pobieranie startuje <see cref="StartDownloadAsync"/>
+/// (robi to dialog), zamknięcie z wynikiem zgłasza <see cref="CloseRequested"/>: zamyka dialog w nakładce albo okno.
+/// </summary>
 public class SteamQrAuthDialogViewModel : ViewModelBase
 {
-    private readonly Window _window;
     private readonly SteamQrDownloadContext _context;
     private readonly DepotDownloaderRunner _runner = new();
     private readonly ILocalizationService _localizationService;
@@ -28,18 +30,18 @@ public class SteamQrAuthDialogViewModel : ViewModelBase
     private bool _hasError;
     private string _errorText = string.Empty;
 
-    public SteamQrAuthDialogViewModel(Window window, SteamQrDownloadContext context)
+    public SteamQrAuthDialogViewModel(SteamQrDownloadContext context)
     {
-        _window = window;
         _context = context;
         _localizationService = App.GetService<ILocalizationService>();
         _statusText = _localizationService.Get("Dialogs.SteamQr.StatusPreparing");
 
         CancelCommand = ReactiveCommand.CreateFromTask(CancelAsync);
         FallbackCommand = ReactiveCommand.CreateFromTask(UseFallbackAsync);
-
-        _ = StartDownloadAsync();
     }
+
+    /// <summary>Wynik okna: true = pobrano, false = anulowano, kopia zapasowa albo przerwano.</summary>
+    public event EventHandler<bool>? CloseRequested;
 
     public string StatusText
     {
@@ -76,9 +78,9 @@ public class SteamQrAuthDialogViewModel : ViewModelBase
 
     public bool DialogResult { get; private set; }
 
-    private async Task StartDownloadAsync()
+    public async Task StartDownloadAsync()
     {
-        _cts = new CancellationTokenSource();
+        _cts = CancellationTokenSource.CreateLinkedTokenSource(_context.CancellationToken);
         var recentLines = new List<string>();
 
         try
@@ -90,7 +92,7 @@ public class SteamQrAuthDialogViewModel : ViewModelBase
                 {
                     Dispatcher.UIThread.Post(() =>
                     {
-                        StatusText = $"Pobieranie: {p.Percent.Value:0.#}% {p.LastFileName}";
+                        StatusText = _localizationService.GetFormatted("Dialogs.SteamQr.StatusDownloading", p.Percent.Value.ToString("0.#"), p.LastFileName ?? string.Empty);
                     });
                 }
             };
@@ -106,12 +108,12 @@ public class SteamQrAuthDialogViewModel : ViewModelBase
                     Dispatcher.UIThread.Post(() =>
                     {
                         QrDisplay = qrBlock;
-                        StatusText = "Zeskanuj kod w aplikacji Steam na telefonie.";
+                        StatusText = _localizationService.Get("Dialogs.SteamQr.StatusScanCode");
                     });
                 }
             };
 
-            StatusText = "Oczekiwanie na kod QR ze Steam...";
+            StatusText = _localizationService.Get("Dialogs.SteamQr.StatusWaitingForQr");
             _context.Log.Write("[Steam QR] Uruchamiam DepotDownloader z logowaniem QR.");
 
             await _runner.RunDownloadAsync(
@@ -133,8 +135,9 @@ public class SteamQrAuthDialogViewModel : ViewModelBase
         {
             _context.Log.Write($"[Steam QR] Błąd: {ex.Message}");
             HasError = true;
-            ErrorText = ex.Message;
-            StatusText = "Logowanie nie powiodło się.";
+            // Szczegóły wyjątku tylko w logu; użytkownik dostaje zrozumiały komunikat.
+            ErrorText = _localizationService.Get("Dialogs.SteamQr.ErrorDetails");
+            StatusText = _localizationService.Get("Dialogs.SteamQr.StatusFailed");
             IsBusy = false;
         }
     }
@@ -156,6 +159,6 @@ public class SteamQrAuthDialogViewModel : ViewModelBase
     private async Task CloseAsync(bool result)
     {
         IsBusy = false;
-        await Dispatcher.UIThread.InvokeAsync(() => _window.Close(result));
+        await Dispatcher.UIThread.InvokeAsync(() => CloseRequested?.Invoke(this, result));
     }
 }

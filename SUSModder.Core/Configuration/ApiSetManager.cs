@@ -92,62 +92,6 @@ namespace SUSModder.Core.Configuration
         }
 
         /// <summary>
-        /// Sprawdza czy plik ApiSet.ini istnieje i ma poprawną strukturę
-        /// </summary>
-        /// <param name="filePath">Ścieżka do pliku ApiSet.ini</param>
-        /// <param name="diagnosticsOutput">Output do logowania (opcjonalny)</param>
-        /// <returns>True jeśli plik istnieje i jest poprawny</returns>
-        public static bool ValidateApiSetFile(string filePath, IDiagnosticsOutput? diagnosticsOutput = null)
-        {
-            try
-            {
-                if (!File.Exists(filePath))
-                {
-                    diagnosticsOutput?.Write($"Plik ApiSet.ini nie istnieje: {filePath}");
-                    return false;
-                }
-
-                var content = File.ReadAllText(filePath);
-                var lines = content.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-
-                bool hasEnableApiExport = false;
-                bool hasApiToken = false;
-                bool hasApiEndpoint = false;
-                bool hasSaveLocalBackup = false;
-                bool hasSecret = false;
-
-                foreach (var line in lines)
-                {
-                    var trimmedLine = line.Trim();
-                    if (trimmedLine.StartsWith("EnableApiExport=")) hasEnableApiExport = true;
-                    else if (trimmedLine.StartsWith("ApiToken=")) hasApiToken = true;
-                    else if (trimmedLine.StartsWith("ApiEndpoint=")) hasApiEndpoint = true;
-                    else if (trimmedLine.StartsWith("SaveLocalBackup=")) hasSaveLocalBackup = true;
-                    else if (trimmedLine.StartsWith("Secret=")) hasSecret = true;
-                }
-
-                bool isValid = hasEnableApiExport && hasApiToken && hasApiEndpoint && hasSaveLocalBackup && hasSecret;
-
-                if (isValid)
-                {
-                    diagnosticsOutput?.Write("✅ Plik ApiSet.ini jest poprawny");
-                }
-                else
-                {
-                    diagnosticsOutput?.Write("❌ Plik ApiSet.ini ma niepoprawną strukturę");
-                    diagnosticsOutput?.Write($"EnableApiExport: {hasEnableApiExport}, ApiToken: {hasApiToken}, ApiEndpoint: {hasApiEndpoint}, SaveLocalBackup: {hasSaveLocalBackup}, Secret: {hasSecret}");
-                }
-
-                return isValid;
-            }
-            catch (Exception ex)
-            {
-                diagnosticsOutput?.Write($"❌ BŁĄD podczas walidacji pliku ApiSet.ini - {ex.Message}");
-                return false;
-            }
-        }
-
-        /// <summary>
         /// Usuwa plik ApiSet.ini jeśli istnieje
         /// </summary>
         /// <param name="filePath">Ścieżka do pliku ApiSet.ini</param>

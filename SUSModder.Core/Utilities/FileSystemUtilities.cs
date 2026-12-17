@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using SUSModder.Core.Diagnostics;
+using SUSModder.Core.Services.Localization;
 
 namespace SUSModder.Core.Utilities
 {
@@ -13,6 +14,40 @@ namespace SUSModder.Core.Utilities
     /// </summary>
     public static class FileSystemUtilities
     {
+        public static bool IsReparsePoint(string path)
+        {
+            try
+            {
+                if (!File.Exists(path) && !Directory.Exists(path))
+                    return false;
+                return File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint);
+            }
+            catch (Exception)
+            {
+                // Fail closed: unknown attributes must not allow copying or deleting outside the intended tree.
+                return true;
+            }
+        }
+
+        /// <summary>
+        /// Rekurencyjnie kopiuje zawartość katalogu, nadpisując istniejące pliki.
+        /// Tworzy katalog docelowy nawet wtedy, gdy źródło jest puste.
+        /// </summary>
+        public static void CopyDirectoryContents(string sourceDir, string destDir)
+        {
+            Directory.CreateDirectory(destDir);
+            foreach (var file in Directory.GetFiles(sourceDir))
+            {
+                string destinationFile = Path.Combine(destDir, Path.GetFileName(file));
+                File.Copy(file, destinationFile, true);
+            }
+            foreach (var dir in Directory.GetDirectories(sourceDir))
+            {
+                string destinationDir = Path.Combine(destDir, Path.GetFileName(dir));
+                CopyDirectoryContents(dir, destinationDir);
+            }
+        }
+
         /// <summary>
         /// Bezpiecznie usuwa katalog z wielopoziomową strategią:
         /// 1. Standardowe usunięcie
@@ -204,7 +239,7 @@ namespace SUSModder.Core.Utilities
                         try
                         {
                             // Sprawdź czy proces używa plików z naszego katalogu
-                            if (process.MainModule?.FileName?.StartsWith(directoryPath, StringComparison.OrdinalIgnoreCase) == true)
+                            if (process.MainModule?.FileName is string processPath && IsPathUnderDirectory(processPath, directoryPath))
                             {
                                 diagnostics?.Write($"Zamykanie procesu {processName} (PID: {process.Id})");
                                 process.Kill();
@@ -228,6 +263,76 @@ namespace SUSModder.Core.Utilities
             }
         }
 
+        internal static bool IsPathUnderDirectory(string candidatePath, string directoryPath)
+        {
+            var prefix = directoryPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            return candidatePath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// Escapuje tekst do literału PowerShell w apostrofach. PowerShell traktuje jako apostrof także
+        /// typograficzne U+2018..U+201B (dozwolone w nazwach plików), więc każdy z nich jest podwajany.
+        /// </summary>
+        public static string EscapePowerShellSingleQuoted(string path)
+        {
+            var sb = new System.Text.StringBuilder(path.Length + 8);
+            foreach (var c in path)
+            {
+                sb.Append(c);
+                if (c is '\'' or '‘' or '’' or '‚' or '‛')
+                    sb.Append(c);
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// Argumenty powershell.exe uruchamiające skrypt przez -EncodedCommand (Base64 UTF-16LE).
+        /// Linia poleceń zawiera wtedy tylko znaki Base64, więc cudzysłowy, '%', '&amp;' itp. w skrypcie
+        /// nie przechodzą przez parsowanie linii poleceń ani przez cmd. Dane w skrypcie nadal trzeba
+        /// escapować dla samego PowerShell (EscapePowerShellSingleQuoted + -LiteralPath).
+        /// </summary>
+        public static string BuildPowerShellEncodedArguments(string script) =>
+            "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " +
+            Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script));
+
+        /// <summary>
+        /// Skrypt PowerShell importujący certyfikaty z pliku SST do Cert:\LocalMachine\Root (naprawa
+        /// certyfikatów). -LiteralPath + escapowany literał: '[' to wildcard dla -Path, apostrof zamknąłby literał.
+        /// </summary>
+        public static string BuildCertificateImportScript(string sstFilePath) => $@"
+                    $sstStore = Get-ChildItem -LiteralPath '{EscapePowerShellSingleQuoted(sstFilePath)}'
+                    $sstStore | Import-Certificate -CertStoreLocation Cert:\LocalMachine\Root
+                ";
+
+        /// <summary>
+        /// Czy ścieżkę można bezpiecznie wstawić w cudzysłowie do linii "cmd.exe /c". '%' rozwija się
+        /// w cmd nawet w cudzysłowie (i nie da się go tam escapować), a '"' zamknąłby argument.
+        /// </summary>
+        public static bool IsSafeForCmdQuotedArgument(string path) =>
+            path.IndexOfAny(new[] { '%', '"' }) < 0;
+
+        /// <summary>
+        /// Buduje skrypt PowerShell usuwający katalog z podwyższonymi uprawnieniami. Ścieżka jest
+        /// escapowana (' -> '') i przekazywana przez -LiteralPath, bo '[' i ']' są dozwolone w nazwach
+        /// plików Windows, a -Path zinterpretowałby je jako wildcard i usunąłby OBCY katalog.
+        /// </summary>
+        internal static string BuildElevatedDeleteScript(string directoryPath)
+        {
+            var escapedPath = EscapePowerShellSingleQuoted(directoryPath);
+            return $@"
+            try {{
+                if (Test-Path -LiteralPath '{escapedPath}') {{
+                    Remove-Item -LiteralPath '{escapedPath}' -Recurse -Force -ErrorAction Stop
+                    Write-Output 'SUCCESS: Directory deleted'
+                }} else {{
+                    Write-Output 'SUCCESS: Directory does not exist'
+                }}
+            }} catch {{
+                Write-Output ""ERROR: $($_.Exception.Message)""
+            }}
+        ";
+        }
+
         /// <summary>
         /// Próbuje usunąć katalog z podwyższonymi uprawnieniami (administrator)
         /// Wymaga potwierdzenia użytkownika poprzez confirmFunc
@@ -241,12 +346,9 @@ namespace SUSModder.Core.Utilities
             try
             {
                 // Pokaż dialog użytkownikowi
-                string message = $"Nie udało się usunąć katalogu moda '{modName}' standardowymi metodami.\n\n" +
-                    $"Katalog: {directoryPath}\n\n" +
-                    "Czy chcesz spróbować usunąć go z podwyższonymi uprawnieniami?\n" +
-                    "(Może pojawić się okno UAC)";
+                string message = CoreText.GetFormatted("Dialogs.ElevatedDelete.Message", modName, directoryPath);
 
-                bool userConfirmed = await confirmFunc(message, "Wymagane podwyższone uprawnienia");
+                bool userConfirmed = await confirmFunc(message, CoreText.Get("Dialogs.ElevatedDelete.Title"));
 
                 if (!userConfirmed)
                 {
@@ -270,7 +372,7 @@ namespace SUSModder.Core.Utilities
         }
 
         /// <summary>
-        /// Usuwa katalog z podwyższonymi uprawnieniami na Windows poprzez PowerShell lub CMD
+        /// Usuwa katalog z podwyższonymi uprawnieniami na Windows poprzez PowerShell
         /// </summary>
         [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         private static async Task<bool> DeleteWithElevatedPermissionsWindows(
@@ -280,23 +382,12 @@ namespace SUSModder.Core.Utilities
             try
             {
                 // Użyj PowerShell z uprawnieniami administratora
-                string script = $@"
-            try {{
-                if (Test-Path '{directoryPath}') {{
-                    Remove-Item -Path '{directoryPath}' -Recurse -Force -ErrorAction Stop
-                    Write-Output 'SUCCESS: Directory deleted'
-                }} else {{
-                    Write-Output 'SUCCESS: Directory does not exist'
-                }}
-            }} catch {{
-                Write-Output ""ERROR: $($_.Exception.Message)""
-            }}
-        ";
+                string script = BuildElevatedDeleteScript(directoryPath);
 
                 var processInfo = new ProcessStartInfo
                 {
                     FileName = "powershell.exe",
-                    Arguments = $"-Command \"{script}\"",
+                    Arguments = BuildPowerShellEncodedArguments(script),
                     UseShellExecute = true,
                     Verb = "runas", // Wymusza uruchomienie jako administrator
                     CreateNoWindow = false,
@@ -325,43 +416,9 @@ namespace SUSModder.Core.Utilities
             }
             catch (Exception ex)
             {
+                // Bez fallbacku "cmd /c rmdir": '%ZMIENNA%' w ścieżce rozwija się w cmd nawet w cudzysłowie
+                // i rmdir /s /q trafiłby w inny katalog z prawami administratora (SUS-57).
                 diagnostics?.Write($"Błąd podczas usuwania z PowerShell: {ex.Message}");
-
-                // Jeśli PowerShell zawiódł, spróbuj cmd
-                return await DeleteWithCmdElevated(directoryPath, diagnostics);
-            }
-        }
-
-        /// <summary>
-        /// Fallback: usuwa katalog przez CMD z podwyższonymi uprawnieniami
-        /// </summary>
-        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-        private static async Task<bool> DeleteWithCmdElevated(string directoryPath, IDiagnosticsOutput? diagnostics)
-        {
-            try
-            {
-                var processInfo = new ProcessStartInfo
-                {
-                    FileName = "cmd.exe",
-                    Arguments = $"/c rmdir /s /q \"{directoryPath}\"",
-                    UseShellExecute = true,
-                    Verb = "runas",
-                    CreateNoWindow = true
-                };
-
-                using (var process = Process.Start(processInfo))
-                {
-                    if (process == null) return false;
-
-                    await Task.Run(() => process.WaitForExit());
-                    await Task.Delay(1000);
-
-                    return !Directory.Exists(directoryPath);
-                }
-            }
-            catch (Exception ex)
-            {
-                diagnostics?.Write($"Błąd podczas usuwania z CMD: {ex.Message}");
                 return false;
             }
         }

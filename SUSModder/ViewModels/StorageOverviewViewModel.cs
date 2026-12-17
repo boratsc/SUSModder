@@ -46,9 +46,9 @@ namespace SUSModder.ViewModels
     /// </summary>
     public sealed class StorageOverviewBackend : IStorageOverviewBackend
     {
-        private readonly IStorageSizeMeasurementService _measurement;
+        private readonly StorageSizeMeasurementService _measurement;
 
-        public StorageOverviewBackend(IStorageSizeMeasurementService measurement)
+        public StorageOverviewBackend(StorageSizeMeasurementService measurement)
         {
             _measurement = measurement ?? throw new ArgumentNullException(nameof(measurement));
         }
@@ -425,6 +425,7 @@ namespace SUSModder.ViewModels
             StorageCleanupCategory.VanillaArchive => "UI.Storage.Category.VanillaArchive",
             StorageCleanupCategory.VanillaExtractedCache => "UI.Storage.Category.VanillaExtractedCache",
             StorageCleanupCategory.InstallWorkspace => "UI.Storage.Category.InstallWorkspace",
+            StorageCleanupCategory.VanillaCacheLeftover => "UI.Storage.Category.VanillaCacheLeftover",
             StorageCleanupCategory.Unclassified => "UI.Storage.Category.Unclassified",
             _ => "UI.Storage.Category.Unknown"
         };

@@ -3,17 +3,30 @@ using System.Text.Json.Serialization;
 namespace SUSModder.Core.Configuration
 {
     /// <summary>
-    /// Ustawienia użytkownika przechowywane w %APPDATA%/SUSModder/user-settings.json.
+    /// Ustawienia użytkownika przechowywane w SQLite (tabela user_settings).
     /// Te ustawienia NIE są nadpisywane podczas aktualizacji aplikacji.
     /// </summary>
     public class UserSettings
     {
-        internal (bool UsePinned, string Source, string Tag, string Asset, string Sha256)? LegendaryBaseline { get; set; }
+        /// <summary>
+        /// Migawka wartości odczytanych z SQLite. Pozwala zapisać tylko pola zmienione od odczytu
+        /// i wykryć konflikt (compare-and-set); nie jest serializowana, bo jest członem wewnętrznym.
+        /// </summary>
+        internal Dictionary<string, object?>? SqliteBaseline { get; set; }
 
-        internal (bool, string, string, string, string) LegendarySelection =>
-            (LegendaryUsePinned, LegendaryReleaseSource, LegendaryReleaseTag, LegendaryReleaseAsset, LegendaryReleaseSha256);
+        /// <summary>
+        /// Surowe wartości kolumn z SQLite (przed normalizacją w <see cref="SqliteBaseline"/>) - warunek
+        /// compare-and-set musi porównywać to, co faktycznie leży w bazie.
+        /// </summary>
+        internal Dictionary<string, object?>? SqliteRawBaseline { get; set; }
 
-        internal UserSettings Copy() => (UserSettings)MemberwiseClone();
+        internal UserSettings Copy()
+        {
+            var copy = (UserSettings)MemberwiseClone();
+            copy.SqliteBaseline = SqliteBaseline == null ? null : new(SqliteBaseline);
+            copy.SqliteRawBaseline = SqliteRawBaseline == null ? null : new(SqliteRawBaseline);
+            return copy;
+        }
 
         /// <summary>
         /// Tryb gry: "steam" lub "epic" (pusty = nie wybrano, wymusza dialog wyboru)

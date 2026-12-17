@@ -6,11 +6,6 @@
 		<Setter Property="Padding" Value="0,0,14,0"/>
 	</Style>
 
-	<!-- Bez dodatkowego odstępu (np. pełna szerokość siatki kart). -->
-	<Style Selector="ScrollViewer.scroll-flush">
-		<Setter Property="Padding" Value="0"/>
-	</Style>
-
 	<Style Selector="ScrollBar:vertical">
 		<Setter Property="Width" Value="10"/>
 		<Setter Property="Margin" Value="0,4,2,4"/>

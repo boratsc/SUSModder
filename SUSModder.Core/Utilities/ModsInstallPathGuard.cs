@@ -1,3 +1,4 @@
+using SUSModder.Core.Diagnostics;
 using System;
 using System.IO;
 using SUSModder.Core.GameIntegration;
@@ -30,6 +31,15 @@ namespace SUSModder.Core.Utilities
                     false,
                     ErrorEmpty,
                     "Mods install path cannot be empty.");
+            }
+
+            // NUL: GetFullPath na Windows obcina ścieżkę w tym znaku zamiast rzucić wyjątek.
+            if (path.Contains('\0'))
+            {
+                return new ValidationResult(
+                    false,
+                    ErrorInvalidPath,
+                    "Invalid mods install path: contains a NUL character.");
             }
 
             string fullPath;
@@ -89,10 +99,58 @@ namespace SUSModder.Core.Utilities
             if (validation.IsValid)
                 return validation.Message;
 
-            System.Diagnostics.Debug.WriteLine(
+            AppDiagnostics.Write(
                 $"[ModsInstallPathGuard] Odrzucono ścieżkę '{configuredPath}' ({validation.ErrorCode}): {validation.Message}");
 
             return defaultPath;
+        }
+
+        /// <summary>
+        /// Straż przed rekursywnym usunięciem katalogu moda: odrzuca puste/nieprawidłowe ścieżki, korzeń dysku,
+        /// katalogi systemowe, instalację gry Steam oraz katalog modów (lub jego przodka) i profil użytkownika.
+        /// </summary>
+        public static bool IsSafeToDelete(string? path, string? modsRoot)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+                return false;
+
+            // NUL: GetFullPath na Windows obcina ścieżkę w tym znaku zamiast rzucić wyjątek.
+            if (path.Contains('\0'))
+                return false;
+
+            string full;
+            try
+            {
+                full = Path.GetFullPath(Environment.ExpandEnvironmentVariables(path.Trim()));
+            }
+            catch
+            {
+                return false;
+            }
+
+            var trimmed = full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var root = (Path.GetPathRoot(full) ?? string.Empty).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (trimmed.Length == 0 || string.Equals(root, trimmed, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            if (IsUnderProtectedSystemDirectory(full) || IsSteamGameInstallPath(full))
+                return false;
+
+            // Instalacja gry (Among Us.exe w ścieżce lub nad nią) poza katalogiem modów; instancje modów
+            // w modsRoot mają własne Among Us.exe i nie mogą być blokowane.
+            var insideModsRoot = !string.IsNullOrWhiteSpace(modsRoot) &&
+                IsSameOrSubPath(Environment.ExpandEnvironmentVariables(modsRoot), full);
+            if (!insideModsRoot && TryFindAmongUsInstallRoot(full, out _))
+                return false;
+
+            // Ścieżka równa lub nadrzędna wobec katalogu modów albo profilu użytkownika skasowałaby wszystkie mody / dane.
+            foreach (var guarded in new[] { modsRoot, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) })
+            {
+                if (!string.IsNullOrWhiteSpace(guarded) && IsSameOrSubPath(full, Environment.ExpandEnvironmentVariables(guarded)))
+                    return false;
+            }
+
+            return true;
         }
 
         public static bool IsSteamGameInstallPath(string path)

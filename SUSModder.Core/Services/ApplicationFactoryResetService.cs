@@ -70,7 +70,7 @@ namespace SUSModder.Core.Services
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[FactoryReset] Nie udało się odczytać ścieżek modów: {ex.Message}");
+                AppDiagnostics.Write($"[FactoryReset] Nie udało się odczytać ścieżek modów: {ex.Message}");
             }
 
             return paths.OrderByDescending(p => p.Length).ToList();
@@ -176,17 +176,19 @@ namespace SUSModder.Core.Services
 
                     Directory.CreateDirectory(appData);
                     File.WriteAllText(ForceOnboardingFlagPath, "factory-reset");
+                    // Flaga znika dopiero po pełnym sukcesie: przy porażce reset zostanie ponowiony.
+                    File.Delete(PendingResetFlagPath);
                     return true;
                 }
                 catch (Exception ex) when (attempt < 8)
                 {
-                    System.Diagnostics.Debug.WriteLine(
+                    AppDiagnostics.Write(
                         $"[FactoryReset] Próba {attempt}/8 czyszczenia app data nie powiodła się: {ex.Message}");
                     Thread.Sleep(400);
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine(
+                    AppDiagnostics.Write(
                         $"[FactoryReset] Nie udało się wyczyścić app data po restarcie: {ex.Message}");
                     return false;
                 }
@@ -208,6 +210,9 @@ namespace SUSModder.Core.Services
             {
                 // Tokeny właściciela paczek przetrwają reset (credentials, nie ustawienia) — decyzja użytkownika.
                 if (string.Equals(Path.GetFileName(file), PackOwnerTokenStore.FileName, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (string.Equals(Path.GetFileName(file), PendingResetFlagFileName, StringComparison.OrdinalIgnoreCase))
                     continue;
 
                 TryDeleteFile(file);

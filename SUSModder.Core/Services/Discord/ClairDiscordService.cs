@@ -15,7 +15,7 @@ namespace SUSModder.Core.Services.Discord;
 /// Implementacja komunikacji z Clair API (endpointy /api/susmodder/*).
 /// Używana do pobierania konfiguracji OAuth, listy serwerów i credentials SUSTATS.
 /// </summary>
-public class ClairDiscordService : IClairDiscordService
+public class ClairDiscordService
 {
     private static readonly HttpClient _httpClient = new()
     {
@@ -25,10 +25,21 @@ public class ClairDiscordService : IClairDiscordService
     private readonly IConfiguration _configuration;
     private readonly IDiagnosticsOutput _diagnosticsOutput;
 
+    private readonly HttpClient _api;
+
     public ClairDiscordService(
         IConfiguration configuration,
         IDiagnosticsOutput diagnosticsOutput)
+        : this(configuration, diagnosticsOutput, null)
     {
+    }
+
+    internal ClairDiscordService(
+        IConfiguration configuration,
+        IDiagnosticsOutput diagnosticsOutput,
+        HttpClient? httpClient)
+    {
+        _api = httpClient ?? _httpClient;
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
         _diagnosticsOutput = diagnosticsOutput ?? throw new ArgumentNullException(nameof(diagnosticsOutput));
     }
@@ -42,7 +53,7 @@ public class ClairDiscordService : IClairDiscordService
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         ApplyDefaultHeaders(request);
 
-        using var response = await _httpClient.SendAsync(request);
+        using var response = await _api.SendAsync(request);
         var body = await response.Content.ReadAsStringAsync();
 
         if (!response.IsSuccessStatusCode)
@@ -67,7 +78,7 @@ public class ClairDiscordService : IClairDiscordService
         };
         ApplyDefaultHeaders(request);
 
-        using var response = await _httpClient.SendAsync(request);
+        using var response = await _api.SendAsync(request);
         var body = await response.Content.ReadAsStringAsync();
 
         if (!response.IsSuccessStatusCode)
@@ -96,7 +107,7 @@ public class ClairDiscordService : IClairDiscordService
         };
         ApplyDefaultHeaders(request);
 
-        using var response = await _httpClient.SendAsync(request);
+        using var response = await _api.SendAsync(request);
         var body = await response.Content.ReadAsStringAsync();
 
         if ((int)response.StatusCode == 401)
