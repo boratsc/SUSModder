@@ -685,20 +685,18 @@ public sealed class RolesPanelHeadlessTests : MainWindowHeadlessTestBase
     }
 
     [AvaloniaFact]
-    public async Task DeepLink_ShowModRoles_FirstVisitWithRolesAlreadyInServiceCache_LandsOnLevelA()
+    public async Task DeepLink_ShowModRoles_FirstVisitWithRolesAlreadyInServiceCache_OpensLevelBOfThatMod()
     {
-        // BUG? Cache RolesService jest ciepły już po starcie (sonda HasRoles w katalogu), więc przy pierwszym wejściu w zakładkę
-        // Role load kończy się synchronicznie i konsumuje preselekcję (OpenRoleMod), ale zaraz potem RestoreBrowserTabSelection
-        // widzi brak pending i ustawia poziom A: deep-link "Pokaż role" nie otwiera roli moda. Działa dopiero przy drugim wejściu
-        // (patrz test powyżej). Oczekiwane docelowo: SelectedRoleModId == AlphaId.
+        // Cache RolesService jest ciepły już po starcie (sonda HasRoles w katalogu), więc przy pierwszym wejściu w zakładkę
+        // load kończy się synchronicznie i konsumuje preselekcję; przywracanie sesji nie może jej cofnąć na poziom A.
         var (vm, _, window) = await OpenAsync(openTab: false);
 
         Run(vm.ShowModRolesCommand, vm.Mods.Single(m => m.Id == AlphaId));
         await WaitUntilAsync(() => !vm.IsRolesLoading, "koniec ładowania ról");
 
         Assert.True(vm.IsRolesTab);
-        Assert.Null(vm.SelectedRoleModId);
-        Assert.True(vm.IsRoleModsLevelVisible);
+        Assert.Equal(AlphaId, vm.SelectedRoleModId);
+        Assert.True(vm.IsRoleRolesLevelVisible);
         window.Close();
     }
 

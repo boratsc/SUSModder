@@ -67,6 +67,12 @@ public partial class MainWindowViewModel
     /// <summary>E14: przywrócenie poziomu A/B, roli i filtrów; deep-link (pending) wygrywa z przywracaniem.</summary>
     private void RestoreRolesTabSelection(BrowserTabState state)
     {
+        if (_roleDeepLinkJustApplied)
+        {
+            state.ScrollOffset = 0;
+            return;
+        }
+
         switch (RolesBrowserProjection.ResolveRolesRestoreAction(
             _pendingRoleModPreselect is int, _rolesLoaded, state.ModId, _roleModsSnapshot))
         {
