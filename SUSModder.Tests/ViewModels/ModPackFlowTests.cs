@@ -33,17 +33,20 @@ public sealed class ModPackFlowTests : ModFlowTestBase
         FullMod = withFullMod ? new ModPackFullMod { Id = ModId, Version = "1.0.0" } : null
     };
 
-    private async Task<MainWindowViewModel> OpenWithPacksAsync(Func<string, ModPack?>? packs = null)
+    // Ustawienia czytamy przy starcie VM, więc auto-instalację włączamy przed jego utworzeniem.
+    private async Task<MainWindowViewModel> OpenWithPacksAsync(Func<string, ModPack?>? packs = null, bool autoInstall = false)
     {
+        if (autoInstall)
+        {
+            await Db.InitializeAsync();
+            new UserSettingsService(new UserSettingsRepository(Db)).UpdateUserSetting(s => s.ModPacksAutoInstall = true);
+        }
         var vm = await OpenAsync("steam", FullMod());
         vm.ModPackInstallOverride = PackInstaller.RunAsync;
         packs ??= code => Pack(code);
         PackService.GetPack = code => Task.FromResult(packs(code));
         return vm;
     }
-
-    private void EnableAutoInstall() =>
-        new UserSettingsService(new UserSettingsRepository(Db)).UpdateUserSetting(s => s.ModPacksAutoInstall = true);
 
     private static async Task<Task> StartToPreviewAsync(MainWindowViewModel vm, string code = Code)
     {
@@ -429,8 +432,7 @@ public sealed class ModPackFlowTests : ModFlowTestBase
     [AvaloniaFact]
     public async Task AutoInstall_SettingOnAndValid_SkipsPreviewAndUsesPackName()
     {
-        var vm = await OpenWithPacksAsync();
-        EnableAutoInstall();
+        var vm = await OpenWithPacksAsync(autoInstall: true);
 
         var run = vm.OpenModPackFlowAsync(Code, autoInstall: true);
         var dialog = await TakeDialogAsync(vm);
@@ -448,8 +450,7 @@ public sealed class ModPackFlowTests : ModFlowTestBase
     [InlineData(false, "ABCD-EFGH-JK23")] // brak nazwy i full moda: kod zestawu
     public async Task AutoInstall_NameFallbacks(bool withName, string expected)
     {
-        var vm = await OpenWithPacksAsync(code => Pack(code, name: withName ? "Zestaw testowy" : null, withFullMod: false));
-        EnableAutoInstall();
+        var vm = await OpenWithPacksAsync(code => Pack(code, name: withName ? "Zestaw testowy" : null, withFullMod: false), autoInstall: true);
 
         var run = vm.OpenModPackFlowAsync(Code, autoInstall: true);
         await TakeDialogAsync(vm);
@@ -461,8 +462,7 @@ public sealed class ModPackFlowTests : ModFlowTestBase
     [AvaloniaFact]
     public async Task AutoInstall_WithoutPackName_UsesCatalogNameOfFullMod()
     {
-        var vm = await OpenWithPacksAsync(code => Pack(code, name: null));
-        EnableAutoInstall();
+        var vm = await OpenWithPacksAsync(code => Pack(code, name: null), autoInstall: true);
 
         var run = vm.OpenModPackFlowAsync(Code, autoInstall: true);
         await TakeDialogAsync(vm);
@@ -487,8 +487,7 @@ public sealed class ModPackFlowTests : ModFlowTestBase
     [AvaloniaFact]
     public async Task AutoInstall_ValidationFails_FallsBackToPreview()
     {
-        var vm = await OpenWithPacksAsync();
-        EnableAutoInstall();
+        var vm = await OpenWithPacksAsync(autoInstall: true);
         PackService.Validation = new ModPackValidationResult { IsValid = false, ErrorMessage = "nie" };
 
         var run = vm.OpenModPackFlowAsync(Code, autoInstall: true);
