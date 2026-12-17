@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Interactivity;
-using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using SUSModder.Core.Configuration;
 using SUSModder.Core.Data;
@@ -103,7 +102,7 @@ public abstract class SettingsFlowTestBase : MainWindowHeadlessTestBase
     /// <summary>Zamyka komunikat jedynym przyciskiem OK i czeka, aż zniknie z nakładki.</summary>
     protected static async Task DismissAsync(ModalOverlayHost host, MessageDialog dialog)
     {
-        Click(dialog.GetLogicalDescendants().OfType<Button>().Single());
+        Click(dialog.GetButton("OkButton"));
         await WaitUntilAsync(() => !ReferenceEquals(host.TopDialog, dialog), "zamknięcie komunikatu");
     }
 
