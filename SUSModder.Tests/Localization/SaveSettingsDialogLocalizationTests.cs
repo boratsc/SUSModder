@@ -45,8 +45,8 @@ public class SaveSettingsDialogLocalizationTests
 
         // W bloku SaveAsync samo okno restartu musi wystąpić przed wywołaniem restartu (drugie wywołanie w pliku jest poza tym blokiem).
         var between = source[restartDialog..successDialog];
-        Assert.Contains("Services.Desktop.RestartApp();", between, StringComparison.Ordinal);
-        Assert.True(between.IndexOf("Services.Desktop.RestartApp();", StringComparison.Ordinal) > between.IndexOf("ModeRestartMessage", StringComparison.Ordinal), "Restart dialog must be shown before RestartApp");
+        Assert.Contains("Services.Desktop.RestartApp()", between, StringComparison.Ordinal);
+        Assert.True(between.IndexOf("Services.Desktop.RestartApp()", StringComparison.Ordinal) > between.IndexOf("ModeRestartMessage", StringComparison.Ordinal), "Restart dialog must be shown before RestartApp");
     }
 
     private static bool IsSaveDialogKey(string key) =>

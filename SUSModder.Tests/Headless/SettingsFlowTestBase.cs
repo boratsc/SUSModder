@@ -92,6 +92,20 @@ public abstract class SettingsFlowTestBase : MainWindowHeadlessTestBase
         Assert.True(condition(), $"Warunek nie został spełniony w limicie czasu: {what}.");
     }
 
+    /// <summary>Czeka na komunikat (MessageDialog) w nakładce okna głównego i zwraca go.</summary>
+    protected static async Task<MessageDialog> MessageAsync(ModalOverlayHost host)
+    {
+        await WaitUntilAsync(() => host.TopDialog is MessageDialog, "okno komunikatu");
+        return (MessageDialog)host.TopDialog!;
+    }
+
+    /// <summary>Zamyka komunikat jedynym przyciskiem OK i czeka, aż zniknie z nakładki.</summary>
+    protected static async Task DismissAsync(ModalOverlayHost host, MessageDialog dialog)
+    {
+        Click(dialog.GetButton("OkButton"));
+        await WaitUntilAsync(() => !ReferenceEquals(host.TopDialog, dialog), "zamknięcie komunikatu");
+    }
+
     protected static void Click(Button button)
     {
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

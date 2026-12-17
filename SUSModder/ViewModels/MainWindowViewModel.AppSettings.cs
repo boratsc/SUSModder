@@ -80,8 +80,13 @@ namespace SUSModder.ViewModels
                         _localizationService.Get("Settings.UpdateChannel.RestartMessage")
                     );
 
-                    // Restart aplikacji
-                    Services.Desktop.RestartApp();
+                    // Restart aplikacji; przy porażce zostajemy otwarci i informujemy użytkownika
+                    if (!Services.Desktop.RestartApp())
+                    {
+                        await ShowMessageAsync(
+                            _localizationService.Get("AppSettings.RestartFailedTitle"),
+                            _localizationService.Get("AppSettings.RestartFailedMessage"));
+                    }
                 });
             }
             catch (Exception ex)
