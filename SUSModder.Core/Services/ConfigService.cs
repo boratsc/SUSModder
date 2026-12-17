@@ -107,8 +107,12 @@ namespace SUSModder.Core.Services
             }
         }
 
+        /// <summary>Ustawiane przez CheckSingleModUpdateAsync, gdy katalog API nie odpowiedział (null z metody to wtedy nie "brak aktualizacji").</summary>
+        public bool CatalogUnavailable { get; private set; }
+
         public async Task<ModConfiguration?> CheckSingleModUpdateAsync(string modName)
         {
+            CatalogUnavailable = false;
             try
             {
                 var currentConfigs = LoadConfig();
@@ -119,7 +123,12 @@ namespace SUSModder.Core.Services
 
                 // Pobierz najnowszą konfigurację z API
                 var latestConfigs = await LoadConfigFromApiAsync();
-                var latestMod = StableUpdateTarget.Resolve(latestConfigs?.FirstOrDefault(c => c.ModName == modName));
+                if (latestConfigs == null || latestConfigs.Count == 0)
+                {
+                    CatalogUnavailable = true;
+                    return null;
+                }
+                var latestMod = StableUpdateTarget.Resolve(latestConfigs.FirstOrDefault(c => c.ModName == modName));
 
                 if (latestMod == null || latestMod.IsBeta)
                     return null;

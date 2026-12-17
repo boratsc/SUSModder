@@ -1212,6 +1212,13 @@ namespace SUSModder.ViewModels
 
                 var configService = new ConfigService();
                 var updatedModConfig = await configService.CheckSingleModUpdateAsync(currentSelectedMod.Name);
+                if (updatedModConfig == null && configService.CatalogUnavailable)
+                {
+                    await ShowErrorDialogAsync(
+                        _localizationService.Get("Updates.CheckFailedWithoutDetails"),
+                        _localizationService.Get("ModOperations.UpdateConfigError"));
+                    return OperationOutcome.Failed;
+                }
                 if (updatedModConfig == null)
                 {
                     currentSelectedMod.InstallStatusMessage = _localizationService.Get("ModOperations.NoUpdatesAvailable");

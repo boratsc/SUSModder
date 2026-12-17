@@ -130,11 +130,20 @@ public sealed class ModUpdateFlowTests : ModFlowTestBase
     }
 
     [AvaloniaFact]
-    public async Task NoUpdate_WhenCatalogIsUnreachable_LooksLikeUpToDate()
+    public async Task Update_WhenCatalogIsUnreachable_ReportsCheckFailedNotUpToDate()
     {
-        // BUG? Brak odpowiedzi katalogu (503) jest nieodróżnialny od "brak aktualizacji": użytkownik słyszy "masz najnowszą wersję".
         var (vm, dir, card) = await OpenUpdatableAsync(catalogVersion: null);
-        await AssertNothingToUpdateAsync(vm, dir, card);
+
+        var run = StartUpdate(vm);
+        var dialog = await TakeDialogAsync(vm);
+        await FinishAsync(run);
+
+        Assert.Equal(("ModOperations.UpdateConfigError", "Updates.CheckFailedWithoutDetails"), dialog);
+        Assert.Empty(ToastsStartingWith(vm, "Toast.AllModsUpToDate"));
+        Assert.Empty(Installer.Calls);
+        Assert.Equal("1.0.0", Repo.Row().ModVersion);
+        Assert.True(File.Exists(Path.Combine(dir, "old.txt")));
+        Assert.False(card.IsInstalling);
     }
 
     [AvaloniaFact]
