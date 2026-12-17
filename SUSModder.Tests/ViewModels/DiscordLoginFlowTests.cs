@@ -27,7 +27,7 @@ namespace SUSModder.Tests.ViewModels;
 /// ClairDiscordService, repozytoria SQLite i DPAPI (testy działają tylko na Windows). Podmienione: HTTP (Clair i Discord,
 /// <see cref="DiscordRouteHandler"/>), listener loopback (<see cref="FakeLoopbackListener"/>, bez gniazda TCP) i otwieranie
 /// przeglądarki (<see cref="Desktop.OpenUrlOverride"/>). Lokalizacja zwraca klucze (GetFormatted: "klucz|arg1,arg2").
-/// "BUG?" oznacza zachowanie utrwalone testem, które wygląda na błąd; w tym PR go nie naprawiamy.
+/// Znane błędy z SUS-70 naprawiono w SUS-90; testy opisują już oczekiwane zachowanie.
 /// </summary>
 [Collection(HeadlessUiCollection.Name)]
 public sealed class DiscordLoginFlowTests : MainWindowHeadlessTestBase
@@ -273,19 +273,24 @@ public sealed class DiscordLoginFlowTests : MainWindowHeadlessTestBase
     }
 
     [AvaloniaFact]
-    public async Task Login_ExecutedDirectlyWhileInProgress_StartsSecondFlow()
+    public async Task Login_ExecutedDirectlyWhileInProgress_DoesNotStartSecondFlow()
     {
         var (vm, view) = await OpenPanelAsync();
         await StartLoginAsync(vm, view);
 
+        // ICommand.Execute pomija CanExecute, ale strażnik w LoginAsync nie dopuszcza drugiego przepływu.
         ((ICommand)vm.LoginCommand).Execute(null);
-        await WaitUntilAsync(() => _opened.Count == 2, "druga przeglądarka");
+        await Task.Delay(100);
+        Pump();
 
-        // BUG? ICommand.Execute pomija CanExecute, więc wywołanie wprost (nie z przycisku) uruchamia drugi przepływ:
-        // druga karta przeglądarki, nowy state i restart listenera, a pierwszy callback staje się nieważny.
-        Assert.Equal(2, _http.Count(HttpMethod.Get, Clair + "/config"));
-        Assert.Equal(2, _listener.StartedPorts.Count);
-        Assert.NotEqual(StateFrom(_opened[0]), StateFrom(_opened[1]));
+        Assert.Single(_opened);
+        Assert.Equal(1, _http.Count(HttpMethod.Get, Clair + "/config"));
+        Assert.Single(_listener.StartedPorts);
+        Assert.True(vm.IsLoginInProgress);
+
+        // Pierwszy przepływ nadal się kończy sukcesem.
+        Callback();
+        await WaitUntilAsync(() => vm.IsLoggedIn && !vm.IsLoadingGuilds, "zalogowanie");
     }
 
     // ---------- sukces ----------
@@ -376,15 +381,15 @@ public sealed class DiscordLoginFlowTests : MainWindowHeadlessTestBase
         _listener.RaiseErrorOccurred("access_denied");
         await WaitForIdleAsync(vm);
 
-        // BUG? Surowy kod z Discorda ("access_denied") trafia do użytkownika jako argument komunikatu, bez tłumaczenia.
-        Assert.Equal("DiscordAuth.LoginError|access_denied", vm.ErrorMessage);
+        Assert.Equal("DiscordAuth.LoginCancelled", vm.ErrorMessage);
         Assert.True(vm.HasError);
         Assert.False(vm.IsLoggedIn);
         Assert.True(vm.ShowLoginPanel);
         Assert.True(LoginButton(view, vm).IsEffectivelyVisible);
         Assert.Equal(0, _http.Count(HttpMethod.Post, Token));
         Assert.Null(await _auth.GetTokenInfoAsync());
-        Assert.Contains("access_denied", HeadlessViewHelpers.Texts(view).Single(t => t != null && t.StartsWith("DiscordAuth.LoginError")));
+        Assert.Contains("DiscordAuth.LoginCancelled", HeadlessViewHelpers.Texts(view));
+        Assert.DoesNotContain(HeadlessViewHelpers.Texts(view), t => t != null && t.Contains("access_denied"));
     }
 
     [AvaloniaFact]
@@ -434,7 +439,7 @@ public sealed class DiscordLoginFlowTests : MainWindowHeadlessTestBase
     // ---------- timeout ----------
 
     [AvaloniaFact]
-    public async Task Login_NoCallbackBeforeTimeout_ShowsSessionExpired_AndAllowsRetry()
+    public async Task Login_NoCallbackBeforeTimeout_ShowsTimedOut_AndAllowsRetry()
     {
         var (vm, view) = await OpenPanelAsync();
         vm.LoginTimeout = TimeSpan.FromMilliseconds(100);
@@ -443,8 +448,7 @@ public sealed class DiscordLoginFlowTests : MainWindowHeadlessTestBase
         await WaitUntilAsync(() => vm.HasError, "timeout logowania");
         await WaitForIdleAsync(vm);
 
-        // BUG? Po timeoucie użytkownik widzi "Sesja Discord wygasła", choć nigdy nie był zalogowany (powinien dostać komunikat o braku odpowiedzi z przeglądarki).
-        Assert.Equal("DiscordAuth.SessionExpired", vm.ErrorMessage);
+        Assert.Equal("DiscordAuth.LoginTimedOut", vm.ErrorMessage);
         Assert.False(vm.IsLoggedIn);
         Assert.True(vm.ShowLoginPanel);
         Assert.Equal(0, _http.Count(HttpMethod.Post, Token));
@@ -475,9 +479,9 @@ public sealed class DiscordLoginFlowTests : MainWindowHeadlessTestBase
         HeadlessViewHelpers.Press(LoginButton(view, vm));
         await WaitForIdleAsync(vm);
 
-        // BUG? Do użytkownika trafia surowy komunikat wyjątku HttpClient (po angielsku, z kodem 500), a nie tekst z lokalizacji.
-        Assert.StartsWith("DiscordAuth.LoginError|", vm.ErrorMessage);
-        Assert.Contains("500", vm.ErrorMessage);
+        // Surowy wyjątek HttpClient trafia tylko do diagnostyki, użytkownik widzi zlokalizowany tekst zastępczy.
+        Assert.Equal("DiscordAuth.LoginError|DiscordAuth.OAuthNetworkError", vm.ErrorMessage);
+        Assert.DoesNotContain("500", vm.ErrorMessage);
         Assert.Empty(_opened);
         Assert.Empty(_listener.StartedPorts);
         Assert.False(vm.IsLoginInProgress);
@@ -546,7 +550,7 @@ public sealed class DiscordLoginFlowTests : MainWindowHeadlessTestBase
     }
 
     [AvaloniaFact]
-    public async Task Login_GuildListFails_StaysLoggedIn_ButShowsRawError()
+    public async Task Login_GuildListFails_StaysLoggedIn_ShowsLocalizedError()
     {
         var (vm, view) = await OpenPanelAsync();
         _http.Json(HttpMethod.Post, Clair + "/guilds", HttpStatusCode.InternalServerError, "{}");
@@ -557,11 +561,10 @@ public sealed class DiscordLoginFlowTests : MainWindowHeadlessTestBase
 
         Assert.True(vm.ShowLoggedInPanel);
         Assert.Empty(vm.AvailableGuilds);
-        // BUG? Błąd pobrania serwerów pokazuje surowy wyjątek ("Clair API guilds returned ...") zamiast zlokalizowanego tekstu,
-        // a obok widać komunikat "brak serwerów", który wprowadza w błąd (to błąd sieci, nie brak serwerów).
-        Assert.Contains("guilds returned", vm.ErrorMessage);
+        Assert.Equal("DiscordAuth.GuildsLoadFailed", vm.ErrorMessage);
         Assert.True(vm.HasError);
-        Assert.True(vm.ShowNoGuildsMessage);
+        // To błąd pobierania, nie brak serwerów, więc komunikat "brak serwerów" się nie pokazuje.
+        Assert.False(vm.ShowNoGuildsMessage);
     }
 
     // ---------- wylogowanie ----------
@@ -626,7 +629,7 @@ public sealed class DiscordLoginFlowTests : MainWindowHeadlessTestBase
     }
 
     [AvaloniaFact]
-    public async Task Logout_DoesNotClearEarlierError()
+    public async Task Logout_ClearsEarlierError()
     {
         var (vm, view) = await OpenPanelAsync(loggedIn: true);
         _http.Json(HttpMethod.Post, Clair + "/guilds", HttpStatusCode.InternalServerError, "{}");
@@ -636,8 +639,8 @@ public sealed class DiscordLoginFlowTests : MainWindowHeadlessTestBase
         HeadlessViewHelpers.Press(HeadlessViewHelpers.ButtonFor(view, vm.LogoutCommand));
         await WaitUntilAsync(() => !vm.IsLoggedIn, "wylogowanie");
 
-        // BUG? Wylogowanie nie czyści ErrorMessage: czerwony błąd o serwerach zostaje pod przyciskiem logowania.
-        Assert.True(vm.HasError);
+        Assert.False(vm.HasError);
+        Assert.Equal(string.Empty, vm.ErrorMessage);
         Assert.True(vm.ShowLoginPanel);
     }
 
@@ -765,7 +768,7 @@ public sealed class DiscordLoginFlowTests : MainWindowHeadlessTestBase
     }
 
     [AvaloniaFact]
-    public async Task SelectGuild_AfterTokenRemoved_ShowsSessionExpired()
+    public async Task SelectGuild_AfterTokenRemoved_ReturnsToLoggedOutWithSessionExpired()
     {
         var (vm, _) = await LoginSuccessfullyAsync();
         await _auth.ClearTokenAsync();
@@ -774,8 +777,10 @@ public sealed class DiscordLoginFlowTests : MainWindowHeadlessTestBase
         await WaitUntilAsync(() => vm.HasError, "błąd sesji");
 
         Assert.Equal("DiscordAuth.SessionExpired", vm.ErrorMessage);
-        // BUG? Panel nadal pokazuje stan "zalogowany", choć token zniknął z bazy; jedyną wskazówką jest czerwony komunikat.
-        Assert.True(vm.IsLoggedIn);
+        // Brak tokenu w bazie przełącza panel w stan wylogowany z komunikatem o wygaśnięciu sesji.
+        Assert.False(vm.IsLoggedIn);
+        Assert.True(vm.ShowLoginPanel);
+        Assert.Empty(vm.AvailableGuilds);
     }
 
     [AvaloniaFact]
