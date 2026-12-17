@@ -1615,7 +1615,9 @@
         "NoCdnUrlsReinstall": "ERROR: no CDN addresses in the legendary metadata - reinstall aborted.",
         "NotRegistered": "ERROR: legendary did not register this mod pack's directory - launch aborted."
       }
-    }
+    },
+    "NoInstallPath": "No mod install path found.",
+    "GameStarted": "Game started"
   },
   "Updates": {
     "CheckingUpdate": "Checking for updates...",
@@ -1988,10 +1990,6 @@
     "Errors.Validation": "Problem description must be at least 20 characters.",
     "Errors.ServiceUnavailable": "Help service is unavailable. Try again later or generate a diagnostic report.",
     "Errors.Timeout": "Request timed out. Check your internet connection."
-  },
-  "GameLaunch": {
-    "NoInstallPath": "No mod install path found.",
-    "GameStarted": "Game started"
   },
   "Security": {
     "DownloadHashMismatch": "The downloaded mod file SHA256 checksum does not match the expected value. Installation was blocked and the suspect file was deleted.",

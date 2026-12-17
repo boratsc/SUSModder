@@ -1615,7 +1615,9 @@
         "NoCdnUrlsReinstall": "BŁĄD: brak adresów CDN w metadanych legendary - reinstalacja przerwana.",
         "NotRegistered": "BŁĄD: legendary nie zarejestrował katalogu tego zestawu - uruchomienie przerwane."
       }
-    }
+    },
+    "NoInstallPath": "Brak ścieżki instalacji moda.",
+    "GameStarted": "Gra uruchomiona"
   },
   "Updates": {
     "CheckingUpdate": "Sprawdzanie aktualizacji...",
@@ -1989,10 +1991,6 @@
     "Errors.Validation": "Opis problemu musi mieć co najmniej 20 znaków.",
     "Errors.ServiceUnavailable": "Usługa pomocy jest niedostępna. Spróbuj ponownie później lub wygeneruj raport diagnostyczny.",
     "Errors.Timeout": "Zapytanie przekroczyło limit czasu. Sprawdź połączenie internetowe."
-  },
-  "GameLaunch": {
-    "NoInstallPath": "Brak ścieżki instalacji moda.",
-    "GameStarted": "Gra uruchomiona"
   },
   "Security": {
     "DownloadHashMismatch": "Suma kontrolna SHA256 pobranego pliku moda nie zgadza się z oczekiwaną. Instalacja została przerwana, a podejrzany plik usunięty.",

@@ -10,6 +10,11 @@ namespace SUSModder.Tests.Localization;
 /// </summary>
 public class UiHardcodedTextAndColorTests
 {
+    [Theory]
+    [InlineData("pl")]
+    [InlineData("en")]
+    public void LocalizationFileHasNoDuplicateSections(string locale) => AssertNoDuplicateJsonProperties(locale);
+
     [Fact]
     public void PolishAndEnglishHaveTheSameKeysAndPlaceholders()
     {
