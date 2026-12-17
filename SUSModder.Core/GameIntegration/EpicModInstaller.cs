@@ -7,6 +7,7 @@ using SUSModder.Core.Configuration;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Services;
 using SUSModder.Core.Utilities;
+using SUSModder.Core.Services.Localization;
 
 namespace SUSModder.Core.GameIntegration
 {
@@ -42,7 +43,7 @@ namespace SUSModder.Core.GameIntegration
 
             try
             {
-                progress.Report(5, "Rozpoczynam instalację moda Epic...");
+                progress.Report(5, CoreText.Get("GameLaunch.Epic.Progress.StartingModInstall"));
 
                 var resolution = await ModDownloadUrlBuilder.ResolveWithHashAsync(modConfig, "epic", ct);
                 if (string.IsNullOrWhiteSpace(resolution.Url))
@@ -59,7 +60,7 @@ namespace SUSModder.Core.GameIntegration
 
                 var modFile = Path.Combine(tempDirectory, "mod.zip");
 
-                progress.Report(10, "Pobieranie moda...");
+                progress.Report(10, CoreText.Get("GameLaunch.Epic.Progress.DownloadingMod"));
                 var downloaded = await DownloadFileAsync(
                     resolution.Url,
                     modFile,
@@ -76,7 +77,7 @@ namespace SUSModder.Core.GameIntegration
                     return ModInstallResult.Failed("mod_pack_full_mod_download_failed");
 
                 if (!string.IsNullOrWhiteSpace(resolution.ExpectedSha256))
-                    progress.Report(50, "Weryfikacja sumy kontrolnej...");
+                    progress.Report(50, CoreText.Get("GameLaunch.Epic.Progress.VerifyingChecksum"));
                 var (shaCheck, actualHash) = await FullModArchive.VerifySha256Async(modFile, resolution.ExpectedSha256, ct);
                 if (shaCheck is FullModArchive.ShaCheck.Mismatch or FullModArchive.ShaCheck.Malformed)
                 {
@@ -84,7 +85,7 @@ namespace SUSModder.Core.GameIntegration
                     return ModInstallResult.Failed("mod_pack_full_mod_sha256_mismatch");
                 }
 
-                progress.Report(55, "Rozpakowywanie archiwum...");
+                progress.Report(55, CoreText.Get("GameLaunch.Epic.Progress.Extracting"));
                 // Dawne reguły tej ścieżki: układ wieloznaczny to błąd, nie pierwszy katalog.
                 var extracted = await FullModArchive.ExtractOverlayAsync(
                     modFile, tempDirectory, modsInstallPath, strictLayout: true, log, progress: null, ct);
@@ -100,15 +101,15 @@ namespace SUSModder.Core.GameIntegration
 
                 var sourcePath = extracted.SourcePath!;
 
-                progress.Report(80, "Kopiowanie plików...");
+                progress.Report(80, CoreText.Get("GameLaunch.Epic.Progress.CopyingFiles"));
                 var targetGamePath = ResolveTargetGamePath(targetInstallPath);
                 Directory.CreateDirectory(targetGamePath);
                 FileSystemUtilities.CopyDirectoryContents(sourcePath, targetGamePath);
 
-                progress.Report(95, "Finalizowanie instalacji...");
+                progress.Report(95, CoreText.Get("GameLaunch.Epic.Progress.Finalizing"));
 
                 log.Write($"[EpicModInstaller] Zainstalowano moda do: {targetGamePath}");
-                progress.Report(100, "Gotowe");
+                progress.Report(100, CoreText.Get("GameLaunch.Epic.Progress.Ready"));
                 return ModInstallResult.Succeeded();
             }
             catch (HttpRequestException ex)
@@ -163,7 +164,7 @@ namespace SUSModder.Core.GameIntegration
                         return;
                     var rawPercent = (int)((totalBytesRead * 100L) / totalBytes);
                     var mapped = progressMin + (rawPercent * (progressMax - progressMin) / 100);
-                    progress.Report(mapped, $"Pobieranie: {totalBytesRead / (1024.0 * 1024.0):F1} MB / {totalBytes / (1024.0 * 1024.0):F1} MB");
+                    progress.Report(mapped, CoreText.GetFormatted("GameLaunch.Epic.Progress.DownloadSizes", totalBytesRead / (1024.0 * 1024.0), totalBytes / (1024.0 * 1024.0)));
                 }, ct);
 
                 return true;

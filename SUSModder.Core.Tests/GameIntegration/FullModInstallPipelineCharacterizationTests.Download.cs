@@ -127,7 +127,7 @@ public sealed partial class FullModInstallPipelineCharacterizationTests
         Assert.False(await manager.ModifyEpicAsync(EpicModAt("Epic404", game, server.Url)));
 
         Assert.Null(manager.LastFailureCode);
-        Assert.Equal($"Nie udało się pobrać moda z {server.Url}.", Assert.Single(ui.Errors));
+        Assert.Equal($"GameLaunch.Epic.Errors.ModDownloadFailed|{server.Url}", Assert.Single(ui.Errors));
         Assert.Contains(_epicLog.Messages, l => l.Contains("Nie znaleziono zasobu dla URL", StringComparison.Ordinal));
         Assert.False(Directory.Exists(game));
         AssertNoInstallTempLeft();
@@ -176,7 +176,7 @@ public sealed partial class FullModInstallPipelineCharacterizationTests
 
         Assert.False(await manager.ModifyEpicAsync(EpicMod("EpicBroken", game)));
 
-        Assert.StartsWith("Nie udało się pobrać moda z ", Assert.Single(ui.Errors));
+        Assert.StartsWith("GameLaunch.Epic.Errors.ModDownloadFailed|", Assert.Single(ui.Errors));
         Assert.Contains(_epicLog.Messages, l => l.StartsWith("Wystąpił błąd podczas pobierania pliku:", StringComparison.Ordinal));
         Assert.False(Directory.Exists(game));
         AssertNoInstallTempLeft();
@@ -194,10 +194,10 @@ public sealed partial class FullModInstallPipelineCharacterizationTests
         Assert.True(await manager.ModifyEpicAsync(EpicModAt("EpicHttpOk", game, server.Url)), EpicFailure(manager));
 
         Assert.DoesNotContain("Authorization", server.Requests.Single(), StringComparison.OrdinalIgnoreCase);
-        Assert.Contains((15, "Łączenie z serwerem..."), stages);
-        Assert.Contains((20, "Pobieranie pliku..."), stages);
+        Assert.Contains((15, "GameLaunch.Epic.Progress.Connecting"), stages);
+        Assert.Contains((20, "GameLaunch.Epic.Progress.DownloadingFile"), stages);
         // Znana długość: koniec pobierania zgłaszany jako 35%.
-        Assert.Contains((35, "Pobieranie zakończone"), stages);
+        Assert.Contains((35, "GameLaunch.Epic.Progress.DownloadComplete"), stages);
         Assert.True(File.Exists(Path.Combine(game, "winhttp.dll")));
     }
 
@@ -211,8 +211,8 @@ public sealed partial class FullModInstallPipelineCharacterizationTests
 
         Assert.True(await manager.ModifyEpicAsync(EpicMod("EpicNoLen", game)), EpicFailure(manager));
 
-        Assert.Contains((20, "Pobieranie pliku..."), stages);
-        Assert.DoesNotContain((35, "Pobieranie zakończone"), stages);
+        Assert.Contains((20, "GameLaunch.Epic.Progress.DownloadingFile"), stages);
+        Assert.DoesNotContain((35, "GameLaunch.Epic.Progress.DownloadComplete"), stages);
     }
 
     // ===================== Epic instancje: EpicModInstaller =====================

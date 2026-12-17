@@ -11,6 +11,15 @@ internal static class LocalizationTestHelpers
         Regex.Matches(value, @"\{([A-Za-z0-9_]+)(?:[},:])")
             .Select(match => match.Groups[1].Value).Distinct().Order().ToArray();
 
+    // Loader (System.Text.Json do słownika) zachowuje tylko ostatnią z powtórzonych sekcji i po cichu gubi resztę kluczy,
+    // a Flatten w testach je scala, więc duplikat trzeba wykryć osobno.
+    internal static void AssertNoDuplicateJsonProperties(string locale)
+    {
+        using var stream = typeof(LocalizationService).Assembly.GetManifestResourceStream($"SUSModder.Localization.{locale}.json");
+        Assert.NotNull(stream);
+        using var document = JsonDocument.Parse(stream, new JsonDocumentOptions { AllowDuplicateProperties = false });
+    }
+
     internal static Dictionary<string, string> Read(string locale, Func<string, bool> isKey, string category)
     {
         var assembly = typeof(LocalizationService).Assembly;

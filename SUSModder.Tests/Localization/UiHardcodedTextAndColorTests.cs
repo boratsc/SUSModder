@@ -10,6 +10,11 @@ namespace SUSModder.Tests.Localization;
 /// </summary>
 public class UiHardcodedTextAndColorTests
 {
+    [Theory]
+    [InlineData("pl")]
+    [InlineData("en")]
+    public void LocalizationFileHasNoDuplicateSections(string locale) => AssertNoDuplicateJsonProperties(locale);
+
     [Fact]
     public void PolishAndEnglishHaveTheSameKeysAndPlaceholders()
     {
@@ -86,7 +91,9 @@ public class UiHardcodedTextAndColorTests
     private static readonly Regex NotUserVisible = new(
         @"AppDiagnostics|_diagnosticsOutput|LogDiagnostics|\.Log\.Write|[Tt]ransactionLog|Console\.Write|throw new |^\s*\$?""\[|\?\? \$?""" +
         // Ujścia logów Core (w tym prywatne Write( w EpicVersionManager).
-        @"|\blog\??\.Write|_log\.Write|log\?\.Invoke|diagnostics\?\.Write|diagnosticsOutput\?\.Write|_diagnostics\.TryWrite|WriteDiagnostic|TryWrite\(|LogToFile\(|(?<![.\w])Write\(",
+        @"|\blog\??\.Write|_log\.Write|log\?\.Invoke|diagnostics\?\.Write|diagnosticsOutput\?\.Write|_diagnostics\.TryWrite|WriteDiagnostic|TryWrite\(|LogToFile\(|(?<![.\w])Write\(" +
+        // Wywołania ujścia logu przekazanego jako delegat oraz wyjście logu instalacji izolowanej.
+        @"|_output\.Write|(?<![.\w])log\(",
         RegexOptions.Compiled);
 
     // Celowe polskie literały poza lokalizacją (plik -> fragmenty linii).
@@ -113,17 +120,9 @@ public class UiHardcodedTextAndColorTests
         "SUSModder.Core/Data/DatabaseService.Migrations.cs",
         "SUSModder.Core/Data/FavoriteModsRepository.cs",
         "SUSModder.Core/Diagnostics/DiagnosticsOutputExtensions.cs",
-        "SUSModder.Core/GameIntegration/EpicModInstaller.cs",
         "SUSModder.Core/GameIntegration/EpicVersionManager.Authentication.cs",
-        "SUSModder.Core/GameIntegration/EpicVersionManager.Download.cs",
-        "SUSModder.Core/GameIntegration/EpicVersionManager.InstallLayout.cs",
-        "SUSModder.Core/GameIntegration/EpicVersionManager.IsolatedInstall.cs",
         "SUSModder.Core/GameIntegration/EpicVersionManager.Launch.cs",
         "SUSModder.Core/GameIntegration/EpicVersionManager.ProcessRunner.cs",
-        "SUSModder.Core/GameIntegration/EpicVersionManager.Progress.cs",
-        "SUSModder.Core/GameIntegration/EpicVersionManager.Reinstall.cs",
-        "SUSModder.Core/GameIntegration/EpicVersionManager.cs",
-        "SUSModder.Core/GameIntegration/FullModArchive.cs",
         "SUSModder.Core/GameIntegration/LegendaryBackgroundUpdater.cs",
         "SUSModder.Core/GameIntegration/LegendaryReleaseCatalog.cs",
         "SUSModder.Core/Services/CatalogSyncService.Validation.cs",

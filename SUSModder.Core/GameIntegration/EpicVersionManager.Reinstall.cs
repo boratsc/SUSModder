@@ -13,6 +13,7 @@ using System.Globalization;
 using System.Text;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Services.Localization;
 
 namespace SUSModder.Core.GameIntegration
 {
@@ -51,7 +52,7 @@ namespace SUSModder.Core.GameIntegration
                     {
                         Write("BŁĄD: nie udało się pobrać manifestu - reinstalacja przerwana.");
                         ReportEpicFailure(modConfig,
-                            "BŁĄD: nie udało się pobrać manifestu - reinstalacja przerwana.");
+                            CoreText.Get("GameLaunch.Epic.Errors.ManifestUnavailableReinstall"));
                         return false;
                     }
 
@@ -73,7 +74,7 @@ namespace SUSModder.Core.GameIntegration
                 {
                     Write("[Preflight] Nie udało się ustalić stanu instalacji w legendary - reinstalacja przerwana.");
                     ReportEpicFailure(modConfig,
-                        "BŁĄD: nie udało się ustalić stanu instalacji w legendary - reinstalacja przerwana.");
+                        CoreText.Get("GameLaunch.Epic.Errors.StateUnknownReinstall"));
                     return false;
                 }
 
@@ -95,7 +96,7 @@ namespace SUSModder.Core.GameIntegration
                 {
                     Write("[BaseUrls] Brak adresów CDN w metadanych legendary - destrukcyjny uninstall przerwany.");
                     ReportEpicFailure(modConfig,
-                        "BŁĄD: brak adresów CDN w metadanych legendary - reinstalacja przerwana.");
+                        CoreText.Get("GameLaunch.Epic.Errors.NoCdnUrlsReinstall"));
                     return false;
                 }
 
@@ -120,13 +121,13 @@ namespace SUSModder.Core.GameIntegration
                 {
                     Write("[Preflight] Po reinstalacji legendary nie wskazuje katalogu tego zestawu - uruchomienie przerwane.");
                     ReportEpicFailure(modConfig,
-                        "BŁĄD: legendary nie zarejestrował katalogu tego zestawu - uruchomienie przerwane.");
+                        CoreText.Get("GameLaunch.Epic.Errors.NotRegistered"));
                     return false;
                 }
                 if (!gameInstalled && modConfig.Id != 0)
                 {
                     Write("BŁĄD: instalacja nie powiodła się - reinstalacja przerwana.");
-                    ReportEpicFailure(modConfig, "BŁĄD: instalacja gry nie powiodła się - reinstalacja przerwana.");
+                    ReportEpicFailure(modConfig, CoreText.Get("GameLaunch.Epic.Errors.InstallFailedReinstall"));
                     return false;
                 }
 

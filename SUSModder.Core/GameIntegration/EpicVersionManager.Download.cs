@@ -13,6 +13,7 @@ using System.Globalization;
 using System.Text;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Services.Localization;
 
 namespace SUSModder.Core.GameIntegration
 {
@@ -220,7 +221,7 @@ namespace SUSModder.Core.GameIntegration
 
             try
             {
-                ProgressChanged?.Invoke(15, "Łączenie z serwerem...");
+                ProgressChanged?.Invoke(15, CoreText.Get("GameLaunch.Epic.Progress.Connecting"));
 
                 long totalBytes = -1L;
                 Stream? contentStream = null;
@@ -248,7 +249,7 @@ namespace SUSModder.Core.GameIntegration
 
                 using (contentStream)
                 {
-                    ProgressChanged?.Invoke(20, "Pobieranie pliku...");
+                    ProgressChanged?.Invoke(20, CoreText.Get("GameLaunch.Epic.Progress.DownloadingFile"));
 
                     // Reportuj progress co 500ms
                     await FullModDownload.CopyToFileAsync(contentStream, tempPath, TimeSpan.FromMilliseconds(500), totalBytesRead =>
@@ -262,13 +263,13 @@ namespace SUSModder.Core.GameIntegration
                         var downloadedMB = totalBytesRead / (1024.0 * 1024.0);
                         var totalMB = totalBytes / (1024.0 * 1024.0);
 
-                        ProgressChanged?.Invoke(mappedProgress, $"Pobieranie: {downloadedMB:F1} MB / {totalMB:F1} MB");
+                        ProgressChanged?.Invoke(mappedProgress, CoreText.GetFormatted("GameLaunch.Epic.Progress.DownloadSizes", downloadedMB, totalMB));
                     });
                 }
 
                 if (canReportProgress)
                 {
-                    ProgressChanged?.Invoke(35, "Pobieranie zakończone");
+                    ProgressChanged?.Invoke(35, CoreText.Get("GameLaunch.Epic.Progress.DownloadComplete"));
                 }
 
                 File.Move(tempPath, filePath, overwrite: true);

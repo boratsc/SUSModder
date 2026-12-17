@@ -13,6 +13,7 @@ using System.Globalization;
 using System.Text;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Services.Localization;
 
 namespace SUSModder.Core.GameIntegration
 {
@@ -266,7 +267,7 @@ namespace SUSModder.Core.GameIntegration
 
             if (modConfig == null)
             {
-                ShowError("Konfiguracja moda jest nieprawidłowa.");
+                ShowError(CoreText.Get("GameLaunch.Epic.Errors.InvalidModConfig"));
                 return false;
             }
 
@@ -291,20 +292,20 @@ namespace SUSModder.Core.GameIntegration
 
             try
             {
-            ProgressChanged?.Invoke(10, "Rozpoczynam pobieranie moda...");
+            ProgressChanged?.Invoke(10, CoreText.Get("GameLaunch.Epic.Progress.StartingModDownload"));
 
             Write($"Rozpoczynam pobieranie moda '{modConfig.ModName}' z: {downloadUrl}");
             if (!await DownloadFileAsync(downloadUrl, modFile, _downloadContent))
             {
                 Write($"ERROR: Nie udało się pobrać moda z {downloadUrl}");
-                ShowError($"Nie udało się pobrać moda z {downloadUrl}.");
+                ShowError(CoreText.GetFormatted("GameLaunch.Epic.Errors.ModDownloadFailed", downloadUrl));
                 return false;
             }
 
             Write($"Pomyślnie pobrano mod do: {modFile}");
 
             if (Sha256Verifier.IsWellFormedHash(downloadResolution.ExpectedSha256))
-                ProgressChanged?.Invoke(38, "Weryfikacja sumy kontrolnej...");
+                ProgressChanged?.Invoke(38, CoreText.Get("GameLaunch.Epic.Progress.VerifyingChecksum"));
             var (shaCheck, actualHash) = await FullModArchive.VerifySha256Async(modFile, downloadResolution.ExpectedSha256);
             switch (shaCheck)
             {
@@ -323,7 +324,7 @@ namespace SUSModder.Core.GameIntegration
                     break;
             }
 
-            ProgressChanged?.Invoke(40, "Pobieranie zakończone, przygotowywanie instalacji...");
+            ProgressChanged?.Invoke(40, CoreText.Get("GameLaunch.Epic.Progress.DownloadCompletePreparing"));
 
             // Verify-before-replace: only delete target AmongUs after successful download (+ hash when available).
             string gameBasePath = Path.GetDirectoryName(EpicInstallPathResolver.GetExpectedGameExePath(ResolveEpicBaseInstallDirectory(modConfig)))!;
@@ -386,7 +387,7 @@ namespace SUSModder.Core.GameIntegration
                 Directory.CreateDirectory(gameBasePath);
             }
 
-            ProgressChanged?.Invoke(50, "Rozpakowywanie archiwum...");
+            ProgressChanged?.Invoke(50, CoreText.Get("GameLaunch.Epic.Progress.Extracting"));
 
             var extractionProgress = new Progress<ExtractionProgress>(p =>
             {
@@ -402,7 +403,7 @@ namespace SUSModder.Core.GameIntegration
                 else
                 {
                     ProgressChanged?.Invoke(60,
-                        $"Rozpakowywanie... ({p.BytesExtracted} B)");
+                        CoreText.GetFormatted("GameLaunch.Epic.Progress.ExtractingBytes", p.BytesExtracted));
                     return;
                 }
 
@@ -411,7 +412,7 @@ namespace SUSModder.Core.GameIntegration
                     : "";
                 int mapped = 50 + (pct * 20 / 100); // 50-70% overall
                 ProgressChanged?.Invoke(mapped,
-                    $"Rozpakowywanie: {pct}%{currentFile}");
+                    CoreText.GetFormatted("GameLaunch.Epic.Progress.ExtractingPercent", pct, currentFile));
             });
 
             var extracted = await FullModArchive.ExtractOverlayAsync(
@@ -422,14 +423,15 @@ namespace SUSModder.Core.GameIntegration
                     ShowError(extracted.Message!);
                     return false;
                 case FullModArchive.ExtractFailure.Failed:
-                    ShowError($"Błąd podczas rozpakowywania archiwum: {extracted.Message}");
+                    Write($"Błąd podczas rozpakowywania archiwum: {extracted.Message}");
+                    ShowError(CoreText.Get("ModOperations.Install.Errors.ExtractFailed"));
                     return false;
                 case FullModArchive.ExtractFailure.NoFiles:
-                    ShowError("Nie znaleziono plików do skopiowania.");
+                    ShowError(CoreText.Get("ModOperations.Install.Errors.NoFilesToCopy"));
                     return false;
             }
 
-            ProgressChanged?.Invoke(70, "Kopiowanie plików...");
+            ProgressChanged?.Invoke(70, CoreText.Get("GameLaunch.Epic.Progress.CopyingFiles"));
             string sourcePath = extracted.SourcePath!;
 
             Write($"Kopiuję pliki z {sourcePath} do {stagingPath ?? gameBasePath}");
@@ -449,7 +451,7 @@ namespace SUSModder.Core.GameIntegration
                 FileSystemUtilities.CopyDirectoryContents(sourcePath, gameBasePath);
             }
 
-            ProgressChanged?.Invoke(90, "Aktualizowanie konfiguracji...");
+            ProgressChanged?.Invoke(90, CoreText.Get("ModOperations.UpdatingConfig"));
 
             // Tylko stan instalacji tego moda na aktualnym wierszu (zapis całej listy cofałby dane
             // zapisane w międzyczasie przez synchronizację katalogu).
@@ -458,7 +460,7 @@ namespace SUSModder.Core.GameIntegration
 
             await FullModArchive.SaveInstallationMapV1Async(modConfig, "epic", gameBasePath, downloadUrl, Write);
 
-            ProgressChanged?.Invoke(100, "Instalacja zakończona!");
+            ProgressChanged?.Invoke(100, CoreText.Get("GameLaunch.Epic.Progress.Finished"));
 
             // DODAJ DEBUGOWANIE
             Write($"🔍 DEBUG: ModifyEpicAsync kończy się - przed GC.Collect()");
@@ -655,7 +657,7 @@ namespace SUSModder.Core.GameIntegration
             if (IsLegendaryBlocked())
             {
                 ReportEpicFailure(modConfig,
-                    "BŁĄD: poprzedni proces legendary mógł nie zakończyć się - restart aplikacji wymagany.");
+                    CoreText.Get("GameLaunch.Epic.Errors.LegendaryStillRunning"));
                 return;
             }
 
@@ -667,7 +669,7 @@ namespace SUSModder.Core.GameIntegration
             if (!await EpicGameOperationLock.WaitAsync(0))
             {
                 ReportEpicFailure(modConfig,
-                    "BŁĄD: trwa inna operacja Epic (instalacja lub uruchomienie innego zestawu) - poczekaj na jej zakończenie i spróbuj ponownie.");
+                    CoreText.Get("GameLaunch.Epic.Errors.OperationInProgress"));
                 return;
             }
 
@@ -697,7 +699,7 @@ namespace SUSModder.Core.GameIntegration
                     {
                         LastFailureCode = DownloadVerificationCodes.ToolDownloadFailed;
                         Write($"[Legendary] Nie udało się pobrać legendary.exe ({prepared.ErrorCode}).");
-                        ReportEpicFailure(modConfig, "Nie udało się pobrać legendary.exe.");
+                        ReportEpicFailure(modConfig, CoreText.Get("GameLaunch.Epic.Errors.LegendaryDownloadFailed"));
                         return;
                     }
                 }
@@ -730,7 +732,7 @@ namespace SUSModder.Core.GameIntegration
             {
                 // Błąd odczytu to nie zmiana moda: ścieżka instalacji zwalnia rejestrację legendary
                 // i może odinstalować pliki działającej gry. Przerywamy, użytkownik ponowi start.
-                ShowError("Nie udało się odczytać ustawień aplikacji. Spróbuj uruchomić grę ponownie.");
+                ShowError(CoreText.Get("GameLaunch.Epic.Errors.SettingsReadFailed"));
                 return;
             }
             Write($"Epic launch: modId={modConfig.Id}, lastLaunchId={lastLaunchId}, installPath={modConfig.InstallPath}");
@@ -740,7 +742,7 @@ namespace SUSModder.Core.GameIntegration
                 // Sprawdź czy InstallPath nie jest null
                 if (string.IsNullOrEmpty(modConfig.InstallPath))
                 {
-                    ShowError("Ścieżka instalacji moda jest nieprawidłowa.");
+                    ShowError(CoreText.Get("GameLaunch.Epic.Errors.InvalidInstallPath"));
                     return;
                 }
 
@@ -866,7 +868,7 @@ namespace SUSModder.Core.GameIntegration
             {
                 Write("[BaseUrls] Adresy CDN istnieją tylko w installed.json, który uninstall usunie - operacja przerwana.");
                 ReportEpicFailure(modConfig,
-                    "BŁĄD: adresy CDN istnieją tylko w installed.json - operacja przerwana przed usunięciem.");
+                    CoreText.Get("GameLaunch.Epic.Errors.CdnOnlyInInstalledJsonUninstall"));
                 return false;
             }
 
@@ -877,7 +879,7 @@ namespace SUSModder.Core.GameIntegration
             if (!IsRegistrationRemoved())
             {
                 ReportEpicFailure(modConfig,
-                    "BŁĄD: wpis instalacji w legendary nie zniknął po uninstall --keep-files - operacja przerwana.");
+                    CoreText.Get("GameLaunch.Epic.Errors.EntryStillPresent"));
                 return false;
             }
 
@@ -887,7 +889,7 @@ namespace SUSModder.Core.GameIntegration
             if (modConfig.Id != 0 && await EnsureLegendaryBaseUrlsAsync() == BaseUrlState.Uncertain)
             {
                 ReportEpicFailure(modConfig,
-                    "BŁĄD: odświeżanie base_urls przekroczyło limit czasu - instalacja moda przerwana.");
+                    CoreText.Get("GameLaunch.Epic.Errors.BaseUrlsTimeout"));
                 return false;
             }
 
@@ -901,7 +903,7 @@ namespace SUSModder.Core.GameIntegration
             {
                 Write("[Preflight] Nie udało się ustalić stanu instalacji w legendary - operacja przerwana.");
                 ReportEpicFailure(modConfig,
-                    "BŁĄD: nie udało się ustalić stanu instalacji w legendary - operacja przerwana.");
+                    CoreText.Get("GameLaunch.Epic.Errors.StateUnknown"));
                 return false;
             }
 
@@ -909,7 +911,7 @@ namespace SUSModder.Core.GameIntegration
             {
                 Write("[Preflight] Zarejestrowana ścieżka instalacji wskazuje na inny katalog - operacja przerwana.");
                 ReportEpicFailure(modConfig,
-                    "BŁĄD: legendary zarejestrował inną ścieżkę instalacji - operacja przerwana.");
+                    CoreText.Get("GameLaunch.Epic.Errors.PathRegisteredElsewhere"));
                 return false;
             }
 
@@ -925,7 +927,7 @@ namespace SUSModder.Core.GameIntegration
             if (modConfig.Id != 0 && !await DownloadManifestAsync(amongVersionFormatted))
             {
                 ReportEpicFailure(modConfig,
-                    "BŁĄD: nie udało się pobrać manifestu gry - operacja przerwana.");
+                    CoreText.Get("GameLaunch.Epic.Errors.ManifestUnavailable"));
                 return false;
             }
 
@@ -933,12 +935,12 @@ namespace SUSModder.Core.GameIntegration
             {
                 if (!await InstallGameAsync(modConfig, amongVersionFormatted))
                 {
-                    ReportEpicFailure(modConfig, "BŁĄD: instalacja gry nie powiodła się - operacja przerwana.");
+                    ReportEpicFailure(modConfig, CoreText.Get("GameLaunch.Epic.Errors.InstallFailed"));
                     return false;
                 }
                 if (CheckRegisteredInstallPath(installDirectory) != RegisteredInstallPathStatus.Matches)
                 {
-                    ReportEpicFailure(modConfig, "BŁĄD: nie udało się potwierdzić ścieżki instalacji gry.");
+                    ReportEpicFailure(modConfig, CoreText.Get("GameLaunch.Epic.Errors.PathNotConfirmed"));
                     return false;
                 }
                 await LaunchGameAsync();
@@ -953,7 +955,7 @@ namespace SUSModder.Core.GameIntegration
             {
                 Write("[Preflight] Zarejestrowana ścieżka instalacji nie zgadza się z katalogiem gry - operacja przerwana.");
                 ReportEpicFailure(modConfig,
-                    "BŁĄD: ścieżka instalacji w legendary nie zgadza się z katalogiem gry - operacja przerwana.");
+                    CoreText.Get("GameLaunch.Epic.Errors.PathMismatch"));
                 return false;
             }
 
@@ -963,7 +965,7 @@ namespace SUSModder.Core.GameIntegration
             {
                 Write("[BaseUrls] Brak adresów CDN w metadanych legendary - destrukcyjny uninstall przerwany.");
                 ReportEpicFailure(modConfig,
-                    "BŁĄD: brak adresów CDN w metadanych legendary - destrukcyjna instalacja przerwana.");
+                    CoreText.Get("GameLaunch.Epic.Errors.NoCdnUrls"));
                 return false;
             }
 
@@ -988,7 +990,7 @@ namespace SUSModder.Core.GameIntegration
             {
                 if (!await InstallGameAsync(modConfig, amongVersionFormatted))
                 {
-                    ReportEpicFailure(modConfig, "BŁĄD: instalacja gry nie powiodła się - operacja przerwana.");
+                    ReportEpicFailure(modConfig, CoreText.Get("GameLaunch.Epic.Errors.InstallFailed"));
                     return false;
                 }
                 await LaunchGameAsync();

@@ -13,6 +13,7 @@ using System.Globalization;
 using System.Text;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Services.Localization;
 
 namespace SUSModder.Core.GameIntegration
 {
@@ -158,11 +159,12 @@ namespace SUSModder.Core.GameIntegration
                 {
                     return File.ReadAllText(legendaryLogFilePath);
                 }
-                return "Brak dostępnych logów.";
+                return CoreText.Get("GameLaunch.Epic.Errors.NoLogs");
             }
             catch (Exception ex)
             {
-                return $"Błąd odczytu logów: {ex.Message}";
+                Write($"Błąd odczytu logów: {ex.Message}");
+                return CoreText.Get("GameLaunch.Epic.Errors.LogReadFailed");
             }
         }
 
