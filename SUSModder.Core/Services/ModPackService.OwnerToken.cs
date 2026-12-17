@@ -15,6 +15,7 @@ using SUSModder.Core.Configuration;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 using SUSModder.Core.Utilities;
+using SUSModder.Core.Services.Localization;
 
 namespace SUSModder.Core.Services
 {
@@ -56,7 +57,6 @@ namespace SUSModder.Core.Services
             return redacted.Replace(CreatorHash, "[redacted]", StringComparison.OrdinalIgnoreCase);
         }
 
-        private const string OwnerTokenUnreadableMessage =
-            "Nie udało się sprawdzić uprawnień do tego zestawu. Spróbuj ponownie.";
+        private static string OwnerTokenUnreadableMessage => CoreText.Get("ModPacks.Errors.OwnerTokenUnreadable");
     }
 }

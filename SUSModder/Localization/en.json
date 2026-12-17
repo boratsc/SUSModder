@@ -1953,7 +1953,15 @@
     },
     "Errors": {
       "UpdateCheckNoCode": "Missing pack code",
-      "UpdateCheckPackNotFound": "The pack does not exist or has expired"
+      "UpdateCheckPackNotFound": "The pack does not exist or has expired",
+      "CreateInvalidResponse": "Unexpected server response while creating the pack.",
+      "OwnerTokenStoreFailed": "The pack was created, but it cannot be managed from this device.",
+      "InvalidPackCode": "Invalid pack code.",
+      "NotManageable": "This pack can no longer be edited from this device. It will expire on its own.",
+      "OwnerTokenUnreadable": "Could not verify your permissions for this pack. Try again.",
+      "MissingFullMod": "The pack has no main mod.",
+      "FullModNotInCatalog": "The main mod does not exist in the SUSModder catalog.",
+      "ConsentRequired": "Consent to install external DLLs is required."
     }
   },
   "ModChangelog": {

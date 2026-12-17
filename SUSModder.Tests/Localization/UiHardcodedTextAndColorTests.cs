@@ -93,7 +93,7 @@ public class UiHardcodedTextAndColorTests
         // Ujścia logów Core (w tym prywatne Write( w EpicVersionManager).
         @"|\blog\??\.Write|_log\.Write|log\?\.Invoke|diagnostics\?\.Write|diagnosticsOutput\?\.Write|_diagnostics\.TryWrite|WriteDiagnostic|TryWrite\(|LogToFile\(|(?<![.\w])Write\(" +
         // Wywołania ujścia logu przekazanego jako delegat oraz wyjście logu instalacji izolowanej.
-        @"|_output\.Write|(?<![.\w])log\(",
+        @"|_?output\??\.Write|(?<![.\w])[Ll]og\(|Debug\.WriteLine",
         RegexOptions.Compiled);
 
     // Celowe polskie literały poza lokalizacją (plik -> fragmenty linii).
@@ -112,26 +112,18 @@ public class UiHardcodedTextAndColorTests
         ["ViewModels/MainWindowViewModel.SteamHeadlessCheck.cs"] = ["zamknięto:"],
     };
 
-    // Zapadka dla SUSModder.Core (SUS-81): pliki, które jeszcze mają polski tekst dla użytkownika.
-    // Lista ma się tylko kurczyć: po migracji pliku na CoreText test każe go stąd usunąć.
-    private static readonly HashSet<string> PendingCoreFiles = new(StringComparer.OrdinalIgnoreCase)
+    // Core: pliki z polskim tekstem, który nie trafia do użytkownika, więc zostaje poza lokalizacją (plik -> powód).
+    // Nowy plik z polskim tekstem dla użytkownika jest błędem; wpis bez trafień trzeba usunąć.
+    private static readonly Dictionary<string, string> AllowedCorePolishFiles = new(StringComparer.OrdinalIgnoreCase)
     {
-        "SUSModder.Core/Configuration/ModConfigHandler.cs",
-        "SUSModder.Core/Data/DatabaseService.Migrations.cs",
-        "SUSModder.Core/Data/FavoriteModsRepository.cs",
-        "SUSModder.Core/Diagnostics/DiagnosticsOutputExtensions.cs",
-        "SUSModder.Core/GameIntegration/EpicVersionManager.Launch.cs",
-        "SUSModder.Core/GameIntegration/EpicVersionManager.ProcessRunner.cs",
-        "SUSModder.Core/GameIntegration/LegendaryBackgroundUpdater.cs",
-        "SUSModder.Core/GameIntegration/LegendaryReleaseCatalog.cs",
-        "SUSModder.Core/Services/CatalogSyncService.Validation.cs",
-        "SUSModder.Core/Services/CatalogSyncService.cs",
-        "SUSModder.Core/Services/DeepLinkService.cs",
-        "SUSModder.Core/Services/ModPackService.Artifacts.cs",
-        "SUSModder.Core/Services/ModPackService.CreateDelete.cs",
-        "SUSModder.Core/Services/ModPackService.OwnerToken.cs",
-        "SUSModder.Core/Services/ModPackService.Validation.cs",
-        "SUSModder.Core/Utilities/RegistryInstaller.cs",
+        ["SUSModder.Core/Configuration/ModConfigHandler.cs"] = "komunikaty trafiają do pliku błędów i wyjątków dla dewelopera",
+        ["SUSModder.Core/Data/DatabaseService.Migrations.cs"] = "opis migracji zapisywany w bazie",
+        ["SUSModder.Core/Data/FavoriteModsRepository.cs"] = "komunikat walidacji dla dewelopera; UI mapuje kod błędu na klucz UI.Favorites.*",
+        ["SUSModder.Core/GameIntegration/EpicVersionManager.Launch.cs"] = "dopasowanie do komunikatu polskiego Windowsa",
+        ["SUSModder.Core/GameIntegration/EpicVersionManager.ProcessRunner.cs"] = "pseudo-stderr legendary sprawdzany tekstem w testach",
+        ["SUSModder.Core/Services/CatalogSyncService.Validation.cs"] = "powód odrzucenia katalogu trafia do ErrorMessage, które UI nie wyświetla",
+        ["SUSModder.Core/Services/CatalogSyncService.cs"] = "ErrorMessage wyniku synchronizacji nie jest nigdzie wyświetlany (UI czyta tylko ConfigChanged)",
+        ["SUSModder.Core/Utilities/RegistryInstaller.cs"] = "polecenie zapisane w rejestrze Windows",
     };
 
     [Fact]
@@ -170,9 +162,8 @@ public class UiHardcodedTextAndColorTests
             }
         }
         Assert.Empty(offenders);
-        // Core: nowy plik z polskim tekstem dla użytkownika jest błędem, a zmigrowany plik trzeba zdjąć z listy.
-        Assert.Empty(coreWithHits.Except(PendingCoreFiles, StringComparer.OrdinalIgnoreCase));
-        Assert.Empty(PendingCoreFiles.Except(coreWithHits, StringComparer.OrdinalIgnoreCase));
+        Assert.Empty(coreWithHits.Except(AllowedCorePolishFiles.Keys, StringComparer.OrdinalIgnoreCase));
+        Assert.Empty(AllowedCorePolishFiles.Keys.Except(coreWithHits, StringComparer.OrdinalIgnoreCase));
     }
 
     private static readonly Regex PolishAxamlText = new("(?:Text|Content|Header|Title|Watermark|ToolTip\\.Tip)=\"[^\"{]*[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ][^\"]*\"", RegexOptions.Compiled);

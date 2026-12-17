@@ -15,6 +15,7 @@ using SUSModder.Core.Configuration;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 using SUSModder.Core.Utilities;
+using SUSModder.Core.Services.Localization;
 
 namespace SUSModder.Core.Services
 {
@@ -79,7 +80,7 @@ namespace SUSModder.Core.Services
                     {
                         Success = false,
                         ErrorCode = "INVALID_RESPONSE",
-                        ErrorMessage = "Nieoczekiwana odpowiedź serwera przy tworzeniu zestawu."
+                        ErrorMessage = CoreText.Get("ModPacks.Errors.CreateInvalidResponse")
                     };
                 }
 
@@ -95,7 +96,7 @@ namespace SUSModder.Core.Services
                         _log.Write($"[ModPack] ownerToken store failed: {ex.GetType().Name}: {ex.Message}");
                         result.Success = false;
                         result.ErrorCode = "OWNER_TOKEN_STORE_FAILED";
-                        result.ErrorMessage = "Zestaw został utworzony, ale nie można nim zarządzać z tego urządzenia.";
+                        result.ErrorMessage = CoreText.Get("ModPacks.Errors.OwnerTokenStoreFailed");
                         return result;
                     }
                 }
@@ -177,7 +178,7 @@ namespace SUSModder.Core.Services
                 {
                     Success = false,
                     ErrorCode = "INVALID_PACK_CODE",
-                    ErrorMessage = "Nieprawidłowy kod paczki."
+                    ErrorMessage = CoreText.Get("ModPacks.Errors.InvalidPackCode")
                 };
             }
 
@@ -227,7 +228,7 @@ namespace SUSModder.Core.Services
                     Success = false,
                     ErrorCode = notManageable ? "PACK_NOT_MANAGEABLE" : err?.Code ?? ((int)response.StatusCode).ToString(),
                     ErrorMessage = notManageable
-                        ? "Tej paczki nie można już edytować z tego urządzenia. Wygaśnie ona sama."
+                        ? CoreText.Get("ModPacks.Errors.NotManageable")
                         : RedactSecrets(err?.Message, credential),
                     StatusCode = (int)response.StatusCode
                 };

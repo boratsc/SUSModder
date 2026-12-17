@@ -15,6 +15,7 @@ using SUSModder.Core.Configuration;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 using SUSModder.Core.Utilities;
+using SUSModder.Core.Services.Localization;
 
 namespace SUSModder.Core.Services
 {
@@ -225,7 +226,7 @@ namespace SUSModder.Core.Services
                         Success = false,
                         ErrorCode = notManageable ? "PACK_NOT_MANAGEABLE" : err?.Code ?? response.StatusCode.ToString(),
                         ErrorMessage = notManageable
-                            ? "Tej paczki nie można już edytować z tego urządzenia. Wygaśnie ona sama."
+                            ? CoreText.Get("ModPacks.Errors.NotManageable")
                             : RedactSecrets(err?.Message ?? body, credential)
                     };
                 }
