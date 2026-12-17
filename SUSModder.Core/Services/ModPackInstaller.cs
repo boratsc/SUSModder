@@ -13,6 +13,7 @@ using SUSModder.Core.Data;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.GameIntegration;
 using SUSModder.Core.Models;
+using SUSModder.Core.Services.Localization;
 using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.Services
@@ -507,7 +508,7 @@ namespace SUSModder.Core.Services
 
             try
             {
-                progress?.Report((5, "Instalacja moda głównego..."));
+                progress?.Report((5, CoreText.Get("ModPacks.Progress.InstallingMainMod")));
                 var progressReporter = new TupleProgressReporter(progress, 5, 45);
                 var diag = new SimpleDiagnostics(_log);
                 var callbacks = modManagerCallbacks ?? new ModManagerUserCallbacks();
@@ -554,7 +555,7 @@ namespace SUSModder.Core.Services
                     }
 
                     var pct = dllProgressBase + (dllIndex * 25 / Math.Max(1, dllCount));
-                    progress?.Report((pct, $"Instalacja {dllMod.ModName}..."));
+                    progress?.Report((pct, CoreText.GetFormatted("ModPacks.Progress.InstallingDll", dllMod.ModName)));
 
                     try
                     {
@@ -578,7 +579,7 @@ namespace SUSModder.Core.Services
                         continue;
                     }
 
-                    progress?.Report((78, $"Pobieranie {ext.FileName}..."));
+                    progress?.Report((78, CoreText.GetFormatted("ModPacks.Progress.DownloadingFile", ext.FileName)));
                     var ok = await InstallExternalDllAsync(pack.PackCode, ext, targetMod, ct);
                     if (ok)
                         result.InstalledMods.Add(ext.FileName);
@@ -588,7 +589,7 @@ namespace SUSModder.Core.Services
 
                 if (pack.TouConfig.HasValue && pack.TouConfig.Value.ValueKind != JsonValueKind.Undefined)
                 {
-                    progress?.Report((90, "Stosowanie configu ToU..."));
+                    progress?.Report((90, CoreText.Get("ModPacks.Progress.ApplyingTouConfig")));
                     ModInstanceTouConfigService.ApplyJsonToGlobalFile(pack.TouConfig.Value);
                     if (!string.IsNullOrEmpty(result.InstanceId) && _instanceRepository != null)
                         ModInstanceTouConfigService.SaveSnapshot(_instanceRepository, result.InstanceId, pack.TouConfig.Value);
@@ -596,7 +597,7 @@ namespace SUSModder.Core.Services
                 }
 
                 result.Success = result.FailedMods.Count == 0 || result.InstalledMods.Count > 0;
-                progress?.Report((100, "Gotowe"));
+                progress?.Report((100, CoreText.Get("ModPacks.Progress.Done")));
                 return result;
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)

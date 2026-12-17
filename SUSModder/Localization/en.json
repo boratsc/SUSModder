@@ -763,6 +763,10 @@
     "HiddenIncompatibleTargets": "packs hidden (incompatible)"
   },
   "Dialogs": {
+    "ElevatedDelete": {
+      "Title": "Elevated permissions required",
+      "Message": "Could not delete the folder of mod '{0}' with standard methods.\n\nFolder: {1}\n\nDo you want to try deleting it with elevated permissions?\n(A UAC prompt may appear)"
+    },
     "OldModLayout": {
       "Title": "This mod needs to be installed again",
       "Summary": "Mod “{0}” was unpacked incorrectly – its files are in the wrong folder. The game will not see it and will start without the mod, so this mod needs to be installed again.",
@@ -1196,6 +1200,7 @@
       "InstallButton": "Install selected version"
     },
     "HashDisplay": {
+      "YourCodeInfo": "Your code: {0}",
       "WindowTitle": "Configuration code",
       "SuccessMessage": "Configuration has been saved to the server!",
       "YourCodeLabel": "Your configuration code:",
@@ -1595,6 +1600,14 @@
         "NoLogs": "No logs available.",
         "LogReadFailed": "Failed to read the logs.",
         "LegendaryDownloadFailed": "Failed to download legendary.exe.",
+        "AuthCancelled": "Epic Games login was cancelled.",
+        "AuthCodeNotExtracted": "Could not extract the authorization code from the data provided.\n\nMake sure you pasted:\n- The whole JSON from the browser\n- Or the redirect URL\n- Or just the authorization code (20-64 alphanumeric characters)",
+        "AuthFailedWithCode": "Could not authenticate with the provided code.\n\nTry again or check that the code is correct.",
+        "LoginError": "An error occurred while logging in to Epic Games. Details are in the application log.",
+        "LegendaryNotFoundLogout": "Legendary.exe was not found. Cannot log out.",
+        "LogoutProcessStartFailed": "Could not start the logout process.",
+        "LogoutError": "An error occurred while logging out of Epic Games. Details are in the application log.",
+        "LegendaryNotFoundLogin": "Legendary.exe was not found. Cannot log in.",
         "LegendaryStillRunning": "ERROR: the previous legendary process may not have finished - an app restart is required.",
         "OperationInProgress": "ERROR: another Epic operation is in progress (installing or launching a different mod pack) - wait for it to finish and try again.",
         "CdnOnlyInInstalledJsonRelease": "ERROR: CDN addresses exist only in installed.json - reinstall aborted before releasing the entry.",
@@ -1765,6 +1778,13 @@
       }
     },
     "MenuGroup": "Mod packs",
+    "Progress": {
+      "InstallingMainMod": "Installing the main mod...",
+      "InstallingDll": "Installing {0}...",
+      "DownloadingFile": "Downloading {0}...",
+      "ApplyingTouConfig": "Applying ToU config...",
+      "Done": "Done"
+    },
     "ShareMenu": "Share mod pack",
     "EnterCodeMenu": "Enter pack code",
     "CreatorTitle": "Share mod pack",

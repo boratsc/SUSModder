@@ -83,7 +83,7 @@ public class SharpCompressExtractor
             long totalFiles = archive.Entries.Count(e => !e.IsDirectory);
 
             ct.ThrowIfCancellationRequested();
-            progress?.Report(new ExtractionProgress(0, totalBytes, "Rozpakowywanie..."));
+            progress?.Report(new ExtractionProgress(0, totalBytes));
 
             long extractedBytes = 0;
             int fileIndex = 0;
@@ -122,8 +122,7 @@ public class SharpCompressExtractor
             }
 
             progress?.Report(new ExtractionProgress(
-                totalBytes, totalBytes,
-                $"Rozpakowano {totalFiles} plików"));
+                totalBytes, totalBytes));
 
         }, ct).ConfigureAwait(false);
     }
@@ -157,12 +156,12 @@ public class SharpCompressExtractor
         }
 
         ct.ThrowIfCancellationRequested();
-        progress?.Report(new ExtractionProgress(0, totalBytes, "Rozpakowywanie..."));
+        progress?.Report(new ExtractionProgress(0, totalBytes));
         using var readerStream = File.OpenRead(archivePath);
         using var reader = ReaderFactory.OpenReader(readerStream, readerOptions);
         ExtractReader(reader, extractPath, options, totalBytes, totalFiles, progress, ct);
         progress?.Report(new ExtractionProgress(
-            totalBytes, totalBytes, $"Rozpakowano {totalFiles} plików"));
+            totalBytes, totalBytes));
     }
 
     private static void ExtractReader(
