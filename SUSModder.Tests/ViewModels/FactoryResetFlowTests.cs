@@ -46,8 +46,20 @@ public sealed class FactoryResetFlowTests : SettingsFlowTestBase
         return new AppSettingsViewModel(new UserControl());
     }
 
-    /// <summary>Domyślny katalog modów leży w prawdziwym %APPDATA%: gdy istnieje, nie wolno przyjmować resetu.</summary>
-    private static bool RealDefaultModsFolderExists() => Directory.Exists(PathSettings.DefaultModsPath);
+    // Serwis resetu kasuje też domyślny katalog modów z prawdziwego %APPDATA%. Pusty katalog po teście odtwarzamy,
+    // a gdy ma zawartość, testy akceptacji nic nie robią (nie ruszamy danych maszyny).
+    private readonly bool _defaultFolderExistedEmpty =
+        Directory.Exists(PathSettings.DefaultModsPath) && !Directory.EnumerateFileSystemEntries(PathSettings.DefaultModsPath).Any();
+
+    public override void Dispose()
+    {
+        if (_defaultFolderExistedEmpty)
+            Directory.CreateDirectory(PathSettings.DefaultModsPath);
+        base.Dispose();
+    }
+
+    private static bool RealDefaultModsFolderExists() =>
+        Directory.Exists(PathSettings.DefaultModsPath) && Directory.EnumerateFileSystemEntries(PathSettings.DefaultModsPath).Any();
 
     private static async Task<FactoryResetConfirmDialog> DialogAsync(ModalOverlayHost host)
     {
