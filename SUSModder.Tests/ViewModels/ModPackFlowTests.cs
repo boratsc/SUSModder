@@ -16,7 +16,7 @@ namespace SUSModder.Tests.ViewModels;
 /// Prawdziwe zostają VM, okna modalne (kod, podgląd) i dialogi inline. Podmienione: IModPackService (atrapa
 /// <see cref="ModPackServiceStub"/>) i ModPackInstaller (<see cref="MainWindowViewModel.ModPackInstallOverride"/>).
 /// Lokalizacja zwraca klucze, więc asercje na tekstach to klucze (GetFormatted: "klucz|arg1,arg2").
-/// Zachowania oznaczone "BUG?" wyglądają na błędy; test utrwala stan obecny i nic nie naprawia.
+/// SUS-87: siedem błędów utrwalonych wcześniej jako "BUG?" jest naprawionych, testy asertują oczekiwane zachowanie.
 /// </summary>
 [Collection(HeadlessUiCollection.Name)]
 public sealed class ModPackFlowTests : ModFlowTestBase
@@ -109,20 +109,19 @@ public sealed class ModPackFlowTests : ModFlowTestBase
     [InlineData("   ")]
     [InlineData("abc")]
     [InlineData("ABCD-EFGH-IJKL")] // I i L nie należą do alfabetu kodów
-    public async Task CodeEntry_EmptyOrMalformedCode_ClosesSilentlyWithoutLookup(string text)
+    public async Task CodeEntry_EmptyOrMalformedCode_ShowsInvalidCodeMessageWithoutLookup(string text)
     {
         var vm = await OpenWithPacksAsync();
         var run = vm.EnterModPackCodeCommand.Execute().ToTask();
 
         await SubmitCodeAsync(vm, text);
+        var dialog = await TakeDialogAsync(vm);
         await FinishAsync(run);
 
         Assert.False(vm.IsModPackCodeEntryVisible);
         Assert.Empty(PackService.RequestedCodes);
         Assert.False(vm.IsModPackPreviewVisible);
-        // BUG?: zły kod zamyka okno bez żadnego komunikatu (tak samo jak Anuluj), użytkownik nie wie, że kod jest niepoprawny.
-        Assert.False(vm.IsInlineDialogVisible);
-        Assert.Empty(vm.ToastService.ActiveToasts);
+        Assert.Equal(("ModPacks.PreviewTitle", "ModPacks.InvalidCode"), dialog);
     }
 
     [AvaloniaFact]
@@ -165,8 +164,7 @@ public sealed class ModPackFlowTests : ModFlowTestBase
         var dialog = await TakeDialogAsync(vm);
         await FinishAsync(run);
 
-        // BUG?: tytuł i treść są zamienione miejscami (ShowMessageAsync(title, message) dostaje (komunikat, tytuł podglądu)).
-        Assert.Equal(("ModPacks.PackNotFound", "ModPacks.PreviewTitle"), dialog);
+        Assert.Equal(("ModPacks.PreviewTitle", "ModPacks.PackNotFound"), dialog);
         Assert.False(vm.IsModPackPreviewVisible);
         Assert.Empty(PackInstaller.Calls);
     }
@@ -181,8 +179,7 @@ public sealed class ModPackFlowTests : ModFlowTestBase
         var dialog = await TakeDialogAsync(vm);
         await FinishAsync(run);
 
-        // BUG?: jak wyżej, tytuł i treść zamienione miejscami.
-        Assert.Equal(("Errors.OperationFailed", "ModPacks.PreviewTitle"), dialog);
+        Assert.Equal(("ModPacks.PreviewTitle", "Errors.OperationFailed"), dialog);
         Assert.DoesNotContain("tajny-host", dialog.Title + dialog.Message);
         Assert.False(vm.IsModPackPreviewVisible);
         Assert.Empty(PackInstaller.Calls);
@@ -386,45 +383,50 @@ public sealed class ModPackFlowTests : ModFlowTestBase
     }
 
     [AvaloniaFact]
-    public async Task Result_Failure_UnknownErrorCode_IsShownRawToUser()
+    public async Task Result_Failure_UnknownErrorCode_ShowsLocalizedFallback()
     {
         var vm = await OpenWithPacksAsync();
         PackInstaller.Behavior = _ => Task.FromResult(new ModPackInstallResult { Success = false, ErrorMessage = "mod_pack_something_new" });
 
         var dialog = await InstallThroughPreviewAsync(vm);
 
-        // BUG?: nieznany kod błędu trafia do użytkownika bez tłumaczenia (gałąź domyślna zwraca sam kod).
-        Assert.Equal("mod_pack_something_new", dialog.Message);
+        Assert.Equal("ModPacks.InstallFailed", dialog.Message);
+        Assert.DoesNotContain("mod_pack_something_new", dialog.Title + dialog.Message);
     }
 
     [AvaloniaFact]
-    public async Task Result_Failure_WithInstanceId_StillSwitchesToMyPacks()
+    public async Task Result_Failure_WithInstanceId_DoesNotSwitchToMyPacks()
     {
         var vm = await OpenWithPacksAsync();
         PackInstaller.Behavior = _ => Task.FromResult(
             new ModPackInstallResult { Success = false, ErrorMessage = "mod_pack_full_mod_download_failed", InstanceId = "inst-polowa" });
 
+        var before = vm.ActiveBrowserTab;
+
         var dialog = await InstallThroughPreviewAsync(vm);
 
         Assert.Equal("ModPacks.FullModDownloadFailed", dialog.Message);
-        // BUG?: karta "Moje zestawy" otwiera się także po porażce, jeśli instalator zostawił identyfikator instancji.
-        Assert.Equal(MainWindowViewModel.ModBrowserTab.MyPacks, vm.ActiveBrowserTab);
+        Assert.Equal(before, vm.ActiveBrowserTab);
     }
 
     [AvaloniaFact]
-    public async Task InstallerThrows_ExceptionEscapesFlowWithoutUserMessage()
+    public async Task InstallerThrows_ShowsErrorDialogAndAllowsNextInstall()
     {
         var vm = await OpenWithPacksAsync();
         PackInstaller.Behavior = _ => Task.FromException<ModPackInstallResult>(new InvalidOperationException("instalator padł"));
 
-        var run = await StartToPreviewAsync(vm);
-        await ConfirmPreviewAsync(vm);
+        var dialog = await InstallThroughPreviewAsync(vm);
 
-        // BUG?: InstallModPackAsync ma tylko try/finally, więc wyjątek instalatora wychodzi z flow bez dialogu błędu.
-        await Assert.ThrowsAsync<InvalidOperationException>(() => FinishAsync(run));
-        Assert.False(vm.IsInlineDialogVisible);
+        Assert.Equal(("ModPacks.PreviewTitle", "Errors.OperationFailed"), dialog);
+        Assert.DoesNotContain("instalator padł", dialog.Title + dialog.Message);
         Assert.False(vm.IsModPackPreviewVisible);
         Assert.Single(PackInstaller.Calls);
+
+        // Blokada zwolniona po wyjątku: kolejna instalacja rusza.
+        PackInstaller.Behavior = null;
+        var next = await InstallThroughPreviewAsync(vm);
+        Assert.Equal("ModPacks.InstallSuccess", next.Message);
+        Assert.Equal(2, PackInstaller.Calls.Count);
     }
 
     // ---------- instalacja automatyczna (deep link) ----------
@@ -501,7 +503,7 @@ public sealed class ModPackFlowTests : ModFlowTestBase
     // ---------- brak podwójnego uruchomienia ----------
 
     [AvaloniaFact]
-    public async Task SecondFlow_WhilePreviewIsOpen_OrphansTheFirstFlow()
+    public async Task SecondFlow_WhilePreviewIsOpen_CancelsTheFirstFlow()
     {
         var vm = await OpenWithPacksAsync();
         var first = await StartToPreviewAsync(vm, Code);
@@ -513,14 +515,13 @@ public sealed class ModPackFlowTests : ModFlowTestBase
         await ConfirmPreviewAsync(vm);
         await TakeDialogAsync(vm);
         await FinishAsync(second);
+        await FinishAsync(first); // pierwszy flow kończy się jako anulowany, nie wisi
 
         Assert.Equal(OtherCode, Assert.Single(PackInstaller.Calls).PackCode);
-        // BUG?: drugi podgląd nadpisuje źródło ukończenia pierwszego; pierwszy flow nigdy się nie kończy (wisi do końca procesu).
-        Assert.False(first.IsCompleted);
     }
 
     [AvaloniaFact]
-    public async Task SecondInstall_WhileFirstIsRunning_StartsInstallerAgain()
+    public async Task SecondInstall_WhileFirstIsRunning_IsIgnoredWithWarning()
     {
         var vm = await OpenWithPacksAsync();
         var gate = new TaskCompletionSource<ModPackInstallResult>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -532,17 +533,19 @@ public sealed class ModPackFlowTests : ModFlowTestBase
 
         var second = await StartToPreviewAsync(vm);
         await ConfirmPreviewAsync(vm);
-        await WaitUntilAsync(() => PackInstaller.Calls.Count == 2, "druga instalacja");
+        await FinishAsync(second); // drugie wywołanie wraca od razu, bez instalacji
 
-        // BUG?: brak blokady na czas trwającej instalacji zestawu, ten sam zestaw instaluje się dwa razy równolegle
-        // (np. drugi deep link w trakcie pierwszej instalacji).
-        Assert.Equal(2, PackInstaller.Calls.Count);
+        Assert.Single(PackInstaller.Calls);
+        Assert.Contains(vm.ToastService.ActiveToasts, t => t.Title == "ModPacks.InstallInProgress");
 
         gate.SetResult(FakePackInstaller.Ok());
         await TakeDialogAsync(vm);
-        await TakeDialogAsync(vm);
         await FinishAsync(first);
-        await FinishAsync(second);
+
+        // Po zakończeniu blokada jest zwolniona.
+        PackInstaller.Behavior = null;
+        await InstallThroughPreviewAsync(vm);
+        Assert.Equal(2, PackInstaller.Calls.Count);
     }
 }
 

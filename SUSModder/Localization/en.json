@@ -1810,6 +1810,8 @@
     "CodeEntryPlaceholder": "XXXX-XXXX-XXXX",
     "PackOperationBusy": "This pack is being updated, repaired or launched right now. Wait for it to finish and try again.",
     "PackNotFound": "Pack does not exist or has expired",
+    "InvalidCode": "The pack code is invalid. Check that you copied it in full (format XXXX-XXXX-XXXX).",
+    "InstallInProgress": "A pack is already being installed. Wait for it to finish.",
     "InstallSuccess": "Pack installed successfully!",
     "InstallPartial": "Pack partially installed (some items skipped)",
     "InstallFailed": "Failed to install pack",

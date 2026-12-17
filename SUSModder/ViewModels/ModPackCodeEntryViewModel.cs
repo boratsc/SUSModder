@@ -10,6 +10,7 @@ public class ModPackCodeEntryViewModel : ViewModelBase
 {
     private string _codeText = string.Empty;
 
+    /// <summary>Wynik: null = anulowanie, pusty ciąg = niepoprawny kod, inaczej znormalizowany kod.</summary>
     public event EventHandler<string?>? Completed;
 
     public string CodeText
@@ -42,7 +43,7 @@ public class ModPackCodeEntryViewModel : ViewModelBase
         var code = CodeText?.Trim();
         if (!ModPackCodeValidator.IsValid(code))
         {
-            Completed?.Invoke(this, null);
+            Completed?.Invoke(this, string.Empty);
             return;
         }
 

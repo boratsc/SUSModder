@@ -142,20 +142,20 @@ public sealed class ModPackViewsHeadlessTests : HeadlessViewTestBase
     }
 
     [AvaloniaFact]
-    public void CodeEntry_OkWithInvalidCodeCompletesWithNull()
+    public void CodeEntry_OkWithInvalidCodeCompletesWithEmptyString()
     {
         var (view, _, results) = CodeEntry();
         All<TextBox>(view).Single().Text = "nie-kod";
         Press(ButtonByContent(view, "UI.Buttons.OK"));
-        Assert.Equal(new string?[] { null }, results);
+        Assert.Equal(new string?[] { "" }, results);
     }
 
     [AvaloniaFact]
-    public void CodeEntry_OkWithEmptyTextCompletesWithNull()
+    public void CodeEntry_OkWithEmptyTextCompletesWithEmptyString()
     {
         var (view, _, results) = CodeEntry();
         Press(ButtonByContent(view, "UI.Buttons.OK"));
-        Assert.Equal(new string?[] { null }, results);
+        Assert.Equal(new string?[] { "" }, results);
     }
 
     [AvaloniaFact]
@@ -165,7 +165,7 @@ public sealed class ModPackViewsHeadlessTests : HeadlessViewTestBase
         var (view, _, results) = CodeEntry();
         All<TextBox>(view).Single().Text = "ABCD-EFGH-IOO1";
         Press(ButtonByContent(view, "UI.Buttons.OK"));
-        Assert.Null(Assert.Single(results));
+        Assert.Equal("", Assert.Single(results));
     }
 
     [AvaloniaFact]

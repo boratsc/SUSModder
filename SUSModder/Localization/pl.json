@@ -1811,6 +1811,8 @@
     "CodeEntryPlaceholder": "XXXX-XXXX-XXXX",
     "PackOperationBusy": "Ten zestaw jest teraz aktualizowany, naprawiany lub uruchamiany. Poczekaj na zakończenie i spróbuj ponownie.",
     "PackNotFound": "Zestaw nie istnieje lub wygasł",
+    "InvalidCode": "Kod zestawu jest nieprawidłowy. Sprawdź, czy skopiowałeś go w całości (format XXXX-XXXX-XXXX).",
+    "InstallInProgress": "Ten zestaw jest już instalowany. Poczekaj na zakończenie.",
     "InstallSuccess": "Zestaw zainstalowany pomyślnie!",
     "InstallPartial": "Zestaw zainstalowany częściowo (niektóre elementy pominięte)",
     "InstallFailed": "Nie udało się zainstalować zestawu",
