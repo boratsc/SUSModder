@@ -131,7 +131,15 @@ public partial class MainWindowViewModel
 
         var code = await ShowModPackCodeEntryModalAsync();
 
-        if (!string.IsNullOrEmpty(code))
+        if (code == null)
+
+            return;
+
+        if (code.Length == 0)
+
+            await ShowMessageAsync(_localizationService.Get("ModPacks.PreviewTitle"), _localizationService.Get("ModPacks.InvalidCode"));
+
+        else
 
             await OpenModPackFlowAsync(code, false);
 
@@ -257,7 +265,7 @@ private async Task ShowModPackCreatorDialogAsync(ModPackCreatorMode mode)
         {
 
             AppDiagnostics.Write($"[OpenModPackFlowAsync] {ex}");
-            await ShowMessageAsync(_localizationService.Get("Errors.OperationFailed"), _localizationService.Get("ModPacks.PreviewTitle"));
+            await ShowMessageAsync(_localizationService.Get("ModPacks.PreviewTitle"), _localizationService.Get("Errors.OperationFailed"));
 
             return;
 
@@ -271,9 +279,9 @@ private async Task ShowModPackCreatorDialogAsync(ModPackCreatorMode mode)
 
             await ShowMessageAsync(
 
-                _localizationService.Get("ModPacks.PackNotFound"),
+                _localizationService.Get("ModPacks.PreviewTitle"),
 
-                _localizationService.Get("ModPacks.PreviewTitle"));
+                _localizationService.Get("ModPacks.PackNotFound"));
 
             return;
 
@@ -333,156 +341,103 @@ private async Task ShowModPackCreatorDialogAsync(ModPackCreatorMode mode)
 
 
 
+    // Blokada na czas instalacji zestawu (flagę ustawiamy i sprawdzamy na wątku UI, bez await pomiędzy).
+    private bool _isModPackInstalling;
+
     private async Task InstallModPackAsync(ModPack pack)
-
     {
-
-        var settings = _userSettingsService.LoadUserSettings();
-
-        var platform = string.IsNullOrEmpty(settings.Mode) ? "steam" : settings.Mode;
-
-        var mainWindow = GetMainWindow();
-
-
-
-        var packTitle = string.IsNullOrWhiteSpace(pack.ModName) ? pack.PackCode : pack.ModName;
-
-        ModPackInstallResult? installResult = null;
-
-        UpdateProgressDialog? progressDialog = null;
-
-
-
-        if (mainWindow != null)
-
+        if (_isModPackInstalling)
         {
-
-            await Dispatcher.UIThread.InvokeAsync(() =>
-
-            {
-
-                progressDialog = new UpdateProgressDialog(packTitle);
-
-                progressDialog.Show(mainWindow);
-
-            });
-
+            ToastService.ShowWarning(_localizationService.Get("ModPacks.InstallInProgress"));
+            return;
         }
 
+        _isModPackInstalling = true;
 
-
-        var modManagerCallbacks = CreateModManagerCallbacks();
-
-
+        var settings = _userSettingsService.LoadUserSettings();
+        var platform = string.IsNullOrEmpty(settings.Mode) ? "steam" : settings.Mode;
+        var mainWindow = GetMainWindow();
+        var packTitle = string.IsNullOrWhiteSpace(pack.ModName) ? pack.PackCode : pack.ModName;
+        ModPackInstallResult? installResult = null;
+        UpdateProgressDialog? progressDialog = null;
 
         try
-
         {
+            if (mainWindow != null)
+            {
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    progressDialog = new UpdateProgressDialog(packTitle);
+                    progressDialog.Show(mainWindow);
+                });
+            }
+
+            var modManagerCallbacks = CreateModManagerCallbacks();
 
             installResult = await Task.Run(async () =>
-
             {
                 if (ModPackInstallOverride is { } fakeInstall)
                     return await fakeInstall(pack, platform, _pendingModPackDisplayName);
 
-
                 var configService = new ConfigService();
 
                 var installer = new ModPackInstaller(
-
                     _configuration ?? App.GetService<Microsoft.Extensions.Configuration.IConfiguration>(),
-
                     configService,
-
                     _dllModificationService,
-
                     _diagnosticsOutput ?? throw new InvalidOperationException("Diagnostics output not initialized."),
-
                     App.GetService<ModInstanceInstaller>(),
-
                     App.GetService<IModInstanceRepository>());
 
-
-
                 var progress = new Progress<(int percent, string message)>(p =>
-
                 {
-
                     if (progressDialog == null) return;
-
                     progressDialog.UpdateProgress(p.percent, p.message);
-
                 });
 
-
-
                 return await installer.InstallPackAsync(
-
                     pack,
-
                     platform,
-
                     progress,
-
                     modManagerCallbacks,
-
                     displayName: _pendingModPackDisplayName);
-
             });
-
         }
-
-        finally
-
+        catch (Exception ex)
         {
-
+            AppDiagnostics.Write($"[InstallModPackAsync] {pack.PackCode}: {ex}");
+            installResult = new ModPackInstallResult { Success = false, ErrorMessage = "mod_pack_install_exception" };
+        }
+        finally
+        {
             if (progressDialog != null && progressDialog.IsOpen)
-
             {
-
                 await Dispatcher.UIThread.InvokeAsync(() => progressDialog.Close());
-
             }
 
+            _isModPackInstalling = false;
         }
-
-
 
         var result = installResult ?? new ModPackInstallResult { Success = false, ErrorMessage = _localizationService.Get("ModPacks.InstallFailed") };
 
-
-
         string message;
-
         if (!result.Success)
-
+        {
+            AppDiagnostics.Write($"[InstallModPackAsync] {pack.PackCode}: błąd instalatora: {result.ErrorMessage}");
             message = FormatModPackErrorMessage(result.ErrorMessage, pack);
-
+        }
         else if (result.IsPartial)
-
             message = _localizationService.Get("ModPacks.InstallPartial");
-
         else
-
             message = _localizationService.Get("ModPacks.InstallSuccess");
 
-
-
         await ShowMessageAsync(_localizationService.Get("ModPacks.PreviewTitle"), message);
-
         await RefreshModsListAsync();
-
         await RefreshPackInstancesAsync();
 
-
-
-        if (!string.IsNullOrEmpty(result.InstanceId))
-
+        if (result.Success && !string.IsNullOrEmpty(result.InstanceId))
             ActiveBrowserTab = ModBrowserTab.MyPacks;
-
     }
-
-
 
     /// <summary>Szew testowy (SUS-70): podmienia ModPackInstaller.InstallPackAsync (pack, platforma, nazwa lokalna).</summary>
     internal Func<ModPack, string, string?, Task<ModPackInstallResult>>? ModPackInstallOverride { get; set; }
@@ -562,7 +517,10 @@ private async Task ShowModPackCreatorDialogAsync(ModPackCreatorMode mode)
 
                 => _localizationService.GetFormatted("ModPacks.PlatformNotSupported", platform),
 
-            _ => errorCode
+            "mod_pack_install_exception" => _localizationService.Get("Errors.OperationFailed"),
+
+            // Nieznany kod nie trafia do użytkownika (jest w logu przez AppDiagnostics w InstallModPackAsync).
+            _ => _localizationService.Get("ModPacks.InstallFailed")
 
         };
 

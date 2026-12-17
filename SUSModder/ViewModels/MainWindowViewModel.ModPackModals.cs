@@ -203,6 +203,10 @@ public partial class MainWindowViewModel
         if (!Dispatcher.UIThread.CheckAccess())
             return await Dispatcher.UIThread.InvokeAsync(() => ShowModPackPreviewModalAsync(pack, modPackService));
 
+        // Drugi flow przy otwartym podglądzie: kończymy poprzedni jako anulowany, żeby jego await nie wisiał.
+        if (_modPackPreviewCompletionSource != null)
+            OnModPackPreviewCompleted(ModPackPreviewViewModel, false);
+
         var completionSource = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         _modPackPreviewCompletionSource = completionSource;
 
