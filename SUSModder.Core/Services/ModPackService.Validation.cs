@@ -15,6 +15,7 @@ using SUSModder.Core.Configuration;
 using SUSModder.Core.Diagnostics;
 using SUSModder.Core.Models;
 using SUSModder.Core.Utilities;
+using SUSModder.Core.Services.Localization;
 
 namespace SUSModder.Core.Services
 {
@@ -30,7 +31,7 @@ namespace SUSModder.Core.Services
                 {
                     IsValid = false,
                     ErrorCode = "INVALID_FULL_MOD",
-                    ErrorMessage = "Brak moda głównego w paczce."
+                    ErrorMessage = CoreText.Get("ModPacks.Errors.MissingFullMod")
                 };
             }
 
@@ -44,7 +45,7 @@ namespace SUSModder.Core.Services
                     {
                         IsValid = false,
                         ErrorCode = "MOD_NOT_IN_CATALOG",
-                        ErrorMessage = "Mod główny nie istnieje w katalogu SUSModder."
+                        ErrorMessage = CoreText.Get("ModPacks.Errors.FullModNotInCatalog")
                     };
                 }
             }
@@ -116,7 +117,7 @@ namespace SUSModder.Core.Services
                 {
                     IsValid = false,
                     ErrorCode = "CONSENT_REQUIRED",
-                    ErrorMessage = "Wymagana zgoda na instalację zewnętrznych DLL.",
+                    ErrorMessage = CoreText.Get("ModPacks.Errors.ConsentRequired"),
                     RequiresExternalDllConsent = true
                 };
             }

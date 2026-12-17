@@ -1954,7 +1954,15 @@
     },
     "Errors": {
       "UpdateCheckNoCode": "Brak kodu paczki",
-      "UpdateCheckPackNotFound": "Paczka nie istnieje lub wygasła"
+      "UpdateCheckPackNotFound": "Paczka nie istnieje lub wygasła",
+      "CreateInvalidResponse": "Nieoczekiwana odpowiedź serwera przy tworzeniu zestawu.",
+      "OwnerTokenStoreFailed": "Zestaw został utworzony, ale nie można nim zarządzać z tego urządzenia.",
+      "InvalidPackCode": "Nieprawidłowy kod paczki.",
+      "NotManageable": "Tej paczki nie można już edytować z tego urządzenia. Wygaśnie ona sama.",
+      "OwnerTokenUnreadable": "Nie udało się sprawdzić uprawnień do tego zestawu. Spróbuj ponownie.",
+      "MissingFullMod": "Brak moda głównego w paczce.",
+      "FullModNotInCatalog": "Mod główny nie istnieje w katalogu SUSModder.",
+      "ConsentRequired": "Wymagana zgoda na instalację zewnętrznych DLL."
     }
   },
   "ModChangelog": {
