@@ -86,16 +86,17 @@ public sealed class AppSettingsFlowTests : SettingsFlowTestBase
     }
 
     [AvaloniaFact]
-    public async Task Open_FreshDatabase_HasNoGamePlatformSelected()
+    public async Task Open_FreshDatabase_ShowsSteamAsTheDefaultPlatform()
     {
-        // BUG? Świeża baza ma tryb gry "" (kolumna mode DEFAULT ''), więc w panelu nie jest zaznaczony ani Steam, ani Epic.
+        // SUS-88: świeża baza ma tryb gry "" (kolumna mode DEFAULT ''), panel pokazuje wtedy domyślny Steam.
         await CreateViewModelAsync();
 
         var vm = NewSettings();
 
-        Assert.Equal(string.Empty, vm.GameMode);
-        Assert.False(vm.IsSteamMode);
+        Assert.Equal("steam", vm.GameMode);
+        Assert.True(vm.IsSteamMode);
         Assert.False(vm.IsEpicMode);
+        Assert.False(vm.HasUnsavedChanges);
         Assert.True(vm.TelemetryEnabled);
         Assert.True(vm.MinimizeToTray);
     }
@@ -347,8 +348,8 @@ public sealed class AppSettingsFlowTests : SettingsFlowTestBase
     [AvaloniaFact]
     public async Task Language_AfterSave_LaterRevertOfAnotherFieldStillShowsUnsavedChanges()
     {
-        // BUG? Save nie aktualizuje zapamiętanego języka wyjściowego (_originalLanguage), więc po zapisie z innym językiem
-        // przywrócenie dowolnego pola do pierwotnej wartości nadal zostawia "niezapisane zmiany".
+        // SUS-88: Save aktualizuje zapamiętany język wyjściowy, więc po zapisie z innym językiem
+        // przywrócenie pola do wartości sprzed edycji kasuje "niezapisane zmiany".
         await InitAsync();
         var vm = NewSettings();
         vm.SelectedLanguage = vm.AvailableLanguages.Single(l => l.Code == "en");
@@ -358,7 +359,7 @@ public sealed class AppSettingsFlowTests : SettingsFlowTestBase
         vm.TelemetryEnabled = false;
         vm.TelemetryEnabled = true;
 
-        Assert.True(vm.HasUnsavedChanges);
+        Assert.False(vm.HasUnsavedChanges);
     }
 
     // ---------- przywracanie domyślnej ścieżki ----------
@@ -418,26 +419,32 @@ public sealed class AppSettingsFlowTests : SettingsFlowTestBase
     }
 
     [AvaloniaFact]
-    public async Task Save_GameModeChange_StillSavesWhenTheRestartCannotBeStarted()
+    public async Task Save_GameModeChange_StillSavesAndReportsWhenTheRestartCannotBeStarted()
     {
-        // BUG? Gdy nowa instancja nie wystartuje (RestartApp zwraca false), zapis zostaje, a użytkownik nie dostaje żadnej
-        // wiadomości: kod ignoruje wynik RestartApp.
+        // SUS-88: gdy nowa instancja nie wystartuje (RestartApp zwraca false), zapis zostaje, a użytkownik dostaje komunikat.
         RestartSucceeds = false;
+        var host = UseMainWindow();
         await InitAsync();
         var vm = NewSettings();
 
         vm.IsEpicMode = true;
-        await Save(vm);
+        var save = Save(vm);
+        var info = await MessageAsync(host);
+        Assert.Equal("AppSettings.ModeRestartTitle", info.Title);
+        await DismissAsync(host, info);
+        var error = await MessageAsync(host);
+        Assert.Equal("AppSettings.RestartFailedTitle", error.Title);
+        await DismissAsync(host, error);
+        await save;
 
         Assert.Equal("epic", Stored.Mode);
         Assert.Equal(1, RestartCalls);
     }
 
     [AvaloniaFact]
-    public async Task Save_FreshDatabaseChoosingSteam_CountsAsAGameModeChangeAndRestarts()
+    public async Task Save_FreshDatabaseChoosingSteam_IsNotAGameModeChangeAndDoesNotRestart()
     {
-        // BUG? Przy pustym trybie gry (świeża baza) wybór Steam to dla zapisu "zmiana trybu", więc aplikacja restartuje się
-        // mimo że użytkownik nie zmienił platformy.
+        // SUS-88: pusty tryb gry świeżej bazy to domyślny Steam, więc wybór Steama nie restartuje aplikacji.
         await CreateViewModelAsync();
         var vm = NewSettings();
 
@@ -445,6 +452,19 @@ public sealed class AppSettingsFlowTests : SettingsFlowTestBase
         await Save(vm);
 
         Assert.Equal("steam", Stored.Mode);
+        Assert.Equal(0, RestartCalls);
+    }
+
+    [AvaloniaFact]
+    public async Task Save_FreshDatabaseChoosingEpic_RestartsAsAGameModeChange()
+    {
+        await CreateViewModelAsync();
+        var vm = NewSettings();
+
+        vm.IsEpicMode = true;
+        await Save(vm);
+
+        Assert.Equal("epic", Stored.Mode);
         Assert.Equal(1, RestartCalls);
     }
 
@@ -478,6 +498,24 @@ public sealed class AppSettingsFlowTests : SettingsFlowTestBase
         mainVm.ResolveInlineDialog(true);
         await WaitUntilAsync(() => RestartCalls == 1, "restart po potwierdzeniu komunikatu");
         Assert.False(mainVm.IsInlineDialogVisible);
+    }
+
+    [AvaloniaFact]
+    public async Task MainWindow_UpdateChannelChange_WhenTheRestartCannotBeStarted_TellsTheUser()
+    {
+        // SUS-88: wynik RestartApp po zmianie kanału jest obsłużony (komunikat zamiast milczenia).
+        RestartSucceeds = false;
+        var mainVm = await InitAsync();
+
+        mainVm.HandleUpdateChannelChange("beta");
+        await WaitUntilAsync(() => mainVm.IsInlineDialogVisible, "komunikat o restarcie po zmianie kanału");
+        mainVm.ResolveInlineDialog(true);
+        await WaitUntilAsync(() => RestartCalls == 1, "próba restartu");
+        await WaitUntilAsync(() => mainVm.IsInlineDialogVisible, "komunikat o nieudanym restarcie");
+
+        Assert.Equal("AppSettings.RestartFailedTitle", mainVm.InlineDialogTitle);
+        mainVm.ResolveInlineDialog(true);
+        await WaitUntilAsync(() => !mainVm.IsInlineDialogVisible, "zamknięcie komunikatu");
     }
 
     // ---------- widok ----------

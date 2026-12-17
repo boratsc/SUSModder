@@ -1210,6 +1210,8 @@
       "CloseButton": "Zamknij"
     },
     "FactoryReset": {
+      "RestartFailedTitle": "Nie udało się uruchomić aplikacji ponownie",
+      "RestartFailedMessage": "Mody zostały usunięte, a reset ustawień dokończy się przy następnym starcie. Zamknij aplikację i uruchom ją ręcznie.",
       "ErrorTitle": "Reset nie zakończył się",
       "ErrorMessage": "Reset aplikacji nie zakończył się prawidłowo. Niektóre pliki mogły zostać już usunięte. Szczegóły zapisano w logu.",
       "WindowTitle": "Potwierdzenie resetu fabrycznego",
@@ -1399,6 +1401,8 @@
     "SettingsConflict": "Ustawienia zmieniły się w innym miejscu. Uruchom aplikację ponownie, a następnie wprowadź zmianę jeszcze raz.",
     "LoadFailed": "Nie udało się wczytać ustawień, więc zapis jest wstrzymany, żeby nie zastąpić ich wartościami domyślnymi. Uruchom aplikację ponownie.",
     "SaveErrorMessage": "Nie udało się zapisać ustawień. Szczegóły zapisano w logu.",
+    "RestartFailedTitle": "Nie udało się uruchomić aplikacji ponownie",
+    "RestartFailedMessage": "Zmiany zostały zapisane, ale nowa instancja aplikacji nie wystartowała. Zamknij aplikację i uruchom ją ręcznie, aby zastosować zmiany.",
     "ModeRestartTitle": "Trzeba uruchomić aplikację ponownie",
     "ModeRestartMessage": "Zmieniono platformę gry. Aplikacja uruchomi się ponownie, aby zastosować zmianę.",
     "SaveSuccessTitle": "Ustawienia zapisane",

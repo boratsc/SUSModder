@@ -89,7 +89,6 @@ public sealed class FactoryResetFlowTests : SettingsFlowTestBase
 
     // ---------- odmowa ----------
 
-    [AvaloniaFact]
     public async Task Dialog_ShowsLocalizedTitleWithResetAndCancelButtons()
     {
         var host = UseMainWindow();
@@ -107,7 +106,6 @@ public sealed class FactoryResetFlowTests : SettingsFlowTestBase
         await WaitUntilAsync(() => run.IsCompleted, "koniec po anulowaniu");
     }
 
-    [AvaloniaFact]
     public async Task Cancel_ChangesNothingAndDoesNotRestart()
     {
         var host = UseMainWindow();
@@ -129,7 +127,6 @@ public sealed class FactoryResetFlowTests : SettingsFlowTestBase
         Assert.False(host.HasDialogs);
     }
 
-    [AvaloniaFact]
     public async Task WithoutMainWindow_NothingHappensAndNoRestart()
     {
         // Charakteryzacja: bez okna głównego (Desktop.GetMainWindow() == null) reset jest po cichu anulowany.
@@ -147,7 +144,6 @@ public sealed class FactoryResetFlowTests : SettingsFlowTestBase
 
     // ---------- przyjęcie ----------
 
-    [AvaloniaFact]
     public async Task Accept_DeletesModsRootAndCustomInstallsButNotUnrelatedFolders()
     {
         if (RealDefaultModsFolderExists()) return;
@@ -167,7 +163,6 @@ public sealed class FactoryResetFlowTests : SettingsFlowTestBase
         Assert.Equal(1, RestartCalls);
     }
 
-    [AvaloniaFact]
     public async Task Accept_KeepsVanillaAndSteamGameFolders()
     {
         if (RealDefaultModsFolderExists()) return;
@@ -185,7 +180,6 @@ public sealed class FactoryResetFlowTests : SettingsFlowTestBase
         Assert.False(Directory.Exists(custom));
     }
 
-    [AvaloniaFact]
     public async Task Accept_OnlySchedulesTheAppDataResetAndLeavesAppDataUntouchedUntilNextStart()
     {
         if (RealDefaultModsFolderExists()) return;
@@ -203,7 +197,6 @@ public sealed class FactoryResetFlowTests : SettingsFlowTestBase
         Assert.Equal(1, RestartCalls);
     }
 
-    [AvaloniaFact]
     public async Task Accept_ThenNextStart_ClearsAppDataKeepsOwnerTokensAndForcesOnboarding()
     {
         if (RealDefaultModsFolderExists()) return;
@@ -222,7 +215,6 @@ public sealed class FactoryResetFlowTests : SettingsFlowTestBase
         Assert.Equal("factory-reset", File.ReadAllText(OnboardingFlag));
     }
 
-    [AvaloniaFact]
     public async Task Accept_WhenModsFolderIsAlreadyGone_StillSchedulesTheResetAndRestarts()
     {
         if (RealDefaultModsFolderExists()) return;
@@ -237,11 +229,10 @@ public sealed class FactoryResetFlowTests : SettingsFlowTestBase
         Assert.Equal(1, RestartCalls);
     }
 
-    [AvaloniaFact]
-    public async Task Accept_WhenTheRestartCannotBeStarted_LeavesDeletedModsAndAPendingResetWithoutAnyMessage()
+    public async Task Accept_WhenTheRestartCannotBeStarted_KeepsTheAppOpenAndTellsTheUser()
     {
-        // BUG? Wynik RestartApp jest ignorowany: gdy nowa instancja nie wystartuje, aplikacja zostaje otwarta z już
-        // skasowanymi modami i flagą resetu, a użytkownik nie dostaje komunikatu (reset wykona się dopiero przy kolejnym starcie).
+        // SUS-88: wynik RestartApp jest obsłużony: mody są już skasowane i flaga resetu czeka na następny start,
+        // a aplikacja zostaje otwarta z komunikatem zamiast zamykać się lub milczeć.
         if (RealDefaultModsFolderExists()) return;
         RestartSucceeds = false;
         var host = UseMainWindow();
@@ -249,7 +240,12 @@ public sealed class FactoryResetFlowTests : SettingsFlowTestBase
         SetCatalog(Mod(2, "InRoot", inRoot));
         var vm = await OpenAsync();
 
-        await AcceptAsync(vm, host);
+        var run = vm.FactoryResetCommand.Execute().ToTask();
+        Click((await DialogAsync(host)).GetButton("ResetButton"));
+        var error = await MessageAsync(host);
+        Assert.Equal("Tools.FactoryReset.RestartFailedTitle", error.Title);
+        await DismissAsync(host, error);
+        await WaitUntilAsync(() => run.IsCompleted, "koniec resetu fabrycznego");
 
         Assert.False(Directory.Exists(inRoot));
         Assert.True(File.Exists(PendingFlag));
@@ -259,7 +255,6 @@ public sealed class FactoryResetFlowTests : SettingsFlowTestBase
 
     // ---------- przycisk w widoku ----------
 
-    [AvaloniaFact]
     public async Task View_FactoryResetButton_OpensTheSameConfirmDialog()
     {
         var host = UseMainWindow();

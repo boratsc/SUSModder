@@ -769,7 +769,8 @@ namespace SUSModder.ViewModels
                 _originalChatAnchored = _chatAnchored;
 
                 // Załaduj GameMode z user settings
-                _gameMode = userSettings.Mode;
+                // Świeża baza ma tryb "" (kolumna mode DEFAULT ''): pokazujemy i porównujemy domyślny Steam, żeby wybór Steama nie był "zmianą".
+                _gameMode = string.IsNullOrEmpty(userSettings.Mode) ? "steam" : userSettings.Mode;
                 _originalGameMode = _gameMode;
 
                 _updateChannel = userSettings.UpdateChannel;
@@ -953,6 +954,7 @@ namespace SUSModder.ViewModels
                 _originalDeveloperMode = DeveloperMode;
                 _originalUpdateChannel = UpdateChannel;
                 _originalGameMode = GameMode;
+                _originalLanguage = _selectedLanguage?.Code ?? _originalLanguage;
                 _originalTelemetryEnabled = TelemetryEnabled;
                 _originalMinimizeToTray = MinimizeToTray;
                 _originalShowQuickLaunchInTray = ShowQuickLaunchInTray;                _originalPreferDepotDownloader = PreferDepotDownloader;
@@ -979,8 +981,14 @@ namespace SUSModder.ViewModels
                         _localizationService?.Get("AppSettings.ModeRestartMessage")
                             ?? "Zmieniono platformę gry. Aplikacja uruchomi się ponownie, aby zastosować zmianę.");
 
-                    // Restart aplikacji
-                    Services.Desktop.RestartApp();
+                    // Restart aplikacji; gdy nowa instancja nie wystartuje, aplikacja zostaje otwarta i mówimy o tym użytkownikowi
+                    if (!Services.Desktop.RestartApp())
+                    {
+                        await ShowErrorAsync(
+                            _localizationService?.Get("AppSettings.RestartFailedTitle") ?? "Nie udało się uruchomić aplikacji ponownie",
+                            _localizationService?.Get("AppSettings.RestartFailedMessage")
+                                ?? "Zmiany zostały zapisane, ale nowa instancja aplikacji nie wystartowała. Zamknij aplikację i uruchom ją ręcznie, aby zastosować zmiany.");
+                    }
                 }
                 else
                 {
@@ -1103,8 +1111,14 @@ namespace SUSModder.ViewModels
                 factoryResetService.DeleteRuntimeConfigFile();
                 factoryResetService.ScheduleApplicationDataResetOnNextStartup();
 
-                // Restart aplikacji
-                Services.Desktop.RestartApp();
+                // Restart aplikacji; przy porażce zostajemy otwarci (reset dokończy się przy następnym starcie)
+                if (!Services.Desktop.RestartApp())
+                {
+                    await ShowErrorAsync(
+                        _localizationService?.Get("Tools.FactoryReset.RestartFailedTitle") ?? "Nie udało się uruchomić aplikacji ponownie",
+                        _localizationService?.Get("Tools.FactoryReset.RestartFailedMessage")
+                            ?? "Mody zostały usunięte, a reset ustawień dokończy się przy następnym starcie. Zamknij aplikację i uruchom ją ręcznie.");
+                }
             }
             catch (Exception ex)
             {

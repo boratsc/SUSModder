@@ -1210,6 +1210,8 @@
       "CloseButton": "Close"
     },
     "FactoryReset": {
+      "RestartFailedTitle": "The app could not restart",
+      "RestartFailedMessage": "The mods were removed and the settings reset will finish on the next start. Close the app and start it manually.",
       "ErrorTitle": "Reset did not finish",
       "ErrorMessage": "The app reset did not finish correctly. Some files may have already been removed. Details were saved to the log.",
       "WindowTitle": "Factory reset confirmation",
@@ -1399,6 +1401,8 @@
     "SettingsConflict": "Settings changed elsewhere. Restart the app, then enter your change once more.",
     "LoadFailed": "Settings could not be loaded, so saving is paused to avoid replacing them with defaults. Restart the app.",
     "SaveErrorMessage": "Failed to save settings. Details were saved to the log.",
+    "RestartFailedTitle": "The app could not restart",
+    "RestartFailedMessage": "Your changes were saved, but a new instance of the app did not start. Close the app and start it manually to apply the changes.",
     "ModeRestartTitle": "The app needs to restart",
     "ModeRestartMessage": "The game platform has changed. The app will restart to apply the change.",
     "SaveSuccessTitle": "Settings saved",
