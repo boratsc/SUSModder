@@ -90,6 +90,7 @@ namespace SUSModder.ViewModels
         private bool _hasError;
         private string _errorMessage = string.Empty;
         private bool _isLoginInProgress;
+        private bool _guildsLoadFailed;
 
         /// <summary>Czas oczekiwania na callback z przeglądarki; szew testowy (SUS-70), produkcyjnie 5 minut.</summary>
         internal TimeSpan LoginTimeout { get; set; } = TimeSpan.FromMinutes(5);
@@ -180,7 +181,7 @@ namespace SUSModder.ViewModels
         public bool ShowLoginPanel => !IsLoggedIn && !IsLoginInProgress;
         public bool ShowLoggedInPanel => IsLoggedIn;
         public bool ShowGuildSelector => IsLoggedIn && AvailableGuilds.Count > 0;
-        public bool ShowNoGuildsMessage => IsLoggedIn && AvailableGuilds.Count == 0 && !IsLoadingGuilds;
+        public bool ShowNoGuildsMessage => IsLoggedIn && AvailableGuilds.Count == 0 && !IsLoadingGuilds && !_guildsLoadFailed;
         public bool ShowLoadingGuilds => IsLoadingGuilds;
 
         // --- Commands ---
@@ -284,6 +285,9 @@ namespace SUSModder.ViewModels
         /// </summary>
         private async Task LoginAsync()
         {
+            // ICommand.Execute wywołane wprost pomija CanExecute, więc drugi przepływ blokujemy tutaj.
+            if (IsLoginInProgress) return;
+
             try
             {
                 IsLoginInProgress = true;
@@ -344,8 +348,10 @@ namespace SUSModder.ViewModels
                 if (completedTask == errorTcs.Task || errorTcs.Task.IsCompleted)
                 {
                     var err = await errorTcs.Task;
-                    ErrorMessage = _localizationService?.GetFormatted("DiscordAuth.LoginError", MapListenerError(err, startResult.Port))
-                        ?? $"Błąd autoryzacji: {err}";
+                    ErrorMessage = err == "access_denied"
+                        ? _localizationService?.Get("DiscordAuth.LoginCancelled") ?? "Logowanie zostało anulowane."
+                        : _localizationService?.GetFormatted("DiscordAuth.LoginError", MapListenerError(err, startResult.Port))
+                            ?? $"Błąd autoryzacji: {err}";
                     IsLoginInProgress = false;
                     return;
                 }
@@ -384,16 +390,19 @@ namespace SUSModder.ViewModels
                 else
                 {
                     // Timeout
-                    ErrorMessage = _localizationService?.Get("DiscordAuth.SessionExpired")
-                        ?? "Sesja Discord wygasła. Zaloguj się ponownie.";
+                    ErrorMessage = _localizationService?.Get("DiscordAuth.LoginTimedOut")
+                        ?? "Nie otrzymano odpowiedzi z przeglądarki. Spróbuj zalogować się ponownie.";
                     IsLoginInProgress = false;
                 }
             }
             catch (Exception ex)
             {
+                // Surowy wyjątek (np. HttpClient po angielsku) trafia tylko do diagnostyki, użytkownik dostaje lokalizowany tekst.
                 LogDiagnostics($"[SUStats] Wyjątek podczas logowania: {ex.Message}");
-                ErrorMessage = _localizationService?.GetFormatted("DiscordAuth.LoginError", ex.Message)
-                    ?? $"Błąd logowania: {ex.Message}";
+                var fallback = _localizationService?.Get(ex is System.Net.Http.HttpRequestException
+                    ? "DiscordAuth.OAuthNetworkError" : "DiscordAuth.OAuthUnexpectedError");
+                ErrorMessage = _localizationService?.GetFormatted("DiscordAuth.LoginError", fallback ?? string.Empty)
+                    ?? "Błąd logowania. Szczegóły zapisano w logu.";
                 IsLoginInProgress = false;
             }
         }
@@ -411,15 +420,8 @@ namespace SUSModder.ViewModels
                 await _sustatsRepo.DeleteAllAsync();
                 _userSettingsRepo.UpdateSingleField("active_sustats_guild_id", null);
 
-                // Wyczyść stan UI
-                IsLoggedIn = false;
-                DiscordUsername = null;
-                AvailableGuilds.Clear();
-                ClearGlobalSelection();
-                this.RaisePropertyChanged(nameof(ShowLoginPanel));
-                this.RaisePropertyChanged(nameof(ShowLoggedInPanel));
-                this.RaisePropertyChanged(nameof(ShowGuildSelector));
-                this.RaisePropertyChanged(nameof(ShowNoGuildsMessage));
+                ResetToLoggedOutState();
+                ErrorMessage = string.Empty;
 
                 LogDiagnostics("[SUStats] Wylogowano pomyślnie.");
             }
@@ -429,6 +431,20 @@ namespace SUSModder.ViewModels
             }
         }
 
+        // Wyczyść stan UI do wylogowanego (bez ruszania bazy); komunikat błędu ustawia wywołujący.
+        private void ResetToLoggedOutState()
+        {
+            IsLoggedIn = false;
+            DiscordUsername = null;
+            AvailableGuilds.Clear();
+            _guildsLoadFailed = false;
+            ClearGlobalSelection();
+            this.RaisePropertyChanged(nameof(ShowLoginPanel));
+            this.RaisePropertyChanged(nameof(ShowLoggedInPanel));
+            this.RaisePropertyChanged(nameof(ShowGuildSelector));
+            this.RaisePropertyChanged(nameof(ShowNoGuildsMessage));
+        }
+
         /// <summary>
         /// Pobiera listę serwerów Discord z Clair API przy użyciu zapisanego tokena.
         /// </summary>
@@ -436,6 +452,7 @@ namespace SUSModder.ViewModels
         {
             try
             {
+                _guildsLoadFailed = false;
                 IsLoadingGuilds = true;
                 ErrorMessage = string.Empty;
                 LogDiagnostics("[SUStats] Odświeżanie listy serwerów...");
@@ -473,11 +490,14 @@ namespace SUSModder.ViewModels
             catch (Exception ex)
             {
                 LogDiagnostics($"[SUStats] Błąd ładowania guilds: {ex.Message}");
-                ErrorMessage = ex.Message;
+                _guildsLoadFailed = true;
+                ErrorMessage = _localizationService?.Get("DiscordAuth.GuildsLoadFailed")
+                    ?? "Nie udało się pobrać listy serwerów. Spróbuj ponownie później.";
             }
             finally
             {
                 IsLoadingGuilds = false;
+                this.RaisePropertyChanged(nameof(ShowNoGuildsMessage));
             }
         }
 
@@ -501,6 +521,7 @@ namespace SUSModder.ViewModels
                 var tokenInfo = await _discordAuthRepo.GetTokenInfoAsync();
                 if (tokenInfo == null)
                 {
+                    ResetToLoggedOutState();
                     ErrorMessage = _localizationService?.Get("DiscordAuth.SessionExpired")
                         ?? "Sesja Discord wygasła. Zaloguj się ponownie.";
                     return;
