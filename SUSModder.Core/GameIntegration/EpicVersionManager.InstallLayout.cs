@@ -13,6 +13,7 @@ using System.Globalization;
 using System.Text;
 using SUSModder.Core.Models;
 using SUSModder.Core.Services;
+using SUSModder.Core.Services.Localization;
 
 namespace SUSModder.Core.GameIntegration
 {
@@ -37,7 +38,7 @@ namespace SUSModder.Core.GameIntegration
             {
                 Write("[BaseUrls] Adresy CDN istnieją tylko w installed.json, który uninstall usunie - reinstalacja przerwana.");
                 ReportEpicFailure(modConfig,
-                    "BŁĄD: adresy CDN istnieją tylko w installed.json - reinstalacja przerwana przed zwolnieniem wpisu.");
+                    CoreText.Get("GameLaunch.Epic.Errors.CdnOnlyInInstalledJsonRelease"));
                 return false;
             }
 
@@ -46,7 +47,7 @@ namespace SUSModder.Core.GameIntegration
             if (!IsRegistrationRemoved())
             {
                 ReportEpicFailure(modConfig,
-                    "BŁĄD: wpis instalacji w legendary nie zniknął po uninstall --keep-files - reinstalacja przerwana.");
+                    CoreText.Get("GameLaunch.Epic.Errors.EntryStillPresentReinstall"));
                 return false;
             }
 

@@ -294,7 +294,7 @@ public sealed partial class FullModInstallPipelineCharacterizationTests : IDispo
         Assert.False(await manager.ModifyEpicAsync(EpicMod("EpicNoNet", game)));
 
         Assert.Null(manager.LastFailureCode);
-        Assert.StartsWith("Nie udało się pobrać moda z ", Assert.Single(ui.Errors));
+        Assert.StartsWith("GameLaunch.Epic.Errors.ModDownloadFailed|", Assert.Single(ui.Errors));
         Assert.False(Directory.Exists(game));
         AssertNoInstallTempLeft();
     }
@@ -308,7 +308,7 @@ public sealed partial class FullModInstallPipelineCharacterizationTests : IDispo
 
         Assert.False(await manager.ModifyEpicAsync(EpicMod("EpicBadZip", game)));
 
-        Assert.StartsWith("Błąd podczas rozpakowywania archiwum:", Assert.Single(ui.Errors));
+        Assert.Equal("ModOperations.Install.Errors.ExtractFailed", Assert.Single(ui.Errors));
         Assert.Null(manager.LastFailureCode);
         AssertNoStagingLeft(game);
         AssertNoInstallTempLeft();
@@ -323,7 +323,7 @@ public sealed partial class FullModInstallPipelineCharacterizationTests : IDispo
 
         Assert.False(await manager.ModifyEpicAsync(EpicMod("EpicEmpty", game)));
 
-        Assert.Equal("Nie znaleziono plików do skopiowania.", Assert.Single(ui.Errors));
+        Assert.Equal("ModOperations.Install.Errors.NoFilesToCopy", Assert.Single(ui.Errors));
         Assert.Empty(_savedRows);
         AssertNoStagingLeft(game);
     }
@@ -366,7 +366,7 @@ public sealed partial class FullModInstallPipelineCharacterizationTests : IDispo
         var manager = EpicManager(ui, Zip(("winhttp.dll", "loader")));
 
         Assert.False(await manager.ModifyEpicAsync(EpicMod("EpicRootOnly", Path.Combine(Root, "EpicRootOnly", "AmongUs"))));
-        Assert.Equal("Nie znaleziono plików do skopiowania.", Assert.Single(ui.Errors));
+        Assert.Equal("ModOperations.Install.Errors.NoFilesToCopy", Assert.Single(ui.Errors));
     }
 
     // ===================== Epic instancje: EpicModInstaller =====================

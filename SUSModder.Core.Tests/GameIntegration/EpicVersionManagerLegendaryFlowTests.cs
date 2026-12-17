@@ -843,7 +843,7 @@ public class EpicVersionManagerLegendaryFlowTests
 
         // Niepewny stan wpisu (uszkodzony JSON) - operacja przerwana, pliki gry nietknięte.
         Assert.False(result);
-        Assert.Contains("nie udało się ustalić stanu instalacji", reported);
+        Assert.Contains("GameLaunch.Epic.Errors.StateUnknown", reported);
         Assert.DoesNotContain(runner.Commands, c => c.StartsWith("install", StringComparison.Ordinal));
     }
 

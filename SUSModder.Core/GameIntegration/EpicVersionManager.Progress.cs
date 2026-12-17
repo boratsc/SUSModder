@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using SUSModder.Core.Configuration;
+using SUSModder.Core.Services.Localization;
 
 namespace SUSModder.Core.GameIntegration
 {
@@ -14,7 +15,7 @@ namespace SUSModder.Core.GameIntegration
             EpicLaunchError?.Invoke(modConfig?.ModName ?? "Among Us", message + Environment.NewLine + Environment.NewLine + GetLegendaryLogContent());
         }
 
-        private void ParseAndReportProgress(string logLine)
+        internal void ParseAndReportProgress(string logLine)
         {
             if (string.IsNullOrEmpty(logLine))
                 return;
@@ -90,14 +91,14 @@ namespace SUSModder.Core.GameIntegration
             };
 
                     if (!string.IsNullOrEmpty(_lastDownloadSpeed))
-                        messageParts.Add($"Prędkość: {_lastDownloadSpeed}");
+                        messageParts.Add(CoreText.GetFormatted("GameLaunch.Epic.Progress.Speed", _lastDownloadSpeed));
 
 
                     if (!string.IsNullOrEmpty(_lastDownloaded))
-                        messageParts.Add($"Pobrano: {_lastDownloaded}");
+                        messageParts.Add(CoreText.GetFormatted("GameLaunch.Epic.Progress.Downloaded", _lastDownloaded));
 
 
-                    var message = $"Pobieranie: {string.Join(" | ", messageParts)}";
+                    var message = CoreText.GetFormatted("GameLaunch.Epic.Progress.DownloadSummary", string.Join(" | ", messageParts));
 
                     ProgressChanged?.Invoke((int)_lastProgressPercentage, message);
                     return;
@@ -105,11 +106,11 @@ namespace SUSModder.Core.GameIntegration
 
                 if (_lastProgressPercentage == 0)
                 {
-                    var phase = GetInstallationPhase(logLine);
-                    if (!string.IsNullOrEmpty(phase))
+                    var phaseKey = GetInstallationPhase(logLine);
+                    if (!string.IsNullOrEmpty(phaseKey))
                     {
-                        var estimatedProgress = GetEstimatedProgress(phase);
-                        ProgressChanged?.Invoke(estimatedProgress, phase);
+                        var estimatedProgress = GetEstimatedProgress(phaseKey);
+                        ProgressChanged?.Invoke(estimatedProgress, CoreText.Get(phaseKey));
                     }
                 }
             }
@@ -120,40 +121,41 @@ namespace SUSModder.Core.GameIntegration
             }
         }
 
-        private string GetInstallationPhase(string logLine)
+        // Zwraca klucz lokalizacji, nie tekst: procent postępu zależy od klucza, więc nie rozjeżdża się przy zmianie języka.
+        internal static string GetInstallationPhase(string logLine)
         {
             if (logLine.Contains("Preparing download"))
-                return "Przygotowywanie pobierania...";
+                return "GameLaunch.Epic.Progress.PreparingDownload";
             if (logLine.Contains("Parsing game manifest"))
-                return "Analizowanie manifestu gry...";
+                return "GameLaunch.Epic.Progress.ParsingManifest";
             if (logLine.Contains("Starting download workers"))
-                return "Rozpoczynanie pobierania...";
+                return "GameLaunch.Epic.Progress.StartingDownload";
             if (logLine.Contains("Starting file writing worker"))
-                return "Przygotowywanie zapisu plików...";
+                return "GameLaunch.Epic.Progress.PreparingWrite";
             if (logLine.Contains("Waiting for installation to finish"))
-                return "Finalizowanie instalacji...";
+                return "GameLaunch.Epic.Progress.Finalizing";
             if (logLine.Contains("Finished installation process"))
-                return "Instalacja zakończona!";
+                return "GameLaunch.Epic.Progress.Finished";
             if (logLine.Contains("Launching") && !logLine.Contains("legendary.exe"))
-                return "Uruchamianie gry...";
+                return "GameLaunch.Epic.Progress.LaunchingGame";
             if (logLine.Contains("Logging in"))
-                return "Logowanie do Epic Games...";
+                return "GameLaunch.Epic.Progress.LoggingIn";
 
             return string.Empty;
         }
 
-        private int GetEstimatedProgress(string phase)
+        internal static int GetEstimatedProgress(string phaseKey)
         {
-            return phase switch
+            return phaseKey switch
             {
-                "Przygotowywanie pobierania..." => 5,
-                "Analizowanie manifestu gry..." => 10,
-                "Rozpoczynanie pobierania..." => 15,
-                "Przygotowywanie zapisu plików..." => 20,
-                "Finalizowanie instalacji..." => 95,
-                "Instalacja zakończona!" => 100,
-                "Logowanie do Epic Games..." => 5,
-                "Uruchamianie gry..." => 100,
+                "GameLaunch.Epic.Progress.PreparingDownload" => 5,
+                "GameLaunch.Epic.Progress.ParsingManifest" => 10,
+                "GameLaunch.Epic.Progress.StartingDownload" => 15,
+                "GameLaunch.Epic.Progress.PreparingWrite" => 20,
+                "GameLaunch.Epic.Progress.Finalizing" => 95,
+                "GameLaunch.Epic.Progress.Finished" => 100,
+                "GameLaunch.Epic.Progress.LoggingIn" => 5,
+                "GameLaunch.Epic.Progress.LaunchingGame" => 100,
                 _ => 0
             };
         }
