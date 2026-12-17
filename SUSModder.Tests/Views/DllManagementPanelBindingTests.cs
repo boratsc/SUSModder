@@ -76,7 +76,7 @@ public sealed class DllManagementPanelBindingTests
         var checks = doc.Descendants()
             .SelectMany(e => BindingSites(e).Select(s => (Element: s.Element, Path: (string?)s.Binding.Attribute("Path"))))
             .Where(c => c.Path is { Length: > 0 } p && !p.StartsWith('#') && !p.StartsWith('$') && !p.StartsWith('{'))
-            .Select(c => (Path: c.Path!, InTemplate: InItemTemplate(c.Element)))
+            .Select(c => (Path: c.Path!.TrimStart('!'), InTemplate: InItemTemplate(c.Element)))
             .ToList();
 
         Assert.NotEmpty(checks);
@@ -133,8 +133,8 @@ public sealed class DllManagementPanelBindingTests
         Assert.Equal("{x:Static BoolConverters.And}", (string?)empty.Attribute("Converter"));
         var emptyItems = empty.Elements().Where(e => e.Name.LocalName == "Binding").ToList();
         Assert.Equal(2, emptyItems.Count);
-        AssertCountEqualsZeroBinding(emptyItems[0], "ModsWithDllInstalled");
-        AssertCountEqualsZeroBinding(emptyItems[1], "ModsWithoutDllInstalled");
+        AssertEmptyCollectionBinding(emptyItems[0], "ModsWithDllInstalled");
+        AssertEmptyCollectionBinding(emptyItems[1], "ModsWithoutDllInstalled");
 
         // Innych form elementowych <Binding> w pliku nie ma — komplet ścieżek MultiBinding to powyższe cztery.
         Assert.Empty(doc.Descendants().Where(e => e.Name.LocalName == "Binding").ToList().Skip(4));
@@ -297,12 +297,12 @@ public sealed class DllManagementPanelBindingTests
         Assert.Equal(typeof(T), property!.PropertyType);
     }
 
-    private static void AssertCountEqualsZeroBinding(XElement binding, string collection)
+    private static void AssertEmptyCollectionBinding(XElement binding, string collection)
     {
-        Assert.Equal($"{collection}.Count", (string?)binding.Attribute("Path"));
-        Assert.Equal("{x:Static ObjectConverters.Equal}", (string?)binding.Attribute("Converter"));
-        Assert.Equal("0", (string?)binding.Attribute("ConverterParameter"));
-        // Count na ObservableCollection<ModItem> → int; porównanie Equal z „0” ma sens tylko dla liczby.
+        // Negacja licznika (int -> bool): ObjectConverters.Equal z tekstem "0" nigdy nie jest prawdziwe dla int.
+        Assert.Equal($"!{collection}.Count", (string?)binding.Attribute("Path"));
+        Assert.Null(binding.Attribute("Converter"));
+        Assert.Null(binding.Attribute("ConverterParameter"));
         var property = ResolvePath(VmType, $"{collection}.Count")!;
         Assert.Equal(typeof(int), property.PropertyType);
         Assert.Equal(ItemType, ElementType(ResolvePath(VmType, collection)!.PropertyType));
