@@ -213,9 +213,11 @@
 							<StackPanel Spacing="6">
 								<RadioButton Content="{local:Localize Settings.General.GameMode.Steam}"
 											 IsChecked="{Binding IsSteamMode}"
+											 AutomationProperties.AutomationId="GameModeSteam"
 											 Foreground="{DynamicResource TextPrimaryBrush}"/>
 								<RadioButton Content="{local:Localize Settings.General.GameMode.Epic}"
 											 IsChecked="{Binding IsEpicMode}"
+											 AutomationProperties.AutomationId="GameModeEpic"
 											 Foreground="{DynamicResource TextPrimaryBrush}"/>
 							</StackPanel>
 						</StackPanel>
@@ -545,6 +547,7 @@
 					<Button Classes="catalog-detail-cta"
 							Content="{local:Localize UI.Buttons.Save}"
 							Command="{Binding SaveCommand}"
+							AutomationProperties.AutomationId="SettingsSaveButton"
 							IsEnabled="{Binding HasUnsavedChanges}"/>
 				</StackPanel>
 			</Grid>
