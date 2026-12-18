@@ -22,11 +22,16 @@ public class InstallLifecycleTests
 
         Row(session, main).FindFirstDescendant(cf => cf.ByAutomationId("RowInstallButton"))!.AsButton().Invoke();
 
-        // Zainstalowany wiersz pokazuje "Uruchom" zamiast "Instaluj"; pobranie vanilli i moda trwa kilka minut.
-        var installed = Retry.WhileNull(() => Row(session, main).FindFirstDescendant(cf => cf.ByAutomationId("RowLaunchButton")),
+        // Koniec instalacji: panel sukcesu albo porażki (pobranie vanilli i moda trwa kilka minut).
+        var result = Retry.WhileNull(() => main.FindFirstDescendant(cf =>
+                    cf.ByClassName("PostInstallSuccessView").Or(cf.ByClassName("PostInstallFailureView"))),
             TimeSpan.FromMinutes(15), TimeSpan.FromSeconds(2)).Result;
         session.Artifact("uia-after-install.txt", session.DumpAll());
-        Assert.True(installed != null, "mod row did not switch to Launch after install (see uia-after-install.txt)");
+        Assert.True(result != null, "no post-install panel within 15 min (see uia-after-install.txt)");
+        Assert.True(result!.ClassName == "PostInstallSuccessView", "install failed (see uia-after-install.txt)");
+        session.WaitFor(main, "PostInstallDismissButton").AsButton().Invoke();
+        // Zaznaczony zainstalowany mod: szuflada pokazuje "Uruchom" (wiersz zaznaczonego moda ukrywa swoje akcje).
+        session.WaitForAny("ModLaunchButton");
 
         var instanceDir = FindInstance(session.ModsRoot);
         Assert.True(instanceDir != null, $"no instance with Among Us.exe and BepInEx under {session.ModsRoot}");
@@ -41,8 +46,7 @@ public class InstallLifecycleTests
         var removed = Retry.WhileFalse(() => !Directory.Exists(instanceDir), TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(1)).Result;
         session.Artifact("uia-after-uninstall.txt", session.DumpAll());
         Assert.True(removed, $"instance directory still exists: {instanceDir}");
-        Assert.NotNull(Retry.WhileNull(() => Row(session, main).FindFirstDescendant(cf => cf.ByAutomationId("RowInstallButton")),
-            TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(1)).Result);
+        session.WaitForAny("InstallVersionSplit");
     }
 
     private static AutomationElement Row(AppSession session, AutomationElement main) =>

@@ -30,7 +30,7 @@
 		           IsVisible="{Binding SupportsDll}"/>
 
 		<StackPanel Classes="modal-actions">
-			<Button Classes="modal-primary" Command="{Binding LaunchCommand}">
+			<Button Classes="modal-primary" Command="{Binding LaunchCommand}" AutomationProperties.AutomationId="PostInstallLaunchButton">
 				<StackPanel Orientation="Horizontal" Spacing="8">
 					<ic:SymbolIcon Symbol="{x:Static fic:Symbol.Play}" FontSize="16"
 					               Foreground="{DynamicResource OnAccentTextBrush}"/>
@@ -39,6 +39,7 @@
 			</Button>
 			<Button Classes="modal-secondary"
 			        Command="{Binding DismissCommand}"
+			        AutomationProperties.AutomationId="PostInstallDismissButton"
 			        Content="{loc:Localize UI.Window.Close}"/>
 		</StackPanel>
 
@@ -46,6 +47,7 @@
 		<StackPanel Classes="modal-actions">
 			<Button Classes="modal-secondary"
 			        Command="{Binding AddDllCommand}"
+			        AutomationProperties.AutomationId="PostInstallAddDllButton"
 			        Content="{Binding AddDllButton}"
 			        FontSize="13" Padding="14,8" MinWidth="0"/>
 			<Button Classes="modal-secondary"
