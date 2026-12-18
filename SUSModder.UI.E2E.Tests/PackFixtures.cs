@@ -198,12 +198,15 @@ public static class PackFixtures
             string? previousText = null, tileName = null, tileCode = null;
             foreach (var e in list.FindAllDescendants())
             {
-                if (e.ClassName == "TextBlock")
+                // Nie każdy element listy ma AutomationId/Name: ValueOrDefault zamiast wyjątku PropertyNotSupported.
+                var cls = e.Properties.ClassName.ValueOrDefault;
+                var text = e.Properties.Name.ValueOrDefault ?? "";
+                if (cls == "TextBlock")
                 {
-                    if (System.Text.RegularExpressions.Regex.IsMatch(e.Name, "^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$")) { tileName = previousText; tileCode = e.Name; }
-                    previousText = e.Name;
+                    if (System.Text.RegularExpressions.Regex.IsMatch(text, "^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$")) { tileName = previousText; tileCode = text; }
+                    previousText = text;
                 }
-                else if (e.AutomationId == "SharedPackDeleteButton" && e.IsEnabled
+                else if (e.Properties.AutomationId.ValueOrDefault == "SharedPackDeleteButton" && e.IsEnabled
                          && tileName?.StartsWith("SUS-92 E2E", StringComparison.Ordinal) == true && (onlyCode == null || tileCode == onlyCode))
                     yield return e;
             }
