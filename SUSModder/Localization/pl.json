@@ -1966,6 +1966,11 @@
     },
     "Errors": {
       "UpdateCheckNoCode": "Brak kodu paczki",
+      "PendingScan": "Zestaw jest jeszcze skanowany pod kątem bezpieczeństwa. Spróbuj za chwilę.",
+      "BlockedByScan": "Zestaw został zablokowany przez skan bezpieczeństwa (np. VirusTotal). Nie można go zainstalować.",
+      "CustomContentPendingScan": "Własna zawartość zestawu jest jeszcze skanowana. Spróbuj za chwilę.",
+      "CustomContentNotClean": "Własna zawartość zestawu nie przeszła skanu bezpieczeństwa. Instalacja zablokowana.",
+      "ExternalDllNotClean": "Zewnętrzny plik DLL w zestawie nie przeszedł skanu bezpieczeństwa. Instalacja zablokowana.",
       "UpdateCheckPackNotFound": "Paczka nie istnieje lub wygasła",
       "CreateInvalidResponse": "Nieoczekiwana odpowiedź serwera przy tworzeniu zestawu.",
       "OwnerTokenStoreFailed": "Zestaw został utworzony, ale nie można nim zarządzać z tego urządzenia.",

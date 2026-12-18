@@ -1965,6 +1965,11 @@
     },
     "Errors": {
       "UpdateCheckNoCode": "Missing pack code",
+      "PendingScan": "This pack is still being security scanned. Try again in a moment.",
+      "BlockedByScan": "This pack was blocked by the security scan (e.g. VirusTotal). It cannot be installed.",
+      "CustomContentPendingScan": "The pack's custom content is still being scanned. Try again in a moment.",
+      "CustomContentNotClean": "The pack's custom content did not pass the security scan. Installation blocked.",
+      "ExternalDllNotClean": "An external DLL in the pack did not pass the security scan. Installation blocked.",
       "UpdateCheckPackNotFound": "The pack does not exist or has expired",
       "CreateInvalidResponse": "Unexpected server response while creating the pack.",
       "OwnerTokenStoreFailed": "The pack was created, but it cannot be managed from this device.",

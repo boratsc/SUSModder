@@ -518,8 +518,38 @@ public sealed class ModPackViewsHeadlessTests : HeadlessViewTestBase
     {
         var pack = new ModPack { ModName = "N", Installable = false, ExternalDlls = new[] { Dll("clean") } };
         var (_, vm, _, _) = Preview(pack);
-        Assert.Equal("ModPacks.CustomContent.InstallBlockedPendingScan", vm.BlockedText);
+        Assert.Equal("ModPacks.Errors.PendingScan", vm.BlockedText);
         Assert.False(vm.IsInstallEnabled);
+    }
+
+    // SUS-94: zestaw bez własnej zawartości, ale z installable=false, ma od razu zablokowane "Zainstaluj".
+    [AvaloniaFact]
+    public void Preview_NotInstallablePackWithoutCustomContent_DisablesInstallAtOnceAsPending()
+    {
+        var (view, vm, _, completed) = Preview(new ModPack { ModName = "N", Installable = false });
+        Assert.False(ButtonByContent(view, "UI.Packs.InstallAsNewButton").IsEnabled);
+        Assert.False(vm.IsInstallEnabled);
+        Assert.True(vm.IsBlockedVisible);
+        Assert.Equal("ModPacks.Errors.PendingScan", vm.BlockedText);
+        Assert.Empty(completed);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("malicious")]
+    [InlineData("suspicious")]
+    public void Preview_NotInstallablePackFlaggedByScan_ShowsBlockedMessage(string vtStatus)
+    {
+        var (view, vm, _, _) = Preview(new ModPack { ModName = "N", Installable = false, VtStatus = vtStatus });
+        Assert.False(ButtonByContent(view, "UI.Packs.InstallAsNewButton").IsEnabled);
+        Assert.Equal("ModPacks.Errors.BlockedByScan", vm.BlockedText);
+    }
+
+    [AvaloniaFact]
+    public void Preview_InstallablePackWithoutCustomContent_StaysEnabledAndUnblocked()
+    {
+        var (view, vm, _, _) = Preview(new ModPack { ModName = "N", Installable = true });
+        Assert.True(ButtonByContent(view, "UI.Packs.InstallAsNewButton").IsEnabled);
+        Assert.False(vm.IsBlockedVisible);
     }
 
     [AvaloniaFact]
