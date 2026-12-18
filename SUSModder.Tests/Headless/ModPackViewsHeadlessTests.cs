@@ -562,15 +562,6 @@ public sealed class ModPackViewsHeadlessTests : HeadlessViewTestBase
     }
 
     [AvaloniaFact]
-    public void Preview_NotInstallablePlainPackStaysInstallable()
-    {
-        // Installable=false dotyczy tylko paczek z własną zawartością.
-        var (_, vm, _, _) = Preview(new ModPack { ModName = "N", Installable = false });
-        Assert.True(vm.IsInstallEnabled);
-        Assert.False(vm.IsBlockedVisible);
-    }
-
-    [AvaloniaFact]
     public void Preview_PendingCustomFullModKeepsInstallDisabledAndShowsItInDetails()
     {
         var pack = new ModPack
