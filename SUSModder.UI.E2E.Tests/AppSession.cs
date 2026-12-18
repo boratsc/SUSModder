@@ -27,7 +27,9 @@ public sealed class AppSession : IDisposable
 
     /// <param name="exe">Inny exe niż SUSMODDER_UI_E2E_EXE (np. zainstalowana aplikacja).</param>
     /// <param name="isolated">false: prawdziwe dane konta Windows (tylko izolowana VM, np. test instalatora).</param>
-    public AppSession(string name, IReadOnlyDictionary<string, string>? environment = null, string? exe = null, bool isolated = true)
+    /// <param name="realEpicSession">true: legendary używa prawdziwej sesji Epic konta (testy trybu Epic na vm201, decyzja 2026-12-18).</param>
+    public AppSession(string name, IReadOnlyDictionary<string, string>? environment = null, string? exe = null, bool isolated = true,
+        bool realEpicSession = false)
     {
         exe ??= Environment.GetEnvironmentVariable("SUSMODDER_UI_E2E_EXE")
                 ?? throw new InvalidOperationException("SUSMODDER_UI_E2E_EXE is not set");
@@ -48,7 +50,8 @@ public sealed class AppSession : IDisposable
             psi.Environment["SUSMODDER_DATA_ROOT"] = DataRoot;
             psi.Environment["APPDATA"] = roaming; // domyślna ścieżka modów to %APPDATA%\Among Us - Mody (ExpandEnvironmentVariables)
             // legendary (Epic) trzyma sesję w %USERPROFILE%\.config\legendary: test nie może widzieć ani zmieniać prawdziwego logowania.
-            psi.Environment["LEGENDARY_CONFIG_PATH"] = Path.Combine(DataRoot, "legendary");
+            if (!realEpicSession)
+                psi.Environment["LEGENDARY_CONFIG_PATH"] = Path.Combine(DataRoot, "legendary");
             // Po pierwszej konfiguracji aplikacja uruchamia prawdziwą grę przez steam:// (test logowania): nie w testach.
             psi.Environment["SUSMODDER_E2E_SKIP_STEAM_LOGIN_CHECK"] = "1";
         }

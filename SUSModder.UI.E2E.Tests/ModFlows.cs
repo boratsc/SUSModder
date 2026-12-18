@@ -48,6 +48,43 @@ public static class ModFlows
             .AsToggleButton().Toggle();
     }
 
+    /// <summary>
+    /// "Moje zestawy" -> "Wklej kod" -> podgląd -> "Zainstaluj" -> komunikat o sukcesie; zwraca mapę instalacji zestawu.
+    /// Zestaw z własnym DLL czeka na skan VirusTotal po stronie serwera: wtedy "Zainstaluj" jest zablokowane, ponawiamy.
+    /// </summary>
+    public static string InstallPackByCode(AppSession session, AutomationElement main, string code, string packName)
+    {
+        session.WaitFor(main, "MyPacksTabButton").AsButton().Invoke();
+        var deadline = DateTime.UtcNow.AddMinutes(15);
+        while (true)
+        {
+            var enter = session.FindAllAny("HintEnterPackCodeButton").FirstOrDefault() ?? session.WaitForAny("HintEnterPackCodeButton");
+            enter.AsButton().Invoke();
+            session.WaitForAny("PackCodeBox").AsTextBox().Text = code;
+            session.WaitForAny("PackCodeOkButton").AsButton().Invoke();
+            var install = session.WaitForAny("PackPreviewInstallButton", TimeSpan.FromSeconds(90));
+            if (install.IsEnabled) { install.AsButton().Invoke(); break; }
+            session.Artifact("uia-pack-not-installable.txt", session.DumpAll());
+            Assert.True(DateTime.UtcNow < deadline, $"pack {code} still not installable after 15 min (server scan?)");
+            session.WaitForAny("PackPreviewCancelButton").AsButton().Invoke();
+            Thread.Sleep(TimeSpan.FromSeconds(30));
+        }
+
+        var map = Retry.WhileNull(() => FindPackMap(session.ModsRoot, packName), TimeSpan.FromMinutes(20), TimeSpan.FromSeconds(2)).Result;
+        // "Zestaw zainstalowany pomyślnie!" w dialogu okna głównego; lista odświeża się po jego zamknięciu.
+        session.WaitForAny("InlineDialogPrimaryButton", TimeSpan.FromMinutes(3)).AsButton().Invoke();
+        session.Artifact("uia-after-pack-install.txt", session.DumpAll());
+        Assert.True(map != null, $"no installation map of '{packName}' under {session.ModsRoot}");
+        return map!;
+    }
+
+    /// <summary>Mapa instalacji (.susmodder-install.json) instancji zestawu o danej nazwie, Steam albo Epic.</summary>
+    public static string? FindPackMap(string modsRoot, string packName) =>
+        Directory.Exists(modsRoot)
+            ? Directory.EnumerateFiles(modsRoot, ".susmodder-install.json", SearchOption.AllDirectories)
+                .FirstOrDefault(f => File.ReadAllText(f).Contains(packName, StringComparison.Ordinal))
+            : null;
+
     /// <summary>Katalog instancji z Among Us.exe i BepInEx pod katalogiem modów (pomija czystą vanillę z cache).</summary>
     public static string? FindInstance(string modsRoot) =>
         Directory.Exists(modsRoot)

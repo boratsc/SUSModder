@@ -85,7 +85,8 @@
 			        MinWidth="120"
 			        Padding="16,10"
 			        CornerRadius="8"
-			        Command="{Binding CancelCommand}"/>
+			        Command="{Binding CancelCommand}"
+			        AutomationProperties.AutomationId="PackPreviewCancelButton"/>
 			<Button Content="{Binding InstallButton}"
 			        MinWidth="180"
 			        Padding="16,10"

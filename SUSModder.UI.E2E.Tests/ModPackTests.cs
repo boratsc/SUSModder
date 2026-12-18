@@ -4,26 +4,28 @@ using FlaUI.Core.Tools;
 namespace SUSModder.UI.E2E.Tests;
 
 /// <summary>
-/// Modpacks-01 (kod -> podgląd -> instalacja), PackInstance-05 (naprawa) i Modpacks-12 (deep link do działającej aplikacji) na stałym zestawie
-/// testowym z produkcji: SUSMODDER_UI_E2E_PACK_CODE, domyślnie WXBD-VGMQ-E5N5 ("SUS-92 E2E", Town of Us; ModPackCreateTests).
+/// Modpacks-01 (kod -> podgląd -> instalacja), PackInstance-05 (naprawa) i Modpacks-12 (deep link do działającej aplikacji)
+/// na zestawie z bieżącym Town of Us, tworzonym w przebiegu przez PackFixtures.
 /// </summary>
 [Trait("Area", "Modpacks")]
 public class ModPackTests
 {
-    private static readonly string PackCode = Environment.GetEnvironmentVariable("SUSMODDER_UI_E2E_PACK_CODE") ?? "WXBD-VGMQ-E5N5";
-    private const string PackName = "SUS-92 E2E";
+    // Kod przed otwarciem sesji testu: PackFixtures tworzy zestaw we własnej sesji (aplikacja jest jednoinstancyjna).
+    private static string PackCode => PackFixtures.Code(PackVariant.Current);
+    private static readonly string PackName = PackFixtures.Specs[PackVariant.Current].Name;
 
     [Fact]
     public void EnterCode_Preview_Install_PackInMyPacks()
     {
+        var code = PackCode;
         using var session = new AppSession("pack-code");
         var main = session.CompleteFirstRun();
-        var instance = InstallPackByCode(session, main);
+        var map = ModFlows.InstallPackByCode(session, main, code, PackName);
 
         var listed = Retry.WhileNull(() => main.FindFirstDescendant(cf => cf.ByName(PackName)),
             TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(1), ignoreException: true).Result;
         session.Artifact("uia-after-pack-install.txt", session.DumpAll());
-        Assert.NotEmpty(ModFlows.PluginFiles(instance));
+        Assert.NotEmpty(ModFlows.PluginFiles(Path.GetDirectoryName(map)!));
         Assert.True(listed != null, $"pack '{PackName}' not listed in My packs (see uia-after-pack-install.txt)");
     }
 
@@ -35,9 +37,10 @@ public class ModPackTests
     public void GameVersionMismatch_RepairWithConsent_FixesInstance()
     {
         const string StaleAmongVersion = "2025.3.31";
+        var code = PackCode;
         using var session = new AppSession("pack-repair");
         var main = session.CompleteFirstRun();
-        InstallPackByCode(session, main);
+        ModFlows.InstallPackByCode(session, main, code, PackName);
         var db = Path.Combine(session.DataRoot, "Roaming", "SUSModder", "susmodder.db");
 
         main = session.Restart(whileClosed: () => SetInstanceAmongVersion(db, StaleAmongVersion));
@@ -55,22 +58,6 @@ public class ModPackTests
             TimeSpan.FromMinutes(15), TimeSpan.FromSeconds(2), ignoreException: true).Result;
         session.Artifact("uia-after-repair.txt", session.DumpAll());
         Assert.True(repaired, $"repair did not finish: instance still on {InstanceAmongVersion(db)} (see uia-after-repair.txt)");
-    }
-
-    /// <summary>"Moje zestawy" -> "Wklej kod" -> podgląd -> "Zainstaluj" -> komunikat o sukcesie; zwraca katalog instancji.</summary>
-    private static string InstallPackByCode(AppSession session, AutomationElement main)
-    {
-        session.WaitFor(main, "MyPacksTabButton").AsButton().Invoke();
-        session.WaitForAny("HintEnterPackCodeButton").AsButton().Invoke();
-        session.WaitForAny("PackCodeBox").AsTextBox().Text = PackCode;
-        session.WaitForAny("PackCodeOkButton").AsButton().Invoke();
-        session.WaitForAny("PackPreviewInstallButton", TimeSpan.FromSeconds(60)).AsButton().Invoke();
-
-        var instance = Retry.WhileNull(() => ModFlows.FindInstance(session.ModsRoot), TimeSpan.FromMinutes(15), TimeSpan.FromSeconds(2)).Result;
-        Assert.True(instance != null, $"no pack instance under {session.ModsRoot}\n{session.DumpAll()}");
-        // "Zestaw zainstalowany pomyślnie!" w dialogu okna głównego; lista odświeża się po jego zamknięciu.
-        session.WaitForAny("InlineDialogPrimaryButton", TimeSpan.FromMinutes(2)).AsButton().Invoke();
-        return instance!;
     }
 
     private static void SetInstanceAmongVersion(string db, string version)
@@ -95,10 +82,11 @@ public class ModPackTests
     [Fact]
     public void DeepLinkToRunningApp_OpensPreviewInFirstInstance()
     {
+        var code = PackCode;
         using var session = new AppSession("pack-deeplink");
         session.CompleteFirstRun();
 
-        using var second = session.StartSecondInstance($"susmodder://pack/{PackCode}");
+        using var second = session.StartSecondInstance($"susmodder://pack/{code}");
         var preview = Retry.WhileNull(() => session.FindAllAny("PackPreviewInstallButton").FirstOrDefault(),
             TimeSpan.FromSeconds(90), TimeSpan.FromSeconds(1), ignoreException: true).Result;
         session.Artifact("uia-after-deeplink.txt", session.DumpAll());

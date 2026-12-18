@@ -183,7 +183,7 @@ Funkcje: menu "Zestawy" (przycisk akcji FAB): wpisz kod, utwórz lokalny, utwór
 
 | ID | Scenariusz | Warstwa | Przełączniki | Pokrycie dziś |
 |---|---|---|---|---|
-| Modpacks-01 | "Wpisz kod" -> poprawny kod -> podgląd z zawartością -> "Zainstaluj" -> zestaw w Moich zestawach | H | Steam/Epic | `ModPackFlowTests` (CodeEntry_Valid, Result_Success), `ModPackViewsHeadlessTests` |
+| Modpacks-01 | "Wpisz kod" -> poprawny kod -> podgląd z zawartością -> "Zainstaluj" -> zestaw w Moich zestawach | H | Steam/Epic | `ModPackFlowTests`, `ModPackViewsHeadlessTests`, `UI.E2E ModPackTests` (zestaw testowy z produkcji) |
 | Modpacks-02 | Pusty lub zniekształcony kod -> komunikat o nieprawidłowym kodzie, brak zapytania do API | H | - | `ModPackFlowTests` (CodeEntry_EmptyOrMalformed), `ModPackCodeValidatorTests` (Core) |
 | Modpacks-03 | Nieistniejący kod -> dialog "nie znaleziono", brak podglądu | H | - | `ModPackFlowTests` (UnknownCode) |
 | Modpacks-04 | Błąd sieci przy pobraniu zestawu -> ogólny komunikat bez wycieku szczegółów | H | offline | `ModPackFlowTests` (NetworkError) |
@@ -194,7 +194,7 @@ Funkcje: menu "Zestawy" (przycisk akcji FAB): wpisz kod, utwórz lokalny, utwór
 | Modpacks-09 | Kreator "Utwórz i udostępnij": cel ForFriends -> ważność (TTL) -> kod i link w wyniku, kopiowanie kodu/linku do schowka | H/U | - | `ModPackViewsHeadlessTests`, `ModPackServiceOwnerTokenTests` (Core), schowek brak |
 | Modpacks-10 | Kreator "Udostępnij istniejący": źródło z Moich zestawów -> pomija krok celu -> wynik z kodem | H | - | `ModPackWizardSourceGuardTests`, `ModPackWizardCreateGuardTests` |
 | Modpacks-11 | Kreator: własny mod z GitHuba (URL, wersja), własne DLL z pliku, własny full mod z wersją Among Us | H | - | `ModPackWizardEngineTests`, `ModPackInstallerCustomFullAmongVersionTests` (Core) |
-| Modpacks-12 | Deep link przy działającej aplikacji (`susmodder://pack/KOD`) -> drugie wywołanie przekazuje kod do pierwszego, podgląd się otwiera; `autoInstall=true` instaluje bez pytania o podgląd | U | - | `DeepLinkServiceTests`, `DeepLinkIpcMutexTests` (Core), UI brak |
+| Modpacks-12 | Deep link przy działającej aplikacji (`susmodder://pack/KOD`) -> drugie wywołanie przekazuje kod do pierwszego, podgląd się otwiera; `autoInstall=true` instaluje bez pytania o podgląd | U | - | `DeepLinkServiceTests`, `DeepLinkIpcMutexTests` (Core), `UI.E2E ModPackTests` (druga instancja z susmodder://) |
 | Modpacks-13 | Lista udostępnionych: pozycje z kodem, "Kopiuj kod"/"Kopiuj link", "Usuń" z potwierdzeniem usuwa po stronie serwera (wymaga tokenu właściciela) | H | - | `SharedPacksListViewHeadlessTests`, `ModPackServiceListAndDeleteTests` (Core) |
 | Modpacks-14 | Brak tokenu właściciela zestawu (po resecie) -> udostępnianie zablokowane z komunikatem, nie wysyła | H | - | `ModPackOwnerTokenGateTests`, `PackTouConfigSaveGuardTests` |
 | Modpacks-15 | Kreator: błąd w trakcie etapu -> etap oznaczony jako nieudany, kolejne zatrzymane, możliwość zamknięcia bez uszkodzonej instancji | H | - | `ModPackWizardEngineTests` (stany etapów) |
@@ -211,7 +211,7 @@ Funkcje: lista Moje zestawy z szybkim dostępem w panelu bocznym; szuflada insta
 | PackInstance-02 | Szuflada: zgodność z grą (zgodna / niezgodna z wersjami / nie sprawdzono / błąd), przycisk "sprawdź ponownie" | H | Steam/Epic | `PackInstanceDetailDrawerHeadlessTests`, `DllInstanceCompatibilityTests` |
 | PackInstance-03 | "Uruchom zestaw" (`LaunchPackInstanceCommand`) -> gra startuje z instancji (Launch-01) | U | Steam/Epic | `ModPackRepairFlowTests` (RepairInProgress nie startuje), start brak |
 | PackInstance-04 | "Aktualizuj" gdy zestaw ma nowszą wersję -> zmiany pokazane ("co się zmieniło"), instancja zaktualizowana | H | - | `PackUpdateDeltaTests`, `ModPackUpdateCheckerTests` (Core) |
-| PackInstance-05 | Niezgodność wersji gry -> akcja "Napraw" -> zgoda użytkownika -> naprawa z tokenem kontroli -> ponowne sprawdzenie -> sukces dopiero po zweryfikowanym rechecku | H | Steam/Epic | `ModPackRepairFlowTests`, `ModPackRepairRowStateTests` |
+| PackInstance-05 | Niezgodność wersji gry -> akcja "Napraw" -> zgoda użytkownika -> naprawa z tokenem kontroli -> ponowne sprawdzenie -> sukces dopiero po zweryfikowanym rechecku | H | Steam/Epic | `ModPackRepairFlowTests`, `ModPackRepairRowStateTests`, `UI.E2E ModPackTests` (naprawa z restartem, wersja potwierdzona) |
 | PackInstance-06 | Naprawa: odmowa zgody -> nic nie wywołane; zmiana zaznaczenia po zgodzie -> naprawa nie startuje; równoległa naprawa zablokowana | H | - | `ModPackRepairFlowTests` |
 | PackInstance-07 | Naprawa na prawdziwej instalacji Steam (pobranie vanilli w innej wersji) -> instancja uruchamialna, wersja gry zgodna | U/D | Steam | `ModPackInstallerRepairTests` (Core) |
 | PackInstance-08 | Naprawa wstrzymana (np. brak logowania Steam/Epic) -> stan "wstrzymana" z powodem, wznowienie po zalogowaniu | H | Steam/Epic | `ModPackRepairPausedTests` |
@@ -279,7 +279,7 @@ Funkcje: okno ustawień (zapis, anuluj, domyślne, znacznik niezapisanych zmian)
 | Settings-03 | Zmiana ścieżki modów: nowy katalog tworzony i zapisany; pusta ścieżka odrzucona; podczas trwającej instalacji zapis odrzucony | H | - | `AppSettingsFlowTests` (Save_NewModsFolder, Blank, WhileInstall), `ModsPathPickerLocalizationTests` |
 | Settings-04 | Zmiana ścieżki modów -> lista modów przeładowana z nową ścieżką, stare instalacje nietknięte | H | - | `AppSettingsFlowTests` (częściowo) |
 | Settings-05 | "Przeglądaj" otwiera systemowy wybór folderu, wybrany katalog trafia do pola | U | - | brak |
-| Settings-06 | Zmiana trybu gry Steam -> Epic -> komunikat o restarcie -> aplikacja restartuje i startuje w Epic; nieudany restart zostawia aplikację otwartą z komunikatem | U | Steam/Epic | `AppSettingsFlowTests` (częściowo), restart brak |
+| Settings-06 | Zmiana trybu gry Steam -> Epic -> komunikat o restarcie -> aplikacja restartuje i startuje w Epic; nieudany restart zostawia aplikację otwartą z komunikatem | U | Steam/Epic | `AppSettingsFlowTests` (częściowo), `UI.E2E GameModeSwitchTests` (prawdziwy restart, powrót do Steam) |
 | Settings-07 | Zmiana języka z zapisem -> nowy język po restarcie lub od razu, trwały | H | PL/EN | `AppSettingsFlowTests`, `StartupCultureApplierTests` |
 | Settings-08 | Zmiana kanału aktualizacji -> komunikat o restarcie -> restart (patrz AppUpdate-05) | D | beta | `UpdateChannelRestartLocalizationTests` |
 | Settings-09 | Konflikt zapisu: inna instancja zmieniła inne pola -> zmiany łączone; to samo pole -> raport konfliktu, ich wartość zostaje | H | - | `AppSettingsFlowTests` (Save_WhenAnotherInstance*) |
