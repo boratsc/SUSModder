@@ -24,11 +24,14 @@ public static class PackFixtures
         [PackVariant.OlderVersion] = new(PackVariant.OlderVersion, "Endless Host Roles", "8.1.1", [], null, ["8.1.1"]),
         [PackVariant.CatalogDlls] = new(PackVariant.CatalogDlls, "Town of Us", null, ["LevelImposter", "Perfect Comms"], null,
             ["LevelImposter", "Perfect"]),
+        // Czysty DLL (wtyczka Bartka): AUnlocker serwer oznaczał jako podejrzany i blokował zestaw.
         [PackVariant.GithubDll] = new(PackVariant.GithubDll, "Town of Us", null, [],
-            "https://github.com/AstralKitsune/AUnlocker/releases/download/v1.3.2/AUnlocker_v1.3.2.dll", ["AUnlocker"]),
+            "https://github.com/boratsc/Mira-Stats-Exporter/releases/download/1.1.0/MiraStatsExporter.dll", ["MiraStatsExporter"]),
     };
 
-    private static readonly ConcurrentDictionary<PackVariant, string> Codes = new();
+    // Lazy: nieudane tworzenie zestawu jest zapamiętane na cały przebieg (inaczej każdy przypadek teorii tworzyłby kolejny
+    // zestaw na produkcji i zjadał limit 10 aktywnych).
+    private static readonly ConcurrentDictionary<PackVariant, Lazy<string>> Codes = new();
 
     /// <summary>
     /// Trwały magazyn zestawów testowych (vm201: C:\E2E-work\ui\pack-fixtures, poza katalogami przebiegów kasowanymi przez
@@ -41,7 +44,7 @@ public static class PackFixtures
 
     public static string Code(PackVariant variant) =>
         Environment.GetEnvironmentVariable($"SUSMODDER_UI_E2E_PACK_{variant.ToString().ToUpperInvariant()}")
-        ?? Codes.GetOrAdd(variant, v => StoredValidCode(v) ?? Renew(Specs[v]));
+        ?? Codes.GetOrAdd(variant, v => new Lazy<string>(() => StoredValidCode(v) ?? Renew(Specs[v]))).Value;
 
     private static string CodesFile => Path.Combine(StoreDir, "codes.json");
 
@@ -277,9 +280,9 @@ public static class PackFixtures
         // Dwie fazy: adres -> "Dalej" (sprawdzenie adresu) -> nazwa i wersja -> "Potwierdź"; wypełniamy tylko puste pola.
         session.WaitForAny("GithubSubConfirmButton").AsButton().Invoke();
         var nameBox = session.WaitForAny("GithubNameBox", TimeSpan.FromSeconds(60)).AsTextBox();
-        if (string.IsNullOrWhiteSpace(nameBox.Text)) nameBox.Text = "AUnlocker";
+        if (string.IsNullOrWhiteSpace(nameBox.Text)) nameBox.Text = "MiraStatsExporter";
         var versionBox = session.WaitForAny("GithubVersionBox").AsTextBox();
-        if (string.IsNullOrWhiteSpace(versionBox.Text)) versionBox.Text = "1.3.2";
+        if (string.IsNullOrWhiteSpace(versionBox.Text)) versionBox.Text = "1.1.0";
         session.WaitForAny("GithubSubConfirmButton").AsButton().Invoke();
     }
 }
