@@ -85,6 +85,26 @@ public static class ModFlows
                 .FirstOrDefault(f => File.ReadAllText(f).Contains(packName, StringComparison.Ordinal))
             : null;
 
+    /// <summary>
+    /// Scenariusze negatywne: czeka na informację o błędzie dla użytkownika (panel porażki, dialog, toast) i zwraca jej opis.
+    /// Panel sukcesu instalacji w tym czasie to fałszywy sukces, czyli błąd aplikacji, a brak jakiejkolwiek informacji to cichy błąd.
+    /// </summary>
+    public static string ExpectErrorFeedback(AppSession session, AutomationElement main, TimeSpan timeout, string artifact)
+    {
+        var found = Retry.WhileNull(() =>
+            {
+                if (main.FindFirstDescendant(cf => cf.ByClassName("PostInstallSuccessView")) != null) return "FALSE SUCCESS: install success panel";
+                if (main.FindFirstDescendant(cf => cf.ByClassName("PostInstallFailureView")) != null) return "failure panel";
+                if (session.FindAllAny("InlineDialogPrimaryButton").Length > 0) return "inline dialog";
+                if (session.FindAllAny("OkButton").Length > 0) return "message dialog";
+                return main.FindFirstDescendant(cf => cf.ByClassName("ToastNotificationView")) != null ? "toast" : null;
+            }, timeout, TimeSpan.FromSeconds(1), ignoreException: true).Result;
+        session.Artifact(artifact, $"feedback: {found ?? "NONE"}\n\n{session.DumpAll()}");
+        Assert.True(found != null, $"no error feedback for the user within {timeout} (see {artifact})");
+        Assert.False(found!.StartsWith("FALSE SUCCESS"), $"{found} (see {artifact})");
+        return found;
+    }
+
     /// <summary>Katalog instancji z Among Us.exe i BepInEx pod katalogiem modów (pomija czystą vanillę z cache).</summary>
     public static string? FindInstance(string modsRoot) =>
         Directory.Exists(modsRoot)

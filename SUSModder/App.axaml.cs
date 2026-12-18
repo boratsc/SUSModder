@@ -224,6 +224,7 @@ public partial class App : Application
         var appSettingsPath = Path.Combine(exeDir, "appsettings.json");
         var configuration = new ConfigurationBuilder()
             .AddJsonFile(appSettingsPath, optional: false, reloadOnChange: true)
+            .AddApiV2BaseUrlOverride()
             .Build();
         services.AddSingleton<IConfiguration>(configuration);
 

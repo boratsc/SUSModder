@@ -449,6 +449,8 @@ namespace SUSModder.Core.Utilities
 
                 .AddJsonFile(_configFilePath, optional: true, reloadOnChange: false)
 
+                .AddApiV2BaseUrlOverride()
+
                 .Build();
 
 
