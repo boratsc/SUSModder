@@ -1872,15 +1872,15 @@
       "VtUnknown": "VT: no data",
       "ManageFromLimit": "Manage packs"
     },
-    "PlatformVariantUnavailable": "The {modName} ({version}) variant for {platform} is not available.",
+    "PlatformVariantUnavailable": "The {0} ({1}) variant for {2} is not available.",
     "FullModAmongVersionUnresolved": "Could not determine which game version {0} ({1}) works with. 1. Try installing the pack again. 2. If it still doesn't work, contact the pack author.",
     "EpicInstallFailed": "Failed to install the pack for Epic.",
     "FullModUnavailable": "The main mod for this pack could not be found. Check that the pack is up to date and try again.",
     "FullModDownloadFailed": "Failed to download the main mod.",
     "FullModSha256Mismatch": "The downloaded main mod checksum does not match.",
     "FullModNoFiles": "The downloaded main mod contains no files.",
-    "PlatformNotSupported": "Platform {platform} is not supported for this pack.",
-    "PlatformVariantLabel": "Variant for your platform: {platform}",
+    "PlatformNotSupported": "Platform {0} is not supported for this pack.",
+    "PlatformVariantLabel": "Variant for your platform: {0}",
     "CustomDlls": {
       "Title": "Custom DLL files",
       "AddFiles": "Add custom DLL files…",
