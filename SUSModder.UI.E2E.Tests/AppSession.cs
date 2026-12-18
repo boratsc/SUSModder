@@ -102,6 +102,14 @@ public sealed class AppSession : IDisposable
         App = Application.Attach(next);
     }
 
+    /// <summary>Drugie uruchomienie tego samego exe z tym samym otoczeniem (np. deep link); zwraca proces.</summary>
+    public Process StartSecondInstance(string arguments)
+    {
+        var psi = new ProcessStartInfo(_startInfo.FileName, arguments) { WorkingDirectory = _startInfo.WorkingDirectory, UseShellExecute = false };
+        foreach (var (key, value) in _startInfo.Environment) psi.Environment[key] = value;
+        return Process.Start(psi)!;
+    }
+
     /// <summary>Okna najwyższego poziomu aplikacji (główne i dialogi jako osobne okna).</summary>
     public Window[] TopLevelWindows() => App.GetAllTopLevelWindows(Automation);
 
