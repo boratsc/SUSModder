@@ -30,15 +30,72 @@ public static class PackFixtures
 
     private static readonly ConcurrentDictionary<PackVariant, string> Codes = new();
 
+    /// <summary>
+    /// Trwały magazyn zestawów testowych (vm201: C:\E2E-work\ui\pack-fixtures, poza katalogami przebiegów kasowanymi przez
+    /// runner): codes.json z kodami i katalog danych aplikacji z tokenami właściciela, żeby odnawiany zestaw dało się usunąć.
+    /// Backend liczy twórcę po maszynie i dopuszcza 10 aktywnych zestawów, a zestawy wygasają po 30 dniach.
+    /// </summary>
+    private static string StoreDir => Environment.GetEnvironmentVariable("SUSMODDER_UI_E2E_PACK_STORE")
+        ?? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(Environment.GetEnvironmentVariable("SUSMODDER_UI_E2E_ROOT")
+                                                               ?? Path.Combine(Path.GetTempPath(), "SUSModder-UI-E2E")))!, "pack-fixtures");
+
     public static string Code(PackVariant variant) =>
         Environment.GetEnvironmentVariable($"SUSMODDER_UI_E2E_PACK_{variant.ToString().ToUpperInvariant()}")
-        ?? Codes.GetOrAdd(variant, v => Create(Specs[v]));
+        ?? Codes.GetOrAdd(variant, v => StoredValidCode(v) ?? Renew(Specs[v]));
+
+    private static string CodesFile => Path.Combine(StoreDir, "codes.json");
+
+    private static Dictionary<string, string> LoadCodes() =>
+        File.Exists(CodesFile)
+            ? System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(CodesFile)) ?? new()
+            : new();
+
+    /// <summary>Kod z magazynu, jeśli zestaw jest gotowy i nie wygaśnie w ciągu doby (sprawdzenie w API).</summary>
+    private static string? StoredValidCode(PackVariant variant)
+    {
+        if (!LoadCodes().TryGetValue(variant.ToString(), out var code)) return null;
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+            var data = System.Text.Json.Nodes.JsonNode.Parse(http.GetStringAsync($"https://susmodder.app/api/v2/modpacks/{code}").GetAwaiter().GetResult())?["data"];
+            var expires = DateTimeOffset.Parse(data?["expiresAt"]?.GetValue<string>() ?? "2000-01-01");
+            return data?["status"]?.GetValue<string>() == "ready" && expires > DateTimeOffset.UtcNow.AddDays(1) ? code : null;
+        }
+        catch (Exception) { return null; } // 404/410 albo brak sieci: odnowić
+    }
+
+    /// <summary>Tworzy zestaw w trwałym katalogu danych (token zostaje), zapisuje kod i usuwa poprzedni zestaw wariantu.</summary>
+    private static string Renew(PackSpec spec)
+    {
+        var code = Create(spec);
+        var codes = LoadCodes();
+        codes.TryGetValue(spec.Variant.ToString(), out var previous);
+        codes[spec.Variant.ToString()] = code;
+        Directory.CreateDirectory(StoreDir);
+        File.WriteAllText(CodesFile, System.Text.Json.JsonSerializer.Serialize(codes, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        if (previous != null) TryDelete(previous);
+        return code;
+    }
 
     private static string Create(PackSpec spec)
     {
-        using var session = new AppSession($"pack-create-{spec.Variant}");
-        var main = session.CompleteFirstRun();
+        using var session = new AppSession($"pack-create-{spec.Variant}", dataRoot: Path.Combine(StoreDir, "data"));
+        var main = OpenOrFirstRun(session);
         return RunCreator(session, main, spec)!;
+    }
+
+    private static AutomationElement OpenOrFirstRun(AppSession session) =>
+        Directory.Exists(Path.Combine(session.DataRoot, "Roaming", "SUSModder"))
+            ? Retry.WhileNull(() => session.TopLevelWindows().FirstOrDefault(w => w.ClassName == "MainWindow"),
+                  TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(1), ignoreException: true).Result
+              ?? throw new TimeoutException($"MainWindow did not appear\n{session.DumpAll()}")
+            : session.CompleteFirstRun();
+
+    /// <summary>Usuwa zestaw z listy "Udostępnione zestawy" w trwałym katalogu (z tokenem właściciela); błąd nie przerywa testów.</summary>
+    private static void TryDelete(string code)
+    {
+        try { CleanupSharedTestPacks(onlyCode: code); }
+        catch (Exception) { /* zestaw wygaśnie sam po 30 dniach */ }
     }
 
     /// <summary>
@@ -103,10 +160,10 @@ public static class PackFixtures
     /// po identyfikatorze sprzętu maszyny i dopuszcza 10 aktywnych zestawów, więc przebiegi muszą po sobie sprzątać.
     /// Zwraca liczbę usuniętych; zestawów, których usunąć się nie da, nie rusza (lista w artefakcie).
     /// </summary>
-    public static int CleanupSharedTestPacks()
+    public static int CleanupSharedTestPacks(string? onlyCode = null)
     {
-        using var session = new AppSession("pack-cleanup");
-        var main = session.CompleteFirstRun();
+        using var session = new AppSession("pack-cleanup", dataRoot: Path.Combine(StoreDir, "data"));
+        var main = OpenOrFirstRun(session);
         session.WaitFor(main, "MoreMenuButton").AsButton().Invoke();
         session.WaitForAny("FabModPacksToggle").AsButton().Invoke();
         session.WaitForAny("SharedPacksMenuItem").AsButton().Invoke();
@@ -115,11 +172,10 @@ public static class PackFixtures
         for (var attempt = 0; attempt < 15; attempt++)
         {
             Thread.Sleep(TimeSpan.FromSeconds(3)); // lista ładuje się z API
-            var item = session.FindAllAny("SharedPackItem").FirstOrDefault(i => i.Name.StartsWith("SUS-92 E2E", StringComparison.Ordinal));
             session.Artifact($"shared-packs-{attempt}.txt", session.DumpAll());
-            if (item == null) break;
-            var delete = item.FindFirstDescendant(cf => cf.ByAutomationId("SharedPackDeleteButton"));
-            if (delete is not { IsEnabled: true }) break; // usunięcie zablokowane (np. brak tokenu): zostaje do ręcznego sprzątania
+            // Kafelek (Border) nie ma własnego elementu UIA: przycisk "Usuń" szukamy w kontenerze z kodem zestawu.
+            var delete = session.FindAllAny("SharedPackDeleteButton").FirstOrDefault(b => b.IsEnabled && IsTestPack(b.Parent?.Parent, onlyCode));
+            if (delete == null) break; // brak zestawów testowych z tokenem na tej maszynie
             var before = CountTestPacks(session);
             delete.AsButton().Invoke();
             Retry.WhileNull(() => session.FindAllAny("InlineDialogPrimaryButton").FirstOrDefault() ?? session.FindAllAny("ConfirmButton").FirstOrDefault(),
@@ -128,12 +184,17 @@ public static class PackFixtures
             if (!removed) { session.Artifact("cleanup-refused.txt", session.DumpAll()); break; } // backend odmówił usunięcia
             deleted++;
         }
-        session.Artifact("cleanup.txt", $"deleted attempts: {deleted}, left: {CountTestPacks(session)}");
+        session.Artifact("cleanup.txt", $"deleted: {deleted}, test packs left: {CountTestPacks(session)}");
         return deleted;
     }
 
+    private static bool IsTestPack(AutomationElement? tile, string? onlyCode) =>
+        tile != null && tile.FindAllDescendants().Any(e => e.Name.StartsWith("SUS-92 E2E", StringComparison.Ordinal))
+                     && (onlyCode == null || tile.FindAllDescendants().Any(e => e.Name == onlyCode));
+
     private static int CountTestPacks(AppSession session) =>
-        session.FindAllAny("SharedPackItem").Count(i => i.Name.StartsWith("SUS-92 E2E", StringComparison.Ordinal));
+        session.TopLevelWindows().SelectMany(w => w.FindAllDescendants(cf => cf.ByClassName("TextBlock")))
+            .Count(t => t.Name.StartsWith("SUS-92 E2E", StringComparison.Ordinal));
 
     private static void FillStep(AppSession session, PackSpec spec)
     {

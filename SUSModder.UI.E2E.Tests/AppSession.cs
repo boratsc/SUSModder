@@ -27,16 +27,18 @@ public sealed class AppSession : IDisposable
 
     /// <param name="exe">Inny exe niż SUSMODDER_UI_E2E_EXE (np. zainstalowana aplikacja).</param>
     /// <param name="isolated">false: prawdziwe dane konta Windows (tylko izolowana VM, np. test instalatora).</param>
+    /// <param name="dataRoot">Trwały katalog danych zamiast katalogu przebiegu (pierwsza konfiguracja tylko za pierwszym razem).</param>
     /// <param name="realEpicSession">true: legendary używa prawdziwej sesji Epic konta (testy trybu Epic na vm201, decyzja 2026-12-18).</param>
     public AppSession(string name, IReadOnlyDictionary<string, string>? environment = null, string? exe = null, bool isolated = true,
-        bool realEpicSession = false)
+        bool realEpicSession = false, string? dataRoot = null)
     {
         exe ??= Environment.GetEnvironmentVariable("SUSMODDER_UI_E2E_EXE")
                 ?? throw new InvalidOperationException("SUSMODDER_UI_E2E_EXE is not set");
         var root = Environment.GetEnvironmentVariable("SUSMODDER_UI_E2E_ROOT")
                    ?? Path.Combine(Path.GetTempPath(), "SUSModder-UI-E2E");
         RunDir = Path.Combine(Path.GetFullPath(root), $"{DateTime.UtcNow:yyyyMMdd-HHmmss}-{name}");
-        DataRoot = Path.Combine(RunDir, "data");
+        // dataRoot spoza katalogu przebiegu przetrwa runner (np. tokeny właściciela zestawów testowych).
+        DataRoot = dataRoot ?? Path.Combine(RunDir, "data");
         var roaming = Path.Combine(DataRoot, "Roaming");
         Directory.CreateDirectory(roaming);
         Directory.CreateDirectory(Path.Combine(DataRoot, "Local"));
