@@ -47,6 +47,8 @@ public sealed class AppSession : IDisposable
         {
             psi.Environment["SUSMODDER_DATA_ROOT"] = DataRoot;
             psi.Environment["APPDATA"] = roaming; // domyślna ścieżka modów to %APPDATA%\Among Us - Mody (ExpandEnvironmentVariables)
+            // legendary (Epic) trzyma sesję w %USERPROFILE%\.config\legendary: test nie może widzieć ani zmieniać prawdziwego logowania.
+            psi.Environment["LEGENDARY_CONFIG_PATH"] = Path.Combine(DataRoot, "legendary");
         }
         foreach (var (key, value) in environment ?? new Dictionary<string, string>())
             psi.Environment[key] = value;
