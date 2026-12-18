@@ -898,7 +898,10 @@ public partial class App : Application
         try
         {
             var postStartupMode = userSettingsService.LoadUserSettings().Mode;
+            // SUSMODDER_E2E_SKIP_STEAM_LOGIN_CHECK: testy UI (SUS-92) przechodzą pierwszą konfigurację w każdym teście,
+            // a ten test uruchamia prawdziwą grę przez steam:// na maszynie testowej.
             if (firstSetupCompletedThisSession
+                && Environment.GetEnvironmentVariable("SUSMODDER_E2E_SKIP_STEAM_LOGIN_CHECK") != "1"
                 && string.Equals(postStartupMode, "steam", StringComparison.OrdinalIgnoreCase))
             {
                 viewModel.ScheduleSteamLoginCheckAfterFirstSetup();
