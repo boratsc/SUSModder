@@ -30,9 +30,15 @@ public class PackVariantTests
 
         var map = ModFlows.InstallPackByCode(session, main, code, spec.Name);
         var mapText = File.ReadAllText(map);
-        session.Artifact("installation-map.json", mapText);
+        session.Artifact("installation-map.txt", mapText); // runner kopiuje tylko *.txt i *.log
         foreach (var expected in spec.Expect)
             Assert.True(mapText.Contains(expected, StringComparison.OrdinalIgnoreCase), $"{spec.Name} ({platform}): '{expected}' missing in {map}");
-        Assert.True(Directory.Exists(Path.Combine(Path.GetDirectoryName(map)!, "BepInEx")), $"no BepInEx next to {map}");
+        // Steam: BepInEx obok mapy; Epic ma inny układ instancji, więc szukamy wtyczek w całym izolowanym katalogu danych.
+        var bepInEx = Directory.EnumerateDirectories(session.DataRoot, "BepInEx", SearchOption.AllDirectories)
+            .Where(d => Directory.Exists(Path.Combine(d, "plugins")) && Directory.EnumerateFiles(Path.Combine(d, "plugins"), "*.dll", SearchOption.AllDirectories).Any())
+            .ToList();
+        session.Artifact("instance-files.txt", string.Join("\n",
+            Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(map)!, "*", SearchOption.AllDirectories).Take(300)) + "\n\nBepInEx: " + string.Join("\n", bepInEx));
+        Assert.True(bepInEx.Count > 0, $"{spec.Name} ({platform}): no BepInEx with plugins (see instance-files.txt)");
     }
 }
