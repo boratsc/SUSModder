@@ -16,7 +16,7 @@ public class GameModeSwitchTests
         using var session = new AppSession("game-mode-switch");
         var main = session.CompleteFirstRun();
 
-        session.WaitFor(main, "SettingsSidebarButton").AsButton().Invoke();
+        ModFlows.OpenSettingsAdvanced(session, main);
         session.WaitForAny("GameModeEpic").AsRadioButton().IsChecked = true;
         session.WaitForAny("SettingsSaveButton").AsButton().Invoke();
 

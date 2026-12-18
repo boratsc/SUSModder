@@ -40,6 +40,14 @@ public static class ModFlows
         return panel;
     }
 
+    /// <summary>Ustawienia z rozwiniętą sekcją "Zaawansowane" (tryb gry, reset fabryczny i in.).</summary>
+    public static void OpenSettingsAdvanced(AppSession session, AutomationElement main)
+    {
+        session.WaitFor(main, "SettingsSidebarButton").AsButton().Invoke();
+        session.WaitForAny("SettingsAdvancedExpander").FindFirstDescendant(cf => cf.ByAutomationId("ExpanderHeader"))!
+            .AsToggleButton().Toggle();
+    }
+
     /// <summary>Katalog instancji z Among Us.exe i BepInEx pod katalogiem modów (pomija czystą vanillę z cache).</summary>
     public static string? FindInstance(string modsRoot) =>
         Directory.Exists(modsRoot)

@@ -19,10 +19,7 @@ public class FactoryResetTests
         Directory.CreateDirectory(marker);
         File.WriteAllText(Path.Combine(marker, "keep-me.txt"), "factory reset must remove the whole mods root");
 
-        session.WaitFor(main, "SettingsSidebarButton").AsButton().Invoke();
-        // Reset jest w zwiniętej sekcji "Zaawansowane".
-        session.WaitForAny("SettingsAdvancedExpander").FindFirstDescendant(cf => cf.ByAutomationId("ExpanderHeader"))!
-            .AsToggleButton().Toggle();
+        ModFlows.OpenSettingsAdvanced(session, main);
         session.WaitForAny("FactoryResetButton").AsButton().Invoke();
         session.WaitForAny("ResetButton", TimeSpan.FromSeconds(60)).AsButton().Invoke();
 
