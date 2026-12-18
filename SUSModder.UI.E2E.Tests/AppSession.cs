@@ -53,6 +53,43 @@ public sealed class AppSession : IDisposable
     /// <summary>Okna najwyższego poziomu aplikacji (główne i dialogi jako osobne okna).</summary>
     public Window[] TopLevelWindows() => App.GetAllTopLevelWindows(Automation);
 
+    /// <summary>Domyślna ścieżka modów aplikacji (%APPDATA%\Among Us - Mody), przekierowana do katalogu przebiegu.</summary>
+    public string ModsRoot => Path.Combine(DataRoot, "Roaming", "Among Us - Mody");
+
+    /// <summary>Pierwsze uruchomienie: język, platforma, okno główne; odrzuca propozycję testu środowiska.</summary>
+    public Window CompleteFirstRun(string languageId = "LanguagePolish", string platformId = "PlatformSteam")
+    {
+        var splash = MainWindow();
+        WaitFor(splash, languageId, TimeSpan.FromSeconds(60)).AsButton().Invoke();
+        WaitFor(splash, platformId, TimeSpan.FromSeconds(60)).AsButton().Invoke();
+        var main = Retry.WhileNull(() => TopLevelWindows().FirstOrDefault(w => w.ClassName == "MainWindow"),
+                       TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(1)).Result
+                   ?? throw new TimeoutException($"MainWindow did not appear\n{DumpAll()}");
+        // Po pierwszej konfiguracji aplikacja proponuje test środowiska (EnvironmentCheckProposalDialog).
+        Retry.WhileNull(() => main.FindFirstDescendant(cf => cf.ByAutomationId("SkipButton")),
+            TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(500)).Result?.AsButton().Invoke();
+        return main;
+    }
+
+    /// <summary>Szuka we wszystkich oknach aplikacji: menu, flyouty i część dialogów to osobne okna najwyższego poziomu.</summary>
+    public AutomationElement WaitForAny(string automationId, TimeSpan? timeout = null) =>
+        Retry.WhileNull(() => TopLevelWindows().Select(w => w.FindFirstDescendant(cf => cf.ByAutomationId(automationId)))
+                    .FirstOrDefault(e => e != null),
+                timeout ?? TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(250)).Result
+        ?? throw new TimeoutException($"element '{automationId}' not found in any window\n{DumpAll()}");
+
+    public string DumpAll()
+    {
+        var sb = new StringBuilder();
+        try
+        {
+            foreach (var w in TopLevelWindows())
+                sb.AppendLine($"=== window \"{w.Title}\" class={w.ClassName}").Append(DumpTree(w));
+        }
+        catch (Exception e) { sb.AppendLine($"(dump failed: {e.Message})"); }
+        return sb.ToString();
+    }
+
     public AutomationElement WaitFor(AutomationElement scope, string automationId, TimeSpan? timeout = null) =>
         Retry.WhileNull(() => scope.FindFirstDescendant(cf => cf.ByAutomationId(automationId)),
                 timeout ?? TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(250)).Result

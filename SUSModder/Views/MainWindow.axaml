@@ -874,6 +874,7 @@
 														<!-- Zainstalowany (także Gra): Uruchom -->
 														<Button Classes="catalog-row-action"
 															        Content="{loc:Localize UI.Buttons.Launch}"
+															        AutomationProperties.AutomationId="RowLaunchButton"
 															        AutomationProperties.Name="{loc:Localize UI.Buttons.Launch}"
 															        IsVisible="{Binding IsInstalled}"
 															        IsEnabled="{Binding IsInstalling, Converter={x:Static BoolConverters.Not}}"
@@ -882,6 +883,7 @@
 														<!-- Niezainstalowany bez bety: Instaluj -->
 														<Button Classes="catalog-row-action"
 															        Content="{loc:Localize UI.Buttons.Install}"
+															        AutomationProperties.AutomationId="RowInstallButton"
 															        AutomationProperties.Name="{loc:Localize UI.Buttons.Install}"
 															        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).QuickInstallCommand}"
 															        CommandParameter="{Binding}">
@@ -896,6 +898,7 @@
 														<!-- Niezainstalowany z dostępną betą: Instaluj stabilną + Instaluj beta -->
 														<Button Classes="catalog-row-action"
 															        Content="{loc:Localize UI.Beta.InstallStable}"
+															        AutomationProperties.AutomationId="RowInstallStableButton"
 															        AutomationProperties.Name="{loc:Localize UI.Beta.InstallStable}"
 															        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).QuickInstallCommand}"
 															        CommandParameter="{Binding}">

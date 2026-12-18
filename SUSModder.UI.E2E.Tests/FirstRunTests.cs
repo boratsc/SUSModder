@@ -1,31 +1,18 @@
-using FlaUI.Core.AutomationElements;
-using FlaUI.Core.Tools;
-
 namespace SUSModder.UI.E2E.Tests;
 
-/// <summary>SUS-92: pierwsze uruchomienie na czystym katalogu danych: język, platforma, okno główne.</summary>
+/// <summary>FirstRun-01: pierwsze uruchomienie na czystym katalogu danych, w obu językach.</summary>
 [Trait("Area", "FirstRun")]
 public class FirstRunTests
 {
-    [Fact]
-    public void FirstRun_PolishSteam_ReachesMainWindow()
+    [Theory]
+    [InlineData("LanguagePolish", "Ustawienia")]
+    [InlineData("LanguageEnglish", "Settings")]
+    public void FirstRun_Steam_ReachesMainWindowInChosenLanguage(string languageId, string settingsLabel)
     {
-        using var session = new AppSession("first-run");
-        var splash = session.MainWindow();
+        using var session = new AppSession($"first-run-{languageId}");
+        var main = session.CompleteFirstRun(languageId);
+        session.Artifact("uia-tree-main.txt", session.DumpAll());
 
-        session.WaitFor(splash, "LanguagePolish", TimeSpan.FromSeconds(60)).AsButton().Invoke();
-        session.WaitFor(splash, "PlatformSteam", TimeSpan.FromSeconds(60)).AsButton().Invoke();
-
-        // Po konfiguracji splash znika, a aplikacja otwiera MainWindow (osobne okno najwyższego poziomu).
-        var main = Retry.WhileNull(
-            () => session.TopLevelWindows().FirstOrDefault(w => w.ClassName == "MainWindow"),
-            TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(1)).Result;
-
-        var dump = new System.Text.StringBuilder();
-        foreach (var w in session.TopLevelWindows())
-            dump.AppendLine($"=== window \"{w.Title}\" class={w.ClassName}").Append(AppSession.DumpTree(w));
-        var path = session.Artifact("uia-tree-main.txt", dump.ToString());
-
-        Assert.True(main != null, $"MainWindow did not appear; tree: {path}");
+        Assert.Equal(settingsLabel, session.WaitFor(main, "SettingsSidebarButton").Name);
     }
 }
