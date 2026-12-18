@@ -34,11 +34,15 @@ $results = Join-Path $Root "results\$stamp"
 New-Item -ItemType Directory -Force -Path $results | Out-Null
 Remove-Item (Join-Path $Root "runs") -Recurse -Force -ErrorAction SilentlyContinue
 $log = Join-Path $results "task.log"
-$filterArg = if ($Filter) { "--filter '$Filter'" } else { "" }
+$filterArg = if ($Filter) { "'/TestCaseFilter:$Filter'" } else { "" }
+$dll = "$repo\SUSModder.UI.E2E.Tests\bin\Debug\net10.0-windows\SUSModder.UI.E2E.Tests.dll"
+# dotnet vstest, not dotnet test: in a scheduled-task desktop session dotnet test printed nothing and exited 0 (SUS-64, vm202).
 $inner = @"
 `$env:SUSMODDER_UI_E2E_EXE = '$($exe.FullName)'
 `$env:SUSMODDER_UI_E2E_ROOT = '$Root\runs'
-dotnet test '$repo\SUSModder.UI.E2E.Tests\SUSModder.UI.E2E.Tests.csproj' -c Debug --no-build $filterArg --logger 'trx;LogFileName=ui-e2e.trx' --results-directory '$results'
+`$env:DOTNET_NOLOGO = '1'
+`$env:DOTNET_SKIP_FIRST_TIME_EXPERIENCE = '1'
+dotnet vstest '$dll' $filterArg '/logger:trx;LogFileName=ui-e2e.trx' '/ResultsDirectory:$results'
 exit `$LASTEXITCODE
 "@
 $innerPath = Join-Path $results "inner.ps1"
