@@ -773,6 +773,31 @@
 						</StackPanel>
 					</Border>
 
+					<!-- SUS-97: katalog bez modów, bo API nie odpowiada (np. pierwszy start offline). -->
+					<Border Margin="10"
+							Classes="catalog-empty-state"
+							IsVisible="{Binding ShowCatalogOfflineState}"
+							VerticalAlignment="Center"
+							HorizontalAlignment="Stretch"
+							MaxWidth="420">
+						<StackPanel Spacing="8" HorizontalAlignment="Center">
+							<TextBlock x:Name="CatalogOfflineTitle"
+									   Text="{loc:Localize UI.Browser.OfflineTitle}"
+									   FontSize="16" FontWeight="SemiBold"
+									   TextAlignment="Center"
+									   Foreground="{DynamicResource TextPrimaryBrush}"/>
+							<TextBlock Text="{loc:Localize UI.Browser.OfflineHint}"
+									   FontSize="12"
+									   TextAlignment="Center"
+									   TextWrapping="Wrap"
+									   Foreground="{DynamicResource TextMutedBrush}"/>
+							<Button x:Name="CatalogOfflineRetryButton"
+									HorizontalAlignment="Center"
+									Content="{loc:Localize UI.Browser.OfflineRetry}"
+									Command="{Binding RetryCatalogConnectionCommand}"/>
+						</StackPanel>
+					</Border>
+
 					<!-- E3: katalog jako pionowa lista wierszy (domyślny VirtualizingStackPanel).
 					     Klik = zaznaczenie (SelectedMod), dwuklik/Enter = istniejąca aktywacja moda. -->
 					<ListBox x:Name="ModsListBox"

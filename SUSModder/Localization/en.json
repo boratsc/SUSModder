@@ -138,6 +138,9 @@
       "ClearFilters": "Clear filters",
       "NoDllsTitle": "No DLL add-ons",
       "NoDllsHint": "The catalog currently has no DLL add-ons.",
+      "OfflineTitle": "Can't reach the SUSModder server",
+      "OfflineHint": "The mod catalog could not be downloaded. Check your internet connection and try again.",
+      "OfflineRetry": "Try again",
       "Sort": {
         "Label": "Sort by",
         "ButtonLabel": "Sort: {0}",

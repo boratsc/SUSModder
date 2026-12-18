@@ -138,6 +138,9 @@
       "ClearFilters": "Wyczyść filtry",
       "NoDllsTitle": "Brak dodatków DLL",
       "NoDllsHint": "Katalog nie zawiera obecnie dodatków DLL.",
+      "OfflineTitle": "Brak połączenia z serwerem SUSModder",
+      "OfflineHint": "Nie udało się pobrać katalogu modów. Sprawdź połączenie z internetem i spróbuj ponownie.",
+      "OfflineRetry": "Spróbuj ponownie",
       "Sort": {
         "Label": "Sortowanie",
         "ButtonLabel": "Sortowanie: {0}",
