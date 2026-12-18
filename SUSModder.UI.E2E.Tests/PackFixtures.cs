@@ -104,7 +104,8 @@ public static class PackFixtures
                 var box = session.TopLevelWindows().SelectMany(w => w.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.CheckBox)))
                     .FirstOrDefault(c => c.Name.StartsWith(dll + " v", StringComparison.Ordinal))
                     ?? throw new InvalidOperationException($"catalog DLL '{dll}' not offered by the creator");
-                box.AsCheckBox().IsChecked = true;
+                // Stanu pola wyboru Avalonii FlaUI nie odczyta ("Failed to get state of the toggle"): samo przełączenie.
+                box.Patterns.Toggle.Pattern.Toggle();
             }
             if (spec.GithubDllUrl != null) AddGithubDll(session, githubToggle, spec.GithubDllUrl);
         }
@@ -122,7 +123,7 @@ public static class PackFixtures
                 combo.Expand();
                 return session.TopLevelWindows()
                     .SelectMany(w => w.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.ListItem)))
-                    .FirstOrDefault(i => i.Name.StartsWith(version + " ", StringComparison.Ordinal) || i.Name == version);
+                    .FirstOrDefault(i => i.Name.StartsWith($"v{version} ", StringComparison.Ordinal) || i.Name.StartsWith(version + " ", StringComparison.Ordinal));
             }, TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(1), ignoreException: true).Result;
         if (item == null)
         {
@@ -135,10 +136,11 @@ public static class PackFixtures
 
     private static void AddGithubDll(AppSession session, AutomationElement toggle, string url)
     {
-        toggle.AsCheckBox().IsChecked = true;
+        toggle.Patterns.Toggle.Pattern.Toggle();
         session.WaitForAny("AddGithubDllButton").AsButton().Invoke();
         session.WaitForAny("GithubUrlBox").AsTextBox().Text = url;
-        // Nazwa i wersja pojawiają się po sprawdzeniu adresu; wypełniamy tylko puste.
+        // Dwie fazy: adres -> "Dalej" (sprawdzenie adresu) -> nazwa i wersja -> "Potwierdź"; wypełniamy tylko puste pola.
+        session.WaitForAny("GithubSubConfirmButton").AsButton().Invoke();
         var nameBox = session.WaitForAny("GithubNameBox", TimeSpan.FromSeconds(60)).AsTextBox();
         if (string.IsNullOrWhiteSpace(nameBox.Text)) nameBox.Text = "AUnlocker";
         var versionBox = session.WaitForAny("GithubVersionBox").AsTextBox();
