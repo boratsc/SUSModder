@@ -190,7 +190,7 @@
 				</Border>
 
 				<!-- Zaawansowane: wszystkie pozostałe istniejące opcje (reorganizacja, bez utraty) -->
-				<Expander Classes="modal-details" Margin="0,4,0,0">
+				<Expander Classes="modal-details" Margin="0,4,0,0" AutomationProperties.AutomationId="SettingsAdvancedExpander">
 					<Expander.Header>
 						<TextBlock Text="{local:Localize Settings.Main.Advanced}"
 								   FontSize="14" FontWeight="SemiBold"
