@@ -61,7 +61,8 @@
 						<TextBlock Text="{Binding VtStatusText}"
 						           TextWrapping="Wrap"
 						           FontSize="12"/>
-						<CheckBox Content="{Binding RiskConsentLabel}"
+						<CheckBox x:Name="PackPreviewRiskConsent"
+						          Content="{Binding RiskConsentLabel}"
 						          IsVisible="{Binding IsRiskConsentVisible}"
 						          IsChecked="{Binding RiskConsent, Mode=TwoWay}"/>
 					</StackPanel>
