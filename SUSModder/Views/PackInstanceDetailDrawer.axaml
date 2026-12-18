@@ -267,7 +267,8 @@
                                     IsVisible="{Binding CanStartRepair}"
                                     IsEnabled="{Binding IsRepairActionAllowed}"
                                     Command="{Binding $parent[local:PackInstanceDetailDrawer].DataContext.RepairPackInstanceCommand}"
-                                    AutomationProperties.Name="{Binding RepairActionLabel}"/>
+                                    AutomationProperties.Name="{Binding RepairActionLabel}"
+                                    AutomationProperties.AutomationId="PackRepairButton"/>
                             <StackPanel Spacing="6" IsVisible="{Binding ShowRepairProgress}">
                                 <TextBlock Text="{loc:Localize UI.Packs.Repair.Progress}"
                                            FontSize="13"

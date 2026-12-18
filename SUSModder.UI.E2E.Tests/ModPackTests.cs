@@ -4,7 +4,7 @@ using FlaUI.Core.Tools;
 namespace SUSModder.UI.E2E.Tests;
 
 /// <summary>
-/// Modpacks-01 (kod -> podgląd -> instalacja) i Modpacks-12 (deep link do działającej aplikacji) na stałym zestawie
+/// Modpacks-01 (kod -> podgląd -> instalacja), PackInstance-05 (naprawa) i Modpacks-12 (deep link do działającej aplikacji) na stałym zestawie
 /// testowym z produkcji: SUSMODDER_UI_E2E_PACK_CODE, domyślnie WXBD-VGMQ-E5N5 ("SUS-92 E2E", Town of Us; ModPackCreateTests).
 /// </summary>
 [Trait("Area", "Modpacks")]
@@ -18,23 +18,77 @@ public class ModPackTests
     {
         using var session = new AppSession("pack-code");
         var main = session.CompleteFirstRun();
+        var instance = InstallPackByCode(session, main);
 
+        var listed = Retry.WhileNull(() => main.FindFirstDescendant(cf => cf.ByName(PackName)),
+            TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(1), ignoreException: true).Result;
+        session.Artifact("uia-after-pack-install.txt", session.DumpAll());
+        Assert.NotEmpty(ModFlows.PluginFiles(instance));
+        Assert.True(listed != null, $"pack '{PackName}' not listed in My packs (see uia-after-pack-install.txt)");
+    }
+
+    /// <summary>
+    /// PackInstance-05: instancja zestawu z inną wersją gry niż wymaga mod (rekord instancji zmieniony przy zamkniętej
+    /// aplikacji) -> "Napraw" w szufladzie zestawu -> zgoda -> naprawa -> rekord ma wymaganą wersję, akcja naprawy znika.
+    /// </summary>
+    [Fact]
+    public void GameVersionMismatch_RepairWithConsent_FixesInstance()
+    {
+        const string StaleAmongVersion = "2025.3.31";
+        using var session = new AppSession("pack-repair");
+        var main = session.CompleteFirstRun();
+        InstallPackByCode(session, main);
+        var db = Path.Combine(session.DataRoot, "Roaming", "SUSModder", "susmodder.db");
+
+        main = session.Restart(whileClosed: () => SetInstanceAmongVersion(db, StaleAmongVersion));
+        session.WaitFor(main, "MyPacksTabButton").AsButton().Invoke();
+        var item = Retry.WhileNull(() => main.FindFirstDescendant(cf => cf.ByName(PackName)),
+            TimeSpan.FromMinutes(1), TimeSpan.FromSeconds(1), ignoreException: true).Result
+            ?? throw new TimeoutException($"pack '{PackName}' not listed after restart\n{session.DumpAll()}");
+        item.Click();
+
+        session.WaitForAny("PackRepairButton", TimeSpan.FromMinutes(2)).AsButton().Invoke();
+        session.WaitForAny("InlineDialogPrimaryButton", TimeSpan.FromSeconds(60)).AsButton().Invoke();
+
+        var repaired = Retry.WhileFalse(() => InstanceAmongVersion(db) != StaleAmongVersion && session.FindAllAny("PackRepairButton").Length == 0,
+            TimeSpan.FromMinutes(15), TimeSpan.FromSeconds(2), ignoreException: true).Result;
+        session.Artifact("uia-after-repair.txt", session.DumpAll());
+        Assert.True(repaired, $"repair did not finish: instance still on {InstanceAmongVersion(db)} (see uia-after-repair.txt)");
+    }
+
+    /// <summary>"Moje zestawy" -> "Wklej kod" -> podgląd -> "Zainstaluj" -> komunikat o sukcesie; zwraca katalog instancji.</summary>
+    private static string InstallPackByCode(AppSession session, AutomationElement main)
+    {
         session.WaitFor(main, "MyPacksTabButton").AsButton().Invoke();
         session.WaitForAny("HintEnterPackCodeButton").AsButton().Invoke();
         session.WaitForAny("PackCodeBox").AsTextBox().Text = PackCode;
         session.WaitForAny("PackCodeOkButton").AsButton().Invoke();
         session.WaitForAny("PackPreviewInstallButton", TimeSpan.FromSeconds(60)).AsButton().Invoke();
 
-        // Koniec instalacji zestawu: instancja z BepInEx na dysku i zestaw na liście "Moje zestawy".
         var instance = Retry.WhileNull(() => ModFlows.FindInstance(session.ModsRoot), TimeSpan.FromMinutes(15), TimeSpan.FromSeconds(2)).Result;
+        Assert.True(instance != null, $"no pack instance under {session.ModsRoot}\n{session.DumpAll()}");
         // "Zestaw zainstalowany pomyślnie!" w dialogu okna głównego; lista odświeża się po jego zamknięciu.
         session.WaitForAny("InlineDialogPrimaryButton", TimeSpan.FromMinutes(2)).AsButton().Invoke();
-        var listed = Retry.WhileNull(() => main.FindFirstDescendant(cf => cf.ByName(PackName)),
-            TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(1), ignoreException: true).Result;
-        session.Artifact("uia-after-pack-install.txt", session.DumpAll());
-        Assert.True(instance != null, $"no pack instance under {session.ModsRoot} (see uia-after-pack-install.txt)");
-        Assert.NotEmpty(ModFlows.PluginFiles(instance!));
-        Assert.True(listed != null, $"pack '{PackName}' not listed in My packs (see uia-after-pack-install.txt)");
+        return instance!;
+    }
+
+    private static void SetInstanceAmongVersion(string db, string version)
+    {
+        using var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={db};Pooling=False");
+        connection.Open();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "UPDATE mod_instances SET among_version = $v";
+        cmd.Parameters.AddWithValue("$v", version);
+        Assert.True(cmd.ExecuteNonQuery() > 0, "no pack instance row to change");
+    }
+
+    private static string? InstanceAmongVersion(string db)
+    {
+        using var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={db};Mode=ReadOnly;Pooling=False");
+        connection.Open();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT among_version FROM mod_instances LIMIT 1";
+        return cmd.ExecuteScalar() as string;
     }
 
     [Fact]
