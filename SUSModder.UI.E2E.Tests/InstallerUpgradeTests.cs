@@ -62,7 +62,10 @@ public class InstallerUpgradeTests
         foreach (var app in Process.GetProcessesByName("SUSModder")) { app.Kill(); app.WaitForExit(10_000); }
     }
 
-    private static string Version(string exe) => FileVersionInfo.GetVersionInfo(exe).ProductVersion ?? "";
+    /// <summary>Wersja zainstalowanego pakietu Velopack (current\sq.version); ProductVersion exe to 1.0.0 w 3.x.</summary>
+    private static string Version(string exe) =>
+        System.Xml.Linq.XDocument.Load(Path.Combine(Path.GetDirectoryName(exe)!, "sq.version"))
+            .Descendants().First(e => e.Name.LocalName == "version").Value;
 
     private static int UserVersion(string db)
     {
