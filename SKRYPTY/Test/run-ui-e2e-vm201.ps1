@@ -2,9 +2,10 @@
 # logged-in user via a scheduled task: UI Automation needs the interactive desktop, which an SSH shell does not have.
 # App data goes to <Root>\runs\<run>\data (SUSMODDER_DATA_ROOT), never to the account's %APPDATA%.
 # Usage (on vm201, from the repo clone): .\SKRYPTY\Test\run-ui-e2e-vm201.ps1 [-Root C:\E2E-work\ui] [-Filter ...] [-Base origin/4.1.0] [-TimeoutMin 30]
+# -User runs the tests in another account's desktop session (vm202: "e2e", logged on at the console); default: the caller.
 # -Base picks areas from git diff Base...HEAD (select-e2e-areas.py); -Filter wins when both are given.
 # File is ASCII on purpose: Windows PowerShell 5.1 reads BOM-less scripts as ANSI.
-param([string]$Root = "C:\E2E-work\ui", [string]$Filter = "", [string]$Base = "", [int]$TimeoutMin = 30)
+param([string]$Root = "C:\E2E-work\ui", [string]$Filter = "", [string]$Base = "", [int]$TimeoutMin = 30, [string]$User = "")
 $ErrorActionPreference = "Stop"
 $repo = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 if (Get-Process SUSModder -ErrorAction SilentlyContinue) { Write-Host "[ui-e2e] SUSModder is running, close it first"; exit 2 }
@@ -26,6 +27,9 @@ $exe = Get-ChildItem "$repo\SUSModder\bin\Debug" -Recurse -Filter SUSModder.exe 
 if (-not $exe) { Write-Host "[ui-e2e] SUSModder.exe not found"; exit 2 }
 
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+New-Item -ItemType Directory -Force -Path $Root | Out-Null
+# The test account (e.g. e2e on vm202) is not the one that runs this script: give local Users write access to the work root.
+icacls $Root /grant "*S-1-5-32-545:(OI)(CI)M" /Q | Out-Null
 $results = Join-Path $Root "results\$stamp"
 New-Item -ItemType Directory -Force -Path $results | Out-Null
 Remove-Item (Join-Path $Root "runs") -Recurse -Force -ErrorAction SilentlyContinue
@@ -50,7 +54,8 @@ $name = "SUSModderUiE2E"
 Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction SilentlyContinue
 $arg = "-NoProfile -ExecutionPolicy Bypass -Command `"& '$innerPath' *>&1 | Out-File -Encoding utf8 '$log'; exit `$LASTEXITCODE`""
 $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $arg
-$principal = New-ScheduledTaskPrincipal -UserId (whoami) -LogonType Interactive
+if (-not $User) { $User = whoami }
+$principal = New-ScheduledTaskPrincipal -UserId $User -LogonType Interactive
 Register-ScheduledTask -TaskName $name -Action $action -Principal $principal | Out-Null
 Start-ScheduledTask -TaskName $name
 $deadline = (Get-Date).AddMinutes($TimeoutMin)
