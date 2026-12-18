@@ -23,7 +23,7 @@ public class DllInstallTests
         session.WaitForAny("DllApplyButton").AsButton().Invoke();
 
         var added = Retry.WhileNull(() => ModFlows.PluginFiles(instanceDir).Except(before).FirstOrDefault(),
-            TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(1)).Result;
+            TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(1), ignoreException: true).Result;
         session.Artifact("uia-after-dll.txt", session.DumpAll());
         Assert.True(added != null, $"DLL '{dllName}' did not appear in BepInEx/plugins (see uia-after-dll.txt)");
 

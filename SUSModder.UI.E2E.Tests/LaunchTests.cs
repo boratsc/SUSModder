@@ -26,13 +26,13 @@ public class LaunchTests
         session.WaitFor(main, "PostInstallLaunchButton").AsButton().Invoke();
         try
         {
-            var game = Retry.WhileNull(() => GameProcess(instanceDir), TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(1)).Result;
+            var game = Retry.WhileNull(() => GameProcess(instanceDir), TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(1), ignoreException: true).Result;
             session.Artifact("uia-after-launch.txt", session.DumpAll());
             Assert.True(game != null, $"no Among Us process from {instanceDir} (see uia-after-launch.txt)");
 
             // BepInEx pisze do logu, gdy gra trzyma go otwartego: czytamy ze współdzieleniem zapisu.
             var loaded = Retry.WhileFalse(() => ReadShared(bepLog).Contains("Chainloader startup complete"),
-                TimeSpan.FromMinutes(4), TimeSpan.FromSeconds(2)).Result;
+                TimeSpan.FromMinutes(4), TimeSpan.FromSeconds(2), ignoreException: true).Result;
             session.Artifact("bepinex-LogOutput.log", ReadShared(bepLog));
             Assert.True(loaded, "BepInEx did not finish loading plugins (see bepinex-LogOutput.log)");
             Assert.False(game!.HasExited, $"game exited early with code {(game.HasExited ? game.ExitCode : 0)}");

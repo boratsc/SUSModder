@@ -59,19 +59,39 @@ public sealed class AppSession : IDisposable
     {
         App.Close();
         // Zamknięcie okna może schować aplikację do zasobnika zamiast ją zakończyć: wtedy dobijamy proces.
-        Retry.WhileFalse(() => App.HasExited, TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(500));
+        Retry.WhileFalse(() => App.HasExited, TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(500), ignoreException: true);
         if (!App.HasExited) App.Kill();
         App.Dispose();
         whileClosed?.Invoke();
         App = Application.Launch(_startInfo);
         return Retry.WhileNull(() => TopLevelWindows().FirstOrDefault(w => w.ClassName == "MainWindow"),
-                   TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(1)).Result
+                   TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(1), ignoreException: true).Result
                ?? throw new TimeoutException($"MainWindow did not appear after restart\n{DumpAll()}");
     }
 
     public Window MainWindow(TimeSpan? timeout = null) =>
         App.GetMainWindow(Automation, timeout ?? TimeSpan.FromSeconds(60))
         ?? throw new TimeoutException("SUSModder main window did not appear");
+
+    /// <summary>
+    /// Po restarcie wykonanym przez samą aplikację (np. reset fabryczny): czeka na koniec starego procesu
+    /// i podpina sesję pod nowy proces z tego samego exe.
+    /// </summary>
+    public void AttachRestartedApp(TimeSpan? timeout = null)
+    {
+        var oldId = App.ProcessId;
+        var exe = _startInfo.FileName;
+        Retry.WhileFalse(() => App.HasExited, timeout ?? TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(500), ignoreException: true);
+        var next = Retry.WhileNull(() => Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)).FirstOrDefault(p =>
+                    {
+                        try { return p.Id != oldId && string.Equals(p.MainModule?.FileName, exe, StringComparison.OrdinalIgnoreCase); }
+                        catch { return false; }
+                    }),
+                timeout ?? TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(500), ignoreException: true).Result
+            ?? throw new TimeoutException("the app did not start again after its own restart");
+        App.Dispose();
+        App = Application.Attach(next);
+    }
 
     /// <summary>Okna najwyższego poziomu aplikacji (główne i dialogi jako osobne okna).</summary>
     public Window[] TopLevelWindows() => App.GetAllTopLevelWindows(Automation);
@@ -86,11 +106,11 @@ public sealed class AppSession : IDisposable
         WaitFor(splash, languageId, TimeSpan.FromSeconds(60)).AsButton().Invoke();
         WaitFor(splash, platformId, TimeSpan.FromSeconds(60)).AsButton().Invoke();
         var main = Retry.WhileNull(() => TopLevelWindows().FirstOrDefault(w => w.ClassName == "MainWindow"),
-                       TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(1)).Result
+                       TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(1), ignoreException: true).Result
                    ?? throw new TimeoutException($"MainWindow did not appear\n{DumpAll()}");
         // Po pierwszej konfiguracji aplikacja proponuje test środowiska (EnvironmentCheckProposalDialog).
         Retry.WhileNull(() => main.FindFirstDescendant(cf => cf.ByAutomationId("SkipButton")),
-            TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(500)).Result?.AsButton().Invoke();
+            TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(500), ignoreException: true).Result?.AsButton().Invoke();
         return main;
     }
 
@@ -98,7 +118,7 @@ public sealed class AppSession : IDisposable
     public AutomationElement WaitForAny(string automationId, TimeSpan? timeout = null) =>
         Retry.WhileNull(() => TopLevelWindows().Select(w => w.FindFirstDescendant(cf => cf.ByAutomationId(automationId)))
                     .FirstOrDefault(e => e != null),
-                timeout ?? TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(250)).Result
+                timeout ?? TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(250), ignoreException: true).Result
         ?? throw new TimeoutException($"element '{automationId}' not found in any window\n{DumpAll()}");
 
     /// <summary>Wszystkie elementy o danym id we wszystkich oknach aplikacji (np. pozycje listy w otwartym flyoucie).</summary>
@@ -122,7 +142,7 @@ public sealed class AppSession : IDisposable
 
     public AutomationElement WaitFor(AutomationElement scope, string automationId, TimeSpan? timeout = null) =>
         Retry.WhileNull(() => scope.FindFirstDescendant(cf => cf.ByAutomationId(automationId)),
-                timeout ?? TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(250)).Result
+                timeout ?? TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(250), ignoreException: true).Result
         ?? throw new TimeoutException($"element '{automationId}' not found\n{DumpTree(scope)}");
 
     public string Artifact(string fileName, string content)

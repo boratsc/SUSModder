@@ -29,7 +29,7 @@ public class InstallLifecycleTests
         session.WaitForAny("ModUninstallMenuItem").AsMenuItem().Invoke();
         session.WaitForAny("ConfirmButton").AsButton().Invoke();
 
-        var removed = Retry.WhileFalse(() => !Directory.Exists(instanceDir), TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(1)).Result;
+        var removed = Retry.WhileFalse(() => !Directory.Exists(instanceDir), TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(1), ignoreException: true).Result;
         session.Artifact("uia-after-uninstall.txt", session.DumpAll());
         Assert.True(removed, $"instance directory still exists: {instanceDir}");
         session.WaitForAny("InstallVersionSplit");

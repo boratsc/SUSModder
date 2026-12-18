@@ -25,7 +25,7 @@ public class ModUpdateTests
 
         // Lista wersji ładuje się z API po otwarciu flyoutu; pierwsza pozycja to bieżąca wersja.
         var versions = Retry.WhileEmpty(() => session.FindAllAny("InstallVersionItem"),
-            TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(1)).Result ?? [];
+            TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(1), ignoreException: true).Result ?? [];
         var listing = string.Join("\n", versions.Select(v => $"{v.Name} | Among Us {v.HelpText}"));
         session.Artifact("versions.txt", listing);
         Assert.True(versions.Length > 1, $"'{UpdateMod}' has no older versions to update from:\n{listing}");
@@ -50,13 +50,13 @@ public class ModUpdateTests
         // Start aplikacji wymusza sprawdzenie aktualizacji modów.
         session.WaitForAny("ModUpdateButton", TimeSpan.FromMinutes(3)).AsButton().Invoke();
         // Potwierdzenie z listą zmian (UpdateModConfirmDialog) pojawia się tylko w części ścieżek; z szuflady aktualizacja rusza od razu.
-        Retry.WhileNull(() => session.FindAllAny("ConfirmButton").FirstOrDefault(), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(500))
+        Retry.WhileNull(() => session.FindAllAny("ConfirmButton").FirstOrDefault(), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(500), ignoreException: true)
             .Result?.AsButton().Invoke();
 
         // Koniec aktualizacji: szuflada zamienia "Aktualizuj" na "Uruchom".
         var updated = Retry.WhileFalse(() =>
                 session.FindAllAny("ModLaunchButton").Length > 0 && session.FindAllAny("ModUpdateButton").Length == 0,
-            TimeSpan.FromMinutes(15), TimeSpan.FromSeconds(2)).Result;
+            TimeSpan.FromMinutes(15), TimeSpan.FromSeconds(2), ignoreException: true).Result;
         session.Artifact("uia-after-update.txt", session.DumpAll());
         Assert.True(updated, $"update from {olderVersion} did not finish (see uia-after-update.txt)");
         Assert.NotEqual(oldPlugins, ModFlows.PluginsFingerprint(ModFlows.FindInstance(session.ModsRoot)!));

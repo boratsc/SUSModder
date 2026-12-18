@@ -12,7 +12,7 @@ public static class ModFlows
 
     public static AutomationElement Row(AppSession session, AutomationElement main, string? modName = null) =>
         Retry.WhileNull(() => main.FindFirstDescendant(cf => cf.ByControlType(ControlType.ListItem).And(cf.ByName(modName ?? ModName))),
-            TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(500)).Result
+            TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(500), ignoreException: true).Result
         ?? throw new TimeoutException($"catalog row '{modName ?? ModName}' not found\n{session.DumpAll()}");
 
     /// <summary>"Instaluj" w wierszu katalogu i czekanie na panel po instalacji; zwraca panel sukcesu (zostaje otwarty).</summary>
@@ -27,7 +27,7 @@ public static class ModFlows
     {
         var result = Retry.WhileNull(() => main.FindFirstDescendant(cf =>
                     cf.ByClassName("PostInstallSuccessView").Or(cf.ByClassName("PostInstallFailureView"))),
-            TimeSpan.FromMinutes(15), TimeSpan.FromSeconds(2)).Result;
+            TimeSpan.FromMinutes(15), TimeSpan.FromSeconds(2), ignoreException: true).Result;
         session.Artifact(artifact, session.DumpAll());
         Assert.True(result != null, $"no post-install panel within 15 min (see {artifact})");
         return result!;

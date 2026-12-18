@@ -26,7 +26,7 @@ public class InstallInterruptedTests
         // Dwie poprawne reakcje: pytanie "Spróbować ponownie?" (inline dialog okna głównego) albo panel porażki z "Ponów".
         var reaction = Retry.WhileNull(() =>
                 session.FindAllAny("InlineDialogPrimaryButton").FirstOrDefault() ?? session.FindAllAny("PostInstallRetryButton").FirstOrDefault(),
-            TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(1)).Result;
+            TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(1), ignoreException: true).Result;
         session.Artifact("uia-after-failure.txt", session.DumpAll());
         Assert.True(reaction != null, $"no retry prompt or failure panel after the network drop (rejected {proxy.Rejected}; see uia-after-failure.txt)");
         Assert.True(ModFlows.FindInstance(session.ModsRoot) == null, "a mod instance was left behind after the failed download");
