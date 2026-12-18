@@ -45,7 +45,11 @@ public class ModPackTests
         var item = Retry.WhileNull(() => main.FindFirstDescendant(cf => cf.ByName(PackName)),
             TimeSpan.FromMinutes(1), TimeSpan.FromSeconds(1), ignoreException: true).Result
             ?? throw new TimeoutException($"pack '{PackName}' not listed after restart\n{session.DumpAll()}");
-        item.Click();
+        // Bez myszy (rozłączona sesja RDP odrzuca SendInput): zaznaczenie elementu listy przez UI Automation.
+        var listItem = item;
+        while (listItem != null && listItem.ControlType != FlaUI.Core.Definitions.ControlType.ListItem) listItem = listItem.Parent;
+        Assert.True(listItem != null, $"'{PackName}' is not inside a list item\n{session.DumpAll()}");
+        listItem!.AsListBoxItem().Select();
 
         session.WaitForAny("PackRepairButton", TimeSpan.FromMinutes(2)).AsButton().Invoke();
         session.WaitForAny("InlineDialogPrimaryButton", TimeSpan.FromSeconds(60)).AsButton().Invoke();
