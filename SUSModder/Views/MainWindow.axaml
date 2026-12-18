@@ -1343,14 +1343,16 @@
 								BorderBrush="{DynamicResource ModCardBorderBrush}"
 								BorderThickness="1"
 								CornerRadius="6"
-								Click="OnInlineDialogSecondaryClick"/>
+								Click="OnInlineDialogSecondaryClick"
+								AutomationProperties.AutomationId="InlineDialogSecondaryButton"/>
 						<Button Content="{Binding InlineDialogPrimaryButtonText}"
 								MinWidth="100"
 								Padding="10,8"
 								Background="{DynamicResource AccentBrush}"
 								Foreground="{DynamicResource OnAccentTextBrush}"
 								CornerRadius="6"
-								Click="OnInlineDialogPrimaryClick"/>
+								Click="OnInlineDialogPrimaryClick"
+								AutomationProperties.AutomationId="InlineDialogPrimaryButton"/>
 					</StackPanel>
 				</Grid>
 			</Border>

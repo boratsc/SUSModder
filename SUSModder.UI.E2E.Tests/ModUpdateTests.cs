@@ -6,12 +6,12 @@ namespace SUSModder.UI.E2E.Tests;
 /// <summary>
 /// ModUpdate-02: instalacja starszej wersji z listy wersji przy "Instaluj" (ta sama wersja Among Us, bez bety),
 /// potem "Aktualizuj" -> potwierdzenie -> pliki moda podmienione, szuflada pokazuje "Uruchom".
-/// Mod: SUSMODDER_UI_E2E_UPDATE_MOD, domyślnie mod instalacji (SUSMODDER_UI_E2E_MOD).
+/// Mod: SUSMODDER_UI_E2E_UPDATE_MOD, domyślnie "Endless Host Roles" (kilka wersji na tę samą wersję gry; Town of Us ma tylko jedną).
 /// </summary>
 [Trait("Area", "ModUpdate")]
 public class ModUpdateTests
 {
-    private static readonly string UpdateMod = Environment.GetEnvironmentVariable("SUSMODDER_UI_E2E_UPDATE_MOD") ?? ModFlows.ModName;
+    private static readonly string UpdateMod = Environment.GetEnvironmentVariable("SUSMODDER_UI_E2E_UPDATE_MOD") ?? "Endless Host Roles";
 
     [Fact]
     public void InstallOlderVersion_ThenUpdate_ReplacesModFiles()

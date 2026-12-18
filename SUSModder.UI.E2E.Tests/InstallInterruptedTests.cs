@@ -23,9 +23,9 @@ public class InstallInterruptedTests
         proxy.Failing = true;
         row.FindFirstDescendant(cf => cf.ByAutomationId("RowInstallButton"))!.AsButton().Invoke();
 
-        // Dwie poprawne reakcje: pytanie "Ponowić pobieranie?" (ConfirmDialog) albo panel porażki z "Ponów".
+        // Dwie poprawne reakcje: pytanie "Spróbować ponownie?" (inline dialog okna głównego) albo panel porażki z "Ponów".
         var reaction = Retry.WhileNull(() =>
-                session.FindAllAny("YesButton").FirstOrDefault() ?? session.FindAllAny("PostInstallRetryButton").FirstOrDefault(),
+                session.FindAllAny("InlineDialogPrimaryButton").FirstOrDefault() ?? session.FindAllAny("PostInstallRetryButton").FirstOrDefault(),
             TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(1)).Result;
         session.Artifact("uia-after-failure.txt", session.DumpAll());
         Assert.True(reaction != null, $"no retry prompt or failure panel after the network drop (rejected {proxy.Rejected}; see uia-after-failure.txt)");
