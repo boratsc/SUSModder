@@ -98,6 +98,43 @@ public static class PackFixtures
         throw new TimeoutException($"{spec.Name}: no pack code after the creator");
     }
 
+    /// <summary>
+    /// Usuwa z "Udostępnionych zestawów" wszystkie zestawy testowe ("SUS-92 E2E...") tego twórcy. Backend liczy twórcę
+    /// po identyfikatorze sprzętu maszyny i dopuszcza 10 aktywnych zestawów, więc przebiegi muszą po sobie sprzątać.
+    /// Zwraca liczbę usuniętych; zestawów, których usunąć się nie da, nie rusza (lista w artefakcie).
+    /// </summary>
+    public static int CleanupSharedTestPacks()
+    {
+        using var session = new AppSession("pack-cleanup");
+        var main = session.CompleteFirstRun();
+        session.WaitFor(main, "MoreMenuButton").AsButton().Invoke();
+        session.WaitForAny("FabModPacksToggle").AsButton().Invoke();
+        session.WaitForAny("SharedPacksMenuItem").AsButton().Invoke();
+
+        var deleted = 0;
+        for (var attempt = 0; attempt < 15; attempt++)
+        {
+            Thread.Sleep(TimeSpan.FromSeconds(3)); // lista ładuje się z API
+            var item = session.FindAllAny("SharedPackItem").FirstOrDefault(i => i.Name.StartsWith("SUS-92 E2E", StringComparison.Ordinal));
+            session.Artifact($"shared-packs-{attempt}.txt", session.DumpAll());
+            if (item == null) break;
+            var delete = item.FindFirstDescendant(cf => cf.ByAutomationId("SharedPackDeleteButton"));
+            if (delete is not { IsEnabled: true }) break; // usunięcie zablokowane (np. brak tokenu): zostaje do ręcznego sprzątania
+            var before = CountTestPacks(session);
+            delete.AsButton().Invoke();
+            Retry.WhileNull(() => session.FindAllAny("InlineDialogPrimaryButton").FirstOrDefault() ?? session.FindAllAny("ConfirmButton").FirstOrDefault(),
+                TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(500), ignoreException: true).Result?.AsButton().Invoke();
+            var removed = Retry.WhileFalse(() => CountTestPacks(session) < before, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(1), ignoreException: true).Result;
+            if (!removed) { session.Artifact("cleanup-refused.txt", session.DumpAll()); break; } // backend odmówił usunięcia
+            deleted++;
+        }
+        session.Artifact("cleanup.txt", $"deleted attempts: {deleted}, left: {CountTestPacks(session)}");
+        return deleted;
+    }
+
+    private static int CountTestPacks(AppSession session) =>
+        session.FindAllAny("SharedPackItem").Count(i => i.Name.StartsWith("SUS-92 E2E", StringComparison.Ordinal));
+
     private static void FillStep(AppSession session, PackSpec spec)
     {
         var goal = session.FindAllAny("GoalFriendsOption").FirstOrDefault();
