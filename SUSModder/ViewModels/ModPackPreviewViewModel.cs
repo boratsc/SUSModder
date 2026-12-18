@@ -169,7 +169,7 @@ public sealed class ModPackPreviewViewModel : ViewModelBase
 
     private void UpdateInstallButton()
     {
-        if (!_pack.HasCustomContent || _pack.HasNonCleanExternalDll || _pack.HasNonCleanCustomArtifact)
+        if (!_pack.HasCustomContent || _pack.Installable == false || _pack.HasNonCleanExternalDll || _pack.HasNonCleanCustomArtifact)
             return;
 
         if (_pack.HasCustomFullMod &&

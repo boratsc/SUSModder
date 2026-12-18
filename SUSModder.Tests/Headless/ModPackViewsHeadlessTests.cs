@@ -544,6 +544,15 @@ public sealed class ModPackViewsHeadlessTests : HeadlessViewTestBase
         Assert.Equal("ModPacks.Errors.BlockedByScan", vm.BlockedText);
     }
 
+    // SUS-94: zgoda na ryzyko nie może odblokować zestawu, którego serwer nie dopuszcza do instalacji.
+    [AvaloniaFact]
+    public void Preview_NotInstallableCleanCustomPack_RiskConsentKeepsInstallDisabled()
+    {
+        var (_, vm, _, _) = Preview(new ModPack { ModName = "N", Installable = false, ExternalDlls = new[] { Dll("clean") } });
+        vm.RiskConsent = true;
+        Assert.False(vm.IsInstallEnabled);
+    }
+
     [AvaloniaFact]
     public void Preview_InstallablePackWithoutCustomContent_StaysEnabledAndUnblocked()
     {
