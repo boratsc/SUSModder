@@ -24,7 +24,8 @@ public class NegativeInstallTests
         var main = session.CompleteFirstRun();
         Thread.Sleep(TimeSpan.FromSeconds(15));
 
-        var rows = main.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.ListItem)).Length;
+        // Wiersz "AmongUs" to lokalna vanilla, nie katalog: liczą się tylko mody.
+        var rows = main.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.ListItem)).Count(r => r.Name != "AmongUs");
         var hint = main.FindFirstDescendant(cf => cf.ByName("Brak połączenia. Spróbuj odświeżyć."));
         session.Artifact("uia-backend-down.txt", $"rows={rows} hint={hint != null}\n{session.DumpAll()}");
         Assert.True(backend.Hits.GetValueOrDefault("all-500") > 0, "the app never called the backend through the fault proxy");
