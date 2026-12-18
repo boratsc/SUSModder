@@ -8,6 +8,7 @@ param([string]$Root = "C:\E2E-work\ui", [string]$Filter = "", [string]$Base = ""
 $ErrorActionPreference = "Stop"
 $repo = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 if (Get-Process SUSModder -ErrorAction SilentlyContinue) { Write-Host "[ui-e2e] SUSModder is running, close it first"; exit 2 }
+if (Get-Process "Among Us" -ErrorAction SilentlyContinue) { Write-Host "[ui-e2e] Among Us is running (real game?), close it first"; exit 2 }
 if ($Base -and -not $Filter) {
     git -C $repo fetch -q origin; if ($LASTEXITCODE) { exit 2 }
     # cmd merges stderr (the reason) into stdout: PS 5.1 with "Stop" turns native stderr into a terminating error.
@@ -39,6 +40,12 @@ exit `$LASTEXITCODE
 $innerPath = Join-Path $results "inner.ps1"
 Set-Content -Encoding ASCII -Path $innerPath -Value $inner
 
+# Launch tests start the game, which keeps player prefs in LocalLow\Innersloth shared with the real install.
+$prefsDir = Join-Path $env:USERPROFILE "AppData\LocalLow\Innersloth"
+$prefsBackup = Join-Path $Root "prefs-backup"
+if (Test-Path $prefsBackup) { Remove-Item -Recurse -Force $prefsBackup }
+if (Test-Path $prefsDir) { Copy-Item -Recurse $prefsDir $prefsBackup }
+
 $name = "SUSModderUiE2E"
 Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction SilentlyContinue
 $arg = "-NoProfile -ExecutionPolicy Bypass -Command `"& '$innerPath' *>&1 | Out-File -Encoding utf8 '$log'; exit `$LASTEXITCODE`""
@@ -52,6 +59,14 @@ $info = Get-ScheduledTaskInfo -TaskName $name
 if ($t.State -eq "Running") { Stop-ScheduledTask -TaskName $name; Write-Host "[ui-e2e] timed out" }
 Unregister-ScheduledTask -TaskName $name -Confirm:$false
 Get-Process SUSModder -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$repo*" } | Stop-Process -Force
+# Only game processes started from the isolated runs; the real game was not running when we began.
+Get-Process "Among Us" -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$Root\runs\*" } | Stop-Process -Force
+if (Test-Path $prefsBackup) {
+    Start-Sleep 2
+    Remove-Item -Recurse -Force $prefsDir -ErrorAction SilentlyContinue
+    Copy-Item -Recurse $prefsBackup $prefsDir
+    Write-Host "[ui-e2e] LocalLow\Innersloth restored from backup"
+}
 
 # Artifacts of every run (UIA tree dumps, app logs) next to the trx; the rest (game copies, ~1 GB per install) is dropped.
 $runs = Join-Path $Root "runs"

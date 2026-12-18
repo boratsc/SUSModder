@@ -16,9 +16,9 @@ public static class ModFlows
         ?? throw new TimeoutException($"catalog row '{modName ?? ModName}' not found\n{session.DumpAll()}");
 
     /// <summary>"Instaluj" w wierszu katalogu i czekanie na panel po instalacji; zwraca panel sukcesu (zostaje otwarty).</summary>
-    public static AutomationElement InstallFromRow(AppSession session, AutomationElement main)
+    public static AutomationElement InstallFromRow(AppSession session, AutomationElement main, string? modName = null)
     {
-        Row(session, main).FindFirstDescendant(cf => cf.ByAutomationId("RowInstallButton"))!.AsButton().Invoke();
+        Row(session, main, modName).FindFirstDescendant(cf => cf.ByAutomationId("RowInstallButton"))!.AsButton().Invoke();
         // Pobranie vanilli i moda z CDN: zwykle ok. minuty, limit z zapasem na wolne łącze.
         var result = Retry.WhileNull(() => main.FindFirstDescendant(cf =>
                     cf.ByClassName("PostInstallSuccessView").Or(cf.ByClassName("PostInstallFailureView"))),
