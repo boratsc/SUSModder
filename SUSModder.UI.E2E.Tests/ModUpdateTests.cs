@@ -40,8 +40,14 @@ public class ModUpdateTests
         var instanceDir = ModFlows.FindInstance(session.ModsRoot)!;
         var oldPlugins = ModFlows.PluginsFingerprint(instanceDir);
 
-        // Aplikacja sprawdza aktualizacje modów co 5 min (MainWindowViewModel.StatusBar), więc "Aktualizuj" pojawia się z opóźnieniem.
-        session.WaitForAny("ModUpdateButton", TimeSpan.FromMinutes(7)).AsButton().Invoke();
+        // Wersja wybrana z listy jest przypięta (bez propozycji aktualizacji, zamierzone). Scenariusz dotyczy
+        // starej instalacji bez przypięcia, gdy w katalogu pojawiła się nowsza wersja: odtwarzamy ją w mapie instalacji
+        // przy zamkniętej aplikacji (auto-aktualizacja wyłączona, inaczej start zaktualizowałby mod po cichu).
+        main = session.Restart(whileClosed: () => UnpinInstall(instanceDir));
+        ModFlows.Row(session, main, UpdateMod).AsListBoxItem().Select();
+
+        // Start aplikacji wymusza sprawdzenie aktualizacji modów.
+        session.WaitForAny("ModUpdateButton", TimeSpan.FromMinutes(3)).AsButton().Invoke();
         session.WaitForAny("ConfirmButton", TimeSpan.FromSeconds(60)).AsButton().Invoke();
 
         // Koniec aktualizacji: szuflada zamienia "Aktualizuj" na "Uruchom".
@@ -51,5 +57,16 @@ public class ModUpdateTests
         session.Artifact("uia-after-update.txt", session.DumpAll());
         Assert.True(updated, $"update from {older.Name} did not finish (see uia-after-update.txt)");
         Assert.NotEqual(oldPlugins, ModFlows.PluginsFingerprint(ModFlows.FindInstance(session.ModsRoot)!));
+        }
+
+    private static void UnpinInstall(string instanceDir)
+    {
+        var mapPath = Path.Combine(instanceDir, ".susmodder-install.json");
+        var map = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(mapPath))!;
+        var fullMod = map["fullMod"]!;
+        fullMod["pinnedInstallVersion"] = null;
+        fullMod["disableAutoUpdatePrompt"] = false;
+        fullMod["autoUpdateEnabled"] = false;
+        File.WriteAllText(mapPath, map.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
     }
 }

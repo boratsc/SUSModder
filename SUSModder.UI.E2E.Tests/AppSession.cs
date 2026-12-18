@@ -20,7 +20,7 @@ namespace SUSModder.UI.E2E.Tests;
 /// </summary>
 public sealed class AppSession : IDisposable
 {
-    public Application App { get; }
+    public Application App { get; private set; }
     public UIA3Automation Automation { get; } = new();
     public string RunDir { get; }
     public string DataRoot { get; }
@@ -45,7 +45,28 @@ public sealed class AppSession : IDisposable
         psi.Environment["APPDATA"] = roaming; // domyślna ścieżka modów to %APPDATA%\Among Us - Mody (ExpandEnvironmentVariables)
         foreach (var (key, value) in environment ?? new Dictionary<string, string>())
             psi.Environment[key] = value;
+        _startInfo = psi;
         App = Application.Launch(psi);
+    }
+
+    private readonly ProcessStartInfo _startInfo;
+
+    /// <summary>
+    /// Zamyka aplikację i uruchamia ją ponownie na tych samych danych; zwraca okno główne (bez pierwszej konfiguracji).
+    /// whileClosed zmienia dane aplikacji, gdy proces nie działa.
+    /// </summary>
+    public Window Restart(Action? whileClosed = null)
+    {
+        App.Close();
+        // Zamknięcie okna może schować aplikację do zasobnika zamiast ją zakończyć: wtedy dobijamy proces.
+        Retry.WhileFalse(() => App.HasExited, TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(500));
+        if (!App.HasExited) App.Kill();
+        App.Dispose();
+        whileClosed?.Invoke();
+        App = Application.Launch(_startInfo);
+        return Retry.WhileNull(() => TopLevelWindows().FirstOrDefault(w => w.ClassName == "MainWindow"),
+                   TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(1)).Result
+               ?? throw new TimeoutException($"MainWindow did not appear after restart\n{DumpAll()}");
     }
 
     public Window MainWindow(TimeSpan? timeout = null) =>
