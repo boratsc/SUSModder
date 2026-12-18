@@ -1,3 +1,5 @@
+using Xunit.Sdk;
+using Xunit.v3;
 using System.Diagnostics;
 using System.Text;
 using FlaUI.Core;
@@ -7,7 +9,7 @@ using FlaUI.Core.Tools;
 using FlaUI.UIA3;
 
 // SUSModder is single-instance: a second exe hands off to the first and exits, so UI tests must run one at a time.
-[assembly: CollectionBehavior(DisableTestParallelization = true)]
+[assembly: Parallelization(Mode = ParallelMode.None)]
 
 namespace SUSModder.UI.E2E.Tests;
 
