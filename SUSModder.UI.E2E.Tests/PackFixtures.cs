@@ -173,8 +173,9 @@ public static class PackFixtures
         {
             Thread.Sleep(TimeSpan.FromSeconds(3)); // lista ładuje się z API
             session.Artifact($"shared-packs-{attempt}.txt", session.DumpAll());
-            // Kafelek (Border) nie ma własnego elementu UIA: przycisk "Usuń" szukamy w kontenerze z kodem zestawu.
-            var delete = session.FindAllAny("SharedPackDeleteButton").FirstOrDefault(b => b.IsEnabled && IsTestPack(b.Parent?.Parent, onlyCode));
+            // Kafelek (Border) nie ma własnego elementu UIA: nazwa, kod i przyciski są rodzeństwem w liście, więc przycisk
+            // "Usuń" należy do ostatniej nazwy zestawu przed nim.
+            var delete = DeletableTestPacks(session, onlyCode).FirstOrDefault();
             if (delete == null) break; // brak zestawów testowych z tokenem na tej maszynie
             var before = CountTestPacks(session);
             delete.AsButton().Invoke();
@@ -188,9 +189,26 @@ public static class PackFixtures
         return deleted;
     }
 
-    private static bool IsTestPack(AutomationElement? tile, string? onlyCode) =>
-        tile != null && tile.FindAllDescendants().Any(e => e.Name.StartsWith("SUS-92 E2E", StringComparison.Ordinal))
-                     && (onlyCode == null || tile.FindAllDescendants().Any(e => e.Name == onlyCode));
+    private static IEnumerable<AutomationElement> DeletableTestPacks(AppSession session, string? onlyCode)
+    {
+        foreach (var list in session.TopLevelWindows().SelectMany(w => w.FindAllDescendants(cf => cf.ByClassName("SharedPacksListView"))))
+        {
+            // Każdy kafelek ma kod zestawu; nazwą kafelka jest tekst tuż przed kodem. Dzięki temu przycisk nigdy nie trafi
+            // do zestawu z innego kafelka (np. ręcznego zestawu Bartka bez prefiksu SUS-92 E2E).
+            string? previousText = null, tileName = null, tileCode = null;
+            foreach (var e in list.FindAllDescendants())
+            {
+                if (e.ClassName == "TextBlock")
+                {
+                    if (System.Text.RegularExpressions.Regex.IsMatch(e.Name, "^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$")) { tileName = previousText; tileCode = e.Name; }
+                    previousText = e.Name;
+                }
+                else if (e.AutomationId == "SharedPackDeleteButton" && e.IsEnabled
+                         && tileName?.StartsWith("SUS-92 E2E", StringComparison.Ordinal) == true && (onlyCode == null || tileCode == onlyCode))
+                    yield return e;
+            }
+        }
+    }
 
     private static int CountTestPacks(AppSession session) =>
         session.TopLevelWindows().SelectMany(w => w.FindAllDescendants(cf => cf.ByClassName("TextBlock")))
