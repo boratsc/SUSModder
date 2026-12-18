@@ -15,7 +15,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SKIP = ["**.md", "docs/**", "DOC/**", "LICENSE", ".gitignore", ".gitattributes", ".coderabbit.yaml",
-        "SUSModder.Tests/**", "SUSModder.Core.Tests/**", "SUSModder.E2E.Tests/**"]
+        "SUSModder.Tests/**", "SUSModder.Core.Tests/**", "SUSModder.E2E.Tests/**",
+        "SKRYPTY/Test/e2e-areas.json", "SKRYPTY/Test/select-e2e-areas.py"]
 UI_TESTS = "SUSModder.UI.E2E.Tests/"
 
 

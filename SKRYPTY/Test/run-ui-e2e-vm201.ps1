@@ -10,7 +10,10 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 if (Get-Process SUSModder -ErrorAction SilentlyContinue) { Write-Host "[ui-e2e] SUSModder is running, close it first"; exit 2 }
 if ($Base -and -not $Filter) {
     git -C $repo fetch -q origin; if ($LASTEXITCODE) { exit 2 }
-    $selected = python "$PSScriptRoot\select-e2e-areas.py" $Base; if ($LASTEXITCODE) { exit 2 }
+    # cmd merges stderr (the reason) into stdout: PS 5.1 with "Stop" turns native stderr into a terminating error.
+    $out = @(cmd /c "python `"$PSScriptRoot\select-e2e-areas.py`" $Base 2>&1"); if ($LASTEXITCODE) { $out | Write-Host; exit 2 }
+    $out | Select-Object -SkipLast 1 | Write-Host
+    $selected = $out[-1]
     if ($selected -eq "NONE") { Write-Host "[ui-e2e] no app changes since $Base, nothing to run"; exit 0 }
     if ($selected -ne "ALL") { $Filter = $selected }
 }
