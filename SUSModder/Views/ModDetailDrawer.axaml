@@ -184,6 +184,9 @@
 													<DataTemplate x:DataType="models:ModVersionHistory">
 														<Button Classes="mod-detail-version-item"
 																Click="InstallVersionItem_Click"
+																AutomationProperties.AutomationId="InstallVersionItem"
+																AutomationProperties.Name="{Binding ModVersion}"
+																AutomationProperties.HelpText="{Binding AmongVersion}"
 																Tag="{Binding}">
 															<Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
 																<TextBlock Grid.Row="0" Grid.Column="0"

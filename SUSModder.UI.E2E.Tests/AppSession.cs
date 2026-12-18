@@ -25,7 +25,7 @@ public sealed class AppSession : IDisposable
     public string RunDir { get; }
     public string DataRoot { get; }
 
-    public AppSession(string name)
+    public AppSession(string name, IReadOnlyDictionary<string, string>? environment = null)
     {
         var exe = Environment.GetEnvironmentVariable("SUSMODDER_UI_E2E_EXE")
                   ?? throw new InvalidOperationException("SUSMODDER_UI_E2E_EXE is not set");
@@ -43,6 +43,8 @@ public sealed class AppSession : IDisposable
         var psi = new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe)!, UseShellExecute = false };
         psi.Environment["SUSMODDER_DATA_ROOT"] = DataRoot;
         psi.Environment["APPDATA"] = roaming; // domyślna ścieżka modów to %APPDATA%\Among Us - Mody (ExpandEnvironmentVariables)
+        foreach (var (key, value) in environment ?? new Dictionary<string, string>())
+            psi.Environment[key] = value;
         App = Application.Launch(psi);
     }
 
@@ -77,6 +79,10 @@ public sealed class AppSession : IDisposable
                     .FirstOrDefault(e => e != null),
                 timeout ?? TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(250)).Result
         ?? throw new TimeoutException($"element '{automationId}' not found in any window\n{DumpAll()}");
+
+    /// <summary>Wszystkie elementy o danym id we wszystkich oknach aplikacji (np. pozycje listy w otwartym flyoucie).</summary>
+    public AutomationElement[] FindAllAny(string automationId) =>
+        TopLevelWindows().SelectMany(w => w.FindAllDescendants(cf => cf.ByAutomationId(automationId))).ToArray();
 
     public string DumpAll()
     {

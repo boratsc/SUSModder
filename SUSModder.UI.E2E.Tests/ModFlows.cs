@@ -19,14 +19,25 @@ public static class ModFlows
     public static AutomationElement InstallFromRow(AppSession session, AutomationElement main, string? modName = null)
     {
         Row(session, main, modName).FindFirstDescendant(cf => cf.ByAutomationId("RowInstallButton"))!.AsButton().Invoke();
-        // Pobranie vanilli i moda z CDN: zwykle ok. minuty, limit z zapasem na wolne łącze.
+        return ExpectInstallSuccess(session, main);
+    }
+
+    /// <summary>Panel po instalacji (sukces albo porażka), pobranie vanilli i moda z CDN: zwykle ok. minuty.</summary>
+    public static AutomationElement WaitPostInstallPanel(AppSession session, AutomationElement main, string artifact = "uia-after-install.txt")
+    {
         var result = Retry.WhileNull(() => main.FindFirstDescendant(cf =>
                     cf.ByClassName("PostInstallSuccessView").Or(cf.ByClassName("PostInstallFailureView"))),
             TimeSpan.FromMinutes(15), TimeSpan.FromSeconds(2)).Result;
-        session.Artifact("uia-after-install.txt", session.DumpAll());
-        Assert.True(result != null, "no post-install panel within 15 min (see uia-after-install.txt)");
-        Assert.True(result!.ClassName == "PostInstallSuccessView", "install failed (see uia-after-install.txt)");
-        return result;
+        session.Artifact(artifact, session.DumpAll());
+        Assert.True(result != null, $"no post-install panel within 15 min (see {artifact})");
+        return result!;
+    }
+
+    public static AutomationElement ExpectInstallSuccess(AppSession session, AutomationElement main, string artifact = "uia-after-install.txt")
+    {
+        var panel = WaitPostInstallPanel(session, main, artifact);
+        Assert.True(panel.ClassName == "PostInstallSuccessView", $"install failed (see {artifact})");
+        return panel;
     }
 
     /// <summary>Katalog instancji z Among Us.exe i BepInEx pod katalogiem modów (pomija czystą vanillę z cache).</summary>
@@ -36,6 +47,11 @@ public static class ModFlows
                 .Select(Path.GetDirectoryName)
                 .FirstOrDefault(d => Directory.Exists(Path.Combine(d!, "BepInEx")))
             : null;
+
+    /// <summary>Skrót zawartości BepInEx/plugins: zmienia się, gdy aktualizacja podmienia pliki moda.</summary>
+    public static string PluginsFingerprint(string instanceDir) =>
+        string.Join("\n", PluginFiles(instanceDir).Select(f =>
+            $"{Path.GetRelativePath(instanceDir, f)} {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f)))}"));
 
     public static string[] PluginFiles(string instanceDir) =>
         Directory.EnumerateFiles(Path.Combine(instanceDir, "BepInEx", "plugins"), "*.dll", SearchOption.AllDirectories)
