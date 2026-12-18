@@ -40,7 +40,8 @@ public class ModUpdateTests
         var instanceDir = ModFlows.FindInstance(session.ModsRoot)!;
         var oldPlugins = ModFlows.PluginsFingerprint(instanceDir);
 
-        session.WaitForAny("ModUpdateButton", TimeSpan.FromSeconds(90)).AsButton().Invoke();
+        // Aplikacja sprawdza aktualizacje modów co 5 min (MainWindowViewModel.StatusBar), więc "Aktualizuj" pojawia się z opóźnieniem.
+        session.WaitForAny("ModUpdateButton", TimeSpan.FromMinutes(7)).AsButton().Invoke();
         session.WaitForAny("ConfirmButton", TimeSpan.FromSeconds(60)).AsButton().Invoke();
 
         // Koniec aktualizacji: szuflada zamienia "Aktualizuj" na "Uruchom".
