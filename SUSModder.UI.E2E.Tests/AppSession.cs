@@ -6,6 +6,9 @@ using FlaUI.Core.Definitions;
 using FlaUI.Core.Tools;
 using FlaUI.UIA3;
 
+// SUSModder is single-instance: a second exe hands off to the first and exits, so UI tests must run one at a time.
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
+
 namespace SUSModder.UI.E2E.Tests;
 
 /// <summary>
