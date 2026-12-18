@@ -450,7 +450,7 @@ Warstwa U z `FaultyBackend` (opis w `SKRYPTY/Test/E2E-vm201.md`). Niezmienniki: 
 
 | ID | Usterka | Oczekiwane zachowanie | Pokrycie |
 |---|---|---|---|
-| N-Install-1 | wszystkie odpowiedzi API 500 | start, katalog z pamięci podręcznej albo informacja o braku połączenia | `UI.E2E NegativeInstallTests` |
+| N-Install-1 | wszystkie odpowiedzi API 500 | start, katalog z pamięci podręcznej albo informacja o braku połączenia | `UI.E2E NegativeInstallTests` (dziś czerwony: SUS-97) |
 | N-Install-2 | pobranie moda 404 | pytanie o ponowienie / panel porażki, brak instancji | `UI.E2E NegativeInstallTests` |
 | N-Install-3 | zły SHA256 wariantu w API | odmowa instalacji, brak instancji | `UI.E2E NegativeInstallTests` |
 | N-Install-4 | uszkodzone archiwum moda z CDN | odmowa instalacji, brak instancji | `UI.E2E NegativeInstallTests` |
