@@ -1,12 +1,20 @@
 # SUS-92: UI E2E (FlaUI) on vm201. Builds SUSModder.exe and SUSModder.UI.E2E.Tests, then runs the tests as the
 # logged-in user via a scheduled task: UI Automation needs the interactive desktop, which an SSH shell does not have.
 # App data goes to <Root>\runs\<run>\data (SUSMODDER_DATA_ROOT), never to the account's %APPDATA%.
-# Usage (on vm201, from the repo clone): .\SKRYPTY\Test\run-ui-e2e-vm201.ps1 [-Root C:\E2E-work\ui] [-Filter ...] [-TimeoutMin 30]
+# Usage (on vm201, from the repo clone): .\SKRYPTY\Test\run-ui-e2e-vm201.ps1 [-Root C:\E2E-work\ui] [-Filter ...] [-Base origin/4.1.0] [-TimeoutMin 30]
+# -Base picks areas from git diff Base...HEAD (select-e2e-areas.py); -Filter wins when both are given.
 # File is ASCII on purpose: Windows PowerShell 5.1 reads BOM-less scripts as ANSI.
-param([string]$Root = "C:\E2E-work\ui", [string]$Filter = "", [int]$TimeoutMin = 30)
+param([string]$Root = "C:\E2E-work\ui", [string]$Filter = "", [string]$Base = "", [int]$TimeoutMin = 30)
 $ErrorActionPreference = "Stop"
 $repo = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 if (Get-Process SUSModder -ErrorAction SilentlyContinue) { Write-Host "[ui-e2e] SUSModder is running, close it first"; exit 2 }
+if ($Base -and -not $Filter) {
+    git -C $repo fetch -q origin; if ($LASTEXITCODE) { exit 2 }
+    $selected = python "$PSScriptRoot\select-e2e-areas.py" $Base; if ($LASTEXITCODE) { exit 2 }
+    if ($selected -eq "NONE") { Write-Host "[ui-e2e] no app changes since $Base, nothing to run"; exit 0 }
+    if ($selected -ne "ALL") { $Filter = $selected }
+}
+Write-Host "[ui-e2e] filter: $(if ($Filter) { $Filter } else { 'ALL' })"
 
 dotnet build "$repo\SUSModder\SUSModder.csproj" -c Debug -v q -nologo; if ($LASTEXITCODE) { exit 2 }
 dotnet build "$repo\SUSModder.UI.E2E.Tests\SUSModder.UI.E2E.Tests.csproj" -c Debug -v q -nologo; if ($LASTEXITCODE) { exit 2 }
