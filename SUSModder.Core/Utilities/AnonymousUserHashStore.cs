@@ -9,7 +9,7 @@ internal static class AnonymousUserHashStore
 
     internal static string GetOrCreate()
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        var appData = AppPaths.RoamingBase();
         var path = string.IsNullOrWhiteSpace(appData) ? null : Path.Combine(appData, "SUSModder", "anonymous-user-hash");
         return GetOrCreate(path, () => Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant());
     }

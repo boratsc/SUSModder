@@ -1,0 +1,50 @@
+# SUS-92: UI E2E (FlaUI) on vm201. Builds SUSModder.exe and SUSModder.UI.E2E.Tests, then runs the tests as the
+# logged-in user via a scheduled task: UI Automation needs the interactive desktop, which an SSH shell does not have.
+# App data goes to <Root>\runs\<run>\data (SUSMODDER_DATA_ROOT), never to the account's %APPDATA%.
+# Usage (on vm201, from the repo clone): .\SKRYPTY\Test\run-ui-e2e-vm201.ps1 [-Root C:\E2E-work\ui] [-Filter ...] [-TimeoutMin 30]
+# File is ASCII on purpose: Windows PowerShell 5.1 reads BOM-less scripts as ANSI.
+param([string]$Root = "C:\E2E-work\ui", [string]$Filter = "", [int]$TimeoutMin = 30)
+$ErrorActionPreference = "Stop"
+$repo = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+if (Get-Process SUSModder -ErrorAction SilentlyContinue) { Write-Host "[ui-e2e] SUSModder is running, close it first"; exit 2 }
+
+dotnet build "$repo\SUSModder\SUSModder.csproj" -c Debug -v q -nologo; if ($LASTEXITCODE) { exit 2 }
+dotnet build "$repo\SUSModder.UI.E2E.Tests\SUSModder.UI.E2E.Tests.csproj" -c Debug -v q -nologo; if ($LASTEXITCODE) { exit 2 }
+$exe = Get-ChildItem "$repo\SUSModder\bin\Debug" -Recurse -Filter SUSModder.exe | Select-Object -First 1
+if (-not $exe) { Write-Host "[ui-e2e] SUSModder.exe not found"; exit 2 }
+
+$stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+$results = Join-Path $Root "results\$stamp"
+New-Item -ItemType Directory -Force -Path $results | Out-Null
+Remove-Item (Join-Path $Root "runs") -Recurse -Force -ErrorAction SilentlyContinue
+$log = Join-Path $results "task.log"
+$filterArg = if ($Filter) { "--filter '$Filter'" } else { "" }
+$inner = @"
+`$env:SUSMODDER_UI_E2E_EXE = '$($exe.FullName)'
+`$env:SUSMODDER_UI_E2E_ROOT = '$Root\runs'
+dotnet test '$repo\SUSModder.UI.E2E.Tests\SUSModder.UI.E2E.Tests.csproj' -c Debug --no-build $filterArg --logger 'trx;LogFileName=ui-e2e.trx' --results-directory '$results'
+exit `$LASTEXITCODE
+"@
+$innerPath = Join-Path $results "inner.ps1"
+Set-Content -Encoding ASCII -Path $innerPath -Value $inner
+
+$name = "SUSModderUiE2E"
+Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction SilentlyContinue
+$arg = "-NoProfile -ExecutionPolicy Bypass -Command `"& '$innerPath' *>&1 | Out-File -Encoding utf8 '$log'; exit `$LASTEXITCODE`""
+$action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $arg
+$principal = New-ScheduledTaskPrincipal -UserId (whoami) -LogonType Interactive
+Register-ScheduledTask -TaskName $name -Action $action -Principal $principal | Out-Null
+Start-ScheduledTask -TaskName $name
+$deadline = (Get-Date).AddMinutes($TimeoutMin)
+do { Start-Sleep 5; $t = Get-ScheduledTask -TaskName $name } while ($t.State -eq "Running" -and (Get-Date) -lt $deadline)
+$info = Get-ScheduledTaskInfo -TaskName $name
+if ($t.State -eq "Running") { Stop-ScheduledTask -TaskName $name; Write-Host "[ui-e2e] timed out" }
+Unregister-ScheduledTask -TaskName $name -Confirm:$false
+Get-Process SUSModder -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$repo*" } | Stop-Process -Force
+
+# Artifacts of every run (UIA tree dumps, app logs) next to the trx.
+if (Test-Path (Join-Path $Root "runs")) { Copy-Item (Join-Path $Root "runs") (Join-Path $results "runs") -Recurse }
+if (Test-Path $log) { Get-Content $log -Tail 40 }
+Write-Host "results=$results"
+Write-Host "[ui-e2e] exit=$($info.LastTaskResult)"
+exit $info.LastTaskResult
