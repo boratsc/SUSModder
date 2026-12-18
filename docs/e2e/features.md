@@ -443,3 +443,24 @@ Funkcje: panel "Napraw grę" (`RepairOptionsPanel`): naprawa czarnego ekranu; na
 - H wystarcza dla logiki widoków i przepływów na atrapach (większość Install, ModUpdate, Modpacks, PackInstance, Chat, Roles, Dll, Tools); nowe H warto dodać najpierw tam, gdzie pokrycie to "brak" i warstwa to H (m.in. Catalog-08, Catalog-14, Install-08, Install-09, ModUpdate-08, Dll-07, Tools-04, Tools-05, Steam-10, Shell-04, Shell-06).
 - U potrzebne dla: pierwszego startu, tray, schowka, systemowych wyborów plików/folderów, skrótów .lnk, deep linków, logowania OAuth w przeglądarce i uruchamiania gry.
 - D potrzebne dla: wszystkiego z UAC/firewallem/certyfikatami, resetu fabrycznego z restartem, Velopack (instalacja, aktualizacja, odinstalowanie), upgrade'u z 3.x, niskiego miejsca na dysku i ubicia procesu w trakcie operacji.
+
+## Ścieżki negatywne (backend zwraca błąd albo złe dane)
+
+Warstwa U z `FaultyBackend` (opis w `SKRYPTY/Test/E2E-vm201.md`). Niezmienniki: aplikacja żyje, brak fałszywego sukcesu i instancji po porażce, użytkownik dostaje informację.
+
+| ID | Usterka | Oczekiwane zachowanie | Pokrycie |
+|---|---|---|---|
+| N-Install-1 | wszystkie odpowiedzi API 500 | start, katalog z pamięci podręcznej albo informacja o braku połączenia | `UI.E2E NegativeInstallTests` |
+| N-Install-2 | pobranie moda 404 | pytanie o ponowienie / panel porażki, brak instancji | `UI.E2E NegativeInstallTests` |
+| N-Install-3 | zły SHA256 wariantu w API | odmowa instalacji, brak instancji | `UI.E2E NegativeInstallTests` |
+| N-Install-4 | uszkodzone archiwum moda z CDN | odmowa instalacji, brak instancji | `UI.E2E NegativeInstallTests` |
+| N-Install-5 | zła wersja vanilli dla moda w API | brak fałszywego sukcesu, brak instancji | `UI.E2E NegativeInstallTests` |
+| N-Install-6 | uszkodzona pozycja katalogu (brak pól, brak nazwy) | reszta katalogu działa | `UI.E2E NegativeInstallTests` |
+| N-Pack-1 | zły format kodu / nieistniejący kod | komunikat, nic nie instaluje | `UI.E2E NegativePackTests` |
+| N-Pack-2 | zestaw wygasły (410) | komunikat | `UI.E2E NegativePackTests` |
+| N-Pack-3 | zestaw nieinstalowalny (skan, VirusTotal) | instalacja zablokowana z wyjaśnieniem | `UI.E2E NegativePackTests` (komunikat: SUS-94) |
+| N-Pack-4 | zestaw wskazuje nieistniejącą wersję moda | brak fałszywego sukcesu | `UI.E2E NegativePackTests` |
+| N-Pack-5 | 500 przy tworzeniu zestawu | komunikat, brak ślepego duplikatu | `UI.E2E NegativePackTests` (SUS-95) |
+| N-Update-1 | uszkodzona paczka aktualizacji moda | komunikat, stara wersja nienaruszona | `UI.E2E NegativeUpdateTests` |
+| N-App-1 | feed Velopack 500 | brak wywrotki, błąd przy ręcznym sprawdzeniu | brak (wymaga zainstalowanej aplikacji, vm202) |
+
