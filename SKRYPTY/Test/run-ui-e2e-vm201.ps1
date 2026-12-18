@@ -53,8 +53,16 @@ if ($t.State -eq "Running") { Stop-ScheduledTask -TaskName $name; Write-Host "[u
 Unregister-ScheduledTask -TaskName $name -Confirm:$false
 Get-Process SUSModder -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$repo*" } | Stop-Process -Force
 
-# Artifacts of every run (UIA tree dumps, app logs) next to the trx.
-if (Test-Path (Join-Path $Root "runs")) { Copy-Item (Join-Path $Root "runs") (Join-Path $results "runs") -Recurse }
+# Artifacts of every run (UIA tree dumps, app logs) next to the trx; the rest (game copies, ~1 GB per install) is dropped.
+$runs = Join-Path $Root "runs"
+if (Test-Path $runs) {
+    Get-ChildItem $runs -Recurse -File -Include *.txt, *.log | ForEach-Object {
+        $dest = Join-Path (Join-Path $results "runs") $_.FullName.Substring($runs.Length + 1)
+        New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
+        Copy-Item -LiteralPath $_.FullName -Destination $dest
+    }
+    Remove-Item $runs -Recurse -Force -ErrorAction SilentlyContinue
+}
 if (Test-Path $log) { Get-Content $log -Tail 40 }
 Write-Host "results=$results"
 Write-Host "[ui-e2e] exit=$($info.LastTaskResult)"
