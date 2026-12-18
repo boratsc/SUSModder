@@ -35,3 +35,25 @@ public sealed class MainWindowStyleSelectorTests : HeadlessViewTestBase
         main.Close();
     }
 }
+
+/// <summary>SUS-96: zaznaczenie zestawu w panelu bocznym przez flagę IsSidebarSelected (zamiast Tag=True).</summary>
+public sealed class SidebarPackSelectionTests : MainWindowHeadlessTestBase
+{
+    [AvaloniaFact]
+    public async Task SelectingPackInstance_MovesSidebarSelectedFlag()
+    {
+        var vm = await CreateViewModelAsync();
+        var first = new ModInstanceItem(new SUSModder.Core.Models.ModInstance { InstanceId = "a", DisplayName = "A" }, null, 0, false);
+        var second = new ModInstanceItem(new SUSModder.Core.Models.ModInstance { InstanceId = "b", DisplayName = "B" }, null, 0, false);
+
+        vm.SelectedPackInstance = first;
+        Assert.True(first.IsSidebarSelected);
+
+        vm.SelectedPackInstance = second;
+        Assert.False(first.IsSidebarSelected);
+        Assert.True(second.IsSidebarSelected);
+
+        vm.SelectedPackInstance = null;
+        Assert.False(second.IsSidebarSelected);
+    }
+}
