@@ -449,7 +449,11 @@ namespace SUSModder.ViewModels
         public bool IsModsLoading
         {
             get => _isModsLoading;
-            set => this.RaiseAndSetIfChanged(ref _isModsLoading, value);
+            set
+            {
+                this.RaiseAndSetIfChanged(ref _isModsLoading, value);
+                this.RaisePropertyChanged(nameof(ShowCatalogOfflineState));
+            }
         }
 
         public bool IsPaneOpen
@@ -631,6 +635,7 @@ namespace SUSModder.ViewModels
 
         public ReactiveCommand<Unit, Unit> TogglePaneCommand { get; }
         public ReactiveCommand<Unit, Unit> InstallCommand { get; }
+        public ReactiveCommand<Unit, Unit> RetryCatalogConnectionCommand { get; }
         public ReactiveCommand<Unit, Unit> InstallWithVersionSelectionCommand { get; }
         public ReactiveCommand<Unit, Unit> UninstallCommand { get; }
         public ReactiveCommand<Unit, Unit> ShowInfoCommand { get; }
@@ -707,6 +712,8 @@ public ReactiveCommand<Unit, Unit> CreateLocalPackCommand { get; } = null!;
             CommunityChat.ChatToastsDismissRequested += OnChatToastsDismissRequested;
             this.WhenAnyValue(x => x.IsChatOpen).Subscribe(open => CommunityChat.IsChatOpen = open)
                 .DisposeWith(_chatSubscriptions);
+            Mods.CollectionChanged += (_, _) => this.RaisePropertyChanged(nameof(ShowCatalogOfflineState));
+            RetryCatalogConnectionCommand = ReactiveCommand.CreateFromTask(RetryCatalogConnectionAsync);
 
             // Inicjalizuj VM do zarządzania paczkami udostępnionymi przez użytkownika
             SharedPacks = new SharedModPacksViewModel(

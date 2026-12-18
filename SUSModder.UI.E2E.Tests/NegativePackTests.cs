@@ -52,8 +52,8 @@ public class NegativePackTests
 
         var install = Retry.WhileNull(() => session.FindAllAny("PackPreviewInstallButton").FirstOrDefault(),
             TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(1), ignoreException: true).Result;
-        // Zestaw bez własnej zawartości ma w podglądzie zawsze aktywne "Zainstaluj"; blokada przychodzi przy kliknięciu
-        // (tekst w podglądzie). Zablokowany przycisk też jest poprawny.
+        // Zestaw z installable=false ma w podglądzie od razu nieaktywne "Zainstaluj" (SUS-94); przy aktywnym przycisku blokada przychodzi po kliknięciu
+        // (tekst w podglądzie).
         if (install is { IsEnabled: true }) install.AsButton().Invoke();
         if (install is null or { IsEnabled: true })
             ModFlows.ExpectErrorFeedback(session, main, TimeSpan.FromSeconds(60), "uia-feedback.txt");

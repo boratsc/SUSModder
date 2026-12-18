@@ -57,15 +57,15 @@ namespace SUSModder.Core.Services
 
             // Zablokowany zestaw albo odrzucony/podejrzany artefakt lub DLL to odrzucenie, nie "jeszcze skanowane".
             // Artefakty "pending" (HasNonCleanCustomArtifact) celowo zostają w gałęzi skanowania.
-            if (pendingScan && (string.Equals(pack.Status, "blocked", StringComparison.OrdinalIgnoreCase) ||
-                pack.CustomArtifacts.Any(a => IsRejectedOrSuspicious(a.Status)) ||
-                pack.ExternalDlls.Any(d => IsRejectedOrSuspicious(d.VtStatus))))
+            if (pendingScan && pack.IsSecurityBlocked)
             {
                 return new ModPackValidationResult
                 {
                     IsValid = false,
                     ErrorCode = "CUSTOM_CONTENT_REJECTED",
-                    ErrorMessage = "Custom content is not clean - installation blocked.",
+                    ErrorMessage = CoreText.Get(pack.HasCustomContent
+                        ? "ModPacks.Errors.CustomContentNotClean"
+                        : "ModPacks.Errors.BlockedByScan"),
                     RequiresExternalDllConsent = pack.HasCustomContent,
                     BlocksExternalDllInstall = true
                 };
@@ -77,7 +77,9 @@ namespace SUSModder.Core.Services
                 {
                     IsValid = false,
                     ErrorCode = "CUSTOM_CONTENT_PENDING_SCAN",
-                    ErrorMessage = "Custom content is still being scanned.",
+                    ErrorMessage = CoreText.Get(pack.HasCustomContent
+                        ? "ModPacks.Errors.CustomContentPendingScan"
+                        : "ModPacks.Errors.PendingScan"),
                     RequiresExternalDllConsent = pack.HasCustomContent,
                     BlocksExternalDllInstall = pack.HasCustomContent
                 };
@@ -90,7 +92,7 @@ namespace SUSModder.Core.Services
                 {
                     IsValid = false,
                     ErrorCode = "CUSTOM_CONTENT_REJECTED",
-                    ErrorMessage = "Custom content is not clean — installation blocked.",
+                    ErrorMessage = CoreText.Get("ModPacks.Errors.CustomContentNotClean"),
                     RequiresExternalDllConsent = pack.HasCustomContent,
                     BlocksExternalDllInstall = true
                 };
@@ -105,7 +107,7 @@ namespace SUSModder.Core.Services
                 {
                     IsValid = false,
                     ErrorCode = pack.HasSuspiciousExternalDll ? "CUSTOM_CONTENT_SUSPICIOUS" : "CUSTOM_CONTENT_PENDING_SCAN",
-                    ErrorMessage = "External DLL is not clean — installation blocked.",
+                    ErrorMessage = CoreText.Get("ModPacks.Errors.ExternalDllNotClean"),
                     RequiresExternalDllConsent = true,
                     BlocksExternalDllInstall = true
                 };
@@ -124,10 +126,6 @@ namespace SUSModder.Core.Services
 
             return new ModPackValidationResult { IsValid = true, RequiresExternalDllConsent = true };
         }
-
-        private static bool IsRejectedOrSuspicious(string? status) =>
-            string.Equals(status, "rejected", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(status, "suspicious", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
         /// Oblicza SHA256 pliku (deklaracja external DLL przy tworzeniu paczki).

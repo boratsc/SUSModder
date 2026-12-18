@@ -363,4 +363,54 @@ public sealed class ModPackServiceValidatePackTests : IDisposable
         Assert.True(withConsent.IsValid);
         Assert.True(withConsent.RequiresExternalDllConsent);
     }
+
+    // --- SUS-94: komunikaty z kluczy lokalizacji i przyczyna odmowy zgodna z prawdą ---
+    // Bez serwisu lokalizacji CoreText zwraca sam klucz, więc asercja na klucz dowodzi braku tekstu na sztywno.
+
+    [Theory]
+    [InlineData("malicious")]
+    [InlineData("suspicious")]
+    public void NotInstallableWithoutCustomContentAndFlaggedByScan_IsRejectedNotPending(string vtStatus)
+    {
+        var pack = CatalogPack();
+        pack.Installable = false;
+        pack.VtStatus = vtStatus;
+
+        var result = _service.ValidatePack(pack, externalDllConsentGiven: true);
+
+        Assert.Equal("CUSTOM_CONTENT_REJECTED", result.ErrorCode);
+        Assert.Equal("ModPacks.Errors.BlockedByScan", result.ErrorMessage);
+    }
+
+    [Fact]
+    public void NotInstallableWithoutCustomContentAndNoVerdict_IsPendingScanWithOwnMessage()
+    {
+        var pack = CatalogPack();
+        pack.Installable = false;
+
+        var result = _service.ValidatePack(pack, externalDllConsentGiven: true);
+
+        Assert.Equal("CUSTOM_CONTENT_PENDING_SCAN", result.ErrorCode);
+        Assert.Equal("ModPacks.Errors.PendingScan", result.ErrorMessage);
+    }
+
+    [Fact]
+    public void CustomContentMessagesComeFromLocalizationKeys()
+    {
+        var pending = CatalogPack();
+        pending.Status = "scanning";
+        pending.ExternalDlls = [ExternalDll("clean")];
+        var rejected = CatalogPack();
+        rejected.Status = "blocked";
+        rejected.ExternalDlls = [ExternalDll("clean")];
+        var nonClean = CatalogPack();
+        nonClean.CustomArtifacts = [Artifact("rejected")];
+        var dll = CatalogPack();
+        dll.ExternalDlls = [ExternalDll("suspicious")];
+
+        Assert.Equal("ModPacks.Errors.CustomContentPendingScan", _service.ValidatePack(pending, true).ErrorMessage);
+        Assert.Equal("ModPacks.Errors.CustomContentNotClean", _service.ValidatePack(rejected, true).ErrorMessage);
+        Assert.Equal("ModPacks.Errors.CustomContentNotClean", _service.ValidatePack(nonClean, true).ErrorMessage);
+        Assert.Equal("ModPacks.Errors.ExternalDllNotClean", _service.ValidatePack(dll, true).ErrorMessage);
+    }
 }

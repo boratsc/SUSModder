@@ -63,7 +63,10 @@ public static class ModFlows
             session.WaitForAny("PackCodeBox").AsTextBox().Text = code;
             session.WaitForAny("PackCodeOkButton").AsButton().Invoke();
             var install = session.WaitForAny("PackPreviewInstallButton", TimeSpan.FromSeconds(90));
-            if (install.IsEnabled) { install.AsButton().Invoke(); break; }
+            // Własny DLL spoza katalogu: "Zainstaluj" odblokowuje dopiero zgoda na ryzyko.
+            var consent = session.FindAllAny("PackPreviewRiskConsent").FirstOrDefault(c => !c.IsOffscreen);
+            consent?.AsCheckBox().Toggle();   // każdy podgląd jest świeży, więc pole jest odznaczone (IsChecked w UIA bywa null)
+            if (Retry.WhileFalse(() => install.IsEnabled, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(250), ignoreException: true).Result) { install.AsButton().Invoke(); break; }
             session.Artifact("uia-pack-not-installable.txt", session.DumpAll());
             Assert.True(DateTime.UtcNow < deadline, $"pack {code} still not installable after 15 min (server scan?)");
             session.WaitForAny("PackPreviewCancelButton").AsButton().Invoke();

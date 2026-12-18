@@ -84,6 +84,7 @@ namespace SUSModder.ViewModels
                 this.RaisePropertyChanged(nameof(ShowPackInstancesEmptyState));
                 this.RaisePropertyChanged(nameof(ShowBrowserNoResults));
                 this.RaisePropertyChanged(nameof(ShowDllAddonsEmptyState));
+                this.RaisePropertyChanged(nameof(ShowCatalogOfflineState));
                 ApplyBrowserSearchFilter();
                 this.RaisePropertyChanged(nameof(IsModPanelVisible));
                 this.RaisePropertyChanged(nameof(IsPackInstancePanelVisible));

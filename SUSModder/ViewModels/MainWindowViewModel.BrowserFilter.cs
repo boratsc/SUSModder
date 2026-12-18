@@ -121,6 +121,7 @@ namespace SUSModder.ViewModels
             this.RaisePropertyChanged(nameof(IsPackInstancesGridVisible));
             this.RaisePropertyChanged(nameof(IsDllAddonsGridVisible));
             this.RaisePropertyChanged(nameof(ShowDllAddonsEmptyState));
+            this.RaisePropertyChanged(nameof(ShowCatalogOfflineState));
         }
 
         internal static void ApplyFilterToCollection<T>(

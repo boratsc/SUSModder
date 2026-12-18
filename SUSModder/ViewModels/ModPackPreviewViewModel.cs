@@ -117,6 +117,9 @@ public sealed class ModPackPreviewViewModel : ViewModelBase
         LocalDisplayName = displayName;
         DetailsText = BuildDetailsText(catalog, fullModName, platform);
 
+        // Blokada od razu: zestaw niegotowy do instalacji nie ma aktywnego przycisku, a powód jest od razu pod nim.
+        var notInstallableKey = GetNotInstallableKey(pack);
+
         if (pack.HasCustomContent)
         {
             IsExternalWarningVisible = true;
@@ -128,7 +131,7 @@ public sealed class ModPackPreviewViewModel : ViewModelBase
             if (pack.Installable == false || pack.HasNonCleanExternalDll || pack.HasNonCleanCustomArtifact)
             {
                 IsBlockedVisible = true;
-                BlockedText = loc.Get(vtKey);
+                BlockedText = loc.Get(notInstallableKey ?? vtKey);
                 IsInstallEnabled = false;
             }
             else
@@ -139,7 +142,12 @@ public sealed class ModPackPreviewViewModel : ViewModelBase
         else
         {
             VtStatusText = string.Empty;
-            IsInstallEnabled = true;
+            if (notInstallableKey != null)
+            {
+                IsBlockedVisible = true;
+                BlockedText = loc.Get(notInstallableKey);
+            }
+            IsInstallEnabled = notInstallableKey == null;
         }
 
         CancelCommand = ReactiveCommand.Create(() => Completed?.Invoke(this, false));
@@ -161,7 +169,7 @@ public sealed class ModPackPreviewViewModel : ViewModelBase
 
     private void UpdateInstallButton()
     {
-        if (!_pack.HasCustomContent || _pack.HasNonCleanExternalDll || _pack.HasNonCleanCustomArtifact)
+        if (!_pack.HasCustomContent || _pack.Installable == false || _pack.HasNonCleanExternalDll || _pack.HasNonCleanCustomArtifact)
             return;
 
         if (_pack.HasCustomFullMod &&
@@ -170,6 +178,11 @@ public sealed class ModPackPreviewViewModel : ViewModelBase
 
         IsInstallEnabled = RiskConsent;
     }
+
+    private static string? GetNotInstallableKey(ModPack pack) =>
+        pack.Installable != false
+            ? null
+            : pack.IsSecurityBlocked ? "ModPacks.Errors.BlockedByScan" : "ModPacks.Errors.PendingScan";
 
     private static string GetCustomContentStatusKey(ModPack pack)
     {

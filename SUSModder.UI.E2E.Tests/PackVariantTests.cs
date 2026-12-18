@@ -31,14 +31,18 @@ public class PackVariantTests
         var map = ModFlows.InstallPackByCode(session, main, code, spec.Name);
         var mapText = File.ReadAllText(map);
         session.Artifact("installation-map.txt", mapText); // runner kopiuje tylko *.txt i *.log
-        foreach (var expected in spec.Expect)
-            Assert.True(mapText.Contains(expected, StringComparison.OrdinalIgnoreCase), $"{spec.Name} ({platform}): '{expected}' missing in {map}");
         // Steam: BepInEx obok mapy; Epic ma inny układ instancji, więc szukamy wtyczek w całym izolowanym katalogu danych.
         var bepInEx = Directory.EnumerateDirectories(session.DataRoot, "BepInEx", SearchOption.AllDirectories)
             .Where(d => Directory.Exists(Path.Combine(d, "plugins")) && Directory.EnumerateFiles(Path.Combine(d, "plugins"), "*.dll", SearchOption.AllDirectories).Any())
             .ToList();
+        var pluginFiles = bepInEx.SelectMany(d => Directory.EnumerateFiles(Path.Combine(d, "plugins"), "*.dll", SearchOption.AllDirectories))
+            .Select(Path.GetFileName).ToList();
         session.Artifact("instance-files.txt", string.Join("\n",
             Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(map)!, "*", SearchOption.AllDirectories).Take(300)) + "\n\nBepInEx: " + string.Join("\n", bepInEx));
         Assert.True(bepInEx.Count > 0, $"{spec.Name} ({platform}): no BepInEx with plugins (see instance-files.txt)");
+        // Mapa instalacji zna tylko DLL z katalogu; własny DLL zestawu (GitHub) sprawdzamy po pliku w plugins.
+        foreach (var expected in spec.Expect)
+            Assert.True(mapText.Contains(expected, StringComparison.OrdinalIgnoreCase) || pluginFiles.Any(f => f!.Contains(expected, StringComparison.OrdinalIgnoreCase)),
+                $"{spec.Name} ({platform}): '{expected}' neither in {map} nor in plugins (see instance-files.txt)");
     }
 }

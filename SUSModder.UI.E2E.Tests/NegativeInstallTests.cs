@@ -25,12 +25,21 @@ public class NegativeInstallTests
         Thread.Sleep(TimeSpan.FromSeconds(15));
 
         // Wiersz "AmongUs" to lokalna vanilla, nie katalog: liczą się tylko mody.
-        var rows = main.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.ListItem)).Count(r => r.Name != "AmongUs");
-        var hint = main.FindFirstDescendant(cf => cf.ByName("Brak połączenia. Spróbuj odświeżyć."));
+        int CatalogRows() => main.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.ListItem)).Count(r => r.Name != "AmongUs");
+        var rows = CatalogRows();
+        var hint = main.FindFirstDescendant(cf => cf.ByAutomationId("CatalogOfflineTitle"));
         session.Artifact("uia-backend-down.txt", $"rows={rows} hint={hint != null}\n{session.DumpAll()}");
         Assert.True(backend.Hits.GetValueOrDefault("all-500") > 0, "the app never called the backend through the fault proxy");
         Assert.False(session.App.HasExited, "the app exited with the backend down");
         Assert.True(rows > 0 || hint != null, "empty catalog without telling the user the backend is unavailable (see uia-backend-down.txt)");
+
+        // SUS-97: po powrocie backendu "Spróbuj ponownie" ma wczytać katalog bez restartu.
+        if (rows > 0) return;
+        backend.Remove("all-500");
+        session.WaitFor(main, "CatalogOfflineRetryButton").AsButton().Invoke();
+        var loaded = Retry.WhileFalse(() => CatalogRows() > 0, TimeSpan.FromSeconds(90), TimeSpan.FromSeconds(2), ignoreException: true).Result;
+        session.Artifact("uia-backend-back.txt", $"rows={CatalogRows()}\n{session.DumpAll()}");
+        Assert.True(loaded, "catalog still empty after the backend came back and the user clicked retry (see uia-backend-back.txt)");
     }
 
     [Fact]

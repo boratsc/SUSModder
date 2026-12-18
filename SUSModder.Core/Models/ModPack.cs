@@ -51,6 +51,22 @@ namespace SUSModder.Core.Models
         public bool HasNonCleanCustomArtifact =>
             CustomArtifacts.Any(a => !IsCleanStatus(a.Status));
 
+        /// <summary>
+        /// Zestaw odrzucony przez skan bezpieczeństwa (a nie "jeszcze skanowany"): status zablokowany,
+        /// wynik VirusTotal malicious/suspicious albo odrzucony/podejrzany artefakt lub DLL.
+        /// Artefakty "pending" celowo nie wchodzą: to skan w toku.
+        /// </summary>
+        public bool IsSecurityBlocked =>
+            string.Equals(Status, "blocked", StringComparison.OrdinalIgnoreCase) ||
+            IsRejectedStatus(VtStatus) ||
+            CustomArtifacts.Any(a => IsRejectedStatus(a.Status)) ||
+            ExternalDlls.Any(d => IsRejectedStatus(d.VtStatus));
+
+        private static bool IsRejectedStatus(string? status) =>
+            string.Equals(status, "rejected", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(status, "suspicious", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(status, "malicious", StringComparison.OrdinalIgnoreCase);
+
         private static bool IsCleanStatus(string? status) =>
             string.Equals(status, "clean", StringComparison.OrdinalIgnoreCase);
     }
