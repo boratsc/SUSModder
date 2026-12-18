@@ -57,9 +57,14 @@ public static class PackFixtures
             var title = session.FindAllAny("StepTitleText").FirstOrDefault()?.Name ?? $"step {step}";
             if (handled.Add(title)) FillStep(session, spec);
 
-            var primary = session.WaitForAny("PrimaryButton");
-            Assert.True(primary.IsEnabled, $"{spec.Name}: creator step '{title}' cannot continue (see creator-step-{step}.txt)");
-            primary.AsButton().Invoke();
+            // "Wykonanie": kreator wysyła zestaw na serwer, przycisk jest zablokowany do końca (albo pojawia się wynik).
+            var primary = Retry.WhileNull(() => session.FindAllAny("PackResultCode").Length > 0
+                    ? null
+                    : session.FindAllAny("PrimaryButton").FirstOrDefault(b => b.IsEnabled),
+                TimeSpan.FromMinutes(3), TimeSpan.FromSeconds(1), ignoreException: true).Result;
+            if (session.FindAllAny("PackResultCode").Length > 0) continue;
+            Assert.True(primary != null, $"{spec.Name}: creator step '{title}' cannot continue (see creator-step-{step}.txt)");
+            primary!.AsButton().Invoke();
             Retry.WhileTrue(() => session.FindAllAny("PackResultCode").Length == 0
                                   && session.FindAllAny("StepTitleText").FirstOrDefault()?.Name == title,
                 TimeSpan.FromMinutes(3), TimeSpan.FromMilliseconds(500), ignoreException: true);
@@ -101,15 +106,20 @@ public static class PackFixtures
     private static void SelectVersion(AppSession session, string version)
     {
         var combo = session.WaitForAny("VersionCombo").AsComboBox();
-        // Lista wersji ładuje się z API po wyborze moda.
+        // Pozycje to napisy "wersja (...)"; rozwinięta lista Avalonii jest osobnym oknem (popup), więc szukamy we wszystkich.
         var item = Retry.WhileNull(() =>
             {
                 combo.Expand();
-                return combo.Items.FirstOrDefault(i => i.Text.StartsWith(version, StringComparison.Ordinal)
-                                                       || i.Text.Contains($" {version} ", StringComparison.Ordinal));
-            }, TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(1), ignoreException: true).Result
-            ?? throw new InvalidOperationException($"version {version} not in the creator version list");
-        item.Select();
+                return session.TopLevelWindows()
+                    .SelectMany(w => w.FindAllDescendants(cf => cf.ByControlType(FlaUI.Core.Definitions.ControlType.ListItem)))
+                    .FirstOrDefault(i => i.Name.StartsWith(version + " ", StringComparison.Ordinal) || i.Name == version);
+            }, TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(1), ignoreException: true).Result;
+        if (item == null)
+        {
+            session.Artifact("version-combo.txt", session.DumpAll());
+            throw new InvalidOperationException($"version {version} not in the creator version list (see version-combo.txt)");
+        }
+        item.AsListBoxItem().Select();
         combo.Collapse();
     }
 
