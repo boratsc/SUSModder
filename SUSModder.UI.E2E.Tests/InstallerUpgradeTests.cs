@@ -36,6 +36,7 @@ public class InstallerUpgradeTests
         Assert.StartsWith("4.0.1", Version(exe));
 
         using var session = new AppSession("installer-upgrade", exe: exe, isolated: false);
+        using var cleanup = new KillOnDispose(exe); // po aktualizacji zostaje proces spoza sesji (restart Velopack)
         var main = Retry.WhileNull(() => session.TopLevelWindows().FirstOrDefault(w => w.ClassName == "MainWindow"),
             TimeSpan.FromMinutes(3), TimeSpan.FromSeconds(1), ignoreException: true).Result;
         session.Artifact("uia-after-upgrade.txt", session.DumpAll());
@@ -84,5 +85,15 @@ public class InstallerUpgradeTests
             if (File.Exists(candidate)) return candidate;
         }
         throw new FileNotFoundException(Path.Combine(parts));
+    }
+
+    private sealed class KillOnDispose(string exe) : IDisposable
+    {
+        public void Dispose()
+        {
+            foreach (var p in Process.GetProcessesByName("SUSModder"))
+                try { if (string.Equals(p.MainModule?.FileName, exe, StringComparison.OrdinalIgnoreCase)) p.Kill(); }
+                catch { /* proces zdążył się zakończyć */ }
+        }
     }
 }
