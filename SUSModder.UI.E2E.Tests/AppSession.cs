@@ -39,6 +39,7 @@ public sealed class AppSession : IDisposable
         RunDir = Path.Combine(Path.GetFullPath(root), $"{DateTime.UtcNow:yyyyMMdd-HHmmss}-{name}");
         // dataRoot spoza katalogu przebiegu przetrwa runner (np. tokeny właściciela zestawów testowych).
         DataRoot = dataRoot ?? Path.Combine(RunDir, "data");
+        Directory.CreateDirectory(RunDir); // zrzuty i artefakty także przy trwałym dataRoot
         var roaming = Path.Combine(DataRoot, "Roaming");
         Directory.CreateDirectory(roaming);
         Directory.CreateDirectory(Path.Combine(DataRoot, "Local"));
