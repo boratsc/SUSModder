@@ -95,6 +95,8 @@ public static class ModFlows
             {
                 if (main.FindFirstDescendant(cf => cf.ByClassName("PostInstallSuccessView")) != null) return "FALSE SUCCESS: install success panel";
                 if (main.FindFirstDescendant(cf => cf.ByClassName("PostInstallFailureView")) != null) return "failure panel";
+                if (session.FindAllAny("PackPreviewBlockedText").FirstOrDefault(t => !string.IsNullOrWhiteSpace(t.Name)) is { } blocked)
+                    return $"pack preview blocked: {blocked.Name}";
                 if (session.FindAllAny("InlineDialogPrimaryButton").Length > 0) return "inline dialog";
                 if (session.FindAllAny("OkButton").Length > 0) return "message dialog";
                 return main.FindFirstDescendant(cf => cf.ByClassName("ToastNotificationView")) != null ? "toast" : null;

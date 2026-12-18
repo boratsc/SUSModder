@@ -22,6 +22,9 @@ public sealed class FaultyBackend : IAsyncDisposable
     private static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = true, UseCookies = false });
 
     public ConcurrentDictionary<string, int> Hits { get; } = new();
+
+    /// <summary>Wszystkie żądania aplikacji ("METHOD ścieżka" po /api/v2/), np. do sprawdzenia, że nie było ponownego wysłania.</summary>
+    public ConcurrentQueue<string> Requests { get; } = new();
     public string BaseUrl { get; }
 
     private sealed record Rule(string Name, Func<HttpRequest, bool> Match, Func<HttpContext, Task<bool>>? Replace,
@@ -103,6 +106,7 @@ public sealed class FaultyBackend : IAsyncDisposable
 
     private async Task HandleAsync(HttpContext ctx)
     {
+        Requests.Enqueue($"{ctx.Request.Method} {Path(ctx.Request)}");
         Rule? rule;
         lock (_rules) rule = _rules.FirstOrDefault(r => r.Match(ctx.Request));
         if (rule != null) Hits.AddOrUpdate(rule.Name, 1, (_, n) => n + 1);

@@ -73,7 +73,8 @@ public static class PackFixtures
                     : session.FindAllAny("PrimaryButton").FirstOrDefault(b => b.IsEnabled),
                 TimeSpan.FromMinutes(3), TimeSpan.FromSeconds(1), ignoreException: true).Result;
             if (session.FindAllAny("PackResultCode").Length > 0 || stop?.Invoke() == true) continue;
-            Assert.True(primary != null, $"{spec.Name}: creator step '{title}' cannot continue (see creator-step-{step}.txt)");
+            if (primary == null) session.Artifact($"creator-stuck-{step}.txt", session.DumpAll());
+            Assert.True(primary != null, $"{spec.Name}: creator step '{title}' cannot continue (see creator-stuck-{step}.txt)");
             primary!.AsButton().Invoke();
             Retry.WhileTrue(() => session.FindAllAny("PackResultCode").Length == 0 && stop?.Invoke() != true
                                   && session.FindAllAny("StepTitleText").FirstOrDefault()?.Name == title,
