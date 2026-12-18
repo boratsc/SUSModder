@@ -48,7 +48,9 @@ public class ModUpdateTests
 
         // Start aplikacji wymusza sprawdzenie aktualizacji modów.
         session.WaitForAny("ModUpdateButton", TimeSpan.FromMinutes(3)).AsButton().Invoke();
-        session.WaitForAny("ConfirmButton", TimeSpan.FromSeconds(60)).AsButton().Invoke();
+        // Potwierdzenie z listą zmian (UpdateModConfirmDialog) pojawia się tylko w części ścieżek; z szuflady aktualizacja rusza od razu.
+        Retry.WhileNull(() => session.FindAllAny("ConfirmButton").FirstOrDefault(), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(500))
+            .Result?.AsButton().Invoke();
 
         // Koniec aktualizacji: szuflada zamienia "Aktualizuj" na "Uruchom".
         var updated = Retry.WhileFalse(() =>
