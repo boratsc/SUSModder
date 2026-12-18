@@ -102,8 +102,11 @@ public sealed class AppSession : IDisposable
         ?? throw new TimeoutException($"element '{automationId}' not found in any window\n{DumpAll()}");
 
     /// <summary>Wszystkie elementy o danym id we wszystkich oknach aplikacji (np. pozycje listy w otwartym flyoucie).</summary>
-    public AutomationElement[] FindAllAny(string automationId) =>
-        TopLevelWindows().SelectMany(w => w.FindAllDescendants(cf => cf.ByAutomationId(automationId))).ToArray();
+    public AutomationElement[] FindAllAny(string automationId)
+    {
+        try { return TopLevelWindows().SelectMany(w => w.FindAllDescendants(cf => cf.ByAutomationId(automationId))).ToArray(); }
+        catch (System.Runtime.InteropServices.COMException) { return []; } // okno albo element zniknął w trakcie przeglądania
+    }
 
     public string DumpAll()
     {

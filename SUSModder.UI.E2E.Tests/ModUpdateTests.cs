@@ -34,7 +34,8 @@ public class ModUpdateTests
         Assert.True(older != null,
             $"no older non-beta version of '{UpdateMod}' for Among Us {versions[0].HelpText}; pick another mod (SUSMODDER_UI_E2E_UPDATE_MOD):\n{listing}");
 
-        older!.AsButton().Invoke();
+        var olderVersion = older!.Name;
+        older.AsButton().Invoke();
         ModFlows.ExpectInstallSuccess(session, main, "uia-after-old-install.txt");
         session.WaitFor(main, "PostInstallDismissButton").AsButton().Invoke();
         var instanceDir = ModFlows.FindInstance(session.ModsRoot)!;
@@ -57,7 +58,7 @@ public class ModUpdateTests
                 session.FindAllAny("ModLaunchButton").Length > 0 && session.FindAllAny("ModUpdateButton").Length == 0,
             TimeSpan.FromMinutes(15), TimeSpan.FromSeconds(2)).Result;
         session.Artifact("uia-after-update.txt", session.DumpAll());
-        Assert.True(updated, $"update from {older.Name} did not finish (see uia-after-update.txt)");
+        Assert.True(updated, $"update from {olderVersion} did not finish (see uia-after-update.txt)");
         Assert.NotEqual(oldPlugins, ModFlows.PluginsFingerprint(ModFlows.FindInstance(session.ModsRoot)!));
         }
 
