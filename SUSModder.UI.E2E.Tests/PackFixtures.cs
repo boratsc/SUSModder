@@ -65,6 +65,21 @@ public static class PackFixtures
             }
 
             var title = session.FindAllAny("StepTitleText").FirstOrDefault()?.Name ?? $"step {step}";
+            if (title == "Wykonanie")
+            {
+                // Na początku wykonania przycisk główny bywa chwilę aktywny ("Dalej") i kliknięcie zatrzymuje kreator:
+                // czekamy na koniec: kod zestawu, błąd z "Spróbuj ponownie" (stop) albo "Zakończ" / "Zamknij".
+                var end = Retry.WhileNull(() =>
+                        session.FindAllAny("PackResultCode").Length > 0 || stop?.Invoke() == true ? "result"
+                        : session.FindAllAny("PrimaryButton").FirstOrDefault(b => b.IsEnabled && b.Name is "Zakończ" or "Zamknij")?.Name,
+                    TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(1), ignoreException: true).Result;
+                if (end == "Zamknij") session.Artifact($"creator-failed-{step}.txt", session.DumpAll());
+                Assert.True(end is "result" or "Zakończ", $"{spec.Name}: pack execution did not finish ({end ?? "timeout"}, see creator-failed-{step}.txt)");
+                if (end == "Zakończ") session.FindAllAny("PrimaryButton").First().AsButton().Invoke();
+                Retry.WhileTrue(() => session.FindAllAny("PackResultCode").Length == 0 && stop?.Invoke() != true,
+                    TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(500), ignoreException: true);
+                continue;
+            }
             if (handled.Add(title)) FillStep(session, spec);
 
             // "Wykonanie": kreator wysyła zestaw na serwer, przycisk jest zablokowany do końca (albo pojawia się wynik).
