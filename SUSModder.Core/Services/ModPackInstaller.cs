@@ -372,7 +372,10 @@ namespace SUSModder.Core.Services
                     progress?.Report((78, ext.FileName));
                     var ok = await InstallExternalDllAsync(pack.PackCode, ext, targetMod, ct);
                     if (ok)
+                    {
+                        RecordExternalDll(instanceId, ext);
                         result.InstalledMods.Add(ext.FileName);
+                    }
                     else
                         result.FailedMods.Add(ext.FileName);
                 }
@@ -582,7 +585,10 @@ namespace SUSModder.Core.Services
                     progress?.Report((78, CoreText.GetFormatted("ModPacks.Progress.DownloadingFile", ext.FileName)));
                     var ok = await InstallExternalDllAsync(pack.PackCode, ext, targetMod, ct);
                     if (ok)
+                    {
+                        RecordExternalDll(result.InstanceId, ext);
                         result.InstalledMods.Add(ext.FileName);
+                    }
                     else
                         result.FailedMods.Add(ext.FileName);
                 }
@@ -711,6 +717,33 @@ namespace SUSModder.Core.Services
                     Version = artifact.Version
                 };
             }
+        }
+
+        /// <summary>
+        /// SUS-100: wiersz "external" w instancji, tak jak robi to kreator. Bez niego ponowne udostępnienie
+        /// instancji gubi DLL, a sprawdzanie aktualizacji zestawu nie widzi zmiany jej SHA.
+        /// </summary>
+        private void RecordExternalDll(string? instanceId, ModPackExternalDll ext)
+        {
+            if (_instanceRepository == null || string.IsNullOrEmpty(instanceId))
+                return;
+
+            foreach (var stale in _instanceRepository.GetDlls(instanceId).Where(d =>
+                         d.Source == "external" &&
+                         string.Equals(d.InstalledPath?.Split('\\', '/').LastOrDefault(), ext.FileName, StringComparison.OrdinalIgnoreCase)))
+                _instanceRepository.RemoveDll(stale.Id);
+
+            _instanceRepository.AddDll(new ModInstanceDll
+            {
+                InstanceId = instanceId,
+                DllModId = null,
+                DllName = ext.FileName,
+                DllVersion = ext.Version ?? string.Empty,
+                Source = "external",
+                Sha256 = ext.Sha256,
+                VtStatus = ext.VtStatus ?? "unknown",
+                InstalledPath = ext.FileName
+            });
         }
 
         private static bool IsDllArtifact(ModPackCustomArtifact artifact) =>
