@@ -165,14 +165,14 @@ Funkcje: sprawdzenie aktualizacji aplikacji przy starcie i ręcznie ("Informacje
 | ID | Scenariusz | Warstwa | Przełączniki | Pokrycie dziś |
 |---|---|---|---|---|
 | AppUpdate-01 | Ręczne "Sprawdź aktualizacje" bez nowszej wersji -> komunikat "masz najnowszą" | H | - | `InfoPanelHeadlessTests` (przycisk), `VelopackUpdateChannelTests` (Core) |
-| AppUpdate-02 | Dostępna aktualizacja -> dialog z wersją i listą zmian -> "Aktualizuj" pobiera, pokazuje postęp, restartuje w nowej wersji | D | stable/beta | `VelopackUpdateDialogLocalizationTests` (tylko teksty), `VelopackMigrationTests` (Core) |
+| AppUpdate-02 | Dostępna aktualizacja -> dialog z wersją i listą zmian -> "Aktualizuj" pobiera, pokazuje postęp, restartuje w nowej wersji | D | stable/beta | `VelopackUpdateDialogLocalizationTests`, `VelopackMigrationTests` (Core), `UI.E2E InstallerUpgradeTests` (prawdziwy feed, restart w nowszej wersji, vm202) |
 | AppUpdate-03 | Odmowa/odłożenie aktualizacji -> aplikacja działa dalej, ponowne pytanie przy następnym starcie | D | - | brak |
 | AppUpdate-04 | Błąd sieci przy sprawdzaniu w tle -> bez dialogu; ręcznie -> komunikat błędu | H | offline | `VelopackUpdateChannelTests` (Core), UI brak |
 | AppUpdate-05 | Zmiana kanału stable -> beta w ustawieniach + zapis -> komunikat o restarcie -> restart -> następne sprawdzenie używa kanału beta | D | beta | `UpdateChannelRestartLocalizationTests` (teksty) |
 | AppUpdate-06 | Pierwszy start po aktualizacji -> okno changelogu, zamknięte nie pojawia się ponownie dla tej wersji | U | PL/EN | `ChangelogServiceTests`, `ChangelogDiagnosticsWiringTests` (Core/log) |
 | AppUpdate-07 | Changelog niedostępny w API -> fallback do GitHub, a przy braku obu bez blokowania startu | H | offline | `ChangelogServiceTests` (Core) |
 | AppUpdate-08 | Czysta instalacja z `Setup.exe` -> skrót, wpis ARP, rejestracja protokołu `susmodder://`, pierwszy start (FirstRun-01) | D | - | brak |
-| AppUpdate-09 | Upgrade 3.1.5 -> 4.x instalatorem nad starą wersją -> migracja bazy 18 -> 24, dane użytkownika i instancje zachowane, aplikacja startuje | D | - | `Upgrade3xTests`, `smoke-upgrade-3x-vm202.ps1` (bez UI) |
+| AppUpdate-09 | Upgrade 3.1.5 -> 4.x instalatorem nad starą wersją -> migracja bazy 18 -> 24, dane użytkownika i instancje zachowane, aplikacja startuje | D | - | `Upgrade3xTests`, `smoke-upgrade-3x-vm202.ps1`, `UI.E2E InstallerUpgradeTests` (Setup 3.1.5 -> Setup gałęzi, vm202) |
 | AppUpdate-10 | Aktualizacja Velopack 4.x -> 4.y na vm202: dane zostają, po restarcie nowa wersja w tytule okna | D | stable/beta | `build-dual-channel.ps1` (build), scenariusz brak |
 | AppUpdate-11 | Odinstalowanie aplikacji z Panelu sterowania -> pliki programu usunięte, dane użytkownika według polityki | D | - | brak |
 | AppUpdate-12 | Rejestracja protokołu i skrótów brakuje w rejestrze -> aplikacja sama naprawia wpis przy starcie (`CheckWindowsRegistryRegistration`) | D | - | brak |
@@ -286,7 +286,7 @@ Funkcje: okno ustawień (zapis, anuluj, domyślne, znacznik niezapisanych zmian)
 | Settings-10 | "Domyślne" (`ResetToDefaultCommand`) przywraca wartości i oznacza niezapisane | H | - | `AppSettingsFlowTests` (częściowo) |
 | Settings-11 | Epic: sekcja wersji legendary -> lista wydań, "Zastosuj" przypina wersję, błąd listy z "Ponów", tryb ręczny | H | Epic | `LegendaryVersionContractTests`, `AppSettingsReorganizationTests`, `LegendaryVersionServiceTests` (Core) |
 | Settings-12 | Steam: przełącznik DepotDownloader widoczny tylko w trybie Steam z ostrzeżeniem eksperymentalnym | H | Steam/Epic | `AppSettingsPanelHostingTests`, `AppSettingsReorganizationTests` |
-| Settings-13 | Reset fabryczny: przycisk -> potwierdzenie -> usuwa mody i instalacje własne, zostawia vanillę i grę Steam, planuje reset AppData, restart | D | Steam/Epic | `FactoryResetFlowTests`, `ApplicationFactoryResetServiceTests` (Core, bez prawdziwego restartu) |
+| Settings-13 | Reset fabryczny: przycisk -> potwierdzenie -> usuwa mody i instalacje własne, zostawia vanillę i grę Steam, planuje reset AppData, restart | D | Steam/Epic | `FactoryResetFlowTests`, `ApplicationFactoryResetServiceTests` (Core), `UI.E2E FactoryResetTests` (prawdziwy restart, vm202) |
 | Settings-14 | Po resecie fabrycznym następny start czyści AppData, zachowuje tokeny właściciela paczek, wymusza onboarding (FirstRun-05) | D | - | `FactoryResetFlowTests`, `FactoryResetCleanupSemanticsTests` (Core) |
 | Settings-15 | Zamknięcie ustawień z niezapisanymi zmianami -> pytanie o zapis (zapisz / odrzuć / anuluj) | H | - | `SaveSettingsDialogLocalizationTests` (teksty), przepływ częściowo `AppSettingsFlowTests` |
 | Settings-16 | Telemetria wyłączona -> brak heartbeatu, włączona -> wysłany w tle po starcie | H | - | brak (usługa bez testu UI) |
