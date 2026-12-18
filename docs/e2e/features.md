@@ -119,7 +119,7 @@ Funkcje: Zainstaluj (full mod do izolowanej instancji, Steam: kopia vanilli + mo
 | Install-01 | Zainstaluj moda z katalogu -> postęp -> panel sukcesu, mod oznaczony jako zainstalowany, wersja w mapie instalacji | H | Steam/Epic | `ModInstallFlowTests` (atrapa instalatora), `UI.E2E InstallLifecycleTests` |
 | Install-02 | Instalacja Steam na prawdziwym API i CDN: vanilla z 7z + mod -> struktura BepInEx, `Among Us.exe`, brak plików poza katalogiem testowym | U/D | Steam | `UI.E2E InstallLifecycleTests` (Steam, prawdziwe API i CDN), `ModInstallTests`, `ModExtractionTests` (Core) |
 | Install-03 | Instalacja Epic: nakładka na instalację legendary, mod startuje z pliku Epic | U | Epic | `ModInstallTests` (nakładka plikowa), UI brak |
-| Install-04 | Instalacja przerwana błędem sieci -> panel porażki z zlokalizowanym komunikatem, brak śmieci w katalogu, ponów kończy się sukcesem | H | offline | `ModInstallFlowTests` (Failure_*, Retry) |
+| Install-04 | Instalacja przerwana błędem sieci -> panel porażki z zlokalizowanym komunikatem, brak śmieci w katalogu, ponów kończy się sukcesem | H | offline | `ModInstallFlowTests` (Failure_*, Retry), `UI.E2E InstallInterruptedTests` (prawdziwa sieć przez TestProxy) |
 | Install-05 | Zła suma SHA256 pobranego archiwum -> instalacja odrzucona, stara wersja nietknięta | H | - | `Sha256VerifierTests` (Core), UI brak |
 | Install-06 | Platforma nieznana lub mod nie w konfiguracji -> odmowa przed zapisem czegokolwiek | H | - | `ModInstallFlowTests` (Failure_UnknownPlatform, MissingFromConfiguration) |
 | Install-07 | "Zainstaluj wybraną wersję" -> panel wersji -> wybór starszej wersji -> instalacja tej wersji, status "przypięta" | H | - | `VersionChangeTransactionTests`, `DllPackPinTests` (częściowo), flyout brak |
@@ -144,7 +144,7 @@ Funkcje: sprawdzanie aktualizacji modów przy starcie, cyklicznie w tle i z menu
 | ID | Scenariusz | Warstwa | Przełączniki | Pokrycie dziś |
 |---|---|---|---|---|
 | ModUpdate-01 | Zainstalowany mod w starszej wersji -> baner/badge aktualizacji na karcie i w pasku statusu | H | - | `ModCardVersionTests`, `ModUpdateFlowTests` |
-| ModUpdate-02 | "Zaktualizuj" -> potwierdzenie z listą zmian -> postęp -> wersja nowa, toast "zaktualizowano" | H | Steam/Epic | `ModUpdateFlowTests` (Success_*), `UpdatePreviewStableTargetTests` |
+| ModUpdate-02 | "Zaktualizuj" -> potwierdzenie z listą zmian -> postęp -> wersja nowa, toast "zaktualizowano" | H | Steam/Epic | `ModUpdateFlowTests` (Success_*), `UpdatePreviewStableTargetTests`, `UI.E2E ModUpdateTests` (nieprzypięta instalacja, restart) |
 | ModUpdate-03 | Aktualizacja kończy się błędem -> katalog, konfiguracja i karta wracają do stanu sprzed aktualizacji | H | - | `ModUpdateFlowTests` (Failure_*, rollback) |
 | ModUpdate-04 | Katalog niedostępny podczas sprawdzania -> komunikat "nie udało się sprawdzić", nie "aktualne" | H | offline | `ModUpdateFlowTests` (Update_WhenCatalogIsUnreachable) |
 | ModUpdate-05 | Ta sama wersja lub starsza w katalogu -> "masz najnowszą" i brak downgrade'u | H | - | `ModUpdateFlowTests` (NoUpdate, NoDowngrade) |
