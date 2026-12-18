@@ -44,6 +44,7 @@
                         BorderThickness="1"
                         CornerRadius="10"
                         Command="{Binding SelectPolishCommand}"
+                        AutomationProperties.AutomationId="LanguagePolish"
                         Cursor="Hand"
                         Classes="languageButton">
                     <Button.Styles>
@@ -90,6 +91,7 @@
                         BorderThickness="1"
                         CornerRadius="10"
                         Command="{Binding SelectEnglishCommand}"
+                        AutomationProperties.AutomationId="LanguageEnglish"
                         Cursor="Hand"
                         Classes="languageButton">
                     <Button.Styles>
