@@ -38,6 +38,15 @@ public static class PackFixtures
     {
         using var session = new AppSession($"pack-create-{spec.Variant}");
         var main = session.CompleteFirstRun();
+        return RunCreator(session, main, spec)!;
+    }
+
+    /// <summary>
+    /// Kreator "Udostępnij" z szuflady moda głównego aż do kodu zestawu. stop: warunek przerwania (np. widoczny "Ponów"
+    /// po błędzie serwera) sprawdzany w każdym kroku; wtedy zwraca null i zostawia kreator otwarty.
+    /// </summary>
+    public static string? RunCreator(AppSession session, AutomationElement main, PackSpec spec, Func<bool>? stop = null)
+    {
         ModFlows.Row(session, main, spec.MainMod).AsListBoxItem().Select();
         session.WaitForAny("ModSharePackButton").AsButton().Invoke();
 
@@ -45,6 +54,7 @@ public static class PackFixtures
         for (var step = 0; step < 12; step++)
         {
             session.Artifact($"creator-step-{step}.txt", session.DumpAll());
+            if (stop?.Invoke() == true) return null;
             var result = session.FindAllAny("PackResultCode").FirstOrDefault();
             if (result != null)
             {
@@ -58,14 +68,14 @@ public static class PackFixtures
             if (handled.Add(title)) FillStep(session, spec);
 
             // "Wykonanie": kreator wysyła zestaw na serwer, przycisk jest zablokowany do końca (albo pojawia się wynik).
-            var primary = Retry.WhileNull(() => session.FindAllAny("PackResultCode").Length > 0
+            var primary = Retry.WhileNull(() => session.FindAllAny("PackResultCode").Length > 0 || stop?.Invoke() == true
                     ? null
                     : session.FindAllAny("PrimaryButton").FirstOrDefault(b => b.IsEnabled),
                 TimeSpan.FromMinutes(3), TimeSpan.FromSeconds(1), ignoreException: true).Result;
-            if (session.FindAllAny("PackResultCode").Length > 0) continue;
+            if (session.FindAllAny("PackResultCode").Length > 0 || stop?.Invoke() == true) continue;
             Assert.True(primary != null, $"{spec.Name}: creator step '{title}' cannot continue (see creator-step-{step}.txt)");
             primary!.AsButton().Invoke();
-            Retry.WhileTrue(() => session.FindAllAny("PackResultCode").Length == 0
+            Retry.WhileTrue(() => session.FindAllAny("PackResultCode").Length == 0 && stop?.Invoke() != true
                                   && session.FindAllAny("StepTitleText").FirstOrDefault()?.Name == title,
                 TimeSpan.FromMinutes(3), TimeSpan.FromMilliseconds(500), ignoreException: true);
         }

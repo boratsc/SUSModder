@@ -96,6 +96,9 @@ public sealed class FaultyBackend : IAsyncDisposable
 
     public static string Path(HttpRequest r) => (r.Path.Value ?? "").Replace("/api/v2/", "", StringComparison.OrdinalIgnoreCase).TrimStart('/');
 
+    /// <summary>Usuwa regułę (np. "backend wrócił" przed ponowieniem).</summary>
+    public FaultyBackend Remove(string name) { lock (_rules) _rules.RemoveAll(r => r.Name == name); return this; }
+
     private FaultyBackend Add(Rule rule) { lock (_rules) _rules.Add(rule); return this; }
 
     private async Task HandleAsync(HttpContext ctx)
