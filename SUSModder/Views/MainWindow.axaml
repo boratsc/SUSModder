@@ -374,6 +374,7 @@
 					<Button Classes="topbar-icon-btn"
 							Classes.active="{Binding IsPaneOpen}"
 							Command="{Binding TogglePaneCommand}"
+							AutomationProperties.AutomationId="MoreMenuButton"
 							Width="NaN" MinWidth="40"
 							Padding="10,0"
 							AutomationProperties.Name="{loc:Localize UI.TopBar.More}"
@@ -446,7 +447,8 @@
 								Classes.active="{Binding IsMyPacksTabActive}"
 								Command="{Binding SelectBrowserTabCommand}"
 								CommandParameter="{x:Static vm:MainWindowViewModel+ModBrowserTab.MyPacks}"
-								AutomationProperties.Name="{loc:Localize UI.Tabs.MyPacks}">
+								AutomationProperties.Name="{loc:Localize UI.Tabs.MyPacks}"
+								AutomationProperties.AutomationId="MyPacksTabButton">
 							<Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
 								<ic:SymbolIcon Symbol="{x:Static fic:Symbol.Layer}" FontSize="18" VerticalAlignment="Center"/>
 								<TextBlock Grid.Column="1" Text="{loc:Localize UI.Tabs.MyPacks}" VerticalAlignment="Center"/>
@@ -869,6 +871,7 @@
 														<!-- Zainstalowany (także Gra): Uruchom -->
 														<Button Classes="catalog-row-action"
 															        Content="{loc:Localize UI.Buttons.Launch}"
+															        AutomationProperties.AutomationId="RowLaunchButton"
 															        AutomationProperties.Name="{loc:Localize UI.Buttons.Launch}"
 															        IsVisible="{Binding IsInstalled}"
 															        IsEnabled="{Binding IsInstalling, Converter={x:Static BoolConverters.Not}}"
@@ -877,6 +880,7 @@
 														<!-- Niezainstalowany bez bety: Instaluj -->
 														<Button Classes="catalog-row-action"
 															        Content="{loc:Localize UI.Buttons.Install}"
+															        AutomationProperties.AutomationId="RowInstallButton"
 															        AutomationProperties.Name="{loc:Localize UI.Buttons.Install}"
 															        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).QuickInstallCommand}"
 															        CommandParameter="{Binding}">
@@ -891,6 +895,7 @@
 														<!-- Niezainstalowany z dostępną betą: Instaluj stabilną + Instaluj beta -->
 														<Button Classes="catalog-row-action"
 															        Content="{loc:Localize UI.Beta.InstallStable}"
+															        AutomationProperties.AutomationId="RowInstallStableButton"
 															        AutomationProperties.Name="{loc:Localize UI.Beta.InstallStable}"
 															        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).QuickInstallCommand}"
 															        CommandParameter="{Binding}">
@@ -1335,14 +1340,16 @@
 								BorderBrush="{DynamicResource ModCardBorderBrush}"
 								BorderThickness="1"
 								CornerRadius="6"
-								Click="OnInlineDialogSecondaryClick"/>
+								Click="OnInlineDialogSecondaryClick"
+								AutomationProperties.AutomationId="InlineDialogSecondaryButton"/>
 						<Button Content="{Binding InlineDialogPrimaryButtonText}"
 								MinWidth="100"
 								Padding="10,8"
 								Background="{DynamicResource AccentBrush}"
 								Foreground="{DynamicResource OnAccentTextBrush}"
 								CornerRadius="6"
-								Click="OnInlineDialogPrimaryClick"/>
+								Click="OnInlineDialogPrimaryClick"
+								AutomationProperties.AutomationId="InlineDialogPrimaryButton"/>
 					</StackPanel>
 				</Grid>
 			</Border>
@@ -1598,7 +1605,8 @@
 					<StackPanel Spacing="2">
 						<Button Classes="fab-menu-item"
 								x:Name="PackGroupToggle"
-								Command="{Binding ToggleFabModPackActionsCommand}">
+								Command="{Binding ToggleFabModPackActionsCommand}"
+								AutomationProperties.AutomationId="FabModPacksToggle">
 							<i:Interaction.Behaviors>
 								<behaviors:RippleBehavior/>
 							</i:Interaction.Behaviors>
@@ -1637,7 +1645,8 @@
 								</StackPanel>
 							</Button>
 							<Button Classes="fab-menu-subitem"
-									Command="{Binding ShowModPackManagerCommand}">
+									Command="{Binding ShowModPackManagerCommand}"
+									AutomationProperties.AutomationId="SharedPacksMenuItem">
 								<StackPanel Orientation="Horizontal" Spacing="8">
 									<ic:SymbolIcon Symbol="{x:Static fic:Symbol.CloudArrowUp}" FontSize="16" Foreground="{DynamicResource IconAccentBrush}"/>
 									<TextBlock Text="{loc:Localize ModPacks.Shared.ManageFromLimit}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="190"/>

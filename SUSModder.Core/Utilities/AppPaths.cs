@@ -11,9 +11,18 @@ namespace SUSModder.Core.Utilities
     {
         public const string AppFolderName = "SUSModder";
 
-        public static string Roaming(params string[] parts) => Build(Environment.SpecialFolder.ApplicationData, parts);
+        /// <summary>
+        /// Gdy ustawiona, Roaming i Local leżą w {wartość}\Roaming i {wartość}\Local zamiast w profilu użytkownika.
+        /// Dla testów E2E UI, które uruchamiają prawdziwy exe bez dotykania danych konta (SUS-92).
+        /// </summary>
+        public const string DataRootVariable = "SUSMODDER_DATA_ROOT";
 
-        public static string Local(params string[] parts) => Build(Environment.SpecialFolder.LocalApplicationData, parts);
+        public static string Roaming(params string[] parts) => Build(BaseFolder(Environment.SpecialFolder.ApplicationData), parts);
+
+        public static string Local(params string[] parts) => Build(BaseFolder(Environment.SpecialFolder.LocalApplicationData), parts);
+
+        /// <summary>Katalog Roaming bez "SUSModder" (zwykle %APPDATA%); pusty, gdy system go nie zna.</summary>
+        public static string RoamingBase() => BaseFolder(Environment.SpecialFolder.ApplicationData);
 
         /// <summary>%USERPROFILE%\AppData\LocalLow\Innersloth\Among Us (dane gry), opcjonalnie z dopisanymi segmentami.</summary>
         public static string AmongUsData(params string[] parts) =>
@@ -21,7 +30,15 @@ namespace SUSModder.Core.Utilities
 
         public const string AmongUsLocalLowRelative = @"AppData\LocalLow\Innersloth\Among Us";
 
-        private static string Build(Environment.SpecialFolder root, string[] parts) =>
-            Path.Combine(Path.Combine(Environment.GetFolderPath(root), AppFolderName), Path.Combine(parts));
+        internal static string BaseFolder(Environment.SpecialFolder folder, string? dataRoot = null)
+        {
+            dataRoot ??= Environment.GetEnvironmentVariable(DataRootVariable);
+            if (string.IsNullOrWhiteSpace(dataRoot))
+                return Environment.GetFolderPath(folder);
+            return Path.Combine(dataRoot, folder == Environment.SpecialFolder.ApplicationData ? "Roaming" : "Local");
+        }
+
+        private static string Build(string baseFolder, string[] parts) =>
+            Path.Combine(Path.Combine(baseFolder, AppFolderName), Path.Combine(parts));
     }
 }

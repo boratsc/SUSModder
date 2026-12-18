@@ -109,6 +109,8 @@
 				<ItemsControl.ItemTemplate>
 					<DataTemplate x:DataType="vm:SharedModPackItem">
 						<Border Width="260" MinHeight="140"
+						        AutomationProperties.AutomationId="SharedPackItem"
+						        AutomationProperties.Name="{Binding ModName}"
 								Padding="14"
 								CornerRadius="8"
 								Background="{DynamicResource TertiaryBackgroundBrush}">
@@ -156,6 +158,7 @@
 									</Button>
 									<Button Classes="secondary"
 											Command="{Binding $parent[ItemsControl].DataContext.DeleteCommand}"
+											AutomationProperties.AutomationId="SharedPackDeleteButton"
 											CommandParameter="{Binding}"
 											IsVisible="{Binding CanManage}"
 											IsEnabled="{Binding !IsBusy}">

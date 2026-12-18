@@ -49,6 +49,7 @@ namespace SUSModder.Core.Repositories
                     var configuration = new ConfigurationBuilder()
                         .SetBasePath(Path.GetDirectoryName(appSettingsFilePath) ?? ApplicationPaths.GetApplicationDirectory())
                         .AddJsonFile(Path.GetFileName(appSettingsFilePath), optional: false)
+                        .AddApiV2BaseUrlOverride()
                         .Build();
                     apiClient = new SUSModderApiClient(configuration, new NullConfigRepositoryDiagnostics());
                 }

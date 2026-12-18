@@ -1,0 +1,231 @@
+{
+  "common": [
+    "SUSModder/App.axaml",
+    "SUSModder/App.axaml.cs",
+    "SUSModder/Program.cs",
+    "SUSModder/GlobalUsings.cs",
+    "SUSModder/ViewLocator.cs",
+    "SUSModder/SUSModder.csproj",
+    "SUSModder/app.manifest",
+    "SUSModder/appsettings.json",
+    "SUSModder/ViewModels/MainWindowViewModel.cs",
+    "SUSModder/ViewModels/ViewModelBase.cs",
+    "SUSModder/ViewModels/MainWindowViewModel.Helpers.cs",
+    "SUSModder/ViewModels/MainWindowViewModel.Dialogs.cs",
+    "SUSModder/Styles/**",
+    "SUSModder/Themes/**",
+    "SUSModder/Views/Modal*.cs",
+    "SUSModder/Views/ConfirmDialog.cs",
+    "SUSModder/Views/MessageDialog.cs",
+    "SUSModder/Views/PromptDialog.cs",
+    "SUSModder/Services/DialogHost.cs",
+    "SUSModder/Services/Localization/**",
+    "SUSModder/Localization/*.json",
+    "SUSModder.Core/SUSModder.Core.csproj",
+    "SUSModder.Core/Data/DatabaseService*.cs",
+    "SUSModder.Core/Data/StartupMigrationCoordinator.cs",
+    "SUSModder.Core/Configuration/**",
+    "SUSModder.Core/Api/**",
+    "SUSModder.Core/Utilities/{AppPaths,ApplicationPaths,PathSettings,FileSystemUtilities,OperationRunner,ModOperationReservations,ModsInstallPathGuard,InstallPathWriteHelper}.cs",
+    "SUSModder.Core/Services/{UserSettingsService,ConfigService,InstallationMapManager,ModInstallTransaction}.cs",
+    "*.sln",
+    ".github/workflows/**",
+    "Directory.*",
+    "global.json",
+    "**/.gitignore",
+    "SUSModder.Core/Secrets.cs.example",
+    "SUSModder/Properties/**",
+    "SUSModder/Graphics/**",
+    "SUSModder/Behaviors/**",
+    "SUSModder/Converters/{InverseBoolConverter,ReferenceEqualsMultiConverter,StringNotNullOrEmptyToBoolConverter,StringToBitmapConverter}.cs",
+    "SUSModder/Models/ApiConnectionStatus.cs",
+    "SUSModder/Services/Desktop.cs",
+    "SUSModder/ViewModels/Helpers/{UIDiagnosticsOutput,UIProgressReporter}.cs",
+    "SUSModder.Core/Diagnostics/{BufferingDiagnosticsOutput,DiagnosticsOutputExtensions,FileDiagnosticsOutput,IDiagnosticsOutput}.cs",
+    "SUSModder.Core/Services/Localization/**",
+    "SUSModder.Core/Repositories/ConfigRepository.cs",
+    "SUSModder.Core/Services/UserInteractionService.cs",
+    "SUSModder.Core/Utilities/{IProgressReporter,IUserInteraction,VersionComparison}.cs"
+  ],
+  "areas": {
+    "FirstRun": [
+      "SUSModder/Views/{SplashWindow,LanguageSelectionDialog,PlatformSelectionDialog,AmongUsNotFoundView}*",
+      "SUSModder/ViewModels/{LanguageSelection,PlatformSelection,AmongUsNotFound}ViewModel.cs",
+      "SUSModder/ViewModels/MainWindowViewModel.Initialization.cs",
+      "SUSModder.Core/Data/{DatabaseService.Migration*,MigrationFailureInfo}.cs",
+      "SUSModder.Core/GameIntegration/{AmongUsPathDiscovery,GameLocator}.cs",
+      "SUSModder.Core/Services/DeepLinkIpc.cs"
+    ],
+    "Shell": [
+      "SUSModder/Views/{MainWindow,ToastHost,ToastNotificationView,ConsoleWindow,BulkModeChip}*",
+      "SUSModder/ViewModels/{ToastNotification,ToastService,BrowserSessionState,ChatDockingLayout}.cs",
+      "SUSModder/ViewModels/MainWindowViewModel.{StatusBar,FrontendLayout,InspectorLayout,BrowserSession,IconAssets}.cs",
+      "SUSModder/Services/{SystemTrayService,Seasonal,ConsoleLogger,NotificationBadgeRenderer,ModIconPreloader}.cs",
+      "SUSModder/Controls/SnowOverlay.cs",
+      "SUSModder/Assets/**",
+      "SUSModder/Services/ProjectSupport.cs"
+    ],
+    "Catalog": [
+      "SUSModder/Views/{ModDetailDrawer,ModChangelog*,InfoPanel}*",
+      "SUSModder/Controls/CatalogRow*",
+      "SUSModder/ViewModels/{CatalogBrowser,CatalogRowItem,ModItem,ModItemAdapter,ModChangelogViewModel,GameVersionText}.cs",
+      "SUSModder/ViewModels/MainWindowViewModel.{BrowserFilter,BrowserSort,Favorites,CatalogInspector,InspectorCompat,ModChangelog}.cs",
+      "SUSModder/Services/CompatibilityDisplayHelper.cs",
+      "SUSModder.Core/Services/{CatalogSyncService*,CompatibilityService,CompatibilityMerger,ModChangelogService,ModSecurityScanService}.cs",
+      "SUSModder.Core/Data/{FavoriteModsRepository,ModRepository,CompatibilityCache*,IconAssignmentRepository}.cs",
+      "SUSModder.Core/Api/Models/**",
+      "SUSModder.Core/Data/{CatalogSyncStateRepository,IModRepository}.cs",
+      "SUSModder.Core/Models/{CatalogSyncModels,ChangelogData,CompatibilityInfo,CompatibilityResponse,CompatibilityStatus,FavoriteModsModels,IconAssignmentModels,ModVersionHistory}.cs",
+      "SUSModder.Core/Services/{IconAssetCache,IconAssignmentChanges}.cs",
+      "SUSModder.Core/Utilities/BundledModIconHelper.cs"
+    ],
+    "Install": [
+      "SUSModder/Views/{PostInstall*,VersionSelectionPanel,BulkActionBar,BulkUpdateSummaryDialog,UninstallConfirmDialog}*",
+      "SUSModder/ViewModels/{PostInstall*,VersionSelectionViewModel}*",
+      "SUSModder/ViewModels/MainWindowViewModel.{ModOperations,BulkOperations,BetaVersions,InstallVersionFlyout}.cs",
+      "SUSModder.Core/GameIntegration/{ModManager,FullMod*,ModInstallResult,ModOverlayLayout,ModsStorageCleanupService}.cs",
+      "SUSModder.Core/Services/{ModInstanceInstaller*,ModInstallQueue,ModVersionService,ModVersionPinResolver,*FullModInstanceInstaller,FullModAddonPreservation*}.cs",
+      "SUSModder.Core/Utilities/{ModDownloadUrlBuilder,ModDownloadResolution,Sha256Verifier,SharpCompressExtractor}.cs",
+      "SUSModder.Core/Models/{FullModAddonPreservation,FullModInstallation,InstallationMetadata}.cs",
+      "SUSModder.Core/Services/{InstallTargetBinding,InstalledVersionState}.cs",
+      "SUSModder.Core/Utilities/{DownloadVerificationCodes,IArchiveExtractor}.cs",
+      "SUSModder/Services/{ModInstallTargetResolver,InstallationSilentUserInteraction}.cs",
+      "SUSModder/ViewModels/Helpers/{BulkInstallSummaryRenderer,InstallActivity,OperationTargets}.cs"
+    ],
+    "ModUpdate": [
+      "SUSModder/Views/{UpdateModConfirmDialog,UpdateProgressDialog,NoUpdateDialog,BulkUpdateSummaryDialog}*",
+      "SUSModder/ViewModels/MainWindowViewModel.{Updates,UpdatePreview}.cs",
+      "SUSModder.Core/GameIntegration/ModUpdateChecker.cs",
+      "SUSModder.Core/Services/{ModUpdateManager,ModInstanceUpdateChecker,UpdatePreview*,UpdateTargetRevalidator,StableUpdateTarget,FailedUpdateConfigRollback,ModInstanceInstaller.UpdateRecovery}.cs",
+      "SUSModder.Core/Models/{ModRelease,UpdatePreview,UpdateTargetValidation}.cs",
+      "SUSModder/ViewModels/Helpers/UpdateAddonPresentation.cs"
+    ],
+    "AppUpdate": [
+      "SUSModder/Views/{VelopackUpdateDialog,ChangelogDialog,InfoPanel}*",
+      "SUSModder/ViewModels/MainWindowViewModel.Initialization.cs",
+      "SUSModder.Core/Services/{VelopackUpdateService,VelopackApiSource,ChangelogService,AppVersionInfo}.cs",
+      "SUSModder.Core/Utilities/{AppVersionResolver,RegistryInstaller}.cs",
+      "SUSModder.Bootstrapper/**",
+      "SKRYPTY/Build/**",
+      "SUSModder/version.json",
+      ".release-changelog.txt"
+    ],
+    "Modpacks": [
+      "SUSModder/Views/{ModPackCreator*,ModPackCodeEntry*,ModPackPreview*,ModPackResult*,SharedPacksListView*,PackInstanceCloneDialog}*",
+      "SUSModder/ViewModels/{ModPackWizard/**,ModPackCodeEntryViewModel,ModPackPreviewViewModel,ModPackResultViewModel,SharedModPacksViewModel}.cs",
+      "SUSModder/ViewModels/MainWindowViewModel.{ModPacks,ModPackModals}.cs",
+      "SUSModder.Core/Services/{ModPackService*,ModPackInstaller,ModPackCreateRequestSerializer,DeepLinkService,IModPackService}.cs",
+      "SUSModder.Core/Utilities/{ModPackCodeValidator,PackOwnerTokenStore}.cs",
+      "SUSModder.Core/Models/ModPack.cs",
+      "SUSModder/ViewModels/Helpers/ModPackChangeFormatter.cs"
+    ],
+    "PackInstance": [
+      "SUSModder/Views/PackInstanceDetailDrawer*",
+      "SUSModder/Controls/PackInstancesHintPanel*",
+      "SUSModder/ViewModels/{ModInstanceItem}.cs",
+      "SUSModder/ViewModels/Helpers/ModPackRepair*.cs",
+      "SUSModder/ViewModels/MainWindowViewModel.{ModInstances,ModPackRepair}.cs",
+      "SUSModder.Core/Services/{ModPackInstaller.Repair*,ModInstanceInstaller.Clone,ModInstanceInstaller.RenameTypes,ModPackUpdateChecker,InstanceToModPackMapper,ModInstanceTouConfigService,RepairInstallationMapSaveException}.cs",
+      "SUSModder.Core/Data/{ModInstanceRepository,TouConfigRepository}.cs",
+      "SUSModder.Core/Models/{ModInstance*,ModPackRepairCheckResult,ModPackUpdateInfo}.cs",
+      "SUSModder.Core/Data/IModInstanceRepository.cs",
+      "SUSModder.Core/GameIntegration/RepairSessionCopyGuard.cs"
+    ],
+    "Dll": [
+      "SUSModder/Views/{DllManagementPanel,DllAddonInspector,DllModSelectionView,DllUpdate*}*",
+      "SUSModder/ViewModels/{DllModSelectionViewModel,DllCompatibilityLineItem,DllInstallTargetItem}.cs",
+      "SUSModder/ViewModels/MainWindowViewModel.DllManagement.cs",
+      "SUSModder.Core/Services/{DllModificationService*,DllReleaseResolver,DllUpdateManager,IDllModInstanceInstaller}.cs",
+      "SUSModder.Core/Models/{DllModInstallation,DllUpdateInfo,DllUpdateResult,InstallationMap}.cs"
+    ],
+    "Launch": [
+      "SUSModder/Views/{EpicErrorDialog,EpicErrorLogView,LobbySetDialog}*",
+      "SUSModder/ViewModels/{EpicErrorDialogViewModel,Helpers/OldOverlayLayoutCheck}.cs",
+      "SUSModder/ViewModels/MainWindowViewModel.{GameLaunch,LaunchDiagnostics}.cs",
+      "SUSModder.Core/Diagnostics/{Launch/**,SupportBundleService,AppDiagnostics}.cs",
+      "SUSModder.Core/GameIntegration/{EpicVersionManager.Launch,GameLocator}.cs",
+      "SUSModder.Core/Utilities/SUStatsLaunchChoice.cs",
+      "SUSModder.Core/Configuration/ApiSetManager.cs",
+      "SUSModder.Core/Api/Support/**"
+    ],
+    "Settings": [
+      "SUSModder/Views/{AppSettingsView,FactoryResetConfirmDialog}*",
+      "SUSModder/ViewModels/AppSettingsViewModel.cs",
+      "SUSModder/ViewModels/MainWindowViewModel.AppSettings.cs",
+      "SUSModder.Core/Services/{ApplicationFactoryResetService,UserSettingsService}.cs",
+      "SUSModder.Core/Data/{UserSettingsRepository,UserSettingsConflictException}.cs",
+      "SUSModder.Core/Configuration/{UserSettings,DeveloperModeSettings}.cs",
+      "SUSModder.Core/Data/IUserSettingsRepository.cs",
+      "SUSModder.Core/Services/{TelemetryService,SessionTracker}.cs",
+      "SUSModder.Core/Utilities/{AnonymousUserHash,AnonymousUserHashStore,HardwareIdProvider,IHardwareIdProvider,WindowsHardwareIdProvider}.cs"
+    ],
+    "Discord": [
+      "SUSModder/Views/{RecommendedDiscordsPanel,SUStatsConfigView,SUStatsConfirmDialog}*",
+      "SUSModder/ViewModels/{RecommendedDiscords,DiscordServer,SUStatsConfig}ViewModel.cs",
+      "SUSModder/Services/{OAuthLoopbackListener,OfficialDiscordHub}.cs",
+      "SUSModder/ViewModels/MainWindowViewModel.ExternalActions.cs",
+      "SUSModder.Core/Services/Discord/**",
+      "SUSModder.Core/Configuration/{DiscordFavoritesService,DiscordServerAdapter}.cs",
+      "SUSModder.Core/Data/{DiscordAuthRepository,SustatsCredentialsRepository}.cs",
+      "SUSModder.Core/Models/{AmongTokensResponse,ClairOAuthConfig,DiscordFavoritesResponse,DiscordGuildInfo,DiscordServer,DiscordTokenInfo,SustatsCredentials}.cs",
+      "SUSModder.Core/Data/ISustatsCredentialsRepository.cs",
+      "SUSModder/Services/DiscordIconPreloader.cs"
+    ],
+    "Tools": [
+      "SUSModder/Views/{AdditionalActionsPanel,LobbySetDialog,LoadServerConfig*,ChangePresetNames*}*",
+      "SUSModder/ViewModels/{SavedConfigItem,PresetFileItem}.cs",
+      "SUSModder/ViewModels/MainWindowViewModel.cs",
+      "SUSModder.Core/Utilities/{LobbyUtils,JsonPresets}.cs",
+      "SUSModder.Core/Models/TouConfig.cs",
+      "SUSModder.Core/Data/TouConfigRepository.cs"
+    ],
+    "Chat": [
+      "SUSModder/Views/CommunityChatPanel*",
+      "SUSModder/ViewModels/{CommunityChat*,ChatToastPolicy,ChatDockingLayout}.cs",
+      "SUSModder/Services/CommunityChatEmojiRenderer.cs",
+      "SUSModder.Core/Services/{CommunityChatService*,ICommunityChatService,ChatReadStateStore,ChatRulesStateStore}.cs",
+      "SUSModder.Core/Validators/CommunityChat*.cs",
+      "SUSModder.Core/Models/CommunityChat*.cs"
+    ],
+    "Roles": [
+      "SUSModder/Views/{RolesPanel,RoleDetailDrawer}*",
+      "SUSModder/ViewModels/RolesBrowser.cs",
+      "SUSModder/ViewModels/MainWindowViewModel.Roles.cs",
+      "SUSModder/Services/RolesService.cs",
+      "SUSModder/Models/Role.cs"
+    ],
+    "Epic": [
+      "SUSModder/Views/{EpicAuthDialog,EpicLoginRequiredDialog}*",
+      "SUSModder/ViewModels/EpicAuthDialogViewModel.cs",
+      "SUSModder/ViewModels/Helpers/EpicUserInteractionAdapter.cs",
+      "SUSModder/Services/ILegendaryVersionService.cs",
+      "SUSModder.Core/GameIntegration/{Epic*,Legendary*,IsolatedEpicVersionManager,TrackedLegendaryProcess,ILegendaryVersionProvider}.cs",
+      "SUSModder.Core/Services/EpicFullModInstanceInstaller.cs"
+    ],
+    "Steam": [
+      "SUSModder/Views/SteamQrAuth*",
+      "SUSModder/ViewModels/SteamQrAuthDialogViewModel.cs",
+      "SUSModder/ViewModels/Helpers/{SteamLinks,SteamLoginCheckMessages,SteamQrAuthHelper}.cs",
+      "SUSModder/ViewModels/MainWindowViewModel.SteamHeadlessCheck.cs",
+      "SUSModder.Core/GameIntegration/{Steam/**,SteamVanillaProvider*,VanillaCacheService,AmongUsVersionHelper}.cs",
+      "SUSModder.Core/Services/AmongUsManifestService.cs",
+      "SUSModder.Core/Models/SteamManifestInfo.cs"
+    ],
+    "Storage": [
+      "SUSModder/Views/{StorageOverviewView,StorageOverviewDialog,DirectorySize}*",
+      "SUSModder/ViewModels/StorageOverviewViewModel.cs",
+      "SUSModder/ViewModels/MainWindowViewModel.StorageOverview.cs",
+      "SUSModder.Core/Storage/**"
+    ],
+    "Repair": [
+      "SUSModder/Views/{RepairOptionsPanel,EnvironmentCheck*,Firewall*,HashDisplayDialog}*",
+      "SUSModder/ViewModels/{RepairOption}.cs",
+      "SUSModder/ViewModels/Helpers/{EnvironmentCheck*,FirewallToolPlan}.cs",
+      "SUSModder/ViewModels/MainWindowViewModel.{EnvironmentCheck,ExternalActions}.cs",
+      "SUSModder.Core/Diagnostics/{Environment/**,WindowsSecurityDiagnostics}.cs",
+      "SUSModder.Core/Services/{FirewallRuleService,AntivirusDetectionService}.cs",
+      "SUSModder.Core/Utilities/{FixBlackScreen,CertificateRepairErrorMapper}.cs",
+      "SUSModder/Converters/EnvironmentCheckStatusConverters.cs"
+    ]
+  }
+}
