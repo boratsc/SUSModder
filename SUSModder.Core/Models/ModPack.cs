@@ -208,6 +208,10 @@ namespace SUSModder.Core.Models
         public JsonElement? Metadata { get; set; }
     }
 
+    /// <remarks>
+    /// SUS-98: pola opcjonalne bez wartości nie trafiają do JSON. Backend (Joi optional) przyjmuje brak pola, ale odrzuca
+    /// null ("amongVersion must be a string"), co blokowało zgłoszenie każdego DLL z GitHuba w kreatorze zestawu.
+    /// </remarks>
     public sealed class ModPackCustomGithubModRequest
     {
         [JsonPropertyName("creatorHash")]
@@ -223,16 +227,19 @@ namespace SUSModder.Core.Models
         public string DisplayName { get; set; } = string.Empty;
 
         [JsonPropertyName("version")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Version { get; set; }
 
         /// <summary>Wymagane dla sourceKind=github_full — wersja Among Us pod overlay.</summary>
         [JsonPropertyName("amongVersion")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? AmongVersion { get; set; }
 
         [JsonPropertyName("githubUrl")]
         public string GithubUrl { get; set; } = string.Empty;
 
         [JsonPropertyName("dllInstallPath")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? DllInstallPath { get; set; }
     }
 

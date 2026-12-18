@@ -179,15 +179,15 @@
 		<Style Selector="Button.sidebar-pack-subitem:pointerover">
 			<Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
 		</Style>
-		<Style Selector="Button.sidebar-pack-subitem[Tag=True]">
+		<Style Selector="Button.sidebar-pack-subitem.selected">
 			<Setter Property="Background" Value="{DynamicResource AccentSoftFillBrush}"/>
 			<Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
 		</Style>
-		<Style Selector="Button.sidebar-pack-subitem[Tag=True]:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+		<Style Selector="Button.sidebar-pack-subitem.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
 			<Setter Property="Background" Value="{DynamicResource AccentSoftFillBrush}"/>
 			<Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
 		</Style>
-		<Style Selector="Button.sidebar-pack-subitem[Tag=True]:pressed /template/ ContentPresenter#PART_ContentPresenter">
+		<Style Selector="Button.sidebar-pack-subitem.selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
 			<Setter Property="Background" Value="{DynamicResource AccentSoftFillBrush}"/>
 			<Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
 		</Style>
@@ -459,17 +459,12 @@
 							<ItemsControl ItemsSource="{Binding SidebarPackInstances}">
 								<ItemsControl.ItemTemplate>
 									<DataTemplate x:DataType="vm:ModInstanceItem">
+										<!-- SUS-96: stan zaznaczenia klasą, nie [Tag=True]: selektor po Tag wywracał każdy przycisk z Tag innego typu w oknie. -->
 										<Button Classes="sidebar-item sidebar-pack-subitem"
+												Classes.selected="{Binding IsSidebarSelected}"
 												Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).SelectPackQuickAccessCommand}"
 												CommandParameter="{Binding}"
 												AutomationProperties.Name="{Binding DisplayName}">
-											<!-- Tag = czy ten zestaw jest zaznaczony (Tag=True aktywuje styl sub-itemu) -->
-											<Button.Tag>
-												<MultiBinding Converter="{StaticResource ReferenceEqualsMultiConverter}">
-													<Binding/>
-													<Binding Path="$parent[ItemsControl].((vm:MainWindowViewModel)DataContext).SelectedPackInstance"/>
-												</MultiBinding>
-											</Button.Tag>
 											<TextBlock TextTrimming="CharacterEllipsis">
 												<Run Text="#"/><Run Text="{Binding DisplayName}"/>
 											</TextBlock>

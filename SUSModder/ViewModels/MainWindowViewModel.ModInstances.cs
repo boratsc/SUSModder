@@ -209,6 +209,11 @@ namespace SUSModder.ViewModels
                 if (value != null)
                     ClearOtherSelectionsForPack(value);
 
+                if (_selectedPackInstance != null)
+                    _selectedPackInstance.IsSidebarSelected = false;
+                if (value != null)
+                    value.IsSidebarSelected = true;
+
                 this.RaiseAndSetIfChanged(ref _selectedPackInstance, value);
                 this.RaisePropertyChanged(nameof(IsPackInstanceSelected));
                 this.RaisePropertyChanged(nameof(BreadcrumbSelection));

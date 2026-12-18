@@ -420,6 +420,15 @@ namespace SUSModder.ViewModels
             this.RaisePropertyChanged(nameof(PackStatusBadge));
         }
 
+        private bool _isSidebarSelected;
+
+        /// <summary>Zestaw zaznaczony w panelu bocznym (podpozycja "Moje zestawy" z klasą selected); ustawia MainWindowViewModel.</summary>
+        public bool IsSidebarSelected
+        {
+            get => _isSidebarSelected;
+            set => this.RaiseAndSetIfChanged(ref _isSidebarSelected, value);
+        }
+
         public bool IsBusy
         {
             get => _isBusy;
