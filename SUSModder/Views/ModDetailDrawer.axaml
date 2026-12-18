@@ -298,6 +298,7 @@
 							IsVisible="{Binding IsFullMod}"
 							IsEnabled="{Binding IsInstalling, Converter={x:Static BoolConverters.Not}}"
 							Command="{Binding $parent[local:ModDetailDrawer].DataContext.CreateAndSharePackCommand}"
+							AutomationProperties.AutomationId="ModSharePackButton"
 							ToolTip.Tip="{loc:Localize UI.Packs.CreateAndShare}"
 							AutomationProperties.Name="{loc:Localize UI.Inspector.ActionTiles.Share}">
 						<StackPanel Orientation="Horizontal" Spacing="8">

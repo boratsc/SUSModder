@@ -54,7 +54,8 @@
 						Classes="catalog-detail-secondary"
 						HorizontalAlignment="Center"
 						HorizontalContentAlignment="Center"
-						Command="{Binding EnterModPackCodeCommand}">
+						Command="{Binding EnterModPackCodeCommand}"
+						AutomationProperties.AutomationId="HintEnterPackCodeButton">
 					<TextBlock Text="{loc:Localize ModPacks.EnterCodeMenu}"
 							   TextWrapping="Wrap"
 							   TextAlignment="Center"/>

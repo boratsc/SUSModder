@@ -94,7 +94,8 @@
 			        Foreground="{DynamicResource OnAccentTextBrush}"
 			        BorderThickness="0"
 			        IsEnabled="{Binding IsInstallEnabled}"
-			        Command="{Binding InstallCommand}"/>
+			        Command="{Binding InstallCommand}"
+			        AutomationProperties.AutomationId="PackPreviewInstallButton"/>
 		</StackPanel>
 	</Grid>
 </UserControl>

@@ -23,7 +23,8 @@
 	<Grid Margin="24" RowDefinitions="Auto,Auto,Auto">
 		<StackPanel Grid.Row="0" Spacing="8">
 			<TextBlock Text="{Binding PackCodeLabel}" FontWeight="SemiBold"/>
-			<TextBox Text="{Binding PackCode}" IsReadOnly="True" FontSize="16"/>
+			<TextBox Text="{Binding PackCode}" IsReadOnly="True" FontSize="16"
+			AutomationProperties.AutomationId="PackResultCode"/>
 			<TextBlock Text="{Binding ShareLinkLabel}" FontWeight="SemiBold"/>
 			<TextBox Text="{Binding ShareUrl}" IsReadOnly="True"/>
 		</StackPanel>
@@ -47,6 +48,7 @@
 		        Background="{DynamicResource AccentBrush}"
 		        Foreground="{DynamicResource OnAccentTextBrush}"
 		        BorderThickness="0"
-		        Command="{Binding CloseCommand}"/>
+		        Command="{Binding CloseCommand}"
+		        AutomationProperties.AutomationId="PackResultCloseButton"/>
 	</Grid>
 </UserControl>

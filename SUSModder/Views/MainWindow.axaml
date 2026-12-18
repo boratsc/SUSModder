@@ -446,7 +446,8 @@
 								Classes.active="{Binding IsMyPacksTabActive}"
 								Command="{Binding SelectBrowserTabCommand}"
 								CommandParameter="{x:Static vm:MainWindowViewModel+ModBrowserTab.MyPacks}"
-								AutomationProperties.Name="{loc:Localize UI.Tabs.MyPacks}">
+								AutomationProperties.Name="{loc:Localize UI.Tabs.MyPacks}"
+								AutomationProperties.AutomationId="MyPacksTabButton">
 							<Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
 								<ic:SymbolIcon Symbol="{x:Static fic:Symbol.Layer}" FontSize="18" VerticalAlignment="Center"/>
 								<TextBlock Grid.Column="1" Text="{loc:Localize UI.Tabs.MyPacks}" VerticalAlignment="Center"/>
