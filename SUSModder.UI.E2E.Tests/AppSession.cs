@@ -89,7 +89,9 @@ public sealed class AppSession : IDisposable
         Retry.WhileFalse(() => App.HasExited, timeout ?? TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(500), ignoreException: true);
         var next = Retry.WhileNull(() => Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)).FirstOrDefault(p =>
                     {
-                        try { return p.Id != oldId && string.Equals(p.MainModule?.FileName, exe, StringComparison.OrdinalIgnoreCase); }
+                        // Tylko proces z oknem: Velopack po aktualizacji uruchamia exe na chwilę z argumentami hooków.
+                        try { return p.Id != oldId && p.MainWindowHandle != IntPtr.Zero
+                                     && string.Equals(p.MainModule?.FileName, exe, StringComparison.OrdinalIgnoreCase); }
                         catch { return false; }
                     }),
                 timeout ?? TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(500), ignoreException: true).Result
