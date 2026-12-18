@@ -46,7 +46,7 @@ Funkcje: wybór języka przy pierwszym starcie; wybór platformy (Steam/Epic) z 
 
 | ID | Scenariusz | Warstwa | Przełączniki | Pokrycie dziś |
 |---|---|---|---|---|
-| FirstRun-01 | Czysty profil -> start -> dialog języka -> wybór EN -> dialog platformy -> wybór Steam -> główne okno w EN | U | PL/EN, Steam | częściowo: `UI.E2E FirstRunTests` (wariant PL + Steam, SUS-92) |
+| FirstRun-01 | Czysty profil -> start -> dialog języka -> wybór EN -> dialog platformy -> wybór Steam -> główne okno w EN | U | PL/EN, Steam | `UI.E2E FirstRunTests` (PL i EN, Steam) |
 | FirstRun-02 | Czysty profil -> dialog języka zamknięty bez wyboru -> język domyślny PL | U | PL | brak |
 | FirstRun-03 | Dialog platformy zamknięty bez wyboru -> aplikacja się zamyka | U | - | brak |
 | FirstRun-04 | Pierwszy start z wyborem Epic -> przechodzi do logowania Epic (patrz Epic-01) | U | Epic | brak |
@@ -116,8 +116,8 @@ Funkcje: Zainstaluj (full mod do izolowanej instancji, Steam: kopia vanilli + mo
 
 | ID | Scenariusz | Warstwa | Przełączniki | Pokrycie dziś |
 |---|---|---|---|---|
-| Install-01 | Zainstaluj moda z katalogu -> postęp -> panel sukcesu, mod oznaczony jako zainstalowany, wersja w mapie instalacji | H | Steam/Epic | `ModInstallFlowTests` (atrapa instalatora) |
-| Install-02 | Instalacja Steam na prawdziwym API i CDN: vanilla z 7z + mod -> struktura BepInEx, `Among Us.exe`, brak plików poza katalogiem testowym | U/D | Steam | `ModInstallTests`, `ModExtractionTests` (Core, bez UI) |
+| Install-01 | Zainstaluj moda z katalogu -> postęp -> panel sukcesu, mod oznaczony jako zainstalowany, wersja w mapie instalacji | H | Steam/Epic | `ModInstallFlowTests` (atrapa instalatora), `UI.E2E InstallLifecycleTests` |
+| Install-02 | Instalacja Steam na prawdziwym API i CDN: vanilla z 7z + mod -> struktura BepInEx, `Among Us.exe`, brak plików poza katalogiem testowym | U/D | Steam | `UI.E2E InstallLifecycleTests` (Steam, prawdziwe API i CDN), `ModInstallTests`, `ModExtractionTests` (Core) |
 | Install-03 | Instalacja Epic: nakładka na instalację legendary, mod startuje z pliku Epic | U | Epic | `ModInstallTests` (nakładka plikowa), UI brak |
 | Install-04 | Instalacja przerwana błędem sieci -> panel porażki z zlokalizowanym komunikatem, brak śmieci w katalogu, ponów kończy się sukcesem | H | offline | `ModInstallFlowTests` (Failure_*, Retry) |
 | Install-05 | Zła suma SHA256 pobranego archiwum -> instalacja odrzucona, stara wersja nietknięta | H | - | `Sha256VerifierTests` (Core), UI brak |
@@ -125,7 +125,7 @@ Funkcje: Zainstaluj (full mod do izolowanej instancji, Steam: kopia vanilli + mo
 | Install-07 | "Zainstaluj wybraną wersję" -> panel wersji -> wybór starszej wersji -> instalacja tej wersji, status "przypięta" | H | - | `VersionChangeTransactionTests`, `DllPackPinTests` (częściowo), flyout brak |
 | Install-08 | Flyout historii wersji ładuje się, błąd ładowania pokazuje komunikat, wybór wersji instaluje ją (`InstallVersionFromFlyoutAsync`) | H | - | brak |
 | Install-09 | Mod z dostępną betą -> "Zainstaluj betę" (`InstallAvailableBetaCommand`) -> instalacja bety, badge beta na karcie | H | beta | `Core.Tests/Api/CatalogBetaMappingTests`, `InstallationMapBetaTests` (Core), UI brak |
-| Install-10 | Odinstaluj -> dialog potwierdzenia z nazwą moda; Anuluj/Escape nic nie zmienia; Potwierdź usuwa katalog i czyści konfigurację | H | Steam/Epic | `UninstallFlowTests` |
+| Install-10 | Odinstaluj -> dialog potwierdzenia z nazwą moda; Anuluj/Escape nic nie zmienia; Potwierdź usuwa katalog i czyści konfigurację | H | Steam/Epic | `UninstallFlowTests` (H), `UI.E2E InstallLifecycleTests` (potwierdzenie i usunięcie katalogu) |
 | Install-11 | Odinstalowanie ze ścieżką poza katalogiem modów (korzeń, rodzic, profil użytkownika) -> blokada z komunikatem, pliki nietknięte | H | - | `UninstallFlowTests` (Guard_*), `MainWindowViewModelSmokeTests` |
 | Install-12 | Panel po instalacji: "Uruchom" startuje moda, "Dodaj DLL" otwiera wybór DLL, "Changelog", "Discord Hub"; "nie pokazuj więcej" zapisuje flagę i kolejne instalacje pokazują toast | H | - | `ModInstallFlowTests`, `PostInstallViewsHeadlessTests` |
 | Install-13 | Panel porażki: "Kopiuj log" kopiuje do schowka, "Wsparcie AI" otwiera panel analizy z logiem instalacji | U | - | `PostInstallViewsHeadlessTests` (widok), schowek brak |
@@ -232,7 +232,7 @@ Funkcje: zakładka Dodatki DLL (lista, wyszukiwanie, sortowanie); inspektor DLL 
 |---|---|---|---|---|
 | Dll-01 | Zakładka DLL -> lista z wersjami i statusami; wyszukiwanie zawęża | H | - | `DllManagementPanelHeadlessTests` |
 | Dll-02 | Inspektor DLL: lista zgodnych modów, zaznaczenie celu, "Zastosuj zmiany" -> DLL zainstalowany w wybranym modzie | H | - | `DllManagementPanelHeadlessTests`, `DllManagementPanelBindingTests` |
-| Dll-03 | Instalacja DLL do full moda: plik w `BepInEx/plugins`, wpis w Installation Map, SHA256 zgodny | U/D | Steam/Epic | `DllInstallLifecycleTests`, `DllModDownloadTests` (Core/API) |
+| Dll-03 | Instalacja DLL do full moda: plik w `BepInEx/plugins`, wpis w Installation Map, SHA256 zgodny | U/D | Steam/Epic | `UI.E2E DllInstallTests` (po instalacji, bez podmiany), `DllInstallLifecycleTests`, `DllModDownloadTests` (Core/API) |
 | Dll-04 | Podmieniona treść DLL (zły SHA256) -> odrzucona, stary plik zostaje | D | - | `DllInstallLifecycleTests` |
 | Dll-05 | Odinstalowanie DLL z moda -> plik usunięty, mapa instalacji zaktualizowana, inny mod z tym DLL nietknięty | H/U | - | `DllInstallLifecycleTests`, `DllModificationServiceMapTests` (Core) |
 | Dll-06 | DLL dobrany przez serwer do wersji moda głównego (macierz zgodności) -> po zmianie wersji moda status "do aktualizacji" | H | - | `DllInstanceCompatibilityTests`, `DllReleaseResolverTests` (Core) |
@@ -251,7 +251,7 @@ Funkcje: Uruchom moda (Steam: z katalogu instancji; Epic: przez legendary z izol
 
 | ID | Scenariusz | Warstwa | Przełączniki | Pokrycie dziś |
 |---|---|---|---|---|
-| Launch-01 | Uruchom zainstalowanego moda (Steam) -> proces gry z katalogu instancji, BepInEx ładuje wtyczki, brak panelu błędu | U | Steam | `ModLaunchTests` (vm201, filtr Launch, poza standardowym przebiegiem) |
+| Launch-01 | Uruchom zainstalowanego moda (Steam) -> proces gry z katalogu instancji, BepInEx ładuje wtyczki, brak panelu błędu | U | Steam | `UI.E2E LaunchTests` (Steam), `ModLaunchTests` (Core, vm201) |
 | Launch-02 | Uruchom moda w trybie Epic -> start przez legendary z zalogowanym kontem | U | Epic | brak (wymaga konta Epic) |
 | Launch-03 | "Uruchom" dla moda niezainstalowanego -> komunikat/instalacja, nie crashuje | H | - | `ModInstallFlowTests` (częściowo) |
 | Launch-04 | Gra już działa -> odmowa drugiego startu z komunikatem | U | - | `ModLaunchTests` (guard w skrypcie) |
