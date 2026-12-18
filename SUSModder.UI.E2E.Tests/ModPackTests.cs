@@ -27,6 +27,8 @@ public class ModPackTests
 
         // Koniec instalacji zestawu: instancja z BepInEx na dysku i zestaw na liście "Moje zestawy".
         var instance = Retry.WhileNull(() => ModFlows.FindInstance(session.ModsRoot), TimeSpan.FromMinutes(15), TimeSpan.FromSeconds(2)).Result;
+        // "Zestaw zainstalowany pomyślnie!" w dialogu okna głównego; lista odświeża się po jego zamknięciu.
+        session.WaitForAny("InlineDialogPrimaryButton", TimeSpan.FromMinutes(2)).AsButton().Invoke();
         var listed = Retry.WhileNull(() => main.FindFirstDescendant(cf => cf.ByName(PackName)),
             TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(1), ignoreException: true).Result;
         session.Artifact("uia-after-pack-install.txt", session.DumpAll());
