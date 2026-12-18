@@ -25,10 +25,12 @@ public sealed class AppSession : IDisposable
     public string RunDir { get; }
     public string DataRoot { get; }
 
-    public AppSession(string name, IReadOnlyDictionary<string, string>? environment = null)
+    /// <param name="exe">Inny exe niż SUSMODDER_UI_E2E_EXE (np. zainstalowana aplikacja).</param>
+    /// <param name="isolated">false: prawdziwe dane konta Windows (tylko izolowana VM, np. test instalatora).</param>
+    public AppSession(string name, IReadOnlyDictionary<string, string>? environment = null, string? exe = null, bool isolated = true)
     {
-        var exe = Environment.GetEnvironmentVariable("SUSMODDER_UI_E2E_EXE")
-                  ?? throw new InvalidOperationException("SUSMODDER_UI_E2E_EXE is not set");
+        exe ??= Environment.GetEnvironmentVariable("SUSMODDER_UI_E2E_EXE")
+                ?? throw new InvalidOperationException("SUSMODDER_UI_E2E_EXE is not set");
         var root = Environment.GetEnvironmentVariable("SUSMODDER_UI_E2E_ROOT")
                    ?? Path.Combine(Path.GetTempPath(), "SUSModder-UI-E2E");
         RunDir = Path.Combine(Path.GetFullPath(root), $"{DateTime.UtcNow:yyyyMMdd-HHmmss}-{name}");
@@ -41,8 +43,11 @@ public sealed class AppSession : IDisposable
             throw new InvalidOperationException("SUSModder is already running: close it before UI E2E (single-instance app)");
 
         var psi = new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe)!, UseShellExecute = false };
-        psi.Environment["SUSMODDER_DATA_ROOT"] = DataRoot;
-        psi.Environment["APPDATA"] = roaming; // domyślna ścieżka modów to %APPDATA%\Among Us - Mody (ExpandEnvironmentVariables)
+        if (isolated)
+        {
+            psi.Environment["SUSMODDER_DATA_ROOT"] = DataRoot;
+            psi.Environment["APPDATA"] = roaming; // domyślna ścieżka modów to %APPDATA%\Among Us - Mody (ExpandEnvironmentVariables)
+        }
         foreach (var (key, value) in environment ?? new Dictionary<string, string>())
             psi.Environment[key] = value;
         _startInfo = psi;

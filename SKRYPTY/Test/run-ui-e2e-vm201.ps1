@@ -41,6 +41,7 @@ $inner = @"
 `$env:SUSMODDER_UI_E2E_EXE = '$($exe.FullName)'
 `$env:SUSMODDER_UI_E2E_ROOT = '$Root\runs'
 `$env:DOTNET_NOLOGO = '1'
+$((Get-ChildItem Env:SUSMODDER_* | Where-Object Name -notlike 'SUSMODDER_UI_E2E_EXE' | ForEach-Object { "`$env:$($_.Name) = '$($_.Value)'" }) -join "`n")
 `$env:DOTNET_SKIP_FIRST_TIME_EXPERIENCE = '1'
 dotnet vstest '$dll' $filterArg '/logger:trx;LogFileName=ui-e2e.trx' '/ResultsDirectory:$results'
 exit `$LASTEXITCODE
