@@ -23,7 +23,7 @@ public class EnvironmentCheckTests
         var filled = Retry.WhileFalse(() => Titles().Length >= 3, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(500), ignoreException: true).Result;
         session.Artifact("uia-environment-report.txt", session.DumpAll());
         Assert.True(filled, $"environment report has too few results: {string.Join(" | ", Titles())}");
-        Assert.Empty(session.FindAllAny("ErrorText").Where(e => !e.IsOffscreen && !string.IsNullOrWhiteSpace(e.Name)));
+        Assert.DoesNotContain(session.FindAllAny("ErrorText"), e => !e.IsOffscreen && !string.IsNullOrWhiteSpace(e.Name));
 
         session.WaitForAny("CloseButton").AsButton().Invoke();
         var closed = Retry.WhileTrue(() => session.FindAllAny("ResultsList").Length > 0, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result;

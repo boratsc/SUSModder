@@ -57,7 +57,7 @@ Funkcje: wybór języka przy pierwszym starcie; wybór platformy (Steam/Epic) z 
 | FirstRun-09 | Nie znaleziono Among Us (Steam) -> `AmongUsNotFoundView` -> "Wskaż folder" z poprawnym katalogiem -> vanilla zarejestrowana, lista odświeżona | H | Steam | `AmongUsNotFoundViewHeadlessTests` (widok), brak przepływu startowego |
 | FirstRun-10 | `AmongUsNotFoundView` -> wskazanie katalogu bez `Among Us.exe` -> komunikat błędu, widok zostaje | H | Steam | `AmongUsNotFoundViewHeadlessTests` (częściowo) |
 | FirstRun-11 | `AmongUsNotFoundView` -> zamknięcie bez wyboru -> aplikacja działa bez vanilli, bez zawieszenia | H | Steam | `AmongUsNotFoundViewHeadlessTests` |
-| FirstRun-12 | Uruchomienie drugiej kopii exe -> pierwsze okno wraca na wierzch (także z tray), druga kopia kończy się | U | tray | `DeepLinkIpcMutexTests` (Core), `UI.E2E SingleInstanceTests` (bez tray) |
+| FirstRun-12 | Uruchomienie drugiej kopii exe -> pierwsze okno wraca na wierzch (także z tray), druga kopia kończy się | U | tray | `DeepLinkIpcMutexTests` (Core), `UI.E2E SingleInstanceTests` (bez tray), `UI.E2E TrayTests` (z tray) |
 | FirstRun-13 | Start z argumentem `susmodder://pack/KOD` -> okno podglądu zestawu (patrz Modpacks-12) | U | - | `DeepLinkServiceTests` (Core), UI brak |
 | FirstRun-14 | Pierwszy start po aktualizacji -> jednorazowa propozycja testu środowiska (nie blokuje sprawdzania aktualizacji) | H | - | `EnvironmentCheckFlowTests` (decyzje), okno brak |
 | FirstRun-15 | Wykryto zewnętrzny antywirus -> ostrzeżenie z listą produktów i ścieżką modów, "rozumiem" zapisuje sygnaturę i nie pokazuje ponownie | H | - | `EnvironmentCheckFlowTests` |
@@ -78,8 +78,8 @@ Funkcje: przełączanie panelu bocznego; zakładki Moje zestawy / Katalog / Doda
 | Shell-06 | Pasek statusu: wolne miejsce na dysku modów, zmiana po instalacji moda | H | - | brak |
 | Shell-07 | Toast sukcesu/błędu/info pojawia się, znika po czasie, kliknięcie zamyka | H | - | `ToastViewsHeadlessTests`, `ToastServiceTests` |
 | Shell-08 | Zmiana języka PL -> EN w locie (z ustawień po restarcie) -> wszystkie widoczne etykiety w EN, brak surowych kluczy | H | PL/EN | `LocalizedBindingTests`, `LocalizationKeyUsageTests` |
-| Shell-09 | Tryb dev wyłączony -> konsola niedostępna; włączony -> okno konsoli pokazuje logi i bufor wsteczny | H/U | dev | `ConsoleLogBacklogTests` (bufor), okno brak |
-| Shell-10 | Minimalizacja z włączonym "zwiń do zasobnika" -> okno znika, ikona w tray, pierwszy raz pokazuje dymek, przywrócenie z tray | U | tray | brak |
+| Shell-09 | Tryb dev wyłączony -> konsola niedostępna; włączony -> okno konsoli pokazuje logi i bufor wsteczny | H/U | dev | `ConsoleLogBacklogTests` (bufor), `UI.E2E ConsoleTests` (przełącznik w Zaawansowanych, bez warunku trybu dev) |
+| Shell-10 | Zamknięcie okna (✕) z włączonym "minimalizuj do zasobnika" -> okno znika, proces działa, ikona w tray, pierwszy raz pokazuje dymek, przywrócenie z tray | U | tray | `UI.E2E TrayTests` (bez dymka) |
 | Shell-11 | Tray: menu "szybkie uruchomienie" zawiera ostatnie mody, kliknięcie uruchamia moda (Launch-01) | U | tray | brak (`AppSettingsFlowTests` tylko przełącznik) |
 | Shell-12 | Tray: licznik nieprzeczytanych wiadomości czatu na ikonie, zerowanie po otwarciu czatu | U | tray | `NotificationBadgeRendererTests` (render ikony) |
 | Shell-13 | Okno "Informacje" (`ShowInfoCommand`) -> wersja, linki Discord/e-mail, karta wsparcia, przycisk sprawdzenia aktualizacji | H | PL/EN | `InfoPanelHeadlessTests` |
@@ -104,7 +104,7 @@ Funkcje: lista modów z karty (ikona, nazwa, wersja, status, badge beta/aktualiz
 | Catalog-09 | Szuflada: link VirusTotal (`OpenVirusTotalReportCommand`) widoczny tylko gdy jest wynik skanu | H | - | `ModDetailDrawerHeadlessTests` (widoczność) |
 | Catalog-10 | Szuflada: "Changelog" otwiera okno zmian moda, zamknięcie wraca do szuflady | H | PL/EN | `ModChangelogServiceTests` (Core), UI brak |
 | Catalog-11 | Szuflada: "Skrót" tworzy skrót .lnk na pulpicie uruchamiający moda; błąd tworzenia daje komunikat | U | - | `ModDetailDrawerHeadlessTests` (przycisk), `UI.E2E ShortcutTests` (bez ścieżki błędu) |
-| Catalog-12 | Szuflada: "Otwórz folder" otwiera Eksplorator w katalogu instalacji moda | U | - | brak |
+| Catalog-12 | Szuflada: "Otwórz folder" otwiera Eksplorator w katalogu instalacji moda | U | - | `UI.E2E OpenFolderTests` |
 | Catalog-13 | Podwójne kliknięcie karty zainstalowanego moda -> uruchamia go; niezainstalowanego -> otwiera szczegóły | H | - | `ModInstallFlowTests` (częściowo) |
 | Catalog-14 | Katalog niedostępny (offline) -> lista z lokalnej bazy z oznaczeniem, ponowna synchronizacja po powrocie sieci | H | offline | `CatalogSyncServiceTests` (Core), UI brak |
 | Catalog-15 | Mod bez zgodności z wersją gry w trybie beta Steam -> ostrzeżenie o niezgodności przed instalacją | H | beta, Steam | `CompatibilityLabelTests` |
@@ -128,7 +128,7 @@ Funkcje: Zainstaluj (full mod do izolowanej instancji, Steam: kopia vanilli + mo
 | Install-10 | Odinstaluj -> dialog potwierdzenia z nazwą moda; Anuluj/Escape nic nie zmienia; Potwierdź usuwa katalog i czyści konfigurację | H | Steam/Epic | `UninstallFlowTests` (H), `UI.E2E InstallLifecycleTests` (potwierdzenie i usunięcie katalogu) |
 | Install-11 | Odinstalowanie ze ścieżką poza katalogiem modów (korzeń, rodzic, profil użytkownika) -> blokada z komunikatem, pliki nietknięte | H | - | `UninstallFlowTests` (Guard_*), `MainWindowViewModelSmokeTests` |
 | Install-12 | Panel po instalacji: "Uruchom" startuje moda, "Dodaj DLL" otwiera wybór DLL, "Changelog", "Discord Hub"; "nie pokazuj więcej" zapisuje flagę i kolejne instalacje pokazują toast | H | - | `ModInstallFlowTests`, `PostInstallViewsHeadlessTests` |
-| Install-13 | Panel porażki: "Kopiuj log" kopiuje do schowka, "Wsparcie AI" otwiera panel analizy z logiem instalacji | U | - | `PostInstallViewsHeadlessTests` (widok), schowek brak |
+| Install-13 | Panel porażki: "Kopiuj log" kopiuje do schowka, "Wsparcie AI" otwiera panel analizy z logiem instalacji | U | - | `PostInstallViewsHeadlessTests` (widok), `UI.E2E PostInstallFailureTests` (schowek, otwarcie panelu AI bez analizy) |
 | Install-14 | Dwie operacje na tym samym modzie naraz (instalacja + aktualizacja/odinstalowanie) -> druga odmówiona, karta zablokowana na czas pierwszej | H | - | `OperationGuardWiringTests`, `InstallationConcurrencyWiringTests`, `ModOperationReservationsTests` (Core) |
 | Install-15 | Tryb zbiorczy: włącz chip, zaznacz 3 mody, "Zainstaluj" -> kolejka, pasek pokazuje postęp, podsumowanie z wynikami | H | - | `BulkActionBarHeadlessTests`, `BulkInstallSummaryTests`, `MainWindowViewModelSmokeTests` |
 | Install-16 | Tryb zbiorczy: mieszane zaznaczenie (zainstalowane + nie) -> przyciski i liczniki odpowiadają zaznaczeniu, beta z aktualizacją nie jest oferowana do update | H | beta | `BulkActionBarHeadlessTests` |
@@ -415,7 +415,7 @@ Funkcje: panel "Napraw grę" (`RepairOptionsPanel`): naprawa czarnego ekranu; na
 | Repair-04 | Narzędzie firewall: wybór modów -> utworzenie reguł dla `Among Us.exe` mod -> reguły widoczne w Zaporze; konflikt nazw -> dialog; zgoda UAC | D | - | `FirewallToolPlanTests`, `FirewallRuleServiceTests` (Core), `ModDetailFirewallRulesTests` |
 | Repair-05 | Firewall z szuflady moda ("Reguły firewalla") -> okno z wstępnie wybranym modem | H | - | `ModDetailFirewallRulesTests` |
 | Repair-06 | "Napraw regiony" -> przywrócenie listy regionów -> komunikat | D | - | brak |
-| Repair-07 | "Test środowiska" -> raport z sekcjami (wersja systemu, AV, certyfikaty, firewall, regiony) i propozycjami napraw; zamknięcie raportu z AV zapisuje potwierdzenie | H/U | - | `EnvironmentCheckPresentationTests`, `EnvironmentCheckFlowTests`, `EnvironmentSelfCheckServiceTests` (Core) |
+| Repair-07 | "Test środowiska" -> raport z sekcjami (wersja systemu, AV, certyfikaty, firewall, regiony) i propozycjami napraw; zamknięcie raportu z AV zapisuje potwierdzenie | H/U | - | `EnvironmentCheckPresentationTests`, `EnvironmentCheckFlowTests`, `EnvironmentSelfCheckServiceTests` (Core), `UI.E2E EnvironmentCheckTests` (raport i zamknięcie, bez potwierdzenia AV) |
 | Repair-08 | Wykryty antywirus innej firmy -> raport sugeruje wykluczenie folderu modów; po zmianie sygnatury ostrzeżenie wraca | H | - | `EnvironmentCheckFlowTests`, `AntivirusDetectionServiceTests` (Core) |
 | Repair-09 | Epic wyloguj/zaloguj z panelu (Epic-05) | U | Epic | `RepairOptionsPanelHeadlessTests` |
 | Repair-10 | Każda naprawa nie uruchamia się równolegle z instalacją/aktualizacją (operacja zajęta) | H | - | `OperationGuardWiringTests` (częściowo) |
