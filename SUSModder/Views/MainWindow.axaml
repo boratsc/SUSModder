@@ -1253,7 +1253,7 @@
 										   IsVisible="{Binding !AiSupportPrivacyAccepted}"/>
 								<Button Content="{Binding AiSupportAcceptPrivacyBtn}"
 										IsVisible="{Binding !AiSupportPrivacyAccepted}"
-										Click="OnAiSupportAcceptPrivacyClicked" Classes="accent" Padding="12,6"/>
+										Click="OnAiSupportAcceptPrivacyClicked" AutomationProperties.AutomationId="AiSupportAcceptPrivacyButton" Classes="accent" Padding="12,6"/>
 								<StackPanel IsVisible="{Binding AiSupportPrivacyAccepted}" Spacing="8">
 											<TextBox Text="{Binding AiSupportProblem}" PlaceholderText="{Binding AiSupportProblemPlaceholder}"
 													 AcceptsReturn="True"

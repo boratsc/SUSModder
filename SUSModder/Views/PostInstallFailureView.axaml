@@ -38,7 +38,8 @@
 			        Content="{Binding CloseButton}"/>
 		</StackPanel>
 
-		<Expander Classes="modal-details" Header="{loc:Localize UI.Inspector.Details}">
+		<Expander Classes="modal-details" Header="{loc:Localize UI.Inspector.Details}"
+		          AutomationProperties.AutomationId="PostInstallFailureDetails">
 			<StackPanel Spacing="10" Margin="0,8,0,0">
 				<TextBlock Classes="modal-section-label" Text="{Binding LogLabel}"/>
 
@@ -46,6 +47,7 @@
 					<ScrollViewer HorizontalScrollBarVisibility="Auto"
 					              VerticalScrollBarVisibility="Auto">
 						<TextBox Text="{Binding LogText}"
+						         AutomationProperties.AutomationId="PostInstallFailureLog"
 						         IsReadOnly="True"
 						         AcceptsReturn="True"
 						         TextWrapping="Wrap"
@@ -62,10 +64,12 @@
 				<StackPanel Orientation="Horizontal" Spacing="10">
 					<Button Classes="modal-primary"
 					        Command="{Binding OpenAiSupportCommand}"
+					        AutomationProperties.AutomationId="PostInstallAiSupportButton"
 					        Content="{Binding OpenAiSupportButton}"
 					        FontSize="13" Padding="14,8" MinWidth="0"/>
 					<Button Classes="modal-secondary"
 					        Command="{Binding CopyLogCommand}"
+					        AutomationProperties.AutomationId="PostInstallCopyLogButton"
 					        Content="{Binding CopyLogButton}"
 					        FontSize="13" Padding="14,8" MinWidth="0"/>
 				</StackPanel>

@@ -128,7 +128,7 @@ public sealed class AppSession : IDisposable
     /// Pierwsze uruchomienie: język, platforma, okno główne; odrzuca propozycję testu środowiska.
     /// languageId null: dialog języka zamknięty bez wyboru (jak Alt+F4).
     /// </summary>
-    public Window CompleteFirstRun(string? languageId = "LanguagePolish", string platformId = "PlatformSteam")
+    public Window CompleteFirstRun(string? languageId = "LanguagePolish", string platformId = "PlatformSteam", bool runEnvironmentCheck = false)
     {
         var splash = MainWindow();
         var language = WaitFor(splash, languageId ?? "LanguagePolish", TimeSpan.FromSeconds(60));
@@ -139,7 +139,7 @@ public sealed class AppSession : IDisposable
                        TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(1), ignoreException: true).Result
                    ?? throw new TimeoutException($"MainWindow did not appear\n{DumpAll()}");
         // Po pierwszej konfiguracji aplikacja proponuje test środowiska (EnvironmentCheckProposalDialog).
-        Retry.WhileNull(() => main.FindFirstDescendant(cf => cf.ByAutomationId("SkipButton")),
+        Retry.WhileNull(() => main.FindFirstDescendant(cf => cf.ByAutomationId(runEnvironmentCheck ? "CheckButton" : "SkipButton")),
             TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(500), ignoreException: true).Result?.AsButton().Invoke();
         return main;
     }
@@ -237,6 +237,7 @@ internal static class Native
 {
     public const uint WM_CLOSE = 0x0010;
     public const int SW_MINIMIZE = 6;
+    private const uint CF_UNICODETEXT = 13;
 
     [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "PostMessageW")]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
@@ -249,4 +250,45 @@ internal static class Native
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
     public static extern bool IsIconic(IntPtr hWnd);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    public static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    private static extern bool OpenClipboard(IntPtr hWndNewOwner);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool CloseClipboard();
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool EmptyClipboard();
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetClipboardData(uint format);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern IntPtr GlobalLock(IntPtr hMem);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern bool GlobalUnlock(IntPtr hMem);
+
+    /// <summary>Tekst ze schowka (null: pusty albo zajęty przez inny proces).</summary>
+    public static string? ReadClipboardText() => WithClipboard(() =>
+    {
+        var data = GetClipboardData(CF_UNICODETEXT);
+        if (data == IntPtr.Zero) return null;
+        var ptr = GlobalLock(data);
+        try { return ptr == IntPtr.Zero ? null : System.Runtime.InteropServices.Marshal.PtrToStringUni(ptr); }
+        finally { GlobalUnlock(data); }
+    });
+
+    public static void ClearClipboard() => WithClipboard<object?>(() => { EmptyClipboard(); return null; });
+
+    private static T? WithClipboard<T>(Func<T?> action)
+    {
+        // Schowek otwiera naraz jeden proces: ponawiamy, gdy trzyma go aplikacja.
+        for (var i = 0; i < 50; i++)
+        {
+            if (OpenClipboard(IntPtr.Zero))
+                try { return action(); } finally { CloseClipboard(); }
+            Thread.Sleep(100);
+        }
+        throw new InvalidOperationException("clipboard is locked by another process");
+    }
 }

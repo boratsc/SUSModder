@@ -376,6 +376,7 @@
 									</MenuItem.Icon>
 								</MenuItem>
 								<MenuItem Header="{loc:Localize UI.Buttons.OpenFolder}"
+										  AutomationProperties.AutomationId="ModOpenFolderMenuItem"
 										  IsVisible="{Binding IsInstalled}"
 										  Command="{Binding $parent[local:ModDetailDrawer].DataContext.OpenFolderCommand}">
 									<MenuItem.Icon>
