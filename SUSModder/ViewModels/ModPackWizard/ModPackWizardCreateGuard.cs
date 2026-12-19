@@ -21,6 +21,8 @@ public static class ModPackWizardCreateGuard
             return false;
 
         return errorCode.Equals("PACK_LIMIT_REACHED", StringComparison.OrdinalIgnoreCase)
+            // SUS-95: zestaw z tego klucza idempotencji został usunięty; kolejna próba dostaje nowy klucz.
+            || errorCode.Equals("PACK_DELETED", StringComparison.OrdinalIgnoreCase)
             || errorCode.Equals("INVALID_CREATOR_HASH", StringComparison.OrdinalIgnoreCase)
             || errorCode.Equals("BAD_REQUEST", StringComparison.OrdinalIgnoreCase)
             || errorCode.Equals("BadRequest", StringComparison.OrdinalIgnoreCase)

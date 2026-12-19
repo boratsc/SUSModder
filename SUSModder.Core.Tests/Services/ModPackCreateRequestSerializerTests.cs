@@ -6,6 +6,18 @@ namespace SUSModder.Core.Tests.Services;
 
 public class ModPackCreateRequestSerializerTests
 {
+    // SUS-95: klucz idempotencji trafia do POST, a jego brak nie wysyła pola (stare zachowanie).
+    [Fact]
+    public void ToJson_SendsClientRequestIdOnlyWhenSet()
+    {
+        using var with = JsonDocument.Parse(ModPackCreateRequestSerializer.ToJson(
+            new ModPackCreateRequest { ClientRequestId = "7d9f6c1e-4b2a-4f3e-9a51-2f0c8e6b1d44" }));
+        Assert.Equal("7d9f6c1e-4b2a-4f3e-9a51-2f0c8e6b1d44", with.RootElement.GetProperty("clientRequestId").GetString());
+
+        using var without = JsonDocument.Parse(ModPackCreateRequestSerializer.ToJson(new ModPackCreateRequest()));
+        Assert.False(without.RootElement.TryGetProperty("clientRequestId", out _));
+    }
+
     [Fact]
     public void ToJson_NeverEnablesAbandonedIntegration()
     {

@@ -79,30 +79,46 @@ public class NegativePackTests
     }
 
     [Fact]
-    public async Task CreatePackServerError_UserInformed_NoBlindDuplicate()
+    public async Task CreatePackServerError_RetryWithSameKey_CreatesExactlyOnePack()
     {
         await using var backend = new FaultyBackend().Fail("create-500",
-            r => r.Method == "POST" && FaultyBackend.Path(r).StartsWith("modpacks"), HttpStatusCode.InternalServerError);
-        using var session = new AppSession("neg-pack-create-500", backend.Environment);
-        var main = session.CompleteFirstRun();
-        var spec = PackFixtures.Specs[PackVariant.Current] with { Variant = PackVariant.Current };
+            r => r.Method == "POST" && FaultyBackend.Path(r) == "modpacks", HttpStatusCode.InternalServerError);
+        // Trwały katalog magazynu zestawów: token właściciela zostaje tam, więc zestaw da się potem usunąć (limit 10 na maszynę).
+        string? code = null;
+        try
+        {
+        using (var session = new AppSession("neg-pack-create-500", backend.Environment, dataRoot: Path.Combine(PackFixtures.StoreDir, "data")))
+        {
+            var main = PackFixtures.OpenOrFirstRun(session);
+            var spec = PackFixtures.Specs[PackVariant.Current] with { Variant = PackVariant.Current };
 
-        var code = PackFixtures.RunCreator(session, main, spec, stop: () => session.FindAllAny("RetryButton").Length > 0);
-        session.Artifact("uia-create-error.txt", session.DumpAll());
-        Assert.Null(code);
-        Assert.True(backend.Hits.GetValueOrDefault("create-500") > 0, "pack creation did not go through the fault proxy");
+            Assert.Null(PackFixtures.RunCreator(session, main, spec, stop: () => session.FindAllAny("RetryButton").Length > 0));
+            session.Artifact("uia-create-error.txt", session.DumpAll());
+            Assert.True(backend.Hits.GetValueOrDefault("create-500") > 0, "pack creation did not go through the fault proxy");
+            Assert.NotNull(session.FindAllAny("ErrorText").FirstOrDefault(t => !string.IsNullOrWhiteSpace(t.Name)));
 
-        Assert.NotNull(session.FindAllAny("ErrorText").FirstOrDefault(t => !string.IsNullOrWhiteSpace(t.Name)));
-
-        // Wynik 500 jest niepewny (zestaw mógł powstać): kreator świadomie nie wysyła go drugi raz "w ciemno", także po
-        // "Spróbuj ponownie". Sprawdzamy brak duplikatu; czy "Spróbuj ponownie" ma tu w ogóle być aktywne, to pytanie produktowe.
-        backend.Remove("create-500");
-        var postsBefore = backend.Requests.Count(r => r.StartsWith("POST modpacks", StringComparison.Ordinal));
-        session.WaitForAny("RetryButton").AsButton().Invoke();
-        Thread.Sleep(TimeSpan.FromSeconds(20));
-        session.Artifact("uia-after-retry.txt", session.DumpAll());
-        Assert.Equal(postsBefore, backend.Requests.Count(r => r.StartsWith("POST modpacks", StringComparison.Ordinal)));
-        Assert.NotNull(session.FindAllAny("ErrorText").FirstOrDefault(t => !string.IsNullOrWhiteSpace(t.Name)));
+            // SUS-95: wynik 500 jest niepewny, ale ponowienie idzie z tym samym clientRequestId, więc jest bezpieczne
+            // i ma dokończyć zestaw (jedno nowe POST, kod zestawu na ekranie).
+            backend.Remove("create-500");
+            var postsBefore = backend.Requests.Count(r => r == "POST modpacks");
+            session.WaitForAny("RetryButton").AsButton().Invoke();
+            // Koniec etapu "Wykonanie": "Zakończ" prowadzi do ekranu z kodem zestawu.
+            var finish = Retry.WhileNull(() => session.FindAllAny("PrimaryButton").FirstOrDefault(b => b.IsEnabled && b.Name == "Zakończ"),
+                TimeSpan.FromMinutes(3), TimeSpan.FromSeconds(1), ignoreException: true).Result;
+            finish?.AsButton().Invoke();
+            var result = Retry.WhileNull(() => session.FindAllAny("PackResultCode").FirstOrDefault(), TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(1), ignoreException: true).Result;
+            session.Artifact("uia-after-retry.txt", session.DumpAll());
+            Assert.NotNull(result);
+            code = result!.AsTextBox().Text;
+            Assert.Equal(postsBefore + 1, backend.Requests.Count(r => r == "POST modpacks"));
+            session.FindAllAny("PackResultCloseButton").FirstOrDefault()?.AsButton().Invoke();
+        }
+        }
+        finally
+        {
+            // Tylko utworzony tu zestaw: bez kodu sprzątanie bez filtra usunęłoby też stałe zestawy magazynu.
+            if (code != null) PackFixtures.CleanupSharedTestPacks(onlyCode: code);
+        }
     }
 
     private static void EnterCode(AppSession session, AutomationElement main, string code)

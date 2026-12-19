@@ -30,6 +30,7 @@ internal static class ModPackCreateRequestSerializer
             DllMods = request.DllMods,
             TouConfig = request.TouConfig,
             Metadata = request.Metadata,
+            ClientRequestId = request.ClientRequestId,
             // ownerToken wymaga DPAPI (Windows); inne platformy tworzą paczki legacy.
             OwnershipMode = OperatingSystem.IsWindows() ? "ownerToken" : null
         };
@@ -51,5 +52,6 @@ internal static class ModPackCreateRequestSerializer
         public JsonElement? TouConfig { get; set; }
         public JsonElement? Metadata { get; set; }
         public string? OwnershipMode { get; set; }
+        public string? ClientRequestId { get; set; }
     }
 }

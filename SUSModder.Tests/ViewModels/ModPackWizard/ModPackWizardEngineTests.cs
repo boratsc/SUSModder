@@ -61,16 +61,41 @@ public class ModPackWizardEngineTests
             engine.Stages.Single(stage => stage.Id == ModPackWizardStageId.CreateSharePack).State);
     }
 
+    // SUS-95: po niepewnym wyniku ponowienie jest dozwolone, bo idzie z tym samym kluczem idempotencji.
     [Fact]
-    public void UncertainCreateRemainsBlockedAfterRestartingExecution()
+    public void UncertainCreate_RetryAllowedWithTheSameRequestId_EvenAfterRestartingExecution()
     {
-        var engine = new ModPackWizardEngine(ModPackWizardEntryMode.CreateAndShare, "steam")
-        {
-            RequiresDuplicateProbeBeforeRetry = true
-        };
+        var engine = new ModPackWizardEngine(ModPackWizardEntryMode.CreateAndShare, "steam");
+        var first = engine.NextShareClientRequestId();
+        engine.RequiresDuplicateProbeBeforeRetry = true; // POST zakończony niepewnie
+
+        engine.StartExecution();
+
+        Assert.True(engine.CanSubmitNewShareRequest);
+        Assert.True(engine.RequiresDuplicateProbeBeforeRetry);
+        Assert.Equal(first, engine.NextShareClientRequestId());
+        Assert.True(Guid.TryParse(first, out _));
+    }
+
+    [Fact]
+    public void DefiniteOutcome_NextAttemptGetsANewRequestId()
+    {
+        var engine = new ModPackWizardEngine(ModPackWizardEntryMode.CreateAndShare, "steam");
+        var first = engine.NextShareClientRequestId();
+        engine.RequiresDuplicateProbeBeforeRetry = false; // np. PACK_LIMIT_REACHED
+
+        Assert.NotEqual(first, engine.NextShareClientRequestId());
+    }
+
+    [Fact]
+    public void KnownPackCreatedOnServer_UncertainRetryStillAllowed_ButCertainResultIsNot()
+    {
+        var engine = new ModPackWizardEngine(ModPackWizardEntryMode.CreateAndShare, "steam") { PendingSharePackCode = "KNOWN" };
         engine.StartExecution();
         Assert.False(engine.CanSubmitNewShareRequest);
-        Assert.True(engine.RequiresDuplicateProbeBeforeRetry);
+
+        engine.RequiresDuplicateProbeBeforeRetry = true;
+        Assert.True(engine.CanSubmitNewShareRequest);
     }
 
     // ── Kolejność kroków ─────────────────────────────────────────────────

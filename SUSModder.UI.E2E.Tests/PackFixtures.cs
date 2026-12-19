@@ -38,7 +38,7 @@ public static class PackFixtures
     /// runner): codes.json z kodami i katalog danych aplikacji z tokenami właściciela, żeby odnawiany zestaw dało się usunąć.
     /// Backend liczy twórcę po maszynie i dopuszcza 10 aktywnych zestawów, a zestawy wygasają po 30 dniach.
     /// </summary>
-    private static string StoreDir => Environment.GetEnvironmentVariable("SUSMODDER_UI_E2E_PACK_STORE")
+    internal static string StoreDir => Environment.GetEnvironmentVariable("SUSMODDER_UI_E2E_PACK_STORE")
         ?? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(Environment.GetEnvironmentVariable("SUSMODDER_UI_E2E_ROOT")
                                                                ?? Path.Combine(Path.GetTempPath(), "SUSModder-UI-E2E")))!, "pack-fixtures");
 
@@ -87,7 +87,7 @@ public static class PackFixtures
         return RunCreator(session, main, spec)!;
     }
 
-    private static AutomationElement OpenOrFirstRun(AppSession session) =>
+    internal static AutomationElement OpenOrFirstRun(AppSession session) =>
         Directory.Exists(Path.Combine(session.DataRoot, "Roaming", "SUSModder"))
             ? Retry.WhileNull(() => session.TopLevelWindows().FirstOrDefault(w => w.ClassName == "MainWindow"),
                   TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(1), ignoreException: true).Result
