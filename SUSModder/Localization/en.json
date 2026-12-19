@@ -1721,7 +1721,7 @@
       "Finish": "Finish", "Change": "Change", "Stop": "Stop", "Retry": "Try again", "Resume": "Resume",
       "OutOfCatalog": "Outside the catalog", "TtlQuestion": "How long can friends download this pack?",
       "TtlMeaning": "Expiry applies to the sharing link, not to how long the pack works on your disk.",
-      "CreateUncertain": "Pack creation on the server could not be confirmed. Check your shared packs before retrying — a second copy is not created automatically.",
+      "CreateUncertain": "Pack creation on the server could not be confirmed. Click \"Try again\": if the pack was already created you will get its code, and no second copy is made.",
       "Stopped": "The wizard was stopped. Created items remain — check My packs.", "StoppedTitle": "Wizard stopped",
       "StoppedWithCode": "The pack was created on the server (code {0}), but sharing was not finalized. Resume it in the wizard or remove it from your shared packs.",
       "Step": {

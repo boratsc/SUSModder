@@ -222,6 +222,12 @@ namespace SUSModder.Core.Models
         /// Opcjonalne metadane paczki (np. amongVersion dla custom full z GitHuba).
         /// </summary>
         public JsonElement? Metadata { get; set; }
+
+        /// <summary>
+        /// SUS-95: klucz idempotencji (GUID). Backend przy powtórzeniu z tym samym kluczem oddaje
+        /// zestaw utworzony wcześniej razem z tokenem właściciela, zamiast tworzyć duplikat.
+        /// </summary>
+        public string? ClientRequestId { get; set; }
     }
 
     /// <remarks>

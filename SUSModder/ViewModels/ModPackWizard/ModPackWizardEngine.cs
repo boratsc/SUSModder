@@ -666,9 +666,28 @@ public sealed class ModPackWizardEngine
     /// </summary>
     public bool OwnerTokenWriteLost { get; set; }
 
-    /// <summary>Błąd siatki: niepewne utworzenie — trzeba zweryfikować listę przed ponowieniem.</summary>
+    /// <summary>
+    /// Niepewny wynik utworzenia (sieć, 5xx, przerwanie): ponowienie musi iść z tym samym
+    /// <see cref="ShareClientRequestId"/>, żeby serwer oddał już utworzony zestaw zamiast duplikatu.
+    /// </summary>
     public bool RequiresDuplicateProbeBeforeRetry { get; set; }
-    public bool CanSubmitNewShareRequest => !RequiresDuplicateProbeBeforeRetry && !PackAlreadyCreatedOnServer;
+
+    // SUS-95: po niepewnym wyniku ponowienie jest bezpieczne, bo idzie z tym samym kluczem idempotencji.
+    public bool CanSubmitNewShareRequest => RequiresDuplicateProbeBeforeRetry || !PackAlreadyCreatedOnServer;
+
+    /// <summary>SUS-95: klucz idempotencji ostatniego POST /modpacks.</summary>
+    public string? ShareClientRequestId { get; private set; }
+
+    /// <summary>
+    /// Ten sam klucz przy ponowieniu po niepewnym wyniku, nowy przy każdej nowej próbie
+    /// (po pewnym odrzuceniu treść żądania mogła się zmienić).
+    /// </summary>
+    public string NextShareClientRequestId()
+    {
+        if (!RequiresDuplicateProbeBeforeRetry || ShareClientRequestId == null)
+            ShareClientRequestId = Guid.NewGuid().ToString("D");
+        return ShareClientRequestId;
+    }
 
     public IReadOnlyList<ModPackWizardStage> PlanStages()
     {

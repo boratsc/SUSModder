@@ -1721,7 +1721,7 @@
       "Finish": "Zakończ", "Change": "Zmień", "Stop": "Zatrzymaj", "Retry": "Spróbuj ponownie", "Resume": "Wznów",
       "OutOfCatalog": "Spoza katalogu", "TtlQuestion": "Jak długo znajomi mogą pobrać zestaw?",
       "TtlMeaning": "Ważność dotyczy linku udostępnienia, nie czasu działania zestawu na Twoim dysku.",
-      "CreateUncertain": "Nie udało się potwierdzić utworzenia zestawu na serwerze. Sprawdź listę udostępnionych zestawów przed ponowieniem — nie tworzymy drugiej kopii w ciemno.",
+      "CreateUncertain": "Nie udało się potwierdzić utworzenia zestawu na serwerze. Kliknij \"Spróbuj ponownie\": jeśli zestaw już powstał, dostaniesz jego kod, a druga kopia nie zostanie utworzona.",
       "Stopped": "Zatrzymano kreator. Utworzone elementy pozostają — sprawdź listę „Moje zestawy”.",
       "StoppedTitle": "Kreator zatrzymany",
       "StoppedWithCode": "Zestaw powstał na serwerze (kod {0}), ale udostępnienie nie zostało sfinalizowane. Możesz wznowić je w kreatorze lub usunąć wśród udostępnionych zestawów.",

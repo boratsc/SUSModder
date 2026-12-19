@@ -1985,12 +1985,13 @@ public partial class ModPackCreatorView : UserControl
 
         if (!Engine.CanSubmitNewShareRequest)
         {
-            // Listing is not an idempotency guarantee: delayed visibility or same-name packs are ambiguous.
+            // Zestaw już znany i wynik pewny: nie wysyłamy drugiego POST.
             Engine.SetStageFailed(ModPackWizardStageId.CreateSharePack, _loc.Get("ModPacks.Wizard.CreateUncertain"));
             ShowError(_loc.Get("ModPacks.Wizard.CreateUncertain"));
             return false;
         }
 
+        request.ClientRequestId = Engine.NextShareClientRequestId();
         // Also covers cancellation/exception after the server accepted a POST.
         Engine.RequiresDuplicateProbeBeforeRetry = true;
         var result = await _modPackService.CreatePackAsync(request, ct);
