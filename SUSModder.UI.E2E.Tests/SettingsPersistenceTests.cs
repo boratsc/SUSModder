@@ -15,7 +15,7 @@ public class SettingsPersistenceTests
         using var session = new AppSession("settings-persistence");
         var main = session.CompleteFirstRun();
 
-        session.WaitFor(main, "SettingsSidebarButton").AsButton().Invoke();
+        ModFlows.OpenSettingsAdvanced(session, main); // telemetria jest w sekcji "Zaawansowane"
         var expected = new Dictionary<string, ToggleState>();
         foreach (var id in Toggles)
         {
@@ -27,7 +27,7 @@ public class SettingsPersistenceTests
         Thread.Sleep(2000); // zapis do pliku ustawień kończy się po kliknięciu, zanim restart zamknie proces
 
         main = session.Restart();
-        session.WaitFor(main, "SettingsSidebarButton").AsButton().Invoke();
+        ModFlows.OpenSettingsAdvanced(session, main); // telemetria jest w sekcji "Zaawansowane"
         var actual = Toggles.ToDictionary(id => id, id => session.WaitForAny(id).AsToggleButton().ToggleState);
         session.Artifact("uia-settings-after-restart.txt", session.DumpAll());
         Assert.Equal(expected, actual);
