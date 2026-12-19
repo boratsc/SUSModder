@@ -14,12 +14,16 @@ public class EnvironmentCheckTests
         using var session = new AppSession("environment-check");
         session.CompleteFirstRun(runEnvironmentCheck: true);
 
-        var results = session.WaitForAny("ResultsList", TimeSpan.FromMinutes(3));
-        string[] Titles() => results.FindAllDescendants(cf => cf.ByControlType(ControlType.Text))
+        // Koniec sprawdzania: znacznik czasu. Wyniki bez problemów są w zwiniętym "Pokaż pozostałe szczegóły".
+        session.WaitForAny("TimestampText", TimeSpan.FromMinutes(3));
+        session.FindAllAny("RestExpander").FirstOrDefault()?.FindFirstDescendant(cf => cf.ByAutomationId("ExpanderHeader"))?.AsToggleButton().Toggle();
+        string[] Titles() => session.FindAllAny("ResultsList").Concat(session.FindAllAny("RestList"))
+            .SelectMany(l => l.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)))
             .Select(t => t.Name).Where(n => !string.IsNullOrWhiteSpace(n)).ToArray();
-        var filled = Retry.WhileFalse(() => Titles().Length >= 3, TimeSpan.FromMinutes(3), TimeSpan.FromSeconds(1), ignoreException: true).Result;
+        var filled = Retry.WhileFalse(() => Titles().Length >= 3, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(500), ignoreException: true).Result;
         session.Artifact("uia-environment-report.txt", session.DumpAll());
         Assert.True(filled, $"environment report has too few results: {string.Join(" | ", Titles())}");
+        Assert.Empty(session.FindAllAny("ErrorText").Where(e => !e.IsOffscreen && !string.IsNullOrWhiteSpace(e.Name)));
 
         session.WaitForAny("CloseButton").AsButton().Invoke();
         var closed = Retry.WhileTrue(() => session.FindAllAny("ResultsList").Length > 0, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result;

@@ -18,9 +18,13 @@ public class TrayTests
         var main = session.CompleteFirstRun();
         session.WaitFor(main, "SettingsSidebarButton").AsButton().Invoke();
         var tray = session.WaitForAny("SettingsMinimizeToTrayToggle").AsToggleButton();
-        if (tray.ToggleState != ToggleState.On) tray.Toggle();
-        session.WaitForAny("SettingsSaveButton").AsButton().Invoke();
-        Thread.Sleep(2000); // zamknięcie okna czyta ustawienie z pliku
+        // Zasobnik jest domyślnie włączony; zapis tylko po zmianie ("Zapisz" bez zmian jest nieaktywne).
+        if (tray.ToggleState != ToggleState.On)
+        {
+            tray.Toggle();
+            session.WaitForAny("SettingsSaveButton").AsButton().Invoke();
+            Thread.Sleep(2000); // zamknięcie okna czyta ustawienie z pliku
+        }
 
         var handle = main.Properties.NativeWindowHandle.Value;
         AppSession.CloseWindowOf(main);
