@@ -596,6 +596,7 @@
 								Command="{Binding ToggleFavoritesFilterCommand}"
 								IsVisible="{Binding IsMyPacksTab, Converter={x:Static BoolConverters.Not}}"
 								AutomationProperties.Name="{loc:Localize UI.Favorites.Filter}"
+								AutomationProperties.AutomationId="BrowserFavoritesFilter"
 								ToolTip.Tip="{loc:Localize UI.Favorites.Filter}">
 							<ic:SymbolIcon Symbol="{x:Static fic:Symbol.Star}" FontSize="18"/>
 						</Button>

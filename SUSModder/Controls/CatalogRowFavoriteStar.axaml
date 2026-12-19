@@ -11,7 +11,8 @@
 					  Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ToggleFavoriteCommand}"
 					  CommandParameter="{Binding}"
 					  ToolTip.Tip="{loc:Localize UI.Favorites.Toggle}"
-					  AutomationProperties.Name="{loc:Localize UI.Favorites.Toggle}">
+					  AutomationProperties.Name="{loc:Localize UI.Favorites.Toggle}"
+					  AutomationProperties.AutomationId="RowFavoriteStar">
 			<ToggleButton.IsVisible>
 				<MultiBinding Converter="{x:Static BoolConverters.And}">
 					<Binding Path="CanFavorite"/>

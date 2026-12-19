@@ -159,6 +159,7 @@
 									<TextBlock Classes="settings-desc" Text="{local:Localize Settings.SystemTray.MinimizeToTray.Description}"/>
 								</StackPanel>
 								<ToggleSwitch Grid.Column="1"
+											  AutomationProperties.AutomationId="SettingsMinimizeToTrayToggle"
 											  IsChecked="{Binding MinimizeToTray}"
 											  OnContent="{local:Localize Settings.Advanced.DeveloperMode.OnContent}"
 											  OffContent="{local:Localize Settings.Advanced.DeveloperMode.OffContent}"
@@ -441,6 +442,7 @@
 												   TextWrapping="Wrap"/>
 									</StackPanel>
 									<ToggleSwitch Grid.Column="1"
+												  AutomationProperties.AutomationId="SettingsTelemetryToggle"
 												  IsChecked="{Binding TelemetryEnabled}"
 												  OnContent="{local:Localize Settings.Privacy.Telemetry.OnContent}"
 												  OffContent="{local:Localize Settings.Privacy.Telemetry.OffContent}"

@@ -47,8 +47,8 @@ Funkcje: wybór języka przy pierwszym starcie; wybór platformy (Steam/Epic) z 
 | ID | Scenariusz | Warstwa | Przełączniki | Pokrycie dziś |
 |---|---|---|---|---|
 | FirstRun-01 | Czysty profil -> start -> dialog języka -> wybór EN -> dialog platformy -> wybór Steam -> główne okno w EN | U | PL/EN, Steam | `UI.E2E FirstRunTests` (PL i EN, Steam) |
-| FirstRun-02 | Czysty profil -> dialog języka zamknięty bez wyboru -> język domyślny PL | U | PL | brak |
-| FirstRun-03 | Dialog platformy zamknięty bez wyboru -> aplikacja się zamyka | U | - | brak |
+| FirstRun-02 | Czysty profil -> dialog języka zamknięty bez wyboru -> język domyślny PL | U | PL | `UI.E2E FirstRunTests` |
+| FirstRun-03 | Dialog platformy zamknięty bez wyboru -> aplikacja się zamyka | U | - | `UI.E2E FirstRunTests` |
 | FirstRun-04 | Pierwszy start z wyborem Epic -> przechodzi do logowania Epic (patrz Epic-01) | U | Epic | brak |
 | FirstRun-05 | Start po resecie fabrycznym -> flaga wymusza onboarding (język i platforma pytane ponownie), dane właścicielskie tokenów paczek zostają | D | PL/EN | `FactoryResetFlowTests` (tylko logika, bez prawdziwego restartu) |
 | FirstRun-06 | Splash pokazuje postęp, po załadowaniu znika i pojawia się główne okno z listą modów | U | PL/EN | brak |
@@ -57,7 +57,7 @@ Funkcje: wybór języka przy pierwszym starcie; wybór platformy (Steam/Epic) z 
 | FirstRun-09 | Nie znaleziono Among Us (Steam) -> `AmongUsNotFoundView` -> "Wskaż folder" z poprawnym katalogiem -> vanilla zarejestrowana, lista odświeżona | H | Steam | `AmongUsNotFoundViewHeadlessTests` (widok), brak przepływu startowego |
 | FirstRun-10 | `AmongUsNotFoundView` -> wskazanie katalogu bez `Among Us.exe` -> komunikat błędu, widok zostaje | H | Steam | `AmongUsNotFoundViewHeadlessTests` (częściowo) |
 | FirstRun-11 | `AmongUsNotFoundView` -> zamknięcie bez wyboru -> aplikacja działa bez vanilli, bez zawieszenia | H | Steam | `AmongUsNotFoundViewHeadlessTests` |
-| FirstRun-12 | Uruchomienie drugiej kopii exe -> pierwsze okno wraca na wierzch (także z tray), druga kopia kończy się | U | tray | `DeepLinkIpcMutexTests` (Core) |
+| FirstRun-12 | Uruchomienie drugiej kopii exe -> pierwsze okno wraca na wierzch (także z tray), druga kopia kończy się | U | tray | `DeepLinkIpcMutexTests` (Core), `UI.E2E SingleInstanceTests` (bez tray) |
 | FirstRun-13 | Start z argumentem `susmodder://pack/KOD` -> okno podglądu zestawu (patrz Modpacks-12) | U | - | `DeepLinkServiceTests` (Core), UI brak |
 | FirstRun-14 | Pierwszy start po aktualizacji -> jednorazowa propozycja testu środowiska (nie blokuje sprawdzania aktualizacji) | H | - | `EnvironmentCheckFlowTests` (decyzje), okno brak |
 | FirstRun-15 | Wykryto zewnętrzny antywirus -> ostrzeżenie z listą produktów i ścieżką modów, "rozumiem" zapisuje sygnaturę i nie pokazuje ponownie | H | - | `EnvironmentCheckFlowTests` |
@@ -95,7 +95,7 @@ Funkcje: lista modów z karty (ikona, nazwa, wersja, status, badge beta/aktualiz
 |---|---|---|---|---|
 | Catalog-01 | Zakładka Katalog -> lista modów z katalogu z poprawnym statusem (zainstalowany / nie / aktualizacja) | H | Steam/Epic | `ModPresentationTests`, `CatalogRowHeadlessTests` |
 | Catalog-02 | Wyszukiwanie po fragmencie nazwy -> lista zawęża się, brak wyników pokazuje stan pusty z "wyczyść filtry" | H | PL/EN | `CatalogSearchMatchTests`, `BrowserFilterFavoritesHeadlessTests` |
-| Catalog-03 | Gwiazdka na karcie -> mod w ulubionych, filtr "tylko ulubione" pokazuje tylko jego, ulubione zostają po restarcie | H/U | - | `BrowserFilterFavoritesHeadlessTests`, `FavoriteModsRepositoryTests` (Core) |
+| Catalog-03 | Gwiazdka na karcie -> mod w ulubionych, filtr "tylko ulubione" pokazuje tylko jego, ulubione zostają po restarcie | H/U | - | `BrowserFilterFavoritesHeadlessTests`, `FavoriteModsRepositoryTests` (Core), `UI.E2E FavoritesTests` |
 | Catalog-04 | `ClearBrowserFiltersCommand` -> czyści wyszukiwanie i filtr ulubionych | H | - | `BrowserFilterFavoritesHeadlessTests` |
 | Catalog-05 | Sortowanie: cztery opcje -> poprawna kolejność, zaznaczenie wybranej opcji w menu, wybór moda zostaje zaznaczony po zmianie sortowania | H | - | `ModListSortTests`, `SortChangeSelectionTests` |
 | Catalog-06 | Kliknięcie karty -> szuflada szczegółów: opis, wersja, data, repozytorium, typ | H | PL/EN | `ModDetailDrawerHeadlessTests` |
@@ -103,7 +103,7 @@ Funkcje: lista modów z karty (ikona, nazwa, wersja, status, badge beta/aktualiz
 | Catalog-08 | Szuflada: lista zgodnych DLL i przejście do inspektora DLL (`OpenDllAddonFromCatalogCommand`) | H | - | `CatalogRowTemplateBindingTests` (tylko binding) |
 | Catalog-09 | Szuflada: link VirusTotal (`OpenVirusTotalReportCommand`) widoczny tylko gdy jest wynik skanu | H | - | `ModDetailDrawerHeadlessTests` (widoczność) |
 | Catalog-10 | Szuflada: "Changelog" otwiera okno zmian moda, zamknięcie wraca do szuflady | H | PL/EN | `ModChangelogServiceTests` (Core), UI brak |
-| Catalog-11 | Szuflada: "Skrót" tworzy skrót .lnk na pulpicie uruchamiający moda; błąd tworzenia daje komunikat | U | - | `ModDetailDrawerHeadlessTests` (przycisk), skrót brak |
+| Catalog-11 | Szuflada: "Skrót" tworzy skrót .lnk na pulpicie uruchamiający moda; błąd tworzenia daje komunikat | U | - | `ModDetailDrawerHeadlessTests` (przycisk), `UI.E2E ShortcutTests` (bez ścieżki błędu) |
 | Catalog-12 | Szuflada: "Otwórz folder" otwiera Eksplorator w katalogu instalacji moda | U | - | brak |
 | Catalog-13 | Podwójne kliknięcie karty zainstalowanego moda -> uruchamia go; niezainstalowanego -> otwiera szczegóły | H | - | `ModInstallFlowTests` (częściowo) |
 | Catalog-14 | Katalog niedostępny (offline) -> lista z lokalnej bazy z oznaczeniem, ponowna synchronizacja po powrocie sieci | H | offline | `CatalogSyncServiceTests` (Core), UI brak |
@@ -275,7 +275,7 @@ Funkcje: okno ustawień (zapis, anuluj, domyślne, znacznik niezapisanych zmian)
 | ID | Scenariusz | Warstwa | Przełączniki | Pokrycie dziś |
 |---|---|---|---|---|
 | Settings-01 | Otwarcie ustawień ładuje zapisane wartości; zmiana pola oznacza niezapisane, cofnięcie zdejmuje znacznik | H | PL/EN | `AppSettingsFlowTests` |
-| Settings-02 | Zapis przełączników (telemetria, tray, dev, kotwiczenie czatu) -> trwałe po restarcie | H/U | tray, dev | `AppSettingsFlowTests` |
+| Settings-02 | Zapis przełączników (telemetria, tray, dev, kotwiczenie czatu) -> trwałe po restarcie | H/U | tray, dev | `AppSettingsFlowTests`, `UI.E2E SettingsPersistenceTests` (tray, telemetria) |
 | Settings-03 | Zmiana ścieżki modów: nowy katalog tworzony i zapisany; pusta ścieżka odrzucona; podczas trwającej instalacji zapis odrzucony | H | - | `AppSettingsFlowTests` (Save_NewModsFolder, Blank, WhileInstall), `ModsPathPickerLocalizationTests` |
 | Settings-04 | Zmiana ścieżki modów -> lista modów przeładowana z nową ścieżką, stare instalacje nietknięte | H | - | `AppSettingsFlowTests` (częściowo) |
 | Settings-05 | "Przeglądaj" otwiera systemowy wybór folderu, wybrany katalog trafia do pola | U | - | brak |

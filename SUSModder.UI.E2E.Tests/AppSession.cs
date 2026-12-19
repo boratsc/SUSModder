@@ -124,11 +124,16 @@ public sealed class AppSession : IDisposable
     /// <summary>Domyślna ścieżka modów aplikacji (%APPDATA%\Among Us - Mody), przekierowana do katalogu przebiegu.</summary>
     public string ModsRoot => Path.Combine(DataRoot, "Roaming", "Among Us - Mody");
 
-    /// <summary>Pierwsze uruchomienie: język, platforma, okno główne; odrzuca propozycję testu środowiska.</summary>
-    public Window CompleteFirstRun(string languageId = "LanguagePolish", string platformId = "PlatformSteam")
+    /// <summary>
+    /// Pierwsze uruchomienie: język, platforma, okno główne; odrzuca propozycję testu środowiska.
+    /// languageId null: dialog języka zamknięty bez wyboru (jak Alt+F4).
+    /// </summary>
+    public Window CompleteFirstRun(string? languageId = "LanguagePolish", string platformId = "PlatformSteam")
     {
         var splash = MainWindow();
-        WaitFor(splash, languageId, TimeSpan.FromSeconds(60)).AsButton().Invoke();
+        var language = WaitFor(splash, languageId ?? "LanguagePolish", TimeSpan.FromSeconds(60));
+        if (languageId == null) CloseWindowOf(language);
+        else language.AsButton().Invoke();
         WaitFor(splash, platformId, TimeSpan.FromSeconds(60)).AsButton().Invoke();
         var main = Retry.WhileNull(() => TopLevelWindows().FirstOrDefault(w => w.ClassName == "MainWindow"),
                        TimeSpan.FromSeconds(120), TimeSpan.FromSeconds(1), ignoreException: true).Result
@@ -200,6 +205,24 @@ public sealed class AppSession : IDisposable
         foreach (var c in children) Dump(c, depth + 1, maxDepth, sb);
     }
 
+    /// <summary>
+    /// Zamyka okno zawierające element tak jak Alt+F4 (WM_CLOSE): dialogi pierwszego startu nie mają przycisku zamknięcia.
+    /// </summary>
+    public static void CloseWindowOf(AutomationElement element)
+    {
+        var walker = element.Automation.TreeWalkerFactory.GetControlViewWalker();
+        for (var e = element; e != null; e = walker.GetParent(e))
+        {
+            var handle = e.Properties.NativeWindowHandle.ValueOrDefault;
+            if (handle != IntPtr.Zero && e.Properties.ControlType.ValueOrDefault == ControlType.Window)
+            {
+                Native.PostMessage(handle, Native.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+                return;
+            }
+        }
+        throw new InvalidOperationException($"no native window above '{element.Properties.AutomationId.ValueOrDefault}'");
+    }
+
     public void Dispose()
     {
         try { App.Close(); } catch { /* aplikacja mogła już się zamknąć */ }
@@ -207,4 +230,23 @@ public sealed class AppSession : IDisposable
         App.Dispose();
         Automation.Dispose();
     }
+}
+
+/// <summary>Win32 tam, gdzie UIA Avalonii nie daje wzorca (zamknięcie dialogu bez przycisku, minimalizacja).</summary>
+internal static class Native
+{
+    public const uint WM_CLOSE = 0x0010;
+    public const int SW_MINIMIZE = 6;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "PostMessageW")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    public static extern bool IsIconic(IntPtr hWnd);
 }
