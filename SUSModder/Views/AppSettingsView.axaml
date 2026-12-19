@@ -494,7 +494,8 @@
 												  OffContent="{local:Localize Settings.Advanced.ShowConsole.OffContent}"
 												  VerticalAlignment="Center"
 												  Margin="12,0,0,0"
-												  Click="OnShowConsoleToggled"/>
+												  Click="OnShowConsoleToggled"
+												  AutomationProperties.AutomationId="SettingsShowConsoleToggle"/>
 								</Grid>
 							</Border>
 						</StackPanel>
