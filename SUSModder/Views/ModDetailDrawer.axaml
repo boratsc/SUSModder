@@ -383,6 +383,7 @@
 									</MenuItem.Icon>
 								</MenuItem>
 								<MenuItem Header="{loc:Localize UI.Buttons.CreateShortcut}"
+										  AutomationProperties.AutomationId="ModCreateShortcutMenuItem"
 										  IsVisible="{Binding IsInstalled}"
 										  Command="{Binding $parent[local:ModDetailDrawer].DataContext.CreateShortcutCommand}">
 									<MenuItem.Icon>
