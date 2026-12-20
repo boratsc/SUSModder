@@ -169,7 +169,7 @@ Funkcje: sprawdzenie aktualizacji aplikacji przy starcie i ręcznie ("Informacje
 | AppUpdate-03 | Odmowa/odłożenie aktualizacji -> aplikacja działa dalej, ponowne pytanie przy następnym starcie | D | - | brak |
 | AppUpdate-04 | Błąd sieci przy sprawdzaniu w tle -> bez dialogu; ręcznie -> komunikat błędu | H | offline | `VelopackUpdateChannelTests` (Core), UI brak |
 | AppUpdate-05 | Zmiana kanału stable -> beta w ustawieniach + zapis -> komunikat o restarcie -> restart -> następne sprawdzenie używa kanału beta | D | beta | `UpdateChannelRestartLocalizationTests` (teksty) |
-| AppUpdate-06 | Pierwszy start po aktualizacji -> toast "Zaktualizowano do…", kliknięcie otwiera changelog; po restarcie toast nie wraca dla tej wersji | U | PL/EN | `ChangelogServiceTests`, `ChangelogDiagnosticsWiringTests` (Core/log), `UI.E2E ChangelogAfterUpdateTests` |
+| AppUpdate-06 | Pierwszy start po aktualizacji -> toast "Zaktualizowano do…", kliknięcie otwiera changelog; po restarcie toast nie wraca dla tej wersji | U | PL/EN | `ChangelogServiceTests`, `ChangelogDiagnosticsWiringTests` (Core/log), `UI.E2E ChangelogAfterUpdateTests` (bez kliknięcia toasta: tylko mysz, brak wzorca UIA) |
 | AppUpdate-07 | Changelog niedostępny w API -> fallback do GitHub, a przy braku obu bez blokowania startu | H | offline | `ChangelogServiceTests` (Core) |
 | AppUpdate-08 | Czysta instalacja z `Setup.exe` -> skrót, wpis ARP, rejestracja protokołu `susmodder://`, pierwszy start (FirstRun-01) | D | - | brak |
 | AppUpdate-09 | Upgrade 3.1.5 -> 4.x instalatorem nad starą wersją -> migracja bazy 18 -> 24, dane użytkownika i instancje zachowane, aplikacja startuje | D | - | `Upgrade3xTests`, `smoke-upgrade-3x-vm202.ps1`, `UI.E2E InstallerUpgradeTests` (Setup 3.1.5 -> Setup gałęzi, vm202) |
