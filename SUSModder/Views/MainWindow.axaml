@@ -994,6 +994,7 @@
 							BorderThickness="0,0,0,1"
 							Padding="12,8">
 						<Button Classes="back-btn"
+								AutomationProperties.AutomationId="DetailBackButton"
 								Click="OnDetailBackClicked"
 								HorizontalAlignment="Left"
 								AutomationProperties.Name="{loc:Localize UI.Browser.Back}">

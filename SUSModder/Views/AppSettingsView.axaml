@@ -88,6 +88,7 @@
 							<TextBlock Classes="settings-title" Text="{local:Localize Settings.Main.Game.Title}"/>
 							<TextBlock Classes="settings-desc" Text="{local:Localize Settings.Main.Game.Description}"/>
 							<TextBox Text="{Binding ModsInstallPath}"
+									 AutomationProperties.AutomationId="SettingsModsPathBox"
 									 PlaceholderText="{local:Localize Settings.Paths.ModsInstallPath.Placeholder}"
 									 FontSize="12"
 									 Padding="8"
@@ -98,6 +99,7 @@
 							<StackPanel Orientation="Horizontal" Spacing="8">
 								<Button Classes="catalog-detail-secondary"
 										Content="{local:Localize Settings.Main.Game.Browse}"
+										AutomationProperties.AutomationId="SettingsBrowseModsPathButton"
 										Command="{Binding BrowseFolderCommand}"
 										Padding="12,6" FontSize="12"/>
 								<Button Content="{local:Localize Settings.Paths.ModsInstallPath.Reset}"

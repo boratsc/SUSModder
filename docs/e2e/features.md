@@ -51,7 +51,7 @@ Funkcje: wybór języka przy pierwszym starcie; wybór platformy (Steam/Epic) z 
 | FirstRun-03 | Dialog platformy zamknięty bez wyboru -> aplikacja się zamyka | U | - | `UI.E2E FirstRunTests` |
 | FirstRun-04 | Pierwszy start z wyborem Epic -> przechodzi do logowania Epic (patrz Epic-01) | U | Epic | brak |
 | FirstRun-05 | Start po resecie fabrycznym -> flaga wymusza onboarding (język i platforma pytane ponownie), dane właścicielskie tokenów paczek zostają | D | PL/EN | `FactoryResetFlowTests` (tylko logika, bez prawdziwego restartu) |
-| FirstRun-06 | Splash pokazuje postęp, po załadowaniu znika i pojawia się główne okno z listą modów | U | PL/EN | brak |
+| FirstRun-06 | Splash pokazuje postęp, po załadowaniu znika i pojawia się główne okno z listą modów | U | PL/EN | `UI.E2E SplashTests` |
 | FirstRun-07 | Baza ze starszym schematem -> splash migruje -> start bez utraty ustawień i instancji | D | - | `Upgrade3xTests` (Core), `smoke-upgrade-3x-vm202.ps1` |
 | FirstRun-08 | Migracja bazy kończy się błędem -> okno błędu z numerem migracji, `error.log` zapisany, aplikacja się nie wiesza | H/D | - | `StartupMigrationDiagnosticsTests`, `MigrationConsoleAdapterTests` (bez okna) |
 | FirstRun-09 | Nie znaleziono Among Us (Steam) -> `AmongUsNotFoundView` -> "Wskaż folder" z poprawnym katalogiem -> vanilla zarejestrowana, lista odświeżona | H | Steam | `AmongUsNotFoundViewHeadlessTests` (widok), brak przepływu startowego |
@@ -84,7 +84,7 @@ Funkcje: przełączanie panelu bocznego; zakładki Moje zestawy / Katalog / Doda
 | Shell-12 | Tray: licznik nieprzeczytanych wiadomości czatu na ikonie, zerowanie po otwarciu czatu | U | tray | `NotificationBadgeRendererTests` (render ikony) |
 | Shell-13 | Okno "Informacje" (`ShowInfoCommand`) -> wersja, linki Discord/e-mail, karta wsparcia, przycisk sprawdzenia aktualizacji | H | PL/EN | `InfoPanelHeadlessTests` |
 | Shell-14 | Okres świąteczny -> nakładka śniegu włączona, poza okresem wyłączona | H | - | `SeasonalTests` (logika) |
-| Shell-15 | Zmiana rozmiaru okna do minimum -> brak obciętych przycisków akcji, szuflady inspektora nie nakładają się na listę | U | - | `SettingsPanelLayoutGuardTests`, `ModalOverlayRenderTests` (częściowo) |
+| Shell-15 | Zmiana rozmiaru okna do minimum (900x600) -> brak obciętych przycisków akcji; poniżej 1100 DIP szuflada przykrywa listę i ma "Wstecz", które wraca do listy | U | - | `SettingsPanelLayoutGuardTests`, `ModalOverlayRenderTests` (częściowo), `UI.E2E MinWindowSizeTests` |
 | Shell-16 | Dialog modalny (potwierdzenie) blokuje interakcję z tłem, Escape anuluje, Enter potwierdza | H | - | `ModalDialogHeadlessTests`, `ConfirmDialogHeadlessTests`, `ModalOverlayHeadlessTests` |
 
 ### Catalog
@@ -191,7 +191,7 @@ Funkcje: menu "Zestawy" (przycisk akcji FAB): wpisz kod, utwórz lokalny, utwór
 | Modpacks-06 | Podgląd z zewnętrznym DLL -> wymaga zgody na ryzyko; DLL niezweryfikowany -> blokada mimo zgody | H | - | `ModPackFlowTests` (Preview_ExternalDll*) |
 | Modpacks-07 | Instalacja zestawu na prawdziwym API: katalog + DLL -> instancja z wersjami z zestawu, Installation Map poprawna | D | Steam/Epic | `ModPackBackendIntegrationTests`, `ModPackInstallerTests` (Core) |
 | Modpacks-08 | Kreator "Utwórz lokalny": cel Personal -> mod główny z katalogu -> dodatki -> nazwa -> podsumowanie -> wykonanie etapów -> instancja gotowa | H | Steam/Epic | `ModPackWizardEngineTests`, `ModPackViewsHeadlessTests` |
-| Modpacks-09 | Kreator "Utwórz i udostępnij": cel ForFriends -> ważność (TTL) -> kod i link w wyniku, kopiowanie kodu/linku do schowka | H/U | - | `ModPackViewsHeadlessTests`, `ModPackServiceOwnerTokenTests` (Core), schowek brak |
+| Modpacks-09 | Kreator "Utwórz i udostępnij": cel ForFriends -> ważność (TTL) -> kod i link w wyniku, kopiowanie kodu/linku do schowka | H/U | - | `ModPackViewsHeadlessTests`, `ModPackServiceOwnerTokenTests` (Core), `UI.E2E PackShareCopyTests` (schowek) |
 | Modpacks-10 | Kreator "Udostępnij istniejący": źródło z Moich zestawów -> pomija krok celu -> wynik z kodem | H | - | `ModPackWizardSourceGuardTests`, `ModPackWizardCreateGuardTests` |
 | Modpacks-11 | Kreator: własny mod z GitHuba (URL, wersja), własne DLL z pliku, własny full mod z wersją Among Us | H | - | `ModPackWizardEngineTests`, `ModPackInstallerCustomFullAmongVersionTests` (Core) |
 | Modpacks-12 | Deep link przy działającej aplikacji (`susmodder://pack/KOD`) -> drugie wywołanie przekazuje kod do pierwszego, podgląd się otwiera; `autoInstall=true` instaluje bez pytania o podgląd | U | - | `DeepLinkServiceTests`, `DeepLinkIpcMutexTests` (Core), `UI.E2E ModPackTests` (druga instancja z susmodder://) |
@@ -220,7 +220,7 @@ Funkcje: lista Moje zestawy z szybkim dostępem w panelu bocznym; szuflada insta
 | PackInstance-11 | Usuń -> potwierdzenie -> katalog instancji i wpis w bazie usunięte, tray zaktualizowany | H | - | `PackInstanceDetailDrawerHeadlessTests`, `UninstallFlowTests` (analogia) |
 | PackInstance-12 | Udostępnij instancję -> kreator w trybie ShareExisting z wstępnie wypełnionymi danymi | H | - | `ModPackWizardSourceGuardTests` |
 | PackInstance-13 | "Zapisz konfigurację ToU" przechwytuje konfigurację z instancji, "Zastosuj" nadpisuje konfigurację gry; chroniony przed zapisem pustej | H | - | `PackTouConfigSaveGuardTests`, `PackTouConfigSaveWiringTests`, `ModInstanceTouConfigServiceTests` (Core) |
-| PackInstance-14 | "Otwórz folder" otwiera katalog instancji w Eksploratorze | U | - | brak |
+| PackInstance-14 | "Otwórz folder" otwiera katalog instancji w Eksploratorze | U | - | `UI.E2E PackFolderTests` |
 | PackInstance-15 | Pusta lista zestawów -> panel podpowiedzi (`PackInstancesHintPanel`) z akcją tworzenia | H | - | `PackDllRedesignTests` (częściowo) |
 | PackInstance-16 | Podwójne kliknięcie zestawu w liście/panelu bocznym -> uruchamia instancję (`PackInstanceDoubleClickCommand`) | U | - | brak |
 
@@ -278,7 +278,7 @@ Funkcje: okno ustawień (zapis, anuluj, domyślne, znacznik niezapisanych zmian)
 | Settings-02 | Zapis przełączników (telemetria, tray, dev, kotwiczenie czatu) -> trwałe po restarcie | H/U | tray, dev | `AppSettingsFlowTests`, `UI.E2E SettingsPersistenceTests` (tray, telemetria) |
 | Settings-03 | Zmiana ścieżki modów: nowy katalog tworzony i zapisany; pusta ścieżka odrzucona; podczas trwającej instalacji zapis odrzucony | H | - | `AppSettingsFlowTests` (Save_NewModsFolder, Blank, WhileInstall), `ModsPathPickerLocalizationTests` |
 | Settings-04 | Zmiana ścieżki modów -> lista modów przeładowana z nową ścieżką, stare instalacje nietknięte | H | - | `AppSettingsFlowTests` (częściowo) |
-| Settings-05 | "Przeglądaj" otwiera systemowy wybór folderu, wybrany katalog trafia do pola | U | - | brak |
+| Settings-05 | "Przeglądaj" otwiera systemowy wybór folderu, wybrany katalog trafia do pola | U | - | `UI.E2E SettingsBrowseTests` |
 | Settings-06 | Zmiana trybu gry Steam -> Epic -> komunikat o restarcie -> aplikacja restartuje i startuje w Epic; nieudany restart zostawia aplikację otwartą z komunikatem | U | Steam/Epic | `AppSettingsFlowTests` (częściowo), `UI.E2E GameModeSwitchTests` (prawdziwy restart, powrót do Steam) |
 | Settings-07 | Zmiana języka z zapisem -> nowy język po restarcie lub od razu, trwały | H | PL/EN | `AppSettingsFlowTests`, `StartupCultureApplierTests` |
 | Settings-08 | Zmiana kanału aktualizacji -> komunikat o restarcie -> restart (patrz AppUpdate-05) | D | beta | `UpdateChannelRestartLocalizationTests` |
