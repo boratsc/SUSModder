@@ -479,6 +479,7 @@
 								Classes.active="{Binding IsDllAddonsTabActive}"
 								Command="{Binding SelectBrowserTabCommand}"
 								CommandParameter="{x:Static vm:MainWindowViewModel+ModBrowserTab.DllAddons}"
+								AutomationProperties.AutomationId="DllAddonsTabButton"
 								AutomationProperties.Name="{loc:Localize UI.Tabs.DllAddons}">
 							<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
 								<ic:SymbolIcon Symbol="{x:Static fic:Symbol.PuzzlePiece}" FontSize="18" VerticalAlignment="Center"/>
@@ -1591,6 +1592,7 @@
 				</Button>
 
 				<Button Classes="fab-menu-item"
+						AutomationProperties.AutomationId="FabToolsButton"
 						Command="{Binding ShowAdditionalActionsCommand}">
 					<i:Interaction.Behaviors>
 						<behaviors:RippleBehavior/>

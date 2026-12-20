@@ -65,6 +65,7 @@
                 <Button Classes.catalog-detail-cta="{Binding !IsDllTargetsSectionExpanded}"
                         Classes.catalog-detail-secondary="{Binding IsDllTargetsSectionExpanded}"
                         Command="{Binding ToggleDllTargetsSectionCommand}"
+                        AutomationProperties.AutomationId="DllTargetsToggleButton"
                         AutomationProperties.Name="{loc:Localize UI.DllManager.AddToPack}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <ic:SymbolIcon Symbol="{x:Static fic:Symbol.Add}" FontSize="16" VerticalAlignment="Center"/>
@@ -235,6 +236,7 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:DllInstallTargetItem">
                                     <CheckBox Content="{Binding DisplayLabel}"
+                                              AutomationProperties.AutomationId="DllTargetCheckBox"
                                               IsChecked="{Binding IsSelected}"
                                               IsEnabled="{Binding IsCheckboxEnabled}"
                                               ToolTip.Tip="{Binding CompatibilityTooltip}"
@@ -258,6 +260,7 @@
                                 Classes="catalog-detail-cta"
                                 HorizontalAlignment="Left"
                                 Command="{Binding ApplyDllTargetChangesCommand}"
+                                AutomationProperties.AutomationId="DllApplyTargetsButton"
                                 IsEnabled="{Binding HasDllTargetPendingChanges}"/>
                     </StackPanel>
 

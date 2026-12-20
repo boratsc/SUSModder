@@ -89,6 +89,7 @@
                         Click="OnLoadServerConfigClick"/>
 
 				<Button Content="{loc:Localize Tools.LoadConfigFromTxt}"
+                        AutomationProperties.AutomationId="ToolsLoadTxtButton"
                         HorizontalAlignment="Stretch"
                         Margin="0,0,0,5" Padding="10"
                         Background="{DynamicResource AccentBrush}"
