@@ -110,6 +110,32 @@ public static class ModFlows
         return found;
     }
 
+    /// <summary>
+    /// open() ma otworzyć Eksplorator: czeka na nowe okno CabinetWClass z nazwą katalogu w tytule i zamyka nowe okna.
+    /// </summary>
+    public static void ExpectExplorerOpens(AppSession session, string folderName, Action open)
+    {
+        var desktop = session.Automation.GetDesktop();
+        AutomationElement[] Explorers() => desktop.FindAllChildren(cf => cf.ByClassName("CabinetWClass"));
+        var before = Explorers().Select(w => w.Properties.NativeWindowHandle.ValueOrDefault).ToHashSet();
+        open();
+
+        AutomationElement[] opened = [];
+        try
+        {
+            var found = Retry.WhileFalse(() =>
+            {
+                opened = Explorers().Where(w => !before.Contains(w.Properties.NativeWindowHandle.ValueOrDefault)).ToArray();
+                return opened.Any(w => w.Name.Contains(folderName, StringComparison.OrdinalIgnoreCase));
+            }, TimeSpan.FromSeconds(20), TimeSpan.FromMilliseconds(500), ignoreException: true).Result;
+            Assert.True(found, $"no Explorer window for '{folderName}'; new windows: {string.Join(", ", opened.Select(w => w.Name))}");
+        }
+        finally
+        {
+            foreach (var w in opened) AppSession.CloseWindowOf(w);
+        }
+    }
+
     /// <summary>Katalog instancji z Among Us.exe i BepInEx pod katalogiem modów (pomija czystą vanillę z cache).</summary>
     public static string? FindInstance(string modsRoot) =>
         Directory.Exists(modsRoot)

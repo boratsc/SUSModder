@@ -95,7 +95,7 @@ public static class PackFixtures
             : session.CompleteFirstRun();
 
     /// <summary>Usuwa zestaw z listy "Udostępnione zestawy" w trwałym katalogu (z tokenem właściciela); błąd nie przerywa testów.</summary>
-    private static void TryDelete(string code)
+    internal static void TryDelete(string code)
     {
         try { CleanupSharedTestPacks(onlyCode: code); }
         catch (Exception) { /* zestaw wygaśnie sam po 30 dniach */ }
@@ -104,8 +104,10 @@ public static class PackFixtures
     /// <summary>
     /// Kreator "Udostępnij" z szuflady moda głównego aż do kodu zestawu. stop: warunek przerwania (np. widoczny "Ponów"
     /// po błędzie serwera) sprawdzany w każdym kroku; wtedy zwraca null i zostawia kreator otwarty.
+    /// onResult: sprawdzenia na ekranie wyniku (kod zestawu) przed jego zamknięciem.
     /// </summary>
-    public static string? RunCreator(AppSession session, AutomationElement main, PackSpec spec, Func<bool>? stop = null)
+    public static string? RunCreator(AppSession session, AutomationElement main, PackSpec spec, Func<bool>? stop = null,
+        Action<string>? onResult = null)
     {
         ModFlows.Row(session, main, spec.MainMod).AsListBoxItem().Select();
         session.WaitForAny("ModSharePackButton").AsButton().Invoke();
@@ -119,6 +121,7 @@ public static class PackFixtures
             if (result != null)
             {
                 var code = result.AsTextBox().Text;
+                onResult?.Invoke(code);
                 session.FindAllAny("PackResultCloseButton").FirstOrDefault()?.AsButton().Invoke();
                 session.Artifact("pack-code.txt", $"{spec.Name}: {code}");
                 return code;

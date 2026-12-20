@@ -237,6 +237,8 @@ internal static class Native
 {
     public const uint WM_CLOSE = 0x0010;
     public const int SW_MINIMIZE = 6;
+    public const int SW_RESTORE = 9;
+    public const uint SWP_NOMOVE = 0x0002, SWP_NOZORDER = 0x0004;
     private const uint CF_UNICODETEXT = 13;
 
     [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "PostMessageW")]
@@ -246,6 +248,10 @@ internal static class Native
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
     public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
