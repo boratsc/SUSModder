@@ -84,7 +84,7 @@ Funkcje: przełączanie panelu bocznego; zakładki Moje zestawy / Katalog / Doda
 | Shell-12 | Tray: licznik nieprzeczytanych wiadomości czatu na ikonie, zerowanie po otwarciu czatu | U | tray | `NotificationBadgeRendererTests` (render ikony) |
 | Shell-13 | Okno "Informacje" (`ShowInfoCommand`) -> wersja, linki Discord/e-mail, karta wsparcia, przycisk sprawdzenia aktualizacji | H | PL/EN | `InfoPanelHeadlessTests` |
 | Shell-14 | Okres świąteczny -> nakładka śniegu włączona, poza okresem wyłączona | H | - | `SeasonalTests` (logika) |
-| Shell-15 | Zmiana rozmiaru okna do minimum -> brak obciętych przycisków akcji, szuflady inspektora nie nakładają się na listę | U | - | `SettingsPanelLayoutGuardTests`, `ModalOverlayRenderTests` (częściowo), `UI.E2E MinWindowSizeTests` |
+| Shell-15 | Zmiana rozmiaru okna do minimum (900x600) -> brak obciętych przycisków akcji; poniżej 1100 DIP szuflada przykrywa listę i ma "Wstecz", które wraca do listy | U | - | `SettingsPanelLayoutGuardTests`, `ModalOverlayRenderTests` (częściowo), `UI.E2E MinWindowSizeTests` |
 | Shell-16 | Dialog modalny (potwierdzenie) blokuje interakcję z tłem, Escape anuluje, Enter potwierdza | H | - | `ModalDialogHeadlessTests`, `ConfirmDialogHeadlessTests`, `ModalOverlayHeadlessTests` |
 
 ### Catalog
