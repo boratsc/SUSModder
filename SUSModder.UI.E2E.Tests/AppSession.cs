@@ -30,7 +30,7 @@ public sealed class AppSession : IDisposable
     /// <param name="dataRoot">Trwały katalog danych zamiast katalogu przebiegu (pierwsza konfiguracja tylko za pierwszym razem).</param>
     /// <param name="realEpicSession">true: legendary używa prawdziwej sesji Epic konta (testy trybu Epic na vm201, decyzja 2026-12-18).</param>
     public AppSession(string name, IReadOnlyDictionary<string, string>? environment = null, string? exe = null, bool isolated = true,
-        bool realEpicSession = false, string? dataRoot = null)
+        bool realEpicSession = false, string? dataRoot = null, string? arguments = null)
     {
         exe ??= Environment.GetEnvironmentVariable("SUSMODDER_UI_E2E_EXE")
                 ?? throw new InvalidOperationException("SUSMODDER_UI_E2E_EXE is not set");
@@ -47,7 +47,7 @@ public sealed class AppSession : IDisposable
         if (Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)).Length > 0)
             throw new InvalidOperationException("SUSModder is already running: close it before UI E2E (single-instance app)");
 
-        var psi = new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe)!, UseShellExecute = false };
+        var psi = new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe)!, UseShellExecute = false, Arguments = arguments ?? "" };
         if (isolated)
         {
             psi.Environment["SUSMODDER_DATA_ROOT"] = DataRoot;

@@ -58,7 +58,7 @@ Funkcje: wybór języka przy pierwszym starcie; wybór platformy (Steam/Epic) z 
 | FirstRun-10 | `AmongUsNotFoundView` -> wskazanie katalogu bez `Among Us.exe` -> komunikat błędu, widok zostaje | H | Steam | `AmongUsNotFoundViewHeadlessTests` (częściowo) |
 | FirstRun-11 | `AmongUsNotFoundView` -> zamknięcie bez wyboru -> aplikacja działa bez vanilli, bez zawieszenia | H | Steam | `AmongUsNotFoundViewHeadlessTests` |
 | FirstRun-12 | Uruchomienie drugiej kopii exe -> pierwsze okno wraca na wierzch (także z tray), druga kopia kończy się | U | tray | `DeepLinkIpcMutexTests` (Core), `UI.E2E SingleInstanceTests` (bez tray), `UI.E2E TrayTests` (z tray) |
-| FirstRun-13 | Start z argumentem `susmodder://pack/KOD` -> okno podglądu zestawu (patrz Modpacks-12) | U | - | `DeepLinkServiceTests` (Core), UI brak |
+| FirstRun-13 | Start z argumentem `susmodder://pack/KOD` -> okno podglądu zestawu (patrz Modpacks-12) | U | - | `DeepLinkServiceTests` (Core), `UI.E2E DeepLinkColdStartTests` |
 | FirstRun-14 | Pierwszy start po aktualizacji -> jednorazowa propozycja testu środowiska (nie blokuje sprawdzania aktualizacji) | H | - | `EnvironmentCheckFlowTests` (decyzje), okno brak |
 | FirstRun-15 | Wykryto zewnętrzny antywirus -> ostrzeżenie z listą produktów i ścieżką modów, "rozumiem" zapisuje sygnaturę i nie pokazuje ponownie | H | - | `EnvironmentCheckFlowTests` |
 | FirstRun-16 | Świeża konfiguracja z wybranym Steam -> po starcie pętli głównej jednorazowy test logowania Steam (patrz Steam-06) | U | Steam | `SteamLoginCheckMessagesTests` (komunikaty) |
@@ -169,7 +169,7 @@ Funkcje: sprawdzenie aktualizacji aplikacji przy starcie i ręcznie ("Informacje
 | AppUpdate-03 | Odmowa/odłożenie aktualizacji -> aplikacja działa dalej, ponowne pytanie przy następnym starcie | D | - | brak |
 | AppUpdate-04 | Błąd sieci przy sprawdzaniu w tle -> bez dialogu; ręcznie -> komunikat błędu | H | offline | `VelopackUpdateChannelTests` (Core), UI brak |
 | AppUpdate-05 | Zmiana kanału stable -> beta w ustawieniach + zapis -> komunikat o restarcie -> restart -> następne sprawdzenie używa kanału beta | D | beta | `UpdateChannelRestartLocalizationTests` (teksty) |
-| AppUpdate-06 | Pierwszy start po aktualizacji -> okno changelogu, zamknięte nie pojawia się ponownie dla tej wersji | U | PL/EN | `ChangelogServiceTests`, `ChangelogDiagnosticsWiringTests` (Core/log) |
+| AppUpdate-06 | Pierwszy start po aktualizacji -> toast "Zaktualizowano do…", kliknięcie otwiera changelog; po restarcie toast nie wraca dla tej wersji | U | PL/EN | `ChangelogServiceTests`, `ChangelogDiagnosticsWiringTests` (Core/log), `UI.E2E ChangelogAfterUpdateTests` |
 | AppUpdate-07 | Changelog niedostępny w API -> fallback do GitHub, a przy braku obu bez blokowania startu | H | offline | `ChangelogServiceTests` (Core) |
 | AppUpdate-08 | Czysta instalacja z `Setup.exe` -> skrót, wpis ARP, rejestracja protokołu `susmodder://`, pierwszy start (FirstRun-01) | D | - | brak |
 | AppUpdate-09 | Upgrade 3.1.5 -> 4.x instalatorem nad starą wersją -> migracja bazy 18 -> 24, dane użytkownika i instancje zachowane, aplikacja startuje | D | - | `Upgrade3xTests`, `smoke-upgrade-3x-vm202.ps1`, `UI.E2E InstallerUpgradeTests` (Setup 3.1.5 -> Setup gałęzi, vm202) |
@@ -234,7 +234,7 @@ Funkcje: zakładka Dodatki DLL (lista, wyszukiwanie, sortowanie); inspektor DLL 
 | Dll-02 | Inspektor DLL: lista zgodnych modów, zaznaczenie celu, "Zastosuj zmiany" -> DLL zainstalowany w wybranym modzie | H | - | `DllManagementPanelHeadlessTests`, `DllManagementPanelBindingTests` |
 | Dll-03 | Instalacja DLL do full moda: plik w `BepInEx/plugins`, wpis w Installation Map, SHA256 zgodny | U/D | Steam/Epic | `UI.E2E DllInstallTests` (po instalacji, bez podmiany), `DllInstallLifecycleTests`, `DllModDownloadTests` (Core/API) |
 | Dll-04 | Podmieniona treść DLL (zły SHA256) -> odrzucona, stary plik zostaje | D | - | `DllInstallLifecycleTests` |
-| Dll-05 | Odinstalowanie DLL z moda -> plik usunięty, mapa instalacji zaktualizowana, inny mod z tym DLL nietknięty | H/U | - | `DllInstallLifecycleTests`, `DllModificationServiceMapTests` (Core) |
+| Dll-05 | Odinstalowanie DLL z moda -> plik usunięty, mapa instalacji zaktualizowana, inny mod z tym DLL nietknięty | H/U | - | `DllInstallLifecycleTests`, `DllModificationServiceMapTests` (Core), `UI.E2E DllUninstallTests` (bez drugiego moda z tym DLL) |
 | Dll-06 | DLL dobrany przez serwer do wersji moda głównego (macierz zgodności) -> po zmianie wersji moda status "do aktualizacji" | H | - | `DllInstanceCompatibilityTests`, `DllReleaseResolverTests` (Core) |
 | Dll-07 | "Sprawdź aktualizacje DLL" (`CheckDllUpdatesCommand`) -> lista aktualizacji -> potwierdzenie -> postęp -> podmiana pliku | H | - | brak (tylko `DllUpdateManagerCheckTests` w Core) |
 | Dll-08 | Przełącznik auto-aktualizacji DLL (`ToggleDllAutoUpdateCommand`) zapisany i uwzględniony przy starcie | H | - | `DllManagementPanelHeadlessTests` |
@@ -321,7 +321,7 @@ Funkcje: panel "Narzędzia ToU" (`AdditionalActionsPanel`): ustaw rozmiar lobby;
 | Tools-03 | "Zapisz lokalnie" -> nazwa -> konfiguracja w bazie; "Wczytaj lokalnie" -> lista zapisanych -> wybrana nadpisuje konfigurację gry | H | - | `TouConfigRepositoryTests` (Core), przepływ UI brak |
 | Tools-04 | "Zapisz na serwer" bez zalogowanego SUStats -> komunikat; zalogowany -> zapis i potwierdzenie | H | - | brak |
 | Tools-05 | "Wczytaj z serwera" -> lista konfiguracji (`LoadServerConfigView`) -> wybór -> zastosowana | H | - | `MediumDialogsOverlayTests` (render), przepływ brak |
-| Tools-06 | "Wczytaj z pliku txt" -> systemowy wybór pliku -> import presetów | U | - | brak |
+| Tools-06 | "Wczytaj konfigurację z pliku .txt" -> systemowy wybór pliku -> plik skopiowany do danych gry (LocalLow) i komunikat | U | - | `UI.E2E ToolsLoadTxtTests` |
 | Tools-07 | "Zmień nazwy presetów" -> edycja i zapis nazw -> zapis do pliku konfiguracji ToU, walidacja pustych nazw | H | PL/EN | `ChangePresetNamesLocalizationTests`, `MediumDialogsOverlayTests` |
 | Tools-08 | Uszkodzony plik konfiguracji -> czytelny błąd, plik nietknięty | H | - | brak |
 
