@@ -18,7 +18,8 @@ public static class ModFlows
     /// <summary>"Instaluj" w wierszu katalogu i czekanie na panel po instalacji; zwraca panel sukcesu (zostaje otwarty).</summary>
     public static AutomationElement InstallFromRow(AppSession session, AutomationElement main, string? modName = null)
     {
-        Row(session, main, modName).FindFirstDescendant(cf => cf.ByAutomationId("RowInstallButton"))!.AsButton().Invoke();
+        // Mod z dostępną betą ma w wierszu "Instaluj stabilną" zamiast "Instaluj".
+        Row(session, main, modName).FindFirstDescendant(cf => cf.ByAutomationId("RowInstallButton").Or(cf.ByAutomationId("RowInstallStableButton")))!.AsButton().Invoke();
         return ExpectInstallSuccess(session, main);
     }
 

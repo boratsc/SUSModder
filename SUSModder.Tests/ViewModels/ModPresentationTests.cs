@@ -54,6 +54,21 @@ public class ModPresentationTests
         Assert.False(item.HasAvailableBeta);
     }
 
+    [Theory]
+    [InlineData("1.8.0", "1.7.9-beta2", false)]
+    [InlineData("7.3.0-beta5", "7.3.0-beta4", false)]
+    [InlineData("1.8.0", "1.9.0-beta1", true)]
+    [InlineData("unknown", "1.7.9-beta2", true)]
+    public void BetaOlderThanStableIsNotOffered(string stable, string beta, bool expected)
+    {
+        var item = new ModItem { ModType = "full", ModVersion = stable, LatestBetaVersion = beta };
+        var notified = false;
+        item.PropertyChanged += (_, e) => notified |= e.PropertyName == nameof(ModItem.HasAvailableBeta);
+        item.LatestStableVersion = stable;
+        Assert.Equal(expected, item.HasAvailableBeta);
+        Assert.True(notified);
+    }
+
     [Fact]
     public void BetaInstalledBadgeRequiresInstallationAndBetaFlag()
     {
