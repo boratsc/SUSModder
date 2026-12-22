@@ -113,7 +113,13 @@ public class SharpCompressExtractor
                             extractedBytes, totalBytes, entry.Key));
 
                         InstallPathWriteHelper.RunWithWriteRetry(
-                            () => entry.WriteToDirectory(extractPath, options),
+                            () =>
+                            {
+                                if (WindowsSafeTarget(extractPath, entry.Key) is { } target)
+                                    entry.WriteToFile(target, options);
+                                else
+                                    entry.WriteToDirectory(extractPath, options);
+                            },
                             extractPath,
                             entry.Key);
 
@@ -129,6 +135,31 @@ public class SharpCompressExtractor
                 totalBytes, totalBytes));
 
         }, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Windows obcina spacje i kropki z końca nazw, przez co pliki z katalogu "TouMira-x64-Release " (ToU Mira 1.8.0)
+    /// znikały po rozpakowaniu. Zwraca ścieżkę bez nich albo null, gdy nazwa wpisu tego nie wymaga (zwykła ekstrakcja).
+    /// </summary>
+    private static string? WindowsSafeTarget(string extractPath, string? key)
+    {
+        if (string.IsNullOrEmpty(key))
+            return null;
+
+        var segments = key.Split('/', '\\');
+        var trimmed = segments.Select(s => s is "." or ".." ? s : s.TrimEnd(' ', '.')).ToArray();
+        if (segments.SequenceEqual(trimmed))
+            return null;
+
+        // Nazwa z samych spacji i kropek (np. ".. ") nie ma bezpiecznego odpowiednika.
+        var root = Path.GetFullPath(extractPath).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var target = Path.GetFullPath(Path.Combine(root, Path.Combine(trimmed)));
+        if (segments.Where((s, i) => s.Length > 0 && trimmed[i].Length == 0).Any()
+            || !target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidFormatException($"Niebezpieczna ścieżka w archiwum: '{key}'.");
+
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        return target;
     }
 
     private static void ExtractStreamingTar(
@@ -188,7 +219,13 @@ public class SharpCompressExtractor
             fileIndex++;
             progress?.Report(new ExtractionProgress(extractedBytes, totalBytes, reader.Entry.Key));
             InstallPathWriteHelper.RunWithWriteRetry(
-                () => reader.WriteEntryToDirectory(extractPath, options),
+                () =>
+                {
+                    if (WindowsSafeTarget(extractPath, reader.Entry.Key) is { } target)
+                        reader.WriteEntryToFile(target, options);
+                    else
+                        reader.WriteEntryToDirectory(extractPath, options);
+                },
                 extractPath,
                 reader.Entry.Key);
             extractedBytes += reader.Entry.Size;

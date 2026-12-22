@@ -1,6 +1,7 @@
 using System.IO.Compression;
-using SUSModder.Core.Diagnostics;
 using SUSModder.Core.GameIntegration;
+using SUSModder.Core.Tests.Support;
+using SUSModder.Core.Utilities;
 
 namespace SUSModder.Core.Tests.GameIntegration;
 
@@ -30,7 +31,7 @@ public class FullModArchiveTrailingSpaceTests
                 }
             }
 
-            var result = await FullModArchive.ExtractOverlayAsync(zip, temp, temp, strict, new NullOutput());
+            var result = await FullModArchive.ExtractOverlayAsync(zip, temp, temp, strict, new NullDiagnosticsOutput());
 
             Assert.Equal(FullModArchive.ExtractFailure.None, result.Failure);
             Assert.True(File.Exists(Path.Combine(result.SourcePath!, "winhttp.dll")), $"no winhttp.dll in '{result.SourcePath}'");
@@ -42,8 +43,25 @@ public class FullModArchiveTrailingSpaceTests
         }
     }
 
-    private sealed class NullOutput : IDiagnosticsOutput
+    [Theory]
+    [InlineData("mod /../../escaped.txt")]
+    [InlineData(".. /escaped.txt")]
+    public async Task TrailingSpaceEntry_CannotEscapeExtractDirectory(string entryName)
     {
-        public void Write(string message) { }
+        var temp = Directory.CreateTempSubdirectory("sus-trailing-").FullName;
+        try
+        {
+            var zip = Path.Combine(temp, "mod.zip");
+            using (var archive = ZipFile.Open(zip, ZipArchiveMode.Create))
+            using (var writer = new StreamWriter(archive.CreateEntry(entryName).Open()))
+                writer.Write("x");
+
+            await Assert.ThrowsAnyAsync<Exception>(() => new SharpCompressExtractor().ExtractAsync(zip, Path.Combine(temp, "out")));
+            Assert.False(File.Exists(Path.Combine(temp, "escaped.txt")));
+        }
+        finally
+        {
+            Directory.Delete(temp, recursive: true);
+        }
     }
 }
