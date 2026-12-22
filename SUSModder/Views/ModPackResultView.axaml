@@ -23,9 +23,11 @@
 	<Grid Margin="24" RowDefinitions="Auto,Auto,Auto">
 		<StackPanel Grid.Row="0" Spacing="8">
 			<TextBlock Text="{Binding PackCodeLabel}" FontWeight="SemiBold"/>
-			<TextBox Text="{Binding PackCode}" IsReadOnly="True" FontSize="16"/>
+			<TextBox Text="{Binding PackCode}" IsReadOnly="True" FontSize="16"
+			AutomationProperties.AutomationId="PackResultCode"/>
 			<TextBlock Text="{Binding ShareLinkLabel}" FontWeight="SemiBold"/>
-			<TextBox Text="{Binding ShareUrl}" IsReadOnly="True"/>
+			<TextBox Text="{Binding ShareUrl}" IsReadOnly="True"
+			AutomationProperties.AutomationId="PackResultLink"/>
 		</StackPanel>
 
 		<StackPanel Grid.Row="1"
@@ -33,8 +35,10 @@
 		            HorizontalAlignment="Center"
 		            Spacing="10"
 		            Margin="0,16,0,0">
-			<Button Content="{Binding CopyCodeButton}" Command="{Binding CopyCodeCommand}"/>
-			<Button Content="{Binding CopyLinkButton}" Command="{Binding CopyLinkCommand}"/>
+			<Button Content="{Binding CopyCodeButton}" Command="{Binding CopyCodeCommand}"
+			        AutomationProperties.AutomationId="PackResultCopyCodeButton"/>
+			<Button Content="{Binding CopyLinkButton}" Command="{Binding CopyLinkCommand}"
+			        AutomationProperties.AutomationId="PackResultCopyLinkButton"/>
 		</StackPanel>
 
 		<Button Grid.Row="2"
@@ -47,6 +51,7 @@
 		        Background="{DynamicResource AccentBrush}"
 		        Foreground="{DynamicResource OnAccentTextBrush}"
 		        BorderThickness="0"
-		        Command="{Binding CloseCommand}"/>
+		        Command="{Binding CloseCommand}"
+		        AutomationProperties.AutomationId="PackResultCloseButton"/>
 	</Grid>
 </UserControl>

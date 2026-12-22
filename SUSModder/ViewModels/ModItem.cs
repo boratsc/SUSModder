@@ -94,6 +94,7 @@ namespace SUSModder.ViewModels
             {
                 this.RaiseAndSetIfChanged(ref _latestStableVersion, value);
                 RaiseVersionPresentationChanged();
+                this.RaisePropertyChanged(nameof(HasAvailableBeta));
                 this.RaisePropertyChanged(nameof(ShowNewerBetaOnCard));
                 this.RaisePropertyChanged(nameof(ShowInstallationSubtitle));
                 this.RaisePropertyChanged(nameof(ShowBetaInstall));
@@ -131,19 +132,23 @@ namespace SUSModder.ViewModels
         }
 
         /// <summary>
-        /// Beta jest dostępna i nie jest aktualnie zainstalowaną wersją.
+        /// Beta jest dostępna, nie jest aktualnie zainstalowaną wersją i nie jest starsza od stabilnej.
         /// Nie pokazujemy jej dla Vanilla ani bez danych z katalogu.
         /// </summary>
         public bool HasAvailableBeta =>
             !IsVanilla &&
             !string.IsNullOrWhiteSpace(LatestBetaVersion) &&
-            !string.Equals(ModVersion, LatestBetaVersion, StringComparison.OrdinalIgnoreCase);
+            !string.Equals(ModVersion, LatestBetaVersion, StringComparison.OrdinalIgnoreCase) &&
+            !(CompareBetaToStable() < 0);
 
-        public bool ShowNewerBetaOnCard =>
-            !IsVanilla &&
+        public bool ShowNewerBetaOnCard => !IsVanilla && CompareBetaToStable() > 0;
+
+        /// <summary>Null, gdy brakuje wersji albo któraś nie jest w formacie SemVer.</summary>
+        private int? CompareBetaToStable() =>
             SemanticVersion.TryParse(LatestStableVersion?.Trim().TrimStart('v', 'V'), out var stable) &&
-            SemanticVersion.TryParse(LatestBetaVersion?.Trim().TrimStart('v', 'V'), out var beta) &&
-            beta > stable;
+            SemanticVersion.TryParse(LatestBetaVersion?.Trim().TrimStart('v', 'V'), out var beta)
+                ? beta.CompareTo(stable)
+                : null;
 
         public bool ShowInstallationSubtitle => IsInstalled || !ShowNewerBetaOnCard;
         public bool ShowBetaInstall => CanInstall && IsFullMod && ShowNewerBetaOnCard &&

@@ -10,6 +10,7 @@ public class ModPackWizardCreateGuardTests
 {
     [Theory]
     [InlineData("PACK_LIMIT_REACHED")]
+    [InlineData("PACK_DELETED")]
     [InlineData("INVALID_CREATOR_HASH")]
     [InlineData("BAD_REQUEST")]
     [InlineData("UNAUTHORIZED")]

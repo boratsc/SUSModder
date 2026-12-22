@@ -42,7 +42,7 @@ internal static class PackOwnerTokenStore
     {
         get
         {
-            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            var appData = AppPaths.RoamingBase();
             return string.IsNullOrWhiteSpace(appData) ? null : Path.Combine(appData, "SUSModder", FileName);
         }
     }

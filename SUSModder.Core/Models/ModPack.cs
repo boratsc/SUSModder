@@ -51,6 +51,22 @@ namespace SUSModder.Core.Models
         public bool HasNonCleanCustomArtifact =>
             CustomArtifacts.Any(a => !IsCleanStatus(a.Status));
 
+        /// <summary>
+        /// Zestaw odrzucony przez skan bezpieczeństwa (a nie "jeszcze skanowany"): status zablokowany,
+        /// wynik VirusTotal malicious/suspicious albo odrzucony/podejrzany artefakt lub DLL.
+        /// Artefakty "pending" celowo nie wchodzą: to skan w toku.
+        /// </summary>
+        public bool IsSecurityBlocked =>
+            string.Equals(Status, "blocked", StringComparison.OrdinalIgnoreCase) ||
+            IsRejectedStatus(VtStatus) ||
+            CustomArtifacts.Any(a => IsRejectedStatus(a.Status)) ||
+            ExternalDlls.Any(d => IsRejectedStatus(d.VtStatus));
+
+        private static bool IsRejectedStatus(string? status) =>
+            string.Equals(status, "rejected", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(status, "suspicious", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(status, "malicious", StringComparison.OrdinalIgnoreCase);
+
         private static bool IsCleanStatus(string? status) =>
             string.Equals(status, "clean", StringComparison.OrdinalIgnoreCase);
     }
@@ -206,8 +222,18 @@ namespace SUSModder.Core.Models
         /// Opcjonalne metadane paczki (np. amongVersion dla custom full z GitHuba).
         /// </summary>
         public JsonElement? Metadata { get; set; }
+
+        /// <summary>
+        /// SUS-95: klucz idempotencji (GUID). Backend przy powtórzeniu z tym samym kluczem oddaje
+        /// zestaw utworzony wcześniej razem z tokenem właściciela, zamiast tworzyć duplikat.
+        /// </summary>
+        public string? ClientRequestId { get; set; }
     }
 
+    /// <remarks>
+    /// SUS-98: pola opcjonalne bez wartości nie trafiają do JSON. Backend (Joi optional) przyjmuje brak pola, ale odrzuca
+    /// null ("amongVersion must be a string"), co blokowało zgłoszenie każdego DLL z GitHuba w kreatorze zestawu.
+    /// </remarks>
     public sealed class ModPackCustomGithubModRequest
     {
         [JsonPropertyName("creatorHash")]
@@ -223,16 +249,19 @@ namespace SUSModder.Core.Models
         public string DisplayName { get; set; } = string.Empty;
 
         [JsonPropertyName("version")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Version { get; set; }
 
         /// <summary>Wymagane dla sourceKind=github_full — wersja Among Us pod overlay.</summary>
         [JsonPropertyName("amongVersion")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? AmongVersion { get; set; }
 
         [JsonPropertyName("githubUrl")]
         public string GithubUrl { get; set; } = string.Empty;
 
         [JsonPropertyName("dllInstallPath")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? DllInstallPath { get; set; }
     }
 

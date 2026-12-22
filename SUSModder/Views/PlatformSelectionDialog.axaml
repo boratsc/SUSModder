@@ -34,6 +34,7 @@
                         BorderThickness="1"
                         CornerRadius="10"
                         Command="{Binding SelectSteamCommand}"
+                        AutomationProperties.AutomationId="PlatformSteam"
                         Cursor="Hand"
                         Classes="platformButton">
                     <Button.Styles>
@@ -76,6 +77,7 @@
                         BorderThickness="1"
                         CornerRadius="10"
                         Command="{Binding SelectEpicCommand}"
+                        AutomationProperties.AutomationId="PlatformEpic"
                         Cursor="Hand"
                         Classes="platformButton">
                     <Button.Styles>

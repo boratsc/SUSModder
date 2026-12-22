@@ -179,15 +179,15 @@
 		<Style Selector="Button.sidebar-pack-subitem:pointerover">
 			<Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
 		</Style>
-		<Style Selector="Button.sidebar-pack-subitem[Tag=True]">
+		<Style Selector="Button.sidebar-pack-subitem.selected">
 			<Setter Property="Background" Value="{DynamicResource AccentSoftFillBrush}"/>
 			<Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
 		</Style>
-		<Style Selector="Button.sidebar-pack-subitem[Tag=True]:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+		<Style Selector="Button.sidebar-pack-subitem.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
 			<Setter Property="Background" Value="{DynamicResource AccentSoftFillBrush}"/>
 			<Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
 		</Style>
-		<Style Selector="Button.sidebar-pack-subitem[Tag=True]:pressed /template/ ContentPresenter#PART_ContentPresenter">
+		<Style Selector="Button.sidebar-pack-subitem.selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
 			<Setter Property="Background" Value="{DynamicResource AccentSoftFillBrush}"/>
 			<Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
 		</Style>
@@ -374,6 +374,7 @@
 					<Button Classes="topbar-icon-btn"
 							Classes.active="{Binding IsPaneOpen}"
 							Command="{Binding TogglePaneCommand}"
+							AutomationProperties.AutomationId="MoreMenuButton"
 							Width="NaN" MinWidth="40"
 							Padding="10,0"
 							AutomationProperties.Name="{loc:Localize UI.TopBar.More}"
@@ -446,7 +447,8 @@
 								Classes.active="{Binding IsMyPacksTabActive}"
 								Command="{Binding SelectBrowserTabCommand}"
 								CommandParameter="{x:Static vm:MainWindowViewModel+ModBrowserTab.MyPacks}"
-								AutomationProperties.Name="{loc:Localize UI.Tabs.MyPacks}">
+								AutomationProperties.Name="{loc:Localize UI.Tabs.MyPacks}"
+								AutomationProperties.AutomationId="MyPacksTabButton">
 							<Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
 								<ic:SymbolIcon Symbol="{x:Static fic:Symbol.Layer}" FontSize="18" VerticalAlignment="Center"/>
 								<TextBlock Grid.Column="1" Text="{loc:Localize UI.Tabs.MyPacks}" VerticalAlignment="Center"/>
@@ -459,17 +461,12 @@
 							<ItemsControl ItemsSource="{Binding SidebarPackInstances}">
 								<ItemsControl.ItemTemplate>
 									<DataTemplate x:DataType="vm:ModInstanceItem">
+										<!-- SUS-96: stan zaznaczenia klasą, nie [Tag=True]: selektor po Tag wywracał każdy przycisk z Tag innego typu w oknie. -->
 										<Button Classes="sidebar-item sidebar-pack-subitem"
+												Classes.selected="{Binding IsSidebarSelected}"
 												Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).SelectPackQuickAccessCommand}"
 												CommandParameter="{Binding}"
 												AutomationProperties.Name="{Binding DisplayName}">
-											<!-- Tag = czy ten zestaw jest zaznaczony (Tag=True aktywuje styl sub-itemu) -->
-											<Button.Tag>
-												<MultiBinding Converter="{StaticResource ReferenceEqualsMultiConverter}">
-													<Binding/>
-													<Binding Path="$parent[ItemsControl].((vm:MainWindowViewModel)DataContext).SelectedPackInstance"/>
-												</MultiBinding>
-											</Button.Tag>
 											<TextBlock TextTrimming="CharacterEllipsis">
 												<Run Text="#"/><Run Text="{Binding DisplayName}"/>
 											</TextBlock>
@@ -482,6 +479,7 @@
 								Classes.active="{Binding IsDllAddonsTabActive}"
 								Command="{Binding SelectBrowserTabCommand}"
 								CommandParameter="{x:Static vm:MainWindowViewModel+ModBrowserTab.DllAddons}"
+								AutomationProperties.AutomationId="DllAddonsTabButton"
 								AutomationProperties.Name="{loc:Localize UI.Tabs.DllAddons}">
 							<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
 								<ic:SymbolIcon Symbol="{x:Static fic:Symbol.PuzzlePiece}" FontSize="18" VerticalAlignment="Center"/>
@@ -599,6 +597,7 @@
 								Command="{Binding ToggleFavoritesFilterCommand}"
 								IsVisible="{Binding IsMyPacksTab, Converter={x:Static BoolConverters.Not}}"
 								AutomationProperties.Name="{loc:Localize UI.Favorites.Filter}"
+								AutomationProperties.AutomationId="BrowserFavoritesFilter"
 								ToolTip.Tip="{loc:Localize UI.Favorites.Filter}">
 							<ic:SymbolIcon Symbol="{x:Static fic:Symbol.Star}" FontSize="18"/>
 						</Button>
@@ -776,6 +775,31 @@
 						</StackPanel>
 					</Border>
 
+					<!-- SUS-97: katalog bez modów, bo API nie odpowiada (np. pierwszy start offline). -->
+					<Border Margin="10"
+							Classes="catalog-empty-state"
+							IsVisible="{Binding ShowCatalogOfflineState}"
+							VerticalAlignment="Center"
+							HorizontalAlignment="Stretch"
+							MaxWidth="420">
+						<StackPanel Spacing="8" HorizontalAlignment="Center">
+							<TextBlock x:Name="CatalogOfflineTitle"
+									   Text="{loc:Localize UI.Browser.OfflineTitle}"
+									   FontSize="16" FontWeight="SemiBold"
+									   TextAlignment="Center"
+									   Foreground="{DynamicResource TextPrimaryBrush}"/>
+							<TextBlock Text="{loc:Localize UI.Browser.OfflineHint}"
+									   FontSize="12"
+									   TextAlignment="Center"
+									   TextWrapping="Wrap"
+									   Foreground="{DynamicResource TextMutedBrush}"/>
+							<Button x:Name="CatalogOfflineRetryButton"
+									HorizontalAlignment="Center"
+									Content="{loc:Localize UI.Browser.OfflineRetry}"
+									Command="{Binding RetryCatalogConnectionCommand}"/>
+						</StackPanel>
+					</Border>
+
 					<!-- E3: katalog jako pionowa lista wierszy (domyślny VirtualizingStackPanel).
 					     Klik = zaznaczenie (SelectedMod), dwuklik/Enter = istniejąca aktywacja moda. -->
 					<ListBox x:Name="ModsListBox"
@@ -874,6 +898,7 @@
 														<!-- Zainstalowany (także Gra): Uruchom -->
 														<Button Classes="catalog-row-action"
 															        Content="{loc:Localize UI.Buttons.Launch}"
+															        AutomationProperties.AutomationId="RowLaunchButton"
 															        AutomationProperties.Name="{loc:Localize UI.Buttons.Launch}"
 															        IsVisible="{Binding IsInstalled}"
 															        IsEnabled="{Binding IsInstalling, Converter={x:Static BoolConverters.Not}}"
@@ -882,6 +907,7 @@
 														<!-- Niezainstalowany bez bety: Instaluj -->
 														<Button Classes="catalog-row-action"
 															        Content="{loc:Localize UI.Buttons.Install}"
+															        AutomationProperties.AutomationId="RowInstallButton"
 															        AutomationProperties.Name="{loc:Localize UI.Buttons.Install}"
 															        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).QuickInstallCommand}"
 															        CommandParameter="{Binding}">
@@ -896,6 +922,7 @@
 														<!-- Niezainstalowany z dostępną betą: Instaluj stabilną + Instaluj beta -->
 														<Button Classes="catalog-row-action"
 															        Content="{loc:Localize UI.Beta.InstallStable}"
+															        AutomationProperties.AutomationId="RowInstallStableButton"
 															        AutomationProperties.Name="{loc:Localize UI.Beta.InstallStable}"
 															        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).QuickInstallCommand}"
 															        CommandParameter="{Binding}">
@@ -968,6 +995,7 @@
 							BorderThickness="0,0,0,1"
 							Padding="12,8">
 						<Button Classes="back-btn"
+								AutomationProperties.AutomationId="DetailBackButton"
 								Click="OnDetailBackClicked"
 								HorizontalAlignment="Left"
 								AutomationProperties.Name="{loc:Localize UI.Browser.Back}">
@@ -1227,7 +1255,7 @@
 										   IsVisible="{Binding !AiSupportPrivacyAccepted}"/>
 								<Button Content="{Binding AiSupportAcceptPrivacyBtn}"
 										IsVisible="{Binding !AiSupportPrivacyAccepted}"
-										Click="OnAiSupportAcceptPrivacyClicked" Classes="accent" Padding="12,6"/>
+										Click="OnAiSupportAcceptPrivacyClicked" AutomationProperties.AutomationId="AiSupportAcceptPrivacyButton" Classes="accent" Padding="12,6"/>
 								<StackPanel IsVisible="{Binding AiSupportPrivacyAccepted}" Spacing="8">
 											<TextBox Text="{Binding AiSupportProblem}" PlaceholderText="{Binding AiSupportProblemPlaceholder}"
 													 AcceptsReturn="True"
@@ -1340,14 +1368,16 @@
 								BorderBrush="{DynamicResource ModCardBorderBrush}"
 								BorderThickness="1"
 								CornerRadius="6"
-								Click="OnInlineDialogSecondaryClick"/>
+								Click="OnInlineDialogSecondaryClick"
+								AutomationProperties.AutomationId="InlineDialogSecondaryButton"/>
 						<Button Content="{Binding InlineDialogPrimaryButtonText}"
 								MinWidth="100"
 								Padding="10,8"
 								Background="{DynamicResource AccentBrush}"
 								Foreground="{DynamicResource OnAccentTextBrush}"
 								CornerRadius="6"
-								Click="OnInlineDialogPrimaryClick"/>
+								Click="OnInlineDialogPrimaryClick"
+								AutomationProperties.AutomationId="InlineDialogPrimaryButton"/>
 					</StackPanel>
 				</Grid>
 			</Border>
@@ -1562,6 +1592,7 @@
 				</Button>
 
 				<Button Classes="fab-menu-item"
+						AutomationProperties.AutomationId="FabToolsButton"
 						Command="{Binding ShowAdditionalActionsCommand}">
 					<i:Interaction.Behaviors>
 						<behaviors:RippleBehavior/>
@@ -1603,7 +1634,8 @@
 					<StackPanel Spacing="2">
 						<Button Classes="fab-menu-item"
 								x:Name="PackGroupToggle"
-								Command="{Binding ToggleFabModPackActionsCommand}">
+								Command="{Binding ToggleFabModPackActionsCommand}"
+								AutomationProperties.AutomationId="FabModPacksToggle">
 							<i:Interaction.Behaviors>
 								<behaviors:RippleBehavior/>
 							</i:Interaction.Behaviors>
@@ -1642,7 +1674,8 @@
 								</StackPanel>
 							</Button>
 							<Button Classes="fab-menu-subitem"
-									Command="{Binding ShowModPackManagerCommand}">
+									Command="{Binding ShowModPackManagerCommand}"
+									AutomationProperties.AutomationId="SharedPacksMenuItem">
 								<StackPanel Orientation="Horizontal" Spacing="8">
 									<ic:SymbolIcon Symbol="{x:Static fic:Symbol.CloudArrowUp}" FontSize="16" Foreground="{DynamicResource IconAccentBrush}"/>
 									<TextBlock Text="{loc:Localize ModPacks.Shared.ManageFromLimit}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="190"/>

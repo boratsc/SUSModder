@@ -58,6 +58,8 @@
                                         <!-- Checkbox -->
                                         <CheckBox Grid.Column="0"
                                                   IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                  AutomationProperties.AutomationId="DllSelectCheckBox"
+                                                  AutomationProperties.Name="{Binding ModName}"
                                                   Margin="0,0,15,0"
                                                   VerticalAlignment="Center"/>
                                         
@@ -168,6 +170,7 @@
                            Foreground="{DynamicResource TextSecondaryBrush}"/>
                 <Button Grid.Column="1"
                         Content="{localize:Localize DllManager.SkipAll}"
+                        AutomationProperties.AutomationId="DllSkipButton"
                         Command="{Binding CloseCommand}"
                         Background="Transparent"
                         Foreground="{DynamicResource TextSecondaryBrush}"
@@ -179,6 +182,7 @@
                 <Button Grid.Column="2"
                         Content="{Binding ActionButtonText}"
                         Command="{Binding ApplyChangesCommand}"
+                        AutomationProperties.AutomationId="DllApplyButton"
                         Background="{DynamicResource AccentBrush}"
                         Foreground="{DynamicResource OnAccentTextBrush}"
                         Padding="15,10"
@@ -236,6 +240,7 @@
                                 CornerRadius="6"
                                 Margin="0,0,10,0"/>
                         <Button Content="{localize:Localize DllManager.CloseButton}"
+                                AutomationProperties.AutomationId="DllDoneCloseButton"
                                 Command="{Binding CloseCommand}"
                                 Background="{DynamicResource AccentBrush}"
                                 Foreground="{DynamicResource OnAccentTextBrush}"

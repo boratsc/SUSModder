@@ -53,4 +53,18 @@ public class AppPathsTests
             Path.Combine(Special(Environment.SpecialFolder.ApplicationData), "SUSModder", "logs"),
             AppPaths.Roaming("logs"));
     }
+
+    [Fact]
+    public void BaseFolder_WithDataRoot_RedirectsRoamingAndLocal()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "e2e-data");
+        Assert.Equal(Path.Combine(root, "Roaming"), AppPaths.BaseFolder(Environment.SpecialFolder.ApplicationData, root));
+        Assert.Equal(Path.Combine(root, "Local"), AppPaths.BaseFolder(Environment.SpecialFolder.LocalApplicationData, root));
+    }
+
+    [Fact]
+    public void BaseFolder_WithoutDataRoot_UsesUserProfile()
+    {
+        Assert.Equal(Special(Environment.SpecialFolder.ApplicationData), AppPaths.BaseFolder(Environment.SpecialFolder.ApplicationData, " "));
+    }
 }

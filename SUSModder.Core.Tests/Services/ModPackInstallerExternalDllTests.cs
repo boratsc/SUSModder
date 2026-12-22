@@ -48,7 +48,7 @@ public sealed class ModPackInstallerExternalDllTests : IDisposable
 
     private async Task<ModPackInstallResult> InstallAsync(
         FakeHttpMessageHandler handler, IReadOnlyList<ModPackExternalDll> dlls,
-        CancellationToken ct = default)
+        CancellationToken ct = default, Action<ModInstanceRepository, ModPackInstallResult>? inspect = null)
     {
         await using var db = await TestDatabase.CreateInitializedDatabaseAsync(_temp.Path);
         var log = new RecordingDiagnosticsOutput();
@@ -72,7 +72,9 @@ public sealed class ModPackInstallerExternalDllTests : IDisposable
             ExternalDlls = dlls
         };
 
-        return await installer.InstallPackAsync(pack, "steam", displayName: "ext", ct: ct);
+        var result = await installer.InstallPackAsync(pack, "steam", displayName: "ext", ct: ct);
+        inspect?.Invoke(instanceRepo, result);
+        return result;
     }
 
     private static HttpResponseMessage Ok(byte[] bytes) => new(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
@@ -93,6 +95,34 @@ public sealed class ModPackInstallerExternalDllTests : IDisposable
         Assert.Equal(DllBytes, await File.ReadAllBytesAsync(Path.Combine(PluginsDir, "ext.dll"), TestContext.Current.CancellationToken));
         Assert.Equal("https://cdn.test/ext.dll", handler.LastRequest.Uri.ToString());
         Assert.Empty(LeftoverTemps());
+    }
+
+    // SUS-100: bez wiersza "external" ponowne udostępnienie instancji gubi DLL, a sprawdzanie aktualizacji jej nie widzi.
+    [Fact]
+    public async Task CleanDll_IsRecordedAsExternalDllOfTheInstance()
+    {
+        var handler = new FakeHttpMessageHandler(_ => Ok(DllBytes));
+        List<ModInstanceDll> rows = [];
+
+        await InstallAsync(handler, [Ext()], TestContext.Current.CancellationToken,
+            (repo, result) => rows = repo.GetDlls(result.InstanceId!));
+
+        var row = Assert.Single(rows, d => d.Source == "external");
+        Assert.Null(row.DllModId);
+        Assert.Equal("ext.dll", row.InstalledPath);
+        Assert.Equal(Sha256Verifier.ComputeHex(DllBytes), row.Sha256);
+    }
+
+    [Fact]
+    public async Task FailedDll_IsNotRecorded()
+    {
+        var handler = new FakeHttpMessageHandler(_ => Ok("other bytes"u8.ToArray()));
+        List<ModInstanceDll> rows = [];
+
+        await InstallAsync(handler, [Ext()], TestContext.Current.CancellationToken,
+            (repo, result) => rows = result.InstanceId is { } id ? repo.GetDlls(id) : []);
+
+        Assert.DoesNotContain(rows, d => d.Source == "external");
     }
 
     [Fact]

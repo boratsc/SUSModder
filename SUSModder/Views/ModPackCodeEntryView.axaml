@@ -30,6 +30,7 @@
 
 		<TextBox Grid.Row="1"
 		         Text="{Binding CodeText, Mode=TwoWay}"
+		         AutomationProperties.AutomationId="PackCodeBox"
 		         PlaceholderText="{Binding Placeholder}"
 		         FontSize="16"
 		         HorizontalAlignment="Stretch"/>
@@ -51,7 +52,8 @@
 			        Background="{DynamicResource AccentBrush}"
 			        Foreground="{DynamicResource OnAccentTextBrush}"
 			        BorderThickness="0"
-			        Command="{Binding OkCommand}"/>
+			        Command="{Binding OkCommand}"
+			        AutomationProperties.AutomationId="PackCodeOkButton"/>
 		</StackPanel>
 	</Grid>
 </UserControl>

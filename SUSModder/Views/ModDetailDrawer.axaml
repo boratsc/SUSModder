@@ -184,6 +184,9 @@
 													<DataTemplate x:DataType="models:ModVersionHistory">
 														<Button Classes="mod-detail-version-item"
 																Click="InstallVersionItem_Click"
+																AutomationProperties.AutomationId="InstallVersionItem"
+																AutomationProperties.Name="{Binding ModVersion}"
+																AutomationProperties.HelpText="{Binding AmongVersion}"
 																Tag="{Binding}">
 															<Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
 																<TextBlock Grid.Row="0" Grid.Column="0"
@@ -253,6 +256,7 @@
 					<Button Content="{loc:Localize UI.Buttons.Update}"
 							Classes="catalog-detail-cta"
 							IsEnabled="{Binding IsInstalling, Converter={x:Static BoolConverters.Not}}"
+							AutomationProperties.AutomationId="ModUpdateButton"
 							Command="{Binding $parent[local:ModDetailDrawer].DataContext.UpdateCommand}">
 						<Button.IsVisible>
 							<MultiBinding Converter="{x:Static BoolConverters.And}">
@@ -267,6 +271,7 @@
 					<Button Content="{loc:Localize UI.Buttons.Launch}"
 							Classes="catalog-detail-cta"
 							IsEnabled="{Binding IsInstalling, Converter={x:Static BoolConverters.Not}}"
+							AutomationProperties.AutomationId="ModLaunchButton"
 							Command="{Binding $parent[local:ModDetailDrawer].DataContext.LaunchCommand}">
 						<Button.IsVisible>
 							<MultiBinding Converter="{x:Static BoolConverters.And}">
@@ -293,6 +298,7 @@
 							IsVisible="{Binding IsFullMod}"
 							IsEnabled="{Binding IsInstalling, Converter={x:Static BoolConverters.Not}}"
 							Command="{Binding $parent[local:ModDetailDrawer].DataContext.CreateAndSharePackCommand}"
+							AutomationProperties.AutomationId="ModSharePackButton"
 							ToolTip.Tip="{loc:Localize UI.Packs.CreateAndShare}"
 							AutomationProperties.Name="{loc:Localize UI.Inspector.ActionTiles.Share}">
 						<StackPanel Orientation="Horizontal" Spacing="8">
@@ -303,6 +309,7 @@
 
 					<!-- Więcej: wszystkie pozostałe akcje drawera (nic nie znika) -->
 					<Button Classes="catalog-detail-secondary"
+							AutomationProperties.AutomationId="ModMoreButton"
 							AutomationProperties.Name="{loc:Localize UI.TopBar.More}">
 						<StackPanel Orientation="Horizontal" Spacing="8">
 							<ic:SymbolIcon Symbol="{x:Static fic:Symbol.MoreHorizontal}" FontSize="16" VerticalAlignment="Center"/>
@@ -369,6 +376,7 @@
 									</MenuItem.Icon>
 								</MenuItem>
 								<MenuItem Header="{loc:Localize UI.Buttons.OpenFolder}"
+										  AutomationProperties.AutomationId="ModOpenFolderMenuItem"
 										  IsVisible="{Binding IsInstalled}"
 										  Command="{Binding $parent[local:ModDetailDrawer].DataContext.OpenFolderCommand}">
 									<MenuItem.Icon>
@@ -376,6 +384,7 @@
 									</MenuItem.Icon>
 								</MenuItem>
 								<MenuItem Header="{loc:Localize UI.Buttons.CreateShortcut}"
+										  AutomationProperties.AutomationId="ModCreateShortcutMenuItem"
 										  IsVisible="{Binding IsInstalled}"
 										  Command="{Binding $parent[local:ModDetailDrawer].DataContext.CreateShortcutCommand}">
 									<MenuItem.Icon>
@@ -401,6 +410,7 @@
 										  IsVisible="{Binding IsInstalled}"
 										  IsEnabled="{Binding IsInstalling, Converter={x:Static BoolConverters.Not}}"
 										  Foreground="{DynamicResource DangerBrush}"
+										  AutomationProperties.AutomationId="ModUninstallMenuItem"
 										  Command="{Binding $parent[local:ModDetailDrawer].DataContext.UninstallCommand}">
 									<MenuItem.Icon>
 										<ic:SymbolIcon Symbol="{x:Static fic:Symbol.Delete}" FontSize="16" Foreground="{DynamicResource DangerBrush}"/>

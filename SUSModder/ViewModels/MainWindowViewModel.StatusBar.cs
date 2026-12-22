@@ -146,6 +146,7 @@ namespace SUSModder.ViewModels
                 this.RaisePropertyChanged(nameof(ApiStatusText));
                 this.RaisePropertyChanged(nameof(ApiStatusColor));
                 this.RaisePropertyChanged(nameof(IsApiOnline));
+                this.RaisePropertyChanged(nameof(ShowCatalogOfflineState));
             }
         }
 
@@ -188,6 +189,25 @@ namespace SUSModder.ViewModels
         };
 
         public bool IsApiOnline => ApiStatus == ApiConnectionStatus.Online;
+
+        /// <summary>
+        /// SUS-97: pierwszy start bez działającego API daje katalog z samą lokalną vanillą,
+        /// więc bez tego stanu użytkownik widzi pustą listę i nie wie dlaczego.
+        /// </summary>
+        public bool ShowCatalogOfflineState =>
+            IsCatalogTab && !IsModsLoading && !ShowBrowserNoResults
+            && ApiStatus == ApiConnectionStatus.Offline
+            && !Mods.Any(m => !m.IsVanilla);
+
+        /// <summary>SUS-97: ponowne sprawdzenie API i wczytanie katalogu bez czekania na 30-sekundowy cykl.</summary>
+        private async Task RetryCatalogConnectionAsync()
+        {
+            // Wymusza synchronizację katalogu w CheckApiConnectionAsync, gdy API odpowie.
+            _lastConfigSyncUtc = DateTime.MinValue;
+            await CheckApiConnectionAsync();
+            if (IsApiOnline)
+                await RefreshModsListAsync(checkUpdates: false);
+        }
 
         // Dostępne aktualizacje modów
         private int _availableUpdatesCount;

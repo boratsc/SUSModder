@@ -61,7 +61,8 @@
 						<TextBlock Text="{Binding VtStatusText}"
 						           TextWrapping="Wrap"
 						           FontSize="12"/>
-						<CheckBox Content="{Binding RiskConsentLabel}"
+						<CheckBox x:Name="PackPreviewRiskConsent"
+						          Content="{Binding RiskConsentLabel}"
 						          IsVisible="{Binding IsRiskConsentVisible}"
 						          IsChecked="{Binding RiskConsent, Mode=TwoWay}"/>
 					</StackPanel>
@@ -71,6 +72,7 @@
 
 		<TextBlock Grid.Row="2"
 		           Text="{Binding BlockedText}"
+		           AutomationProperties.AutomationId="PackPreviewBlockedText"
 		           IsVisible="{Binding IsBlockedVisible}"
 		           Foreground="{DynamicResource DangerBrush}"
 		           TextWrapping="Wrap"
@@ -85,7 +87,8 @@
 			        MinWidth="120"
 			        Padding="16,10"
 			        CornerRadius="8"
-			        Command="{Binding CancelCommand}"/>
+			        Command="{Binding CancelCommand}"
+			        AutomationProperties.AutomationId="PackPreviewCancelButton"/>
 			<Button Content="{Binding InstallButton}"
 			        MinWidth="180"
 			        Padding="16,10"
@@ -94,7 +97,8 @@
 			        Foreground="{DynamicResource OnAccentTextBrush}"
 			        BorderThickness="0"
 			        IsEnabled="{Binding IsInstallEnabled}"
-			        Command="{Binding InstallCommand}"/>
+			        Command="{Binding InstallCommand}"
+			        AutomationProperties.AutomationId="PackPreviewInstallButton"/>
 		</StackPanel>
 	</Grid>
 </UserControl>

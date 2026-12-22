@@ -84,6 +84,7 @@ namespace SUSModder.ViewModels
                 this.RaisePropertyChanged(nameof(ShowPackInstancesEmptyState));
                 this.RaisePropertyChanged(nameof(ShowBrowserNoResults));
                 this.RaisePropertyChanged(nameof(ShowDllAddonsEmptyState));
+                this.RaisePropertyChanged(nameof(ShowCatalogOfflineState));
                 ApplyBrowserSearchFilter();
                 this.RaisePropertyChanged(nameof(IsModPanelVisible));
                 this.RaisePropertyChanged(nameof(IsPackInstancePanelVisible));
@@ -208,6 +209,11 @@ namespace SUSModder.ViewModels
 
                 if (value != null)
                     ClearOtherSelectionsForPack(value);
+
+                if (_selectedPackInstance != null)
+                    _selectedPackInstance.IsSidebarSelected = false;
+                if (value != null)
+                    value.IsSidebarSelected = true;
 
                 this.RaiseAndSetIfChanged(ref _selectedPackInstance, value);
                 this.RaisePropertyChanged(nameof(IsPackInstanceSelected));
