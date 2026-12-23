@@ -45,6 +45,13 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# Role z panelu "role" na serwerze Discord. Nie są oznaczalne, więc na kanale webhooka @everyone musi mieć
+# uprawnienie do wzmianek wszystkich ról (webhook je dziedziczy); inaczej wzmianka nikogo nie powiadomi.
+$pingRoleId = @{
+    release = '1585303524915286138' # SUSModder - wydania
+    beta    = '1585303527134334997' # SUSModder - beta
+}[$Channel]
+
 function Get-DisplayVersion {
     param([string]$ChannelName, [string]$RawVersion)
     $v = $RawVersion.Trim()
@@ -121,7 +128,8 @@ function Build-AnnouncementContent {
         [string]$SetupUrl,
         [string]$InstallerUrl,
         [string]$SupportUrl,
-        [string]$Repository
+        [string]$Repository,
+        [string]$RoleId
     )
 
     $sb = [System.Text.StringBuilder]::new()
@@ -177,7 +185,7 @@ function Build-AnnouncementContent {
     [void]$sb.AppendLine('Zapraszam również do wspierania projektu poprzez suppi')
     [void]$sb.AppendLine($SupportUrl)
     [void]$sb.AppendLine()
-    [void]$sb.AppendLine('@everyone')
+    [void]$sb.AppendLine("<@&$RoleId>")
 
     $teaserTrimmed = if ($null -eq $TeaserText) { '' } else { $TeaserText.Trim() }
     if (-not [string]::IsNullOrWhiteSpace($teaserTrimmed)) {
@@ -211,7 +219,8 @@ $content = Build-AnnouncementContent `
     -SetupUrl $setupUrl `
     -InstallerUrl $installerUrl `
     -SupportUrl $SuppiUrl `
-    -Repository $Repo
+    -Repository $Repo `
+    -RoleId $pingRoleId
 
 Write-Host "=== Discord announcement ($Channel / $displayVersion) ===" -ForegroundColor Cyan
 Write-Host $content
@@ -233,7 +242,8 @@ if ([string]::IsNullOrWhiteSpace($WebhookUrl)) {
 $payload = @{
     content           = $content
     allowed_mentions  = @{
-        parse = @('everyone')
+        parse = @()
+        roles = @($pingRoleId)
     }
 } | ConvertTo-Json -Depth 5 -Compress
 
