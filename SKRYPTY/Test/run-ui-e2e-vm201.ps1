@@ -1,7 +1,7 @@
 # SUS-92: UI E2E (FlaUI) on vm201. Builds SUSModder.exe and SUSModder.UI.E2E.Tests, then runs the tests as the
 # logged-in user via a scheduled task: UI Automation needs the interactive desktop, which an SSH shell does not have.
 # App data goes to <Root>\runs\<run>\data (SUSMODDER_DATA_ROOT), never to the account's %APPDATA%.
-# Usage (on vm201, from the repo clone): .\SKRYPTY\Test\run-ui-e2e-vm201.ps1 [-Root C:\E2E-work\ui] [-Filter ...] [-Base origin/4.1.0] [-TimeoutMin 30]
+# Usage (on vm201, from the repo clone): .\SKRYPTY\Test\run-ui-e2e-vm201.ps1 [-Root C:\E2E-work\ui] [-Filter ...] [-Base origin/beta] [-TimeoutMin 30]
 # -User runs the tests in another account's desktop session (vm202: "e2e", logged on at the console); default: the caller.
 # -Base picks areas from git diff Base...HEAD (select-e2e-areas.py); -Filter wins when both are given.
 # File is ASCII on purpose: Windows PowerShell 5.1 reads BOM-less scripts as ANSI.

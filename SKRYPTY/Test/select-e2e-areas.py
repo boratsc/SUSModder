@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """SUS-92: picks UI E2E test areas from a git diff, using the path map in e2e-areas.json.
 
-  select-e2e-areas.py [BASE]          diff BASE...HEAD (default origin/4.1.0); prints the dotnet test filter
+  select-e2e-areas.py [BASE]          diff BASE...HEAD (default origin/beta); prints the dotnet test filter
   select-e2e-areas.py --files A B     same for an explicit list of changed paths
   select-e2e-areas.py --self-test
 
@@ -110,7 +110,7 @@ def main(argv):
     if argv[:1] == ["--files"]:
         paths = argv[1:]
     else:
-        base = argv[0] if argv else "origin/4.1.0"
+        base = argv[0] if argv else "origin/beta"
         paths = subprocess.run(["git", "-C", root, "diff", "--name-only", f"{base}...HEAD"],
                                capture_output=True, text=True, check=True).stdout.split()
     area_map = json.loads((HERE / "e2e-areas.json").read_text(encoding="utf-8"))
