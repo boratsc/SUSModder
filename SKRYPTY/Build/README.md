@@ -99,6 +99,8 @@ Uwaga: GH Secrets chronią źródło w CI; wartości i tak trafiają do binarki 
 
 Workflow publikuje GitHub Release (beta = pre-release) **przed** ogłoszeniem; dopiero potem woła `Send-DiscordReleaseAnnouncement.ps1`. Draft i `untagged-…` są blokowane przez skrypt.
 
+Post pinguje rolę kanału (SUSModder - wydania albo SUSModder - beta), nie `@everyone`. Role nie są oznaczalne, więc na kanale webhooka `@everyone` musi mieć uprawnienie do wzmianek wszystkich ról.
+
 Inputy `workflow_dispatch`:
 
 - `changelogMarkdown` — user-facing punkty zmian (markdown). Puste = post bez bloku zmian.

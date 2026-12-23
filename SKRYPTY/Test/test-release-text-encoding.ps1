@@ -97,7 +97,11 @@ try {
             & $announceScript -Channel $channel -Version '3.0.14' -WebhookUrl 'https://example.invalid/webhook'
             if (-not $testState.PostedPayload.content.Contains($changelog.Trim())) { throw 'Discord changelog lost Unicode.' }
             if (-not $testState.PostedPayload.content.Contains($teaser)) { throw 'Discord teaser lost Unicode.' }
-            Assert-Equal 'everyone' $testState.PostedPayload.allowed_mentions.parse[0] 'existing mentions policy'
+            $roleId = @{ beta = '1585303527134334997'; release = '1585303524915286138' }[$channel]
+            if (-not $testState.PostedPayload.content.Contains("<@&$roleId>")) { throw 'Discord post must mention the channel role.' }
+            if ($testState.PostedPayload.content.Contains('@everyone')) { throw 'Discord post must not mention @everyone.' }
+            Assert-Equal $roleId ($testState.PostedPayload.allowed_mentions.roles -join ',') 'only the channel role may be pinged'
+            Assert-Equal 0 @($testState.PostedPayload.allowed_mentions.parse).Count 'no mass mentions'
         }
     }
     Assert-Equal 2 $testState.DispatchCalls 'two mock dispatch calls'
