@@ -765,7 +765,7 @@ public class CatalogSyncServiceTests : IDisposable
     private static CatalogIconDto ValidIcon(string assetId, char hexChar) => new()
     {
         AssetId = assetId,
-        Url = $"https://susmodder-cdn.ovh/assets/icons/{new string(hexChar, 64)}.png",
+        Url = $"https://cdn.susmodder.app/assets/icons/{new string(hexChar, 64)}.png",
         Sha256 = new string(hexChar, 64),
         ContentType = "image/png",
         SizeBytes = 1024
