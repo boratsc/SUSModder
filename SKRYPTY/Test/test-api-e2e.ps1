@@ -4,7 +4,7 @@
 param(
     [string]$V2Base = "https://susmodder.app/api/v2",
     [string]$LegacyBase = "https://susmodder.app",
-    [string]$CdnBase = "https://susmodder-cdn.ovh",
+    [string]$CdnBase = "https://cdn.susmodder.app",
     [string]$AuthToken = "",
     [string]$AdminSecret = "",
     [string]$UserHash = "a0516c62cae89f455520ec5f5355086854eef12ebec970a8634287d1849dd348"

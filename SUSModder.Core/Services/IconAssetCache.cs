@@ -77,6 +77,7 @@ public sealed class IconAssetCache : IDisposable
         && uri.Scheme == Uri.UriSchemeHttps && uri.Port == 443 && string.IsNullOrEmpty(uri.UserInfo)
         && string.IsNullOrEmpty(uri.Fragment)
         && (uri.IdnHost.Equals("susmodder.app", StringComparison.OrdinalIgnoreCase)
+            || uri.IdnHost.Equals("cdn.susmodder.app", StringComparison.OrdinalIgnoreCase)
             || uri.IdnHost.Equals("susmodder-cdn.ovh", StringComparison.OrdinalIgnoreCase)
             || uri.IdnHost.Equals("api.susmodder-cdn.ovh", StringComparison.OrdinalIgnoreCase));
 
